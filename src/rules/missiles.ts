@@ -188,10 +188,12 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
   const [close] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => {
     if (far(foe, b, 220)) return Infinity;
     // Whoever is busy with a friend will not come.
-    const from = (b.because === "evades" || b.cornered) && j === b.foe;
+    const still = before[j].turns || before[j].doing === "stand";
+    // From a corner of the field it comes out again once he has halted.
+    const from = j === b.foe && (b.cornered ? !still : b.because === "evades");
     if (foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) return Infinity;
     // One who stands his ground may be shot at from nearer than one who comes.
-    const calm = (before[j].turns || before[j].doing === "stand") && !from;
+    const calm = still && !from;
     // It waits until he is in range, or it would never throw.
     const room = calm ? RULES.evade.calm : from ? keepsOff(war, foe) * 2 : Math.min(keepsOff(war, foe), (b.kind.missile?.range ?? Infinity) * 0.9);
     const g = groundTo(war, b, foe);
