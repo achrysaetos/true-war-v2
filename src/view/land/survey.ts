@@ -167,10 +167,15 @@ export class Survey {
     const over = (raw: Float32Array, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
     const lie = this.lie(150), whole = edged(this.raw), broad = edged(lie), vast = edged(this.lie(800)), small = edged(lie.map((v, i) => this.raw[i]! - v));
     const slack = 220 / this.rawCell, [wide, deep] = this.field.map((m) => m / this.grown) as At;
+    // every slope levels out toward the end of the sheet: the far country starts level there, and a hill cut off on its flank showed as a ruled line
+    const level = (a: number, field: number): number => {
+      const end = field * (0.5 + MARGIN), room = field * MARGIN * 0.6, left = Math.min(1, (end - Math.abs(a)) / room);
+      return left < 1 ? Math.sign(a) * (end - room * left * left * (2 - left)) : a;
+    };
     for (let j = 0; j < this.rows; j++) {
-      const y = (j * this.step - this.sheet[1] / 2) / this.grown;
+      const y = level((j * this.step - this.sheet[1] / 2) / this.grown, deep);
       for (let i = 0; i < this.cols; i++) {
-        const x = (i * this.step - this.sheet[0] / 2) / this.grown, past = Math.max(Math.abs(x) - wide / 2, Math.abs(y) - deep / 2);
+        const x = level((i * this.step - this.sheet[0] / 2) / this.grown, wide), past = Math.max(Math.abs(x) - wide / 2, Math.abs(y) - deep / 2);
         // a coast or a stream that leaves the map goes on in bends, not dead straight
         const bend = past > 0 ? (160 / this.rawCell) * smooth(0, 400, past) : 0, u = (x / wide + 0.5) * (C - 1) + bend * (cloud(x / 230, y / 230) - 0.5) * 2, v = (y / deep + 0.5) * (R - 1) + bend * (cloud(x / 230 + 50, y / 230) - 0.5) * 2;
         const U = clamp(u, 0, C - 1), V = clamp(v, 0, R - 1), out = Math.max(Math.abs(u - U) / (C - 1), Math.abs(v - V) / (R - 1)) / MARGIN;

@@ -41,16 +41,25 @@ const epaminondas = plan(0, {
   near: [],
   far: [],
 }, { band: [338, 134], near: [188, 230], far: [18, 368] });
-/** The horse first, then the whole line, with the first regiment reaching round the Theban flank. */
+/** For a player who leads Sparta: the Boeotians beside the column come on with it, so that whoever only stands is beaten along his whole right. */
+const together = plan(0, {
+  horse: [[250, -20], [430, 60]],
+  thebans: [[307, -190]],
+  band: [[334, -190]],
+  near: [[177, -40]],
+  far: [],
+}, { band: [338, 134], near: [171, 167], far: [18, 207] });
+
+/** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = plan(1, {
-  "laconian-horse": [[250, 60]],
-  "first-mora": [[400, -60], [420, 80], [330, 110]],
-  king: [[260, 130]],
-  morai: [[186, 130]],
-  "allies-right-1": [[-50, 130]],
-  "allies-right-2": [[75, 130]],
-  "allies-left-1": [[-302, 130]],
-  "allies-left-2": [[-176, 130]],
+  "laconian-horse": [],
+  "first-mora": [[391, -60], [397, 107], [310, 130]],
+  king: [[255, 112]],
+  morai: [[239, 78]],
+  "allies-right-1": [[-50, 70]],
+  "allies-right-2": [[75, 90]],
+  "allies-left-1": [[-302, 70]],
+  "allies-left-2": [[-176, 70]],
   "allied-horse": [[-420, 200], [-200, 380], [30, 330]],
   hired: [[-470, 200]],
   phocians: [[-500, 130]],
@@ -61,6 +70,7 @@ export const leuctra: Scenario = {
   title: "Leuctra",
   date: "371 BC",
   scale: SCALE,
+  other: { plan: together },
   ground: groundOf("leuctra", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
     {

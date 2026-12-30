@@ -129,7 +129,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     // the marked man is never hidden where the camera looks at him, only where he passes before others
     parted = (i != F.witness || d < 0.85 * S.reach.z) && d < S.reach.z + select(slack, 0.0, beast) && side < 0.6 + slack + select(min(-d, 9.0) * 0.62, d * opening, d > 0.0);
     // those behind the lens make way unseen before it backs through them, and whoever still stands right in front of it goes at once
-    haste = select(1.0, 4.0, d < 4.5);
+    haste = select(1.0, 1000.0, d < 4.5);
   }
   let thin = clamp(was + select(-S.reach.y, S.reach.y * haste, parted), 0.0, 1.0);
   P.flags |= u32(thin * 255.0 + 0.5) << 24u;
