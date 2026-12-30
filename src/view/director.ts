@@ -4,7 +4,7 @@ import { path } from "./flight.ts";
 import { action, Lookout, type Pair } from "./lookout.ts";
 import { clamp, hash, lerp, smooth, turn } from "./math.ts";
 import { WORDS, type UnitMoment } from "./footage.ts";
-import { Clashes, entries, type Turning } from "./turnings.ts";
+import { oneByOne, Clashes, entries, type Turning } from "./turnings.ts";
 import { Witness } from "./witness.ts";
 
 /** How much a watcher would mind missing it, 0 to 1. */
@@ -77,11 +77,15 @@ const ease = (dt: number, rate: number): number => 1 - Math.exp(-dt * rate);
 
 /** From this weight on a turning point is worth going to, and from the second the camera has to be there. */
 const TOLD = 0.8, DECISIVE = 0.9;
-const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== undefined ? 0.08 : 0);
+const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== undefined || (m.fell && m.weight >= PRESSES) ? 0.08 : 0);
 /** From this weight on it is about a whole army. */
 const WHOLE = 0.95;
 /** From this weight on it does not wait until the men themselves have been seen for a while: the fall of a commander, or a surprise. Men who arrive where nobody expects them press too. */
 const PRESSES = 0.93;
+/** Battle seconds before such a moment in which the camera sets out for nothing less. */
+const NEXT = 45;
+/** Battle seconds for which the fall of a commander is looked at, though his army is about to give up. */
+const MOURNED = 8;
 /** When a whole army's fate is at stake: battle seconds that nothing less may call the camera away, battle seconds that the story stays with that army's foot, and metres from it at which something else becomes a side matter. */
 const GRIP = 100, CLIMAX = 480, ASIDE = 130;
 /** Real seconds left for the men themselves between two visits to turning points, unless a whole army's fate is at stake. */
@@ -266,7 +270,7 @@ export class Director {
 
   /** Takes in what the viewer will be told. News with nothing to go and see moves the camera nowhere, but a name still needs a picture that fits. */
   know(told: readonly Turning[]): void {
-    this.turnings = [...told.filter((m) => !m.sums && !m.spare), ...entries(this.rec, told), ...this.clashes.find()].sort((a, b) => a.tick - b.tick);
+    this.turnings = [...told.filter((m) => !m.sums && !m.spare), ...oneByOne([...entries(this.rec, told), ...this.clashes.find()], told)].sort((a, b) => a.tick - b.tick);
     this.names = told.filter((m) => (m.man ?? m.about) !== undefined && !m.sums);
     this.great = told.filter((m) => !m.sums && !m.spare && (m.weight >= SPOKEN || m.tale));
   }
@@ -388,6 +392,9 @@ export class Director {
     const missed = this.climax(seconds, GRIP) ? undefined : this.great.findLast((m) => m.weight >= DECISIVE && m.tick > before * this.tps && m.tick <= seconds * this.tps && m.tick !== this.spot.of && !this.holds(m));
     if (missed) (this.owed = missed), (this.owedAt = this.filmed);
     if (this.owed && (this.owed.tick <= this.kept || (seconds > this.owed.tick / this.tps + STALE && this.filmed > this.owedAt + SOUGHT))) this.owed = undefined;
+    // but not when something greater that comes only once would be missed for it
+    const rare = this.owed && this.appointment(seconds);
+    if (rare && this.once(rare) && press(rare) > press(this.owed!) && rare.tick / this.tps < seconds + NEXT) this.owed = undefined;
     if (this.owed && this.flown >= 1 && this.held >= 3 && this.filmed >= this.readTo) {
       this.queue = this.keep(this.owed);
       this.owed = undefined;
@@ -458,8 +465,9 @@ export class Director {
   }
   /** The same, once it is time to set out for it. */
   private due(now: number): Turning | undefined {
-    const end = this.ending;
-    if (end && this.kept < end.m.tick && now > end.from - this.cost(this.camera.now, this.above(end.m).pose(end.from, 0, 0))) return end.m;
+    // the beaten army is not watched whole until its commander's fall has been seen
+    const end = this.ending, falls = this.turnings.some((o) => this.bereft(o) && (o.tick > this.kept ? o.tick / this.tps > now : o.tick === this.spot.of && o.tick / this.tps > now - MOURNED));
+    if (end && !falls && this.kept < end.m.tick && now > end.from - this.cost(this.camera.now, this.above(end.m).pose(end.from, 0, 0))) return end.m;
     const m = this.appointment(now);
     if (!m || m.tick / this.tps - now > 200) return undefined;
     // what the camera came to see is seen first, unless it is small beside this
@@ -1137,12 +1145,13 @@ export class Director {
     };
     const quiet = (t: number, p: { x: number; y: number }, reach: number): number => (shooters ? this.lookout.heat(t - 2, ...ends.to, 50, 7) : this.lookout.heat(t - 2, p.x, p.y, reach, 7));
     let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0;
+    const deserted = this.deserted();
     const far = hash(this.count + 3), side = far > 0.5 ? 1 : -1, near = 4.6 + 3.4 * hash(this.count + 5);
     return [
       {
         why: "the men",
         stay: (12 + 4 * far) * this.brief,
-        spent: () => misses > 2,
+        spent: () => misses > 2 || (last !== undefined && deserted(last.x, last.y, 15)),
         pose: (t, held, dt) => {
           const c = middle(t), meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };
           if (!pair && t > next) {

@@ -1,6 +1,6 @@
 // Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
-// ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, and "idle" the seconds of a near shot in which nobody fights there though others fight.
+// ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { every } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
@@ -71,7 +71,7 @@ for (; second < end; film += 1 / FPS) {
   // a picture that wanders off with the men it follows is said once more
   if (director.about !== last || Math.hypot(x - put.x, y - put.y) > Math.max(100, put.distance)) put = { x, y, distance }, console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  ${speed.toFixed(1)}x  ${distance.toFixed(0)} m at ${x.toFixed(0)},${y.toFixed(0)}  ${(last = director.about)}`);
 }
-for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`NEVER ${n.title}`);
+for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${n.fell && n.weight >= 0.93 ? "UNTOLD" : "NEVER"} ${n.title}`);
 promised.forEach(({ at, what }, i) => console.log(`${seen[i] < 2 ? "UNSEEN" : "seen"} ${what} at ${at.toFixed(0)} s, ${seen[i].toFixed(0)} s in the picture`));
 console.log(`idle for ${idled.toFixed(0)} s; the film takes ${(film / 60).toFixed(1)} min; under 40 m, 200 m, 900 m and above: ${close.map((n) => `${Math.round((n / film / FPS) * 100)}%`).join(", ")}; slowest look ${most.toFixed(0)} ms`);
 process.exit();
