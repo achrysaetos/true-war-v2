@@ -47,8 +47,33 @@ export const nearestOn = (p: Vec, a: Vec, b: Vec) => {
   return add(a, along, share);
 };
 
-/** Follows the hand. Going back over the line rubs it out, so a stroke is corrected without letting go. */
-export const trace = (from: Vec[], hand: Vec[], step: number): Vec[] => {
+const within = (p: Vec, outline: Vec[]) => {
+  let odd = false;
+  outline.forEach((a, i) => {
+    const b = outline[(i + 1) % outline.length];
+    if (a.y > p.y !== b.y > p.y && p.x < a.x + ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y)) odd = !odd;
+  });
+  return odd;
+};
+
+/** The nearest place at least `margin` metres from the water, or the same place when it is dry already. */
+export const ashore = (p: Vec, rivers: Vec[][], margin: number): Vec => {
+  for (const outline of rivers) {
+    const banks = outline.map((a, i) => nearestOn(p, a, outline[(i + 1) % outline.length]));
+    const bank = banks.reduce((best, b) => (apart(p, b) < apart(p, best) ? b : best));
+    const wet = within(p, outline);
+    const far = apart(p, bank);
+    if (!wet && far >= margin) continue;
+    if (far > 1e-6) return add(bank, minus(p, bank), ((wet ? -1 : 1) * margin) / far);
+  }
+  return p;
+};
+
+/**
+ * Follows the hand. Going back over the line rubs it out, so a stroke is corrected without letting go. `land` moves a
+ * point to where a unit can stand: a hand that crosses water leaves the line on its own bank.
+ */
+export const trace = (from: Vec[], hand: Vec[], step: number, land: (p: Vec) => Vec = (p) => p): Vec[] => {
   const line = [...from];
   const reach = (to: Vec) => {
     while (line.length > 1 && apart(to, line.at(-2)!) < apart(line.at(-1)!, line.at(-2)!)
@@ -56,12 +81,16 @@ export const trace = (from: Vec[], hand: Vec[], step: number): Vec[] => {
     if (apart(to, line.at(-1)!) >= step) line.push(to);
   };
   for (const to of hand) {
-    const start = line.at(-1)!;
-    const pieces = Math.max(1, Math.ceil(apart(start, to) / step));
-    for (let i = 1; i <= pieces; i++) reach(add(start, minus(to, start), i / pieces));
+    let spot = line.at(-1)!;
+    for (let far = apart(spot, to); far > 1e-6; far = apart(spot, to)) {
+      const next = land(add(spot, minus(to, spot), Math.min(1, step / far)));
+      if (apart(next, spot) > step * 2 || apart(next, to) > far - step / 20 && far > step) break;
+      reach((spot = next));
+      if (far <= step) break;
+    }
   }
   const last = hand.at(-1);
-  if (last && line.length > 1 && apart(last, line.at(-1)!) > 1e-6) line.push(last);
+  if (last && line.length > 1 && apart(last, line.at(-1)!) < step && apart(last, land(last)) < 1e-6) line.push(last);
   return line;
 };
 
