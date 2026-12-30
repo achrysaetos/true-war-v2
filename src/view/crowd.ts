@@ -3,7 +3,7 @@ import { hash1 } from "./math.ts";
 import { caster, opaque, STAIN } from "./gpu.ts";
 import { CUTTER } from "./dress.ts";
 import { dressOf, guise, mountOf, LOOK_BYTES, writeLook } from "./looks.ts";
-import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type Frame, type Recording } from "./recording.ts";
+import { ALOFT, Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type Frame, type Recording } from "./recording.ts";
 import { CULL, FIGURE, FIGURES, MARK, SHAFT, SHAFTS } from "./wgsl/crowd.ts";
 import { POSE } from "./wgsl/pose.ts";
 
@@ -480,16 +480,18 @@ export class Crowd {
       this.touched.push(i);
       dirty.add(i >> 9);
     };
-    for (const b of this.rec.blows(from - Math.round(1.0 * f), to + Math.round(1.6 * f))) {
+    const first = from - Math.round(1.0 * f), last = to + Math.round(1.6 * f);
+    // a shot is known by when it lands, long after the man who sends it has drawn his bow
+    for (const b of [...this.rec.blows(first, last), ...this.rec.shots(last, last + ALOFT * f)]) {
       const shot = isMissile(b.means), t = b.tick / f, way = Math.atan2(b.x1 - b.x0, b.y1 - b.y0), info = b.means | (b.result << 8) | ((Math.round((way / (2 * Math.PI)) * 256) & 255) << 16) | (((b.part ?? 1) & 7) << 24), windup = shot ? 0 : b.flight / f;
-      if (b.means !== Means.Trample && b.from !== NOBODY) {
+      if (b.means !== Means.Trample && b.from !== NOBODY && (!shot || (b.tick - b.flight >= first && b.tick - b.flight < last))) {
         lay(this.gave, this.gaveF, b.from, shot ? t - b.flight / f : t, b.on, info, windup);
         if (!shot && this.menF[b.from * MAN + 6]! > t - 1.5) {
           this.menF[b.from * MAN + 6] = t - 1.5;
           this.saveMan(b.from);
         }
       }
-      if (b.on !== NOBODY) {
+      if (b.on !== NOBODY && b.tick < last) {
         lay(this.took, this.tookF, b.on, t, b.from, info, windup);
         if (b.result === Result.Kill && b.part !== HORSE) this.kill(b, way);
       }

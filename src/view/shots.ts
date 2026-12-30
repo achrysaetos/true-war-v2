@@ -2,7 +2,7 @@ import type { Gpu } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
 import { hash, lerp, smooth, type V3 } from "./math.ts";
-import { Means, Result, type Recording } from "./recording.ts";
+import { ALOFT, Means, Result, type Recording } from "./recording.ts";
 import { SHOT } from "./wgsl/shot.ts";
 
 const SHOTS = 12000;
@@ -37,7 +37,8 @@ export class Shots {
     // from high up a share of them tells as much, and leaves the men to be seen
     const share = lerp(1, 0.4, smooth(200, 700, eye[2]));
     let n = 0, aloft = 0;
-    for (const b of this.rec.shots(Math.floor(tick - STUCK * tps), Math.floor(tick + 5 * tps))) {
+    // the latest first, so that those in the air are never left out for the many in the ground
+    for (const b of this.rec.shots(Math.floor(tick - STUCK * tps), Math.floor(tick + ALOFT * tps)).reverse()) {
       if (b.flight === 0 || n >= SHOTS || hash(b.from + b.tick) > share) continue;
       const land = b.tick / tps, air = b.flight / tps, gone = land - air, s = (t - gone) / air;
       if (s < 0) continue;
