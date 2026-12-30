@@ -2,7 +2,7 @@ import type { Gpu, Program } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Country } from "./land/country.ts";
 import { Props, type View } from "./land/props.ts";
-import { COUNTRY, COUNTRY_CELL, type Survey } from "./land/survey.ts";
+import { COUNTRY, type Survey } from "./land/survey.ts";
 import { clamp, hash, type V3 } from "./math.ts";
 import type { At } from "./land/place.ts";
 import type { Footage, UnitMoment } from "./footage.ts";
@@ -89,8 +89,8 @@ export class Land {
     this.smoothly = d.createSampler({ magFilter: "linear", minFilter: "linear" });
     this.tiled = d.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 });
     const wind = s.wind, place = new Float32Array([
-      ...P.paper, 0, ...P.earth, P.lush, ...P.plots[0], 0, ...P.plots[1], 0, ...P.straw, 0, ...P.green, 0,
-      P.farmed, P.grassy, P.stony, P.sandy, ...this.field, FINEST, COUNTRY_CELL, ...wind, clamp(Math.hypot(...wind) / 7, 0.06, 0.6), rec.roster.scenario.ground.wet ?? 0,
+      ...P.paper, 0, ...P.earth, P.lush, ...P.plots[0], 0, ...P.plots[1], 0, ...P.straw, 0, ...P.green, P.faced ? 1 : 0,
+      P.farmed, P.grassy, P.stony, P.sandy, ...this.field, FINEST, s.cell, ...wind, clamp(Math.hypot(...wind) / 7, 0.06, 0.6), rec.roster.scenario.ground.wet ?? 0,
     ]);
 
     const v = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE, plain = { sampleType: "float" as const }, exact = { sampleType: "unfilterable-float" as const };
@@ -234,10 +234,11 @@ export class Land {
   }
 
   /** Before anything is drawn: which cut of every tree, which tufts of grass, and where hills stand before the sun. */
-  prepare(enc: GPUCommandEncoder, frame: GPUBindGroup, view: View, sun: V3): void {
-    const { eye } = view;
+  prepare(enc: GPUCommandEncoder, frame: GPUBindGroup, view: Omit<View, "height">, tick: number, sun: V3): void {
+    const eye = view.eye, now = this.rec.around(tick);
     this.height0 = eye[2] - this.height(eye[0], eye[1]);
-    this.props.sort(view);
+    if (now) this.props.reveal(now.a, this.field);
+    this.props.sort({ ...view, height: this.height0 });
     if (this.height0 < GRASS_SEEN) {
       this.gpu.device.queue.writeBuffer(this.tuftDraw, 0, new Uint32Array([36, 0, 0, 0]));
       const p = enc.beginComputePass({ label: "sow" });

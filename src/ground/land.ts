@@ -9,15 +9,26 @@ export type Point = [number, number];
  */
 export interface Land {
   size: Point;
-  /** Metres between two heights, metres to a unit of `heights`, and the heights row by row from the bottom left. */
+  /** How many times as long and high as in version 1. What stands there by the hectare, and all that lies beyond the map, is told in metres of version 1. */
+  grown: number;
+  /** Metres between two heights and metres to a unit of them. */
   cell: number;
   unit: number;
-  heights: string;
+  /** The heights row by row from the bottom left. They are most of a land, so they are only fetched for the battle that is opened. */
+  heights: () => Promise<{ heights: string }>;
   /** Its bends as drawn, and how deep it is at each of them. */
   river?: { course: Point[]; width: number; depths: number[] };
   /** Height of the water. Everything lower is sea. */
   sea?: number;
   walls: { line: Point[]; thick: number; height: number }[];
+  /** Lines of field works: the bank lies left of the line with a fence on it, the ditch right of it, and stakes beyond. Widths, depths and heights in metres, rows of stakes, and metres from tower to tower. */
+  works: { line: Point[]; ditch?: Point; bank?: Point; fence?: number; boughs?: number; stakes?: Point; towers?: number }[];
+  /** What grows so thick that it matters, and how high. Where two overlap, the later one grows. Trees stand `spacing` metres apart. */
+  cover: { kind: "wood" | "scrub" | "reeds"; edge: Point[]; height: number; trees?: { spacing: number; trunk: number } }[];
+  /** Cold springs that armies drank from. */
+  springs: Point[];
+  /** Metres at which a man can just be made out, the height it reaches, and the minutes after the start when it thins and is gone. */
+  fog?: { sight: number; top: number; lifts: Point };
   /** Minutes after midnight when the battle begins. */
   starts: number;
   /** Degrees true north lies clockwise from map up. */
@@ -34,10 +45,10 @@ export interface Land {
 /** How far outside the field its areas still reach, in the field's metres. */
 const BEYOND = 40;
 
-/** The middle of a land as a battle's field: `scale` real metres to each of its metres, and `width` by `height` of them. */
-export function groundOf(name: LandName, scale: number, width: number, height: number): Ground {
-  const areas = LANDS[name].areas.map(({ kind, outline }) => ({ kind, outline: clipped(outline.map(([x, y]) => ({ x: x / scale + width / 2, y: y / scale + height / 2 })), width, height) }));
-  return { width, height, land: name, areas: areas.filter((a) => a.outline.length > 2) };
+/** Part of a land as a battle's field: `scale` real metres to each of its metres, `width` by `height` of them, round a place on the land in real metres. */
+export function groundOf(name: LandName, scale: number, width: number, height: number, middle: Vec = { x: 0, y: 0 }): Ground {
+  const areas = LANDS[name].areas.map(({ kind, outline }) => ({ kind, outline: clipped(outline.map(([x, y]) => ({ x: (x - middle.x) / scale + width / 2, y: (y - middle.y) / scale + height / 2 })), width, height) }));
+  return { width, height, land: name, middle, areas: areas.filter((a) => a.outline.length > 2) };
 }
 
 /** What of an outline lies on the field or just outside it. */
@@ -50,7 +61,7 @@ function clipped(outline: Vec[], width: number, height: number): Vec[] {
 }
 
 /** Height in metres at any place, smooth through the measured ones. Beyond the map it stays as at its edge. */
-export function heightsOf({ size, cell, unit, heights }: Pick<Land, "size" | "cell" | "unit" | "heights">): (x: number, y: number) => number {
+export function heightsOf({ size, cell, unit }: Pick<Land, "size" | "cell" | "unit">, heights: string): (x: number, y: number) => number {
   const known = Float64Array.from(heights.split(" "), Number), [cols, rows] = size.map((m) => Math.round(m / cell) + 1);
   if (known.length !== cols * rows) throw new Error(`${known.length} heights, not ${cols} by ${rows}`);
   const weights = (t: number): number[] => [(-t * t * t + 2 * t * t - t) / 2, (3 * t * t * t - 5 * t * t + 2) / 2, (-3 * t * t * t + 4 * t * t + t) / 2, (t * t * t - t * t) / 2];

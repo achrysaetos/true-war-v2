@@ -1,7 +1,7 @@
 import { add, cross, mul, norm, sub, type V3 } from "../math.ts";
 
 /** What a face is made of. The numbers are read by wgsl/prop.ts. */
-export const Stuff = { Leaf: 0, Bark: 1, Plaster: 2, Tile: 3, Hide: 4, Straw: 5, Rock: 6, Dark: 7, Stake: 8, Earth: 9, Ashlar: 10, Bulk: 11 } as const;
+export const Stuff = { Leaf: 0, Bark: 1, Plaster: 2, Tile: 3, Hide: 4, Straw: 5, Rock: 6, Dark: 7, Stake: 8, Earth: 9, Ashlar: 10, Birch: 11, Sod: 12, Bulk: 13 } as const;
 export type Stuff = (typeof Stuff)[keyof typeof Stuff];
 
 /** 24 bytes a corner: place in metres, normal, then stuff, brightness, how far wind moves it, and a hue of its own. */
@@ -94,36 +94,62 @@ export class Folder {
   }
 }
 
-/** Three cuts of each model: for beside it, for a stone's throw, and for the map. */
-export type Cut = 0 | 1 | 2;
+/** Four cuts of each model: for beside it, for a stone's throw, for the map, and for a forest tree a dozen points high on it. Anything else looks the same in the last two. */
+export type Cut = 0 | 1 | 2 | 3;
+/** The last cut of a model that differs from the one before it. */
+export const roughest = (model: Model): Cut => (grows(model) ? 3 : 2);
+/** Whether a model is a forest tree, of which there are thousands at once. */
+const grows = (kind: string): boolean => (GROWTH[kind]?.tall ?? 0) > 12 && kind !== "poplar";
 
-interface Growth { bole: number; thick: number; hue: number; long: number; wide: number; droop: number; sway: number; leaves: number; crown: (f: Folder) => [V3, V3][] }
+/** Trees of the high forest are named by their trunk: at size 1 it measures `HIGH` metres from its middle to its bark. */
+export const HIGH = 0.25;
+interface Growth { bark?: Stuff; tall: number; bole: number; thick: number; hue: number; long: number; wide: number; droop: number; sway: number; leaves: number; crown: (f: Folder) => [V3, V3][] }
+/** The crown of a tree that grew among others: narrow, high, and widest a little below its top. The first three lumps are its bulk, which is all the map needs. */
+function high(f: Folder, lumps: number, spread: number, low: number, top: number, wide: [number, number], deep: number): [V3, V3][] {
+  return Array.from({ length: lumps }, (_, i): [V3, V3] => {
+    const t = i < 3 ? [0.52, 0.92, 0.12][i]! : f.r(0.05, 0.85), a = i * 2.4 + f.r(), k = (i < 3 ? 0.35 : 1) * spread * Math.sin((0.2 + 0.7 * t) * 3.14), w = f.r(...wide) * (i < 3 ? 1.12 : 1);
+    return [[Math.cos(a) * k, Math.sin(a) * k, low + (top - low) * t], [w, w, deep * f.r(0.85, 1.15)]];
+  });
+}
 const GROWTH: Record<string, Growth> = {
-  willow: { bole: 1.6, thick: 0.26, hue: 0.42, long: 0.62, wide: 0.055, droop: 1, sway: 0.05, leaves: 1500, crown: (f) => Array.from({ length: 7 }, (_, i): [V3, V3] => { const a = i * 0.9 + f.r(), k = i ? f.r(1.3, 2.1) : 0; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(3.2, 4.9) + (i ? 0 : 0.7)], [f.r(1.3, 1.7), f.r(1.3, 1.7), f.r(1.3, 1.8)]]; }) },
-  poplar: { bole: 1.5, thick: 0.24, hue: 0.62, long: 0.27, wide: 0.13, droop: 0, sway: 0.035, leaves: 1900, crown: (f) => Array.from({ length: 7 }, (_, i): [V3, V3] => { const t = i / 6, w = 0.55 + 1.05 * Math.sin((0.16 + t * 0.80) * 3.05) ** 0.8; return [[f.r(-0.25, 0.25), f.r(-0.25, 0.25), 2.7 + t * 9.1], [w, w, 1.55]]; }) },
-  olive: { bole: 1.3, thick: 0.30, hue: 0.12, long: 0.22, wide: 0.05, droop: 0.2, sway: 0.03, leaves: 1500, crown: (f) => Array.from({ length: 6 }, (_, i): [V3, V3] => { const a = i * 1.1 + f.r(), k = i ? f.r(0.9, 1.6) : 0; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(2.5, 3.3) + (i ? 0 : 0.5)], [f.r(0.85, 1.25), f.r(0.85, 1.25), f.r(0.7, 0.95)]]; }) },
-  oak: { bole: 2.1, thick: 0.38, hue: 0.80, long: 0.30, wide: 0.14, droop: 0.1, sway: 0.02, leaves: 1900, crown: (f) => Array.from({ length: 9 }, (_, i): [V3, V3] => { const a = i * 0.82 + f.r(), k = i > 1 ? f.r(1.9, 3.0) : 0.4; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(4.0, 5.6) + (i > 1 ? 0 : 1.2)], [f.r(1.5, 2.1), f.r(1.5, 2.1), f.r(1.2, 1.6)]]; }) },
-  pine: { bole: 5.2, thick: 0.28, hue: 0.95, long: 0.34, wide: 0.045, droop: -0.6, sway: 0.02, leaves: 1700, crown: (f) => Array.from({ length: 8 }, (_, i): [V3, V3] => { const a = i * 0.95 + f.r(), k = i > 1 ? f.r(1.5, 2.9) : 0.3; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(7.4, 8.5) + (i > 1 ? 0 : 0.7)], [f.r(1.3, 1.9), f.r(1.3, 1.9), f.r(0.6, 0.85)]]; }) },
-  cypress: { bole: 0.7, thick: 0.20, hue: 1.0, long: 0.30, wide: 0.05, droop: -1, sway: 0.02, leaves: 1700, crown: () => Array.from({ length: 6 }, (_, i): [V3, V3] => { const t = i / 5, w = 0.95 * (1 - t) ** 0.7 + 0.18; return [[0, 0, 1.7 + t * 8.2], [w, w, 1.7]]; }) },
-  scrub: { bole: 0, thick: 0, hue: 0.45, long: 0.13, wide: 0.045, droop: 0, sway: 0.03, leaves: 700, crown: (f) => Array.from({ length: 5 }, (_, i): [V3, V3] => { const a = i * 1.5 + f.r(), k = i ? f.r(0.35, 0.8) : 0; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(0.28, 0.5)], [f.r(0.4, 0.65), f.r(0.4, 0.65), f.r(0.38, 0.6)]]; }) },
+  willow: { tall: 6.5, bole: 1.6, thick: 0.26, hue: 0.42, long: 0.62, wide: 0.055, droop: 1, sway: 0.05, leaves: 1500, crown: (f) => Array.from({ length: 7 }, (_, i): [V3, V3] => { const a = i * 0.9 + f.r(), k = i ? f.r(1.3, 2.1) : 0; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(3.2, 4.9) + (i ? 0 : 0.7)], [f.r(1.3, 1.7), f.r(1.3, 1.7), f.r(1.3, 1.8)]]; }) },
+  poplar: { tall: 13, bole: 1.5, thick: 0.24, hue: 0.62, long: 0.27, wide: 0.13, droop: 0, sway: 0.035, leaves: 1900, crown: (f) => Array.from({ length: 7 }, (_, i): [V3, V3] => { const t = i / 6, w = 0.55 + 1.05 * Math.sin((0.16 + t * 0.80) * 3.05) ** 0.8; return [[f.r(-0.25, 0.25), f.r(-0.25, 0.25), 2.7 + t * 9.1], [w, w, 1.55]]; }) },
+  olive: { tall: 4.6, bole: 1.3, thick: 0.30, hue: 0.12, long: 0.22, wide: 0.05, droop: 0.2, sway: 0.03, leaves: 1500, crown: (f) => Array.from({ length: 6 }, (_, i): [V3, V3] => { const a = i * 1.1 + f.r(), k = i ? f.r(0.9, 1.6) : 0; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(2.5, 3.3) + (i ? 0 : 0.5)], [f.r(0.85, 1.25), f.r(0.85, 1.25), f.r(0.7, 0.95)]]; }) },
+  oak: { tall: 8.5, bole: 2.1, thick: 0.38, hue: 0.80, long: 0.30, wide: 0.14, droop: 0.1, sway: 0.02, leaves: 1900, crown: (f) => Array.from({ length: 9 }, (_, i): [V3, V3] => { const a = i * 0.82 + f.r(), k = i > 1 ? f.r(1.9, 3.0) : 0.4; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(4.0, 5.6) + (i > 1 ? 0 : 1.2)], [f.r(1.5, 2.1), f.r(1.5, 2.1), f.r(1.2, 1.6)]]; }) },
+  pine: { tall: 10, bole: 5.2, thick: 0.28, hue: 0.95, long: 0.34, wide: 0.045, droop: -0.6, sway: 0.02, leaves: 1700, crown: (f) => Array.from({ length: 8 }, (_, i): [V3, V3] => { const a = i * 0.95 + f.r(), k = i > 1 ? f.r(1.5, 2.9) : 0.3; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(7.4, 8.5) + (i > 1 ? 0 : 0.7)], [f.r(1.3, 1.9), f.r(1.3, 1.9), f.r(0.6, 0.85)]]; }) },
+  cypress: { tall: 11, bole: 0.7, thick: 0.20, hue: 1.0, long: 0.30, wide: 0.05, droop: -1, sway: 0.02, leaves: 1700, crown: () => Array.from({ length: 6 }, (_, i): [V3, V3] => { const t = i / 5, w = 0.95 * (1 - t) ** 0.7 + 0.18; return [[0, 0, 1.7 + t * 8.2], [w, w, 1.7]]; }) },
+  highOak: { tall: 19, bole: 7.5, thick: 0.22, hue: 0.80, long: 0.42, wide: 0.19, droop: 0.1, sway: 0.012, leaves: 1700, crown: (f) => high(f, 9, 2.6, 9.5, 15.5, [1.9, 2.6], 1.7) },
+  beech: { tall: 21, bole: 9, thick: 0.22, hue: 0.62, long: 0.34, wide: 0.17, droop: 0, sway: 0.012, leaves: 1900, crown: (f) => high(f, 9, 2.1, 10, 18.5, [1.7, 2.3], 2.0) },
+  alder: { tall: 13, bole: 3.6, thick: 0.22, hue: 0.92, long: 0.30, wide: 0.17, droop: 0, sway: 0.018, leaves: 1500, crown: (f) => high(f, 7, 1.0, 5.2, 11.4, [1.3, 1.7], 1.7) },
+  birch: { bark: Stuff.Birch, tall: 14, bole: 5.2, thick: 0.22, hue: 0.30, long: 0.24, wide: 0.12, droop: 0.9, sway: 0.03, leaves: 1500, crown: (f) => high(f, 7, 1.1, 6.6, 12.6, [1.05, 1.45], 1.5) },
+  scrub: { tall: 1.2, bole: 0, thick: 0, hue: 0.45, long: 0.13, wide: 0.045, droop: 0, sway: 0.03, leaves: 700, crown: (f) => Array.from({ length: 5 }, (_, i): [V3, V3] => { const a = i * 1.5 + f.r(), k = i ? f.r(0.35, 0.8) : 0; return [[Math.cos(a) * k, Math.sin(a) * k, f.r(0.28, 0.5)], [f.r(0.4, 0.65), f.r(0.4, 0.65), f.r(0.38, 0.6)]]; }) },
 };
 
 function tree(kind: string, seed: number, cut: Cut): Folder {
   const g = GROWTH[kind]!, f = new Folder(seed * 31 + kind.length * 7), crown = g.crown(f), total = crown.reduce((s, [, r]) => s + r[0] * r[2], 0);
-  if (g.bole) {
+  if (g.bole && cut < 3) {
     const top: V3 = [f.r(-0.3, 0.3), f.r(-0.3, 0.3), g.bole], sides = cut === 0 ? 8 : cut === 1 ? 5 : 3;
-    f.tube([0, 0, -0.4], [top[0] * 0.3, top[1] * 0.3, g.bole * 0.45], g.thick * 1.35, g.thick * 0.95, sides, Stuff.Bark);
-    f.tube([top[0] * 0.3, top[1] * 0.3, g.bole * 0.45], top, g.thick * 0.95, g.thick * 0.8, sides, Stuff.Bark);
-    if (cut < 2) for (const [c] of crown) f.tube(top, c, g.thick * 0.5, g.thick * 0.12, cut === 0 ? 5 : 3, Stuff.Bark);
+    const bark = g.bark ?? Stuff.Bark;
+    f.tube([0, 0, -0.4], [top[0] * 0.3, top[1] * 0.3, g.bole * 0.45], g.thick * 1.35, g.thick * 0.95, sides, bark);
+    f.tube([top[0] * 0.3, top[1] * 0.3, g.bole * 0.45], top, g.thick * 0.95, g.thick * 0.8, sides, bark);
+    if (cut < 2 && grows(kind)) {
+      // a forest tree keeps its stem to the top, and limbs leave it on the way up
+      const tip = crown[1]![0], on = (k: number): V3 => add(top, mul(sub(tip, top), k));
+      f.tube(top, tip, g.thick * 0.8, g.thick * 0.12, cut === 0 ? 6 : 3, bark);
+      for (const [c] of crown.filter((_, i) => i !== 1)) f.tube(on(Math.max(0, (c[2] - 2.2 - top[2]) / (tip[2] - top[2]))), c, g.thick * 0.3, g.thick * 0.07, cut === 0 ? 4 : 3, bark);
+    } else if (cut < 2) for (const [c] of crown) f.tube(top, c, g.thick * 0.5, g.thick * 0.12, cut === 0 ? 5 : 3, bark);
   }
-  for (const [c, r] of crown) {
+  // a wood is thousands of trees, so from afar only the bulk of each crown is drawn, a little fuller
+  const bulk = grows(kind) && cut >= 2;
+  for (const [c, r] of bulk ? crown.slice(0, 3).map(([c, r]): [V3, V3] => [c, mul(r, 1.3)]) : crown) {
     if (cut === 0) {
       f.lump(c, mul(r, 0.78), 6, 0.12, Stuff.Bulk, 0.26, g.sway, g.hue);
       f.leaves(c, r, Math.round((g.leaves * r[0] * r[2]) / total), g.long, g.wide, g.droop, g.sway, g.hue);
     } else if (cut === 1) {
       f.lump(c, mul(r, 0.86), 4, 0.14, Stuff.Bulk, 0.42, g.sway, g.hue);
       f.leaves(c, r, Math.round((g.leaves * 0.2 * r[0] * r[2]) / total), g.long * 1.7, g.wide * 2.3, g.droop, g.sway, g.hue);
-    } else f.lump(c, mul(r, 1.02), 3, 0.16, Stuff.Bulk, 0.60, g.sway, g.hue);
+    } else if (cut === 3) f.lump(c, mul(r, 1.2), 2, 0, Stuff.Bulk, 0.60, g.sway, g.hue);
+    else f.lump(c, mul(r, 1.02), 3, 0.16, Stuff.Bulk, 0.60, g.sway, g.hue);
   }
   return f;
 }
@@ -150,6 +176,19 @@ function reed(seed: number, cut: Cut): Folder {
     if (cut < 2 && i % 4 === 0) {
       const top = at(1), plume = add(top, [out[0] * 0.5, out[1] * 0.5, 0.34]);
       for (const p of [add(top, mul(side, 0.028)), plume, add(top, mul(side, -0.028))]) f.put(p, [0, 0, 1], Stuff.Leaf, 0.85, p[2] * 0.10, 0.05);
+    }
+  }
+  return f;
+}
+
+function fern(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 59), n = cut === 0 ? 11 : cut === 1 ? 8 : 5, joints = cut === 0 ? 13 : cut === 1 ? 6 : 1;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + f.r(-0.3, 0.3), long = f.r(0.55, 0.95), rise = f.r(0.45, 0.8), out: V3 = [Math.cos(a), Math.sin(a), 0], side: V3 = [-out[1], out[0], 0], bright = f.r(0.6, 0.95), hue = f.r(0.45, 0.75);
+    const spine = (t: number): V3 => [out[0] * long * t, out[1] * long * t, rise * Math.sin(t * 2.3) * 0.95];
+    for (let j = 0; j < joints; j++) {
+      const t = j / joints, u = (j + 1) / joints, w = 0.20 * Math.sin((0.12 + 0.8 * t) * 3.14) + 0.03, m = spine(t), leaf = spine(cut === 2 ? u : t + (u - t) * 0.7);
+      for (const k of [1, -1]) for (const p of [m, add(add(m, mul(side, w * k)), mul(out, 0.07)), leaf]) f.put(p, norm([out[0] * 0.4, out[1] * 0.4, 1]), Stuff.Leaf, bright * (0.6 + 0.4 * t), p[2] * 0.05, hue);
     }
   }
   return f;
@@ -280,6 +319,130 @@ function masonry(seed: number, cut: Cut): Folder {
   if (cut < 2) for (let i = 0; i < 4; i++) f.box(-1.5 + i, 0, 1, 0.98, f.r(0.9, 1.12), f.r(0.03, 0.13), 0, Stuff.Ashlar, 0.6);
   return f;
 }
+/** Three metres of breastwork along x, one and a half high: stakes woven with brushwood, every other one taller to stand behind. */
+function palisade(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 59), L = 1.52, n = cut === 0 ? 16 : cut === 1 ? 12 : 8, thick = cut === 2 ? 0.07 : 0.055;
+  for (let i = 0; i < n; i++) {
+    const x = -L + ((i + 0.5) / n) * 2 * L, lean = f.r(-0.05, 0.05), h = (Math.floor((i / n) * 6) % 2 === 0 ? 1.62 : 1.2) * f.r(0.95, 1.05);
+    const tip: V3 = [x + f.r(-0.06, 0.06), Math.sin(lean) * h, Math.cos(lean) * h];
+    f.tube([x, 0, -0.35], tip, thick, thick * 0.9, cut === 0 ? 6 : 3, Stuff.Stake, 0.35 + 0.35 * f.r());
+    if (cut < 2) f.tube(tip, add(tip, mul(norm(sub(tip, [x, 0, 0])), 0.16)), thick * 0.9, 0.004, cut === 0 ? 6 : 3, Stuff.Stake, 0.8);
+  }
+  const bands = cut === 0 ? 11 : cut === 1 ? 6 : 3;
+  for (let b = 0; b < bands; b++) {
+    const z = 0.12 + (b / bands) * 1.0, r = cut === 0 ? 0.022 : 0.04;
+    if (cut === 2) f.box(0, 0, z, 2 * L, 0.07, 0.16, 0, Stuff.Bark, 0.55);
+    else for (let i = 0; i < n - 1; i++) {
+      const x0 = -L + ((i + 0.5) / n) * 2 * L, x1 = -L + ((i + 1.5) / n) * 2 * L, w = (i + b) % 2 ? 0.07 : -0.07;
+      f.tube([x0, w, z], [x1, -w, z + f.r(-0.02, 0.02)], r, r, 3, Stuff.Bark, 0.4 + 0.3 * f.r());
+    }
+  }
+  return f;
+}
+/** Three metres of forked boughs along x, their sharpened ends a metre out from the foot of a palisade and a little down. */
+function boughs(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 61), n = 6, w = cut === 0 ? 0.034 : cut === 1 ? 0.04 : 0.06, sides = cut === 0 ? 5 : 3;
+  for (let i = 0; i < n; i++) {
+    const x = -1.5 + ((i + f.r(0.3, 0.7)) / n) * 3, fork: V3 = [x + f.r(-0.06, 0.06), -0.38, f.r(0, 0.1)];
+    f.tube([x, 0.45, 0.02], fork, w * 1.3, w * 1.1, sides, Stuff.Bark, 0.45);
+    for (let k = 0; k < (cut === 2 ? 2 : 4); k++) {
+      const a = -1.57 + (k - 1.5) * 0.5 + f.r(-0.12, 0.12), mid = add(fork, [Math.cos(a) * 0.32, Math.sin(a) * 0.32, f.r(-0.06, 0.16)]), tip = add(mid, [Math.cos(a) * 0.12 + f.r(-0.08, 0.08), Math.sin(a) * 0.32, f.r(-0.04, 0.16)]);
+      f.tube(fork, mid, w, w * 0.75, sides, Stuff.Bark, 0.5);
+      f.tube(mid, tip, w * 0.75, 0.003, sides, Stuff.Stake, 0.95);
+    }
+  }
+  return f;
+}
+/** A roofless timber tower with a floor to throw from. */
+function tower(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 37), H = 2.8, W = 1.45, sides = cut === 0 ? 7 : 4, posts: [number, number][] = [[-W, -W], [W, -W], [W, W], [-W, W]];
+  posts.forEach(([x, y], i) => {
+    const [x2, y2] = posts[(i + 1) % 4]!;
+    f.tube([x * 1.08, y * 1.08, -1.2], [x, y, H + 1.45], 0.12, 0.10, sides, Stuff.Stake, 0.45);
+    for (const z of [0.1, H]) f.tube([x, y, z], [x2, y2, z], 0.09, 0.09, sides, Stuff.Stake, 0.5);
+    if (cut < 2) (f.tube([x, y, 0.1], [x2, y2, H], 0.055, 0.055, 4, Stuff.Stake, 0.4), f.tube([x2, y2, 0.1], [x, y, H], 0.055, 0.055, 4, Stuff.Stake, 0.4));
+    // planks around the floor, breast high
+    const n = cut === 2 ? 1 : 9, dx = (x2 - x) / n, dy = (y2 - y) / n, yaw = Math.atan2(dy, dx);
+    for (let k = 0; k < n; k++) f.box(x + dx * (k + 0.5), y + dy * (k + 0.5), H + 0.05, Math.hypot(dx, dy) * 0.94, 0.06, cut === 2 ? 1.15 : f.r(1.02, 1.24), yaw, Stuff.Stake, 0.4 + 0.3 * f.r());
+  });
+  const n = cut === 2 ? 1 : 8;
+  for (let k = 0; k < n; k++) f.box(0, -W + ((k + 0.5) / n) * 2 * W, H, 2 * W + 0.3, ((2 * W) / n) * 0.94, 0.07, 0, Stuff.Stake, 0.55 + 0.2 * f.r());
+  if (cut < 2) {
+    for (const x of [-0.25, 0.25]) f.tube([x, W + 0.75, -0.1], [x, W + 0.05, H + 0.7], 0.04, 0.04, 4, Stuff.Stake, 0.6);
+    for (let k = 0; k < 9; k++) f.tube([-0.25, W + 0.7 - k * 0.075, 0.25 + k * 0.33], [0.25, W + 0.7 - k * 0.075, 0.25 + k * 0.33], 0.025, 0.025, 3, Stuff.Stake, 0.6);
+  }
+  return f;
+}
+/** Three metres of one row of forked boughs, sunk in the ground with their sharpened ends out. */
+function cippi(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 43), n = cut === 0 ? 7 : cut === 1 ? 5 : 3, w = cut === 0 ? 0.022 : cut === 1 ? 0.03 : 0.055;
+  for (let i = 0; i < n; i++) {
+    const x = -1.5 + ((i + f.r(0.2, 0.8)) / n) * 3, y = f.r(-0.3, 0.3), fork: V3 = [x, y - 0.08, f.r(0.05, 0.16)];
+    f.tube([x, y, -0.2], fork, w * 1.3, w * 1.1, cut === 0 ? 5 : 3, Stuff.Bark, 0.5);
+    for (let k = 0; k < (cut === 2 ? 2 : 4); k++) {
+      const a = -1.57 + f.r(-1.1, 1.1), out = f.r(0.3, 0.55), mid = add(fork, [Math.cos(a) * out * 0.6, Math.sin(a) * out * 0.6, f.r(0.12, 0.3)]), tip = add(mid, [Math.cos(a) * out * 0.6, Math.sin(a) * out * 0.6, f.r(0.06, 0.25)]);
+      f.tube(fork, mid, w, w * 0.8, cut === 0 ? 5 : 3, Stuff.Bark, 0.55);
+      f.tube(mid, tip, w * 0.8, 0.002, cut === 0 ? 5 : 3, Stuff.Stake, 0.95);
+    }
+  }
+  return f;
+}
+/** A turf bank, three metres along x, one metre high and three across: a steep front of sods laid in courses, ragged grass along the lip, and grown over where it slopes down behind, towards y. */
+function sods(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 37), L = 1.53, prof: [number, number][] = [[-0.08, -0.35], [0.0, 0.0], [0.26, 0.52], [0.44, 0.95], [0.56, 1.03], [1.2, 0.97], [1.9, 0.7], [3.1, -0.15]], bits = cut === 0 ? 10 : cut === 1 ? 5 : 1;
+  const at = (i: number, j: number): V3 => { const [y, z] = prof[j]!, x = -L + (2 * L * i) / bits, w = i % bits ? Math.sin(i * 7.3 + j * 3.1 + seed) * 0.035 : 0; return [x, y + w, z + (j > 2 ? w * 0.8 : 0)]; };
+  for (let j = 0; j < prof.length - 1; j++) {
+    for (let i = 0; i < bits; i++) f.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), Stuff.Sod, j > 4 ? 0.74 : j > 2 ? 0.95 : 0.5);
+    // both ends are closed, for where a bank stops, but far enough in to stay out of sight where it goes on
+    for (const i of [0, bits]) f.tri(...([at(i, j), at(i, j + 1), [i ? L : -L, 1, -0.35]] as [V3, V3, V3]).map(([x, y, z]): V3 => [x * 0.94, y, z]) as [V3, V3, V3], Stuff.Sod, 0.5);
+  }
+  for (let i = 0; i < [70, 24, 0][cut]!; i++) {
+    const x = f.r(-L, L), y = f.r(0.40, 0.62), h = f.r(0.05, 0.13), lean = f.r(-0.05, 0.05);
+    f.tri([x - 0.012, y, 0.96], [x + 0.012, y, 0.96], [x + lean, y - f.r(0, 0.08), 1 + h], Stuff.Sod, 0.95);
+  }
+  return f;
+}
+/** A war galley drawn up with her stern to the land at -x and her ram out over the water: about 36 metres long, 5 wide, the deck a man and a half above it. Mast and sails are ashore, as before any fight. */
+function galley(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 71), n = [26, 14, 6][cut]!, L = 18;
+  const beam = (t: number): number => 2.5 * Math.min(1, 1.25 * Math.sin(Math.PI * Math.min(1, 0.02 + t * 0.95)) ** 0.55), rise = (t: number): number => 5.2 * Math.max(0, 0.16 - t) ** 1.2 * 7 + 1.4 * Math.max(0, t - 0.93) * 14;
+  // from the keel up to the rail: how far out, and how high
+  const ribs: [number, number][] = [[0.04, -1.1], [0.62, -0.55], [0.86, 0.35], [0.84, 1.1], [1, 1.35], [1, 2.2]];
+  const at = (i: number, j: number, k: number): V3 => { const t = i / n, [out, z] = ribs[j]!; return [-L + 2 * L * t, k * out * beam(t), z + rise(t) * (z + 1.1) / 3.3]; };
+  for (let i = 0; i < n; i++)
+    for (const k of [1, -1]) {
+      for (let j = 0; j < 5; j++) {
+        const q = [at(i, j, k), at(i + 1, j, k), at(i + 1, j + 1, k), at(i, j + 1, k)] as [V3, V3, V3, V3];
+        if (k > 0) q.reverse();
+        f.quad(...q, Stuff.Stake, j < 2 ? 0.12 : j === 3 ? 0.2 : 0.62);
+      }
+      const deck = [at(i, 5, k), at(i + 1, 5, k), at(i + 1, 5, 0), at(i, 5, 0)] as [V3, V3, V3, V3];
+      if (k < 0) deck.reverse();
+      f.quad(...deck, Stuff.Stake, 0.85);
+    }
+  // the stern post sweeps up and forward into a fan, which was taken as a trophy
+  const post = at(0, 5, 0), fan = cut === 2 ? 1 : 4;
+  for (let i = 0; i < fan; i++) {
+    const a: V3 = [post[0] - 0.7, 0, post[2] + 1.5 + i * 0.1], b: V3 = [post[0] + 0.5 + i * 0.35, 0, post[2] + 3 - i * 0.12];
+    f.tube(add(post, [0, 0, -0.5]), a, 0.16, 0.13, cut === 0 ? 6 : 4, Stuff.Stake, 0.5);
+    f.tube(a, b, 0.12, 0.05, cut === 0 ? 6 : 4, Stuff.Stake, 0.7);
+  }
+  f.tube([L - 1, 0, -0.35], [L + 1.9, 0, -0.3], 0.34, 0.16, cut === 0 ? 8 : 4, Stuff.Bark, 0.3);
+  if (cut === 2) return f;
+  for (const k of [1, -1]) {
+    f.tube([-L + 3.2, k * 2, 2.7], [-L + 0.4, k * 2.9, -0.7], 0.08, 0.07, 4, Stuff.Stake, 0.7);
+    f.quad([-L + 0.9, k * 2.85, -0.3], [-L + 0.2, k * 2.95, -0.9], [-L - 0.2, k * 2.95, -0.5], [-L + 0.4, k * 2.85, 0.1], Stuff.Stake, 0.8);
+    f.tube([-L - 0.4, k * 0.6, -0.4], [-L + 1.6, k * 0.6, post[2] - 0.6], 0.05, 0.05, 4, Stuff.Stake, 0.6);
+    for (let i = 0; i < (cut === 0 ? 27 : 9); i++) {
+      const x = -L + 6 + ((i + 0.5) / (cut === 0 ? 27 : 9)) * 24, y = k * beam((x + L) / (2 * L)) * 1.012;
+      const o = (dx: number, z: number): V3 => [x + dx, y, z], q = [o(-0.17, 1.5), o(0.17, 1.5), o(0.17, 1.85), o(-0.17, 1.85)] as [V3, V3, V3, V3];
+      if (k > 0) q.reverse();
+      f.quad(...q, Stuff.Dark);
+    }
+  }
+  return f;
+}
+
 export const MODELS = {
   willow: (s: number, c: Cut) => tree("willow", s, c),
   poplar: (s: number, c: Cut) => tree("poplar", s, c),
@@ -289,6 +452,11 @@ export const MODELS = {
   cypress: (s: number, c: Cut) => tree("cypress", s, c),
   scrub: (s: number, c: Cut) => tree("scrub", s, c),
   thorn,
+  highOak: (s: number, c: Cut) => tree("highOak", s, c),
+  beech: (s: number, c: Cut) => tree("beech", s, c),
+  alder: (s: number, c: Cut) => tree("alder", s, c),
+  birch: (s: number, c: Cut) => tree("birch", s, c),
+  fern,
   reed,
   rock,
   house: (s: number, c: Cut) => house(s, c),
@@ -298,10 +466,18 @@ export const MODELS = {
   punicTent: (s: number, c: Cut) => tent(s, c, false),
   rampart,
   masonry,
+  sods,
+  palisade,
+  boughs,
+  tower,
+  cippi,
+  galley,
 } satisfies Record<string, (seed: number, cut: Cut) => Folder>;
 export type Model = keyof typeof MODELS;
 /** Different shapes of each model, and about how tall it stands, which decides when a simpler cut will do. */
 export const FORMS: Record<Model, { shapes: number; tall: number }> = {
   willow: { shapes: 3, tall: 6.5 }, poplar: { shapes: 2, tall: 13 }, olive: { shapes: 3, tall: 4.6 }, oak: { shapes: 3, tall: 8 }, pine: { shapes: 3, tall: 9 }, cypress: { shapes: 1, tall: 11 }, scrub: { shapes: 3, tall: 1.6 }, thorn: { shapes: 2, tall: 1.6 }, reed: { shapes: 2, tall: 2 },
   rock: { shapes: 3, tall: 1.4 }, house: { shapes: 6, tall: 9 }, ruin: { shapes: 6, tall: 7 }, stack: { shapes: 2, tall: 4 }, romanTent: { shapes: 8, tall: 3 }, punicTent: { shapes: 4, tall: 3 }, rampart: { shapes: 2, tall: 5 }, masonry: { shapes: 1, tall: 5 },
+  highOak: { shapes: 3, tall: 19 }, beech: { shapes: 3, tall: 21 }, alder: { shapes: 3, tall: 13 }, birch: { shapes: 3, tall: 14 }, fern: { shapes: 3, tall: 0.8 },
+  sods: { shapes: 2, tall: 3 }, palisade: { shapes: 2, tall: 1.8 }, boughs: { shapes: 2, tall: 0.6 }, tower: { shapes: 2, tall: 5.5 }, cippi: { shapes: 4, tall: 0.8 }, galley: { shapes: 2, tall: 7 },
 };
