@@ -140,8 +140,9 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       // foot that comes up long after the rest have met changes the battle
       const late = [me, foe].find((c) => !engaged.has(c.division));
       if (late && s > began + LATE && once("late")) {
-        const mine = divisions[late.division], theirs = late === me ? other : own;
-        add(s, at, mine.side, SIDE, `${called(mine.name)} ${verb(mine.name, "reach")} ${called(theirs.name)}`, { about: late.division, fresh: late.division, tale: 0.9 });
+        // crews who never leave their engines have not come up: the others have come to them
+        const comes = units[late === me ? h.unit : h.foe].kind === "engines" ? (late === me ? foe : me) : late, mine = divisions[comes.division], theirs = divisions[(comes === me ? foe : me).division];
+        add(s, at, mine.side, SIDE, `${called(mine.name)} ${verb(mine.name, "reach")} ${called(theirs.name)}`, { about: comes.division, fresh: comes.division, tale: 0.9 });
       }
       engaged.add(me.division).add(foe.division);
     }
@@ -178,7 +179,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   });
   // beasts that find gaps in the enemy's line and run through them have struck nobody, and that is what the gaps were left for
   divisions.forEach((d, i) => {
-    if (!rec.roster.kinds[cards[d.first].kind].drives || told.has(`charge ${i}`)) return;
+    if (!rec.roster.kinds[cards[d.first].kind].drives || divisions.some((o, k) => o.side === d.side && o.name === d.name && told.has(`charge ${k}`))) return;
     const row = course.frames.findIndex((f) => {
       const past = f.slice(d.first, d.first + d.units).filter(({ at, doing }) => doing !== "rout" && doing !== "gone" && f.some((u, k) => {
         const dx = at.x - u.at.x, dy = at.y - u.at.y, ahead = dx * Math.cos(u.facing) + dy * Math.sin(u.facing), aside = Math.abs(dx * Math.sin(u.facing) - dy * Math.cos(u.facing));

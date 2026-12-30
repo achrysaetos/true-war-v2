@@ -326,6 +326,8 @@ export class Director {
   private shows(m: Turning, { x, y, distance }: Pose): boolean {
     const body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
     if (m.whole && distance > 300) return this.sees(m.x, m.y);
+    // the foot of two armies meet all along their lines, so any of them at blows will do
+    if (m.whole && this.lookout.foot(this.last).some((u) => u.contact > 0 && Math.hypot(u.x - x, u.y - y) - u.width / 2 < distance / 2)) return true;
     if (Math.hypot(m.x - x, m.y - y) < near && this.sees(m.x, m.y)) return true;
     const { breaks } = m;
     return body !== undefined && this.lookout.row(this.last).some((u) => {
