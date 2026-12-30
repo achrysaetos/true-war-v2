@@ -154,6 +154,8 @@ export const RULES = {
   rough: 0.7,
   /** Once all enemies have fought for this many seconds, whoever is free goes for them. */
   helps: 10,
+  /** Behind a friend on the same way a unit keeps to this share of its pace until he is clear of it. */
+  fallsIn: 0.5,
   /** How far off a unit at the end of its arrow sees friends in need of help, and enemies it has to watch. */
   near: 100,
   /** After this many seconds without a fight or a march, the horn sends forward everyone who has to win. */

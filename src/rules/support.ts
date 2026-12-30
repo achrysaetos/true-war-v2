@@ -44,7 +44,7 @@ export function backUp(war: Battle, i: number, b: Body, j: number) {
   // It lines up behind him and keeps step.
   const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
   // It steps back only when he is driven into it.
-  const pace = clamp((room > 0 ? room : Math.min(0, room + 5)) / 2, -RULES.press * 2, RULES.press * 2);
+  const pace = clamp((room > 0 ? room : Math.min(0, room + 1.5)) / 2, -RULES.press * 2, RULES.press * 2);
   b.vx = f.fx * pace;
   b.vy = f.fy * pace;
   b.wx = f.fx;
