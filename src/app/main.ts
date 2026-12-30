@@ -1,11 +1,12 @@
 import "./style.css";
 import { Atlas } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
+import type { Ground } from "../shared/types.ts";
 import type { Page } from "./battle.ts";
 import { element, find } from "./dom.ts";
 import { doors, placeAt } from "./ways.ts";
 
-let open: (Page & { over?: string }) | null = null;
+let open: (Page & { over?: string; part?: Ground }) | null = null;
 const atlas = new Atlas(battles, doors, (address) => (location.hash = address));
 /** What a screen writes over the field. */
 const marks = [find("page"), find("plan")];
@@ -19,7 +20,7 @@ async function show() {
   if (sheet && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
-    if (open.over) await atlas.rise(open.over);
+    if (open.over) await atlas.rise(open.over, open.part);
   }
   open?.dispose();
   open = null;
@@ -27,7 +28,7 @@ async function show() {
   if (sheet) return atlas.shown || atlas.show();
   const opening = wanted.open().then((page) => (open = { ...page, over: wanted.over }).sound(sound));
   try {
-    await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening) : opening);
+    await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening, wanted.part) : opening);
     atlas.close();
     corner.hidden = false;
   } catch (why) {

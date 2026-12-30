@@ -1,6 +1,7 @@
 import { battles } from "../battles/all.ts";
 import { MEN, type Soldier } from "../battles/drawn-up.ts";
-import type { Kind, Scenario, Vec } from "../shared/types.ts";
+import type { Ground, Kind, Scenario, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
 import { FIELDS } from "./fields.ts";
 import { SOLDIERS } from "./soldiers.ts";
 
@@ -34,6 +35,7 @@ export interface End {
 }
 export interface Field {
   battle: Scenario;
+  ground: Ground;
   ends: [End, End];
 }
 
@@ -72,4 +74,8 @@ export const ARMIES: ReadonlyMap<string, Levy> = new Map(battles.flatMap((b) => 
   return [id, { id, name, general, date: b.date, bodies: [...share].map(([p, n]) => [p, Math.max(1, Math.round((n / all) * USUAL))]) }];
 })));
 
-export const GROUNDS: ReadonlyMap<string, Field> = new Map(battles.flatMap((battle): [string, Field][] => (FIELDS[battle.id] ? [[battle.id, { battle, ends: FIELDS[battle.id] }]] : [])));
+export const GROUNDS: ReadonlyMap<string, Field> = new Map(battles.flatMap((battle): [string, Field][] => {
+  if (!FIELDS[battle.id]) return [];
+  const { ends, size } = FIELDS[battle.id], { ground, scale } = battle;
+  return [[battle.id, { battle, ends, ground: size ? groundOf(ground.land!, scale, ...size) : ground }]];
+}));

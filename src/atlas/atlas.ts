@@ -1,6 +1,6 @@
 import "./atlas.css";
 import { addressOf } from "../shared/led.ts";
-import type { Scenario } from "../shared/types.ts";
+import type { Ground, Scenario } from "../shared/types.ts";
 import { h } from "./dom.ts";
 import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
 import { crosses, Ink, type Box } from "./ink.ts";
@@ -42,6 +42,8 @@ export interface Leaf {
   pick(id: string): void;
 }
 
+type Size = Pick<Ground, "width" | "height">;
+
 /** The opening: the ancient world on one sheet, a war crossing it, and the way down to a battlefield. */
 export class Atlas {
   readonly el = h("main", { class: "atlas" });
@@ -71,6 +73,8 @@ export class Atlas {
   private uncovered: (() => void) | null = null;
   /** What lies there in place of the battle and the list of battles. */
   private laid: Leaf | null = null;
+  /** How much of the battlefield the way down leads to, when that is not all of it. */
+  private part: Size | undefined;
   shown = false;
   private open: (address: string) => void;
 
@@ -139,8 +143,8 @@ export class Atlas {
   }
 
   /** The plan of the battlefield, as `src/view/field.ts` lays it on the screen. */
-  private field({ scenario: { ground, scale }, ...p }: Site): View {
-    const [w, height] = [ground.width * scale, ground.height * scale];
+  private field({ scenario: { ground, scale }, ...p }: Site, { width, height: high } = this.part ?? ground): View {
+    const [w, height] = [width * scale, high * scale];
     const tall = innerHeight / Math.min((innerWidth - FREE.wide) / w, (innerHeight - FREE.high) / height);
     return { x: p.x, y: p.y, span: tall / metres(p.y), heading: (p.top * Math.PI) / 180, tilt: 0 };
   }
@@ -223,7 +227,8 @@ export class Atlas {
   }
 
   /** Falls to a battle's field, and lies over it until `opened`. */
-  async fall(id: string, opened: Promise<unknown>): Promise<void> {
+  async fall(id: string, opened: Promise<unknown>, part?: Size): Promise<void> {
+    this.part = part;
     if (this.place.id !== id) this.choose(this.sites.find((p) => p.id === id) ?? this.place);
     clearTimeout(this.resting);
     const place = this.place;
@@ -249,7 +254,8 @@ export class Atlas {
   }
 
   /** Rises from a battle's field back to the atlas. */
-  async rise(id: string): Promise<void> {
+  async rise(id: string, part?: Size): Promise<void> {
+    this.part = part;
     if (this.place.id !== id) this.choose(this.sites.find((p) => p.id === id) ?? this.place, true);
     this.view = this.field(this.place);
     this.through = 1;

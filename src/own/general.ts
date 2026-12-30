@@ -11,8 +11,8 @@ const NONE = 100;
 
 /** A battle of the player's own, ready to be fought: both armies drawn up, a plan for the enemy, and the plain advance for the player to improve on. */
 export function battleOf(own: Own): Scenario {
-  const { scenario, stands } = raise(own), { mine, his, held } = orders(scenario, stands), [us, them] = scenario.armies, count = (n: number) => n.toLocaleString("en-US");
-  const story = `You lead ${count(us.strength)} soldiers against ${count(them.strength)} under ${them.general}. History never saw this battle. What you see drawn is a plain advance${held ? `, and ${them.general} is ready for that` : ""}.`;
+  const { scenario, stands } = raise(own), { mine, his, held, answered } = orders(scenario, stands), [us, them] = scenario.armies, count = (n: number) => n.toLocaleString("en-US");
+  const story = `You lead ${count(us.strength)} soldiers against ${count(them.strength)} under ${them.general}. History never saw this battle. What you see drawn is a plain advance${held ? `, and ${them.general} is ready for that` : ""}.${answered ? "" : " None of the usual plans wins here: think of better ones, or go back for other soldiers."}`;
   return { ...scenario, armies: [{ ...us, story, plan: mine }, { ...them, plan: his }] };
 }
 
@@ -20,7 +20,7 @@ export function battleOf(own: Own): Scenario {
  * Finds the enemy general his plan. He tries every one he knows against every one the player might bring, and takes one that
  * beats a plain advance and that something else beats. The player starts with the plain advance.
  */
-function orders(scenario: Scenario, stands: Stands): { mine: Plan; his: Plan; held: boolean } {
+function orders(scenario: Scenario, stands: Stands): { mine: Plan; his: Plan; held: boolean; answered: boolean } {
   const answering = SCHEMES.map((s) => drawn(s, 0, stands)), [plain] = answering;
   /** Whether the player wins, also with a hand that shakes. */
   const wins = (mine: Plan, his: Plan, hands: number[]) => hands.filter((hand) => simulate(scenario, [shaken(mine, hand), his]).outcome.winner === 0).length;
@@ -34,8 +34,8 @@ function orders(scenario: Scenario, stands: Stands): { mine: Plan; his: Plan; he
     return { plan, held, off: answers.length ? Math.abs(answers.length - ANSWERS) + (answers.includes("stand") ? 1.5 : 0) + (scheme === "stand" ? 0.6 : 0) : NONE };
   }).reduce((best, t) => (t.off < best.off ? t : best), { plan: tries[0].plan, held, off: Infinity });
   // Better a general whom a plain advance may beat than one whom nothing does.
-  const best = judge(true), second = best.off < NONE ? best : judge(false), { plan, held } = second.off < best.off ? second : best;
-  return { mine: plain, his: plan, held };
+  const best = judge(true), second = best.off < NONE ? best : judge(false), { plan, held, off } = second.off < best.off ? second : best;
+  return { mine: plain, his: plan, held, answered: off < NONE };
 }
 
 /** The same plan as a hand would copy it, every point a few metres off. The first hand is steady. */

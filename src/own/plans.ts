@@ -11,7 +11,7 @@ export const SCHEMES: Scheme[] = ["advance", "stand", "sack", "left", "right", "
 const WIDE = 60, DEEP = 70;
 
 export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stands): Plan {
-  const mine = posted[side], foes = posted[1 - side], { front, facing } = field.ends[side], ahead = heading(facing), right = rightOf(facing), ground = field.battle.ground;
+  const mine = posted[side], foes = posted[1 - side], { front, facing } = field.ends[side], ahead = heading(facing), right = rightOf(facing), { ground } = field;
   /** Places as this general sees them: metres to the right of the middle, and metres before his front. */
   const x = (p: Vec) => dot(minus(p, front), right), y = (p: Vec) => dot(minus(p, front), ahead);
   const at = (across: number, before: number): Vec => { const p = add(add(front, right, across), ahead, before); return { x: Math.max(20, Math.min(ground.width - 20, p.x)), y: Math.max(20, Math.min(ground.height - 20, p.y)) }; };
@@ -37,7 +37,8 @@ export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stan
       case "archers": {
         const foe = mark.toSorted((a, b) => Math.abs(x(a.start.at) - across) - Math.abs(x(b.start.at) - across))[i % Math.min(2, mark.length)], aim = { target: foe.unit.id };
         if (scheme === "stand") return !line.length ? { path: [], ...aim } : hold;
-        if (scheme === "sack") return go(at(across, before - 80));
+        // All of them at one end of his line, which is shot away first.
+        if (scheme === "sack") return { path: [], target: mark.reduce((end, f) => (x(f.start.at) < x(end.start.at) ? f : end)).unit.id };
         if (scheme === "left" || scheme === "right" || scheme === "round") {
           const z = scheme === "round" ? s : scheme === "right" ? 1 : -1;
           return { ...go(at(z * (reach + 2 * WIDE), Math.max(before, 0)), at(z * (reach + 2 * WIDE), far)), ...aim };

@@ -3,10 +3,12 @@ import { battles } from "../battles/all.ts";
 import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
 import { TODAY } from "../friends/post.ts";
 import { addressOf, led } from "../shared/led.ts";
+import type { Ground } from "../shared/types.ts";
 import { openBattle, type Page } from "./battle.ts";
 import { chooser } from "../own/chooser.ts";
 import { battleOwn, placeEnemy } from "../own/pages.ts";
 import { kept } from "../own/kept.ts";
+import { GROUNDS } from "../own/stock.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
 export const doors: Door[] = [{ label: "A battle of your own", address: "own" }, { label: "Play against a friend", address: "friend" }];
@@ -20,6 +22,8 @@ interface Sheet {
 interface Field {
   /** The battle over whose field the atlas comes down, if it does. */
   over?: string;
+  /** The part of that field where it is fought, when that is not all of it. */
+  part?: Ground;
   open(): Promise<Page>;
 }
 
@@ -30,8 +34,9 @@ interface Field {
 const ways: Record<string, (rest: string[]) => Place | null> = {
   friend: ([what]) => ({ open: what === "own" ? againstOwn : friends }),
   own: ([what]) => {
-    if (what === "battle") return { over: kept().ground, open: battleOwn };
-    if (what === "enemy") return { over: kept().ground, open: placeEnemy };
+    const { ground: over } = kept(), part = GROUNDS.get(over)!.ground;
+    if (what === "battle") return { over, part, open: battleOwn };
+    if (what === "enemy") return { over, part, open: placeEnemy };
     return { leaf: chooser };
   },
   ...Object.fromEntries(battles.map((battle) => [

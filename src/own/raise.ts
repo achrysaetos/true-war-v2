@@ -20,7 +20,7 @@ const plain = (posted: Posted[]): Plan => posted.map(({ unit, start }) => ({ uni
 
 /** Draws up both armies of a battle of the player's own. Nobody has orders yet: see `general.ts`. */
 export function raise({ ground, hosts, enemy = [] }: Own): { scenario: Scenario; stands: Stands } {
-  const field = GROUNDS.get(ground)!, { battle } = field, going = new Going(battle.ground, field.ends[0].front);
+  const field = GROUNDS.get(ground)!, { battle } = field, going = new Going(field.ground, field.ends[0].front);
   const drawn = ([0, 1] as const).map((side) => lineUp(hosts[side], side, field, going));
   const ruled = enemy.filter((o) => drawn[1].posted.some((p) => p.unit.id === o.unit));
   for (const { unit, start } of ruled) drawn[1].posted.find((p) => p.unit.id === unit)!.start = start;
@@ -30,7 +30,7 @@ export function raise({ ground, hosts, enemy = [] }: Own): { scenario: Scenario;
   for (const [side, { posted }] of drawn.entries()) for (const p of posted) if (wears(DRESS[p.unit.people]) !== hues[side]) p.unit = { ...p.unit, people: `${p.unit.people}~${hues[side]}` };
   const units = drawn.flatMap((d) => d.posted.map((p) => p.unit));
   const scenario: Scenario = {
-    id: "own", title: battle.title, date: `${names[0].name} against ${names[1].name}`, scale: battle.scale, ground: battle.ground,
+    id: "own", title: battle.title, date: `${names[0].name} against ${names[1].name}`, scale: battle.scale, ground: field.ground,
     armies: [0, 1].map((side): Army => ({
       name: [one, two][side], general: names[side].general, story: "", strength: 0, zone: field.ends[side].zone, plan: plain(drawn[side].posted),
     })) as [Army, Army],
