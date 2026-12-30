@@ -32,6 +32,11 @@ button.main:hover { background: var(--madder); }
 #page .bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 #page .line { flex: 1; position: relative; display: flex; }
 #page .line input { flex: 1; margin: 0; accent-color: var(--ink); }
+@media (max-width: 700px) {
+  #page .bar:has(.line) { flex-wrap: wrap; gap: 0 8px; }
+  #page .bar .line { order: -1; flex: 1 0 100%; }
+  #page .bar .clock { flex: 1; }
+}
 #page .mark { position: absolute; bottom: 14px; width: 12px; min-height: 26px; padding: 0; transform: translateX(-50%); }
 #page .mark::after { content: ""; position: absolute; left: 5px; top: 0; width: 2px; height: 12px; background: var(--ours); }
 #page .mark.side-1::after { background: var(--theirs); }

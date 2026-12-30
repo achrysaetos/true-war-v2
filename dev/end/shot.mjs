@@ -23,7 +23,7 @@ try {
       let time = 0;
       const { field, recording } = window;
       const stand = { ...field, look() {}, show: (_, t) => (time = t) };
-      const ending = createEnding(host, stand, cannae, recording, { plan() {}, watch() {} });
+      const ending = createEnding(host, stand, cannae, recording, { plan() {}, watch() {}, branch() {}, compare() {} });
       const choices = [...host.querySelectorAll("li button")];
       window.stop = async (i) => {
         choices[i].click();
