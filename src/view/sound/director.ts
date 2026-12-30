@@ -1,7 +1,7 @@
 import { type Area, heads, type Recording, type Scenario, type Side, type UnitState, type Vec } from "../../shared/types.ts";
 import { type Body, bodyOf, hoofed, weaponOf } from "./bodies.ts";
 import { type Country, countryOf, nearestOf } from "./country.ts";
-import { type Cue, CUES, type Scene, type Voice, endCues, heardOnce, pencilTick, setDown, startCues } from "./cues.ts";
+import { type Cue, CUES, KEY, type Scene, type Voice, chasing, endCues, heardOnce, pencilTick, setDown, startCues } from "./cues.ts";
 import { peopleOf } from "./peoples.ts";
 import type { LoopName, SoundName } from "./synth/bank.ts";
 import { clamp } from "./synth/dsp.ts";
@@ -48,6 +48,10 @@ export interface Shot {
   rate: number;
   /** A shot ends the one before it in the same slot. */
   slot?: string;
+  /** It belongs to a moment the battle turns on, and nothing holds it down. */
+  key: boolean;
+  /** It begins such a moment, and whatever still sounds steps back. */
+  turns: boolean;
 }
 export interface Score {
   beds: Record<BedName, Lane[]>;
@@ -60,13 +64,17 @@ export interface Score {
 }
 
 /** Seconds a voice keeps its slot, and how many slots there are. Each side has its own horn. */
-const SLOTS: Record<Exclude<Voice, "small">, { hold: number; many: number }> = { horn: { hold: 2.8, many: 1 }, cry: { hold: 2.4, many: 3 }, crash: { hold: 0.7, many: 3 }, beast: { hold: 1.4, many: 2 } };
+const SLOTS: Record<Exclude<Voice, "small">, { hold: number; many: number }> = { horn: { hold: 2.8, many: 1 }, cry: { hold: 2.4, many: 3 }, crash: { hold: 0.7, many: 3 }, blow: { hold: 1.6, many: 2 }, beast: { hold: 1.4, many: 2 } };
 const MOST_SHOTS = 16;
+/** How far the rest steps back for a horn or a cry, and for a moment the battle turns on. */
+export const DUCK = { call: 0.6, turn: 0.32 };
 /** Seconds the picture may leap ahead before it counts as a jump, and may stand before it counts as paused. */
 const LEAP = 1;
 const PAUSE = 0.15;
 /** Seconds in which one herd may call once, and in which drummers in one place beat or rest. */
 const HERD = 8;
+/** Seconds between the yells of men in pursuit. */
+const HUNT = 5;
 const BOUT = 16;
 /** Seconds a drag must rest before the plan answers. */
 const REST = 0.25;
@@ -132,7 +140,8 @@ export class Director {
   /** Seconds listened to while the battle moved. Feet and blows keep time by it, so they never slow down with the picture. */
   private heard = 0;
   private still = 0;
-  private duckUntil = 0;
+  /** Until when the rest steps back for each. */
+  private back = { call: 0, turn: 0 };
   /** How much of the field is fighting, 0 to 1. */
   private uproar = 0;
   private slots = new Map<string, { until: number; rank: number }>();
@@ -158,11 +167,11 @@ export class Director {
     else this.watch(recording, time, elapsed, near, score);
     if (score.cut) {
       this.slots.clear();
-      this.duckUntil = 0;
+      this.back = { call: 0, turn: 0 };
     }
     this.mode = mode;
     this.seen = recording;
-    if (this.clock < this.duckUntil) score.duck = 0.55;
+    score.duck = this.clock < this.back.turn ? DUCK.turn : this.clock < this.back.call ? DUCK.call : 1;
     return score;
   }
 
@@ -223,6 +232,7 @@ export class Director {
     this.volleys(scene(time), before, near, score);
     if (this.rate < 2.5) this.feet(scene(time), before, near, score);
     this.herds(scene(time), before, near, score);
+    this.chases(scene(time), scene(last), before, near, score);
     if (near.near > 0.01) this.blows(scene(time), before, near, score);
   }
 
@@ -270,7 +280,7 @@ export class Director {
           add("hoovesNear", 1.5 * e * close);
           add("hoovesFar", 1.5 * e * (1 - close));
         } else if (body === "horse") {
-          const pace = Math.min(1.3, speed / 9), e = men * 4 * pace * pace;
+          const pace = Math.min(1.3, speed / 9), e = men * (s.doing === "pursue" ? 14 : 4) * pace * pace;
           add("hoovesNear", e * close);
           add("hoovesFar", e * (1 - close));
         } else {
@@ -360,6 +370,14 @@ export class Director {
     });
   }
 
+  /** A pursuit is heard from its first yell for as long as it lasts. */
+  private chases(scene: Scene, was: Scene, last: number, near: Hearing, score: Score) {
+    scene.states.forEach((s, unit) => {
+      const turn = (t: number) => Math.floor(t / HUNT + chance(unit, 0, 13)), first = was.states[unit].doing !== "pursue";
+      if (s.doing === "pursue" && (first || turn(this.heard) !== turn(last))) this.sound(chasing(scene, unit, first), near, turn(this.heard), score);
+    });
+  }
+
   /** Drums rouse men before they strike and fill the enemy with dread. After the opening they come in bouts, here and there. */
   private drumming(unit: number) {
     const place = unit >> 2, at = this.time / BOUT + chance(place, 0, 11), bout = Math.floor(at), into = at - bout;
@@ -387,14 +405,17 @@ export class Director {
   /** Turns cues into shots, the weightiest first, as far as there is room. `moment` chooses the variant. */
   private sound(cues: Cue[], near: Hearing, moment: number, score: Score) {
     cues.sort((a, b) => b.rank - a.rank || b.loud - a.loud).forEach((c, n) => {
-      const place = near.from(c.at), carries = c.voice !== "small", gain = c.loud * place.gain ** (carries ? 0.25 : 0.5), delay = c.delay ?? 0;
+      const place = near.from(c.at), carries = c.voice !== "small", delay = c.delay ?? 0, turns = c.turns !== undefined, key = c.rank >= KEY;
+      const gain = c.loud * place.gain ** (carries ? 0.25 : 0.5) * (!key && this.clock + delay < this.back.turn ? DUCK.turn : 1);
       if (gain < 0.01 || score.shots.length >= MOST_SHOTS) return;
       const slot = c.voice === "small" ? undefined : this.claim(c.voice, c.side, c.rank, delay);
       if (slot === null) return;
-      if (c.voice === "horn" || c.voice === "cry") this.duckUntil = Math.max(this.duckUntil, this.clock + delay + 2 * Math.min(1, c.loud));
+      const until = (seconds: number, was: number) => Math.max(was, this.clock + delay + seconds);
+      if (c.turns !== undefined) this.back.turn = until(c.turns, this.back.turn);
+      else if (c.voice === "horn" || c.voice === "cry") this.back.call = until(2 * Math.min(1, c.loud), this.back.call);
       score.shots.push({
         sound: c.sound, variant: Math.floor(chance(Math.round(moment * 10), Math.round(c.at.x + 7 * c.at.y), n) * 997), delay, gain, pan: place.pan,
-        cutoff: airCutoff(carries ? place.d * 0.4 : place.d), wet: 0.03 + 0.4 * (1 - 1 / (1 + place.d / 300)), rate: c.rate ?? 1, slot,
+        cutoff: airCutoff(carries ? place.d * 0.4 : place.d), wet: 0.03 + 0.4 * (1 - 1 / (1 + place.d / 300)), rate: c.rate ?? 1, slot, key, turns,
       });
     });
   }
