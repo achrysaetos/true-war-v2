@@ -419,7 +419,7 @@ test("an army gives up sooner once its general has fallen, unless it fights to t
 });
 
 test("whoever only has to hold out keeps his place when the horn sounds", () => {
-  const { scenario } = field({ id: "a", side: 0, at: v(400, 100) }, { id: "b", side: 1, at: v(400, 400) }, { id: "sent", side: 0, at: v(100, 300), path: [v(100, 400)], men: 300 }, { id: "guard", side: 1, at: v(100, 400) });
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 100) }, { id: "b", side: 1, at: v(400, 400) }, { id: "slingers", side: 0, kind: "skirmisher", at: v(400, 360) });
   const { frames } = simulate({ ...scenario, goal: { holds: 1, until: 150 } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
   assert.ok(frames.some(([a]) => a.because === "horn"));
   assert.ok(frames.every(([, b]) => b.because !== "horn"));
