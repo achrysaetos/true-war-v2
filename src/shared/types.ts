@@ -171,6 +171,8 @@ export interface UnitState extends Formation {
   hit: "front" | "flank" | "rear" | null;
   /** How many points of its path lie behind it. */
   passed: number;
+  /** No enemy can see it. */
+  hidden?: true;
 }
 
 /** Something worth showing or explaining. `unit` and `foe` are indexes in `scenario.units`. */

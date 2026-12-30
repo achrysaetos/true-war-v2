@@ -1,17 +1,21 @@
 import type { Gpu, Program } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
-import { clamp, hash, smooth, type V3 } from "../math.ts";
+import { clamp, cloud, hash, smooth, type V3 } from "../math.ts";
 import { WORDS, type Frame } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
 import type { Site } from "./country.ts";
+import { growing } from "./forest.ts";
+import { spread } from "./spread.ts";
 import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, HIGH, MODELS, roughest, type Cut, type Model } from "./shapes.ts";
-import { cloud, inside, type Survey } from "./survey.ts";
+import type { Survey } from "./survey.ts";
 import { beside, fenceOf, reachOf, THICK, towersOf } from "./works.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90, UNDERGROWTH = 30000;
 /** Cuts of each model, and points of height below which the last will do. */
 const CUTS = 4, DOZEN = 12;
+/** Metres on each side of the edge of a wood or a scrub over which its colour fades. */
+const FRINGE = 45;
 /** Metres along the side of a square in the map of where men stand among trees. */
 const GLADE = 8;
 
@@ -23,7 +27,7 @@ export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
 export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
-  const { posts, ground: { walls, cover, grown, sea: level = 0, springs: wells } } = scenario, [mx, my] = [0, 1].map((k) => posts.reduce((sum, at) => sum + at[k]!, 0) / posts.length) as At;
+  const { posts, trees, ground: { walls, cover, grown, sea: level = 0, springs: wells } } = scenario, [mx, my] = [0, 1].map((k) => posts.reduce((sum, at) => sum + at[k]!, 0) / posts.length) as At;
   const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(Math.abs(x - mx) < 230 && Math.abs(y - my) < 260);
   const fires: At[] = [];
   let k = 1;
@@ -52,27 +56,11 @@ export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint
   const built: [number, number, number][] = [], free = (x: number, y: number, room: number): boolean => !s.works.some((p) => Math.hypot(x - p.x, y - p.y) < 14 + room) && built.every(([a, b, c]) => Math.hypot(x - a, y - b) > c + room);
 
   const covers = cover.map((c) => ({ ...c, box: [0, 1].flatMap((q) => [Math.min(...c.edge.map((p) => p[q]!)), Math.max(...c.edge.map((p) => p[q]!))]) }));
-  const coverAt = (x: number, y: number): number => covers.findLastIndex(({ box: [x0, x1, y0, y1], edge }) => x >= x0! && x <= x1! && y >= y0! && y <= y1! && inside(edge, x, y));
-  // no edge of a wood is as straight as it was drawn
-  const ragged = (x: number, y: number): number => (cloud(x / 45, y / 45) - 0.5) * 60 + (cloud(x / 14 + 7, y / 14) - 0.5) * 20;
-  // which cover grows here, counting the ragged stretch where each runs on past the land
-  const verge = Math.min(420 * grown, 0.44 * (s.sheet[0] - s.field[0]), 0.44 * (s.sheet[1] - s.field[1]));
-  const runsOn = (x: number, y: number): number => {
-    if (!covers.length) return -1;
-    const X = clamp(x, 1 - s.field[0] / 2, s.field[0] / 2 - 1), Y = clamp(y, 1 - s.field[1] / 2, s.field[1] / 2 - 1), out = Math.hypot(x - X, y - Y);
-    return out > 1 && out > verge * (1.25 * cloud(x / 120 / grown + 5, y / 120 / grown) - 0.15) ? -1 : coverAt(X + ragged(x, y), Y + ragged(y, x + 900));
-  };
+  const runsOn = growing(scenario.ground);
   // the forest first: a stouter tree is a taller one
-  for (const [own, c] of covers.entries()) {
-    if (!c.trees) continue;
-    const { spacing, trunk } = c.trees;
-    for (let gy = -s.sheet[1] / 2; gy < s.sheet[1] / 2; gy += spacing)
-      for (let gx = -s.sheet[0] / 2; gx < s.sheet[0] / 2; gx += spacing) {
-        const x = gx + r(0.15, 0.85) * spacing, y = gy + r(0.15, 0.85) * spacing;
-        if (runsOn(x, y) !== own) continue;
-        const size = (trunk * r(0.6, 1.4)) / HIGH, model = pickFrom(P.woods(x / grown, y / grown), r());
-        things.push({ model, shape: Math.floor(r() * FORMS[model].shapes), x, y, z: s.height(x, y), size, turn: r(0, 6.283), along: 1, up: size ** -0.55 * r(0.92, 1.08), own: r(), fixed: "tree" });
-      }
+  for (let i = 0; i < trees.length; i += 3) {
+    const [x, y, radius] = trees.subarray(i, i + 3), size = radius / HIGH, model = pickFrom(P.woods(x / grown, y / grown), r());
+    things.push({ model, shape: Math.floor(r() * FORMS[model].shapes), x, y, z: s.height(x, y), size, turn: r(0, 6.283), along: 1, up: size ** -0.55 * r(0.92, 1.08), own: r(), fixed: "tree" });
   }
   const most = things.length + MOST;
   // walls, which the rules also know
@@ -81,13 +69,29 @@ export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint
       const [a, b] = [wall.line[i - 1]!, wall.line[i]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4));
       for (let q = 0; q < n; q++) put("masonry", a[0] + ((b[0] - a[0]) * (q + 0.5)) / n, a[1] + ((b[1] - a[1]) * (q + 0.5)) / n, { turn: Math.atan2(b[1] - a[1], b[0] - a[0]), along: L / n / 4, up: wall.height, own: 0.3, fixed: "built" });
     }
+  /** From 0 to 1, how close together the low plants stand at a place: they grow in clumps. */
+  const clumps = (x: number, y: number): number => 0.15 + 0.85 * smooth(0.32, 0.58, cloud(x / 34, y / 34));
   // what grows under and between, thick enough to see where a man could hide and nowhere solid
-  if (covers.length)
+  if (covers.length) {
+    const [litter, low] = [new Float32Array(w * h), new Float32Array(w * h)];
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
-        const n = runsOn(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]), at = (j * w + i) * 4;
-        if (n >= 0) (paint.data[at + 1] = covers[n]!.trees ? 150 : 0), (paint.data[at + 3] = covers[n]!.kind === "wood" ? 60 : 170);
+        const n = runsOn(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]);
+        if (n < 0) continue;
+        const { trees, kind } = covers[n]!;
+        // scattered trees leave little on the ground
+        if (trees) litter[j * w + i] = 150 * Math.min(1, 10 / trees.spacing);
+        low[j * w + i] = kind === "wood" ? 60 : 170;
       }
+    // both thin out toward the edges
+    const [under, thin] = [litter, low].map((from) => spread(from, w, h, Math.round(FRINGE * scale))) as [Float32Array, Float32Array];
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const k = j * w + i;
+        paint.data[k * 4 + 1] = clamp(under[k]!, 0, 255);
+        paint.data[k * 4 + 3] = clamp(thin[k]!, 0, 255) * clumps(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]);
+      }
+  }
   const LOW = { wood: [6.8, "fern"], scrub: [4.5, "scrub"], reeds: [4.5, "reed"] } as const;
   // as thick as it really grows, but thinner where that would be more than can be drawn
   const thinner = Math.sqrt(Math.max(1, covers.reduce((sum, { kind, edge }) => sum + (0.6 * roomIn(edge)) / LOW[kind][0] ** 2, 0) / UNDERGROWTH));
@@ -95,8 +99,8 @@ export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint
     const [near, low] = LOW[c.kind], cell = near * thinner, full = FORMS[low].tall;
     for (let y = c.box[2]!; y < c.box[3]!; y += cell)
       for (let x = c.box[0]!; x < c.box[1]!; x += cell) {
-        const px = x + r() * cell, py = y + r() * cell, thick = smooth(0.32, 0.58, cloud(px / 34, py / 34));
-        if (r() > 0.15 + 0.85 * thick || runsOn(px, py) !== n) continue;
+        const px = x + r() * cell, py = y + r() * cell;
+        if (r() > clumps(px, py) || runsOn(px, py) !== n) continue;
         put(c.kind === "wood" && r() < 0.25 ? "scrub" : low, px, py, { size: r(0.75, 1.2) * (c.kind === "wood" ? 1 : clamp(c.height / full, 0.4, 1.6)) });
       }
   }
