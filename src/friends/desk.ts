@@ -6,7 +6,7 @@ import { inksOf } from "../view/inks.ts";
 import { kept as keptOwn } from "../own/kept.ts";
 import { find } from "./envelope.ts";
 import type { Recipe } from "./fields.ts";
-import { keepAnswer, keepSealed, kept, type Kept, lasting, type Secret } from "./kept.ts";
+import { type Answered, drop, keepAnswer, keepSealed, kept, type Kept, lasting, type Secret } from "./kept.ts";
 import { type Answer, type Dare, type Duel, newKey, type Sealed } from "./letters.ts";
 import { type Battle, battleOf, better, between, fought, nameOf, posted, receive, type Result, resultOf, type Rules, rulesOf, TODAY } from "./post.ts";
 import { button, row, sending, sheet, signature, small, wax } from "./sheet.ts";
@@ -130,27 +130,34 @@ function home(stage: Stage) {
   box.oninput = () => {
     const word = find(box.value);
     if (word) void open(stage, word);
-    else said.textContent = box.value.trim() ? "There is no whole letter in this. Copy all of what your friend sent, to the last character." : "";
+    else said.textContent = box.value.trim() ? "There is no link or message from the game in this, or a part of it is missing. Copy all of what your friend sent, to the last character." : "";
   };
-  const waiting = kept().sealed.filter((s) => !s.answer).slice(0, 5);
-  const title = (s: Kept) => battleOf(TODAY, s.battle);
-  const out = waiting.filter(title);
+  const { sealed: seals, answers } = kept();
+  /** Under a heading, battles this browser knows of, each with the way back to it. */
+  const known = <T extends Kept>(heading: string, all: T[], label: string, whom: (one: T) => string, go: (one: T, rules: Rules, battle: Battle) => void) => {
+    const shown = all.flatMap((one) => { const battle = battleOf(TODAY, one.battle); return battle ? [{ one, battle }] : []; }).slice(0, 5);
+    return shown.length ? [element("h2", { textContent: heading }), element("ul", {}, ...shown.map(({ one, battle: { title, armies } }) =>
+      element("li", {}, element("b", { textContent: `${title}, your ${armies[one.side].name}${whom(one) && ` against ${whom(one)}`}` }), button(label, () => void again(stage, one, go)))))] : [];
+  };
   stage.lay(
     sheet(
       "Play against a friend",
       ["You each plan one army, and neither sees the other's plan. Once both are sealed, you watch the same battle."],
-      ...(out.length ? [element("h2", { textContent: "Waiting for an answer" }), element("ul", {}, ...out.map((s) => element("li", {}, element("b", { textContent: `${title(s)!.title}, your ${title(s)!.armies[s.side].name}` }), button("Show the link", () => void again(stage, s)))))] : []),
+      ...known("Waiting for an answer", seals.filter((s) => !s.answer), "Show the link", () => "", (s, rules, battle) => sealed(stage, rules, battle, s)),
+      ...known("Waiting for the link to the battle", answers.filter((a) => !a.theirs), "Show your answer", (a) => a.to, (a, rules, battle) => answered(stage, rules, battle, a)),
       element("h2", {}, element("label", { htmlFor: "came", textContent: "Did a friend send you something?" })),
       box, said,
       element("h2", { textContent: "Or choose the army you want to lead" }), list,
       row(button("Fight over a battle of your own", () => (location.hash = "own"))),
+      ...known("Battles you have opened", seals.filter((s) => s.answer), "See it again", (s) => s.answer!.from, (s, rules, battle) => settle(stage, rules, battle, s, s.answer!)),
+      ...known("Battles your friends have opened", answers.filter((a) => a.theirs), "See it again", (a) => a.theirs!.from, (a, rules, battle) => meet(stage, rules, battle, a.side, a.plan, a.theirs!.plan, a.theirs!.from || "Your friend")),
     ),
   );
 }
 
-const again = async (stage: Stage, s: Secret) => {
-  const rules = await rulesOf(s.rules);
-  rules ? sealed(stage, rules, battleOf(rules, s.battle)!, s) : gone(stage);
+const again = async <T extends Kept>(stage: Stage, one: T, go: (one: T, rules: Rules, battle: Battle) => void) => {
+  const rules = await rulesOf(one.rules);
+  rules ? go(one, rules, battleOf(rules, one.battle)!) : gone(stage);
 };
 const gone = (stage: Stage) => stage.lay(sheet("This was written in an earlier version", ["The game has changed since, and this page no longer has the older rules. Ask for a new link, or start a new battle yourself."], row(button("Play against a friend", () => home(stage), "main"))));
 
@@ -159,7 +166,8 @@ function blind(rules: Rules, battle: Battle, side: Side, whose: string, label: s
   const scenario = between(rules, battle, side);
   const [own, foe] = scenario.armies;
   const story = `${whose} leads ${foe.name}, and you can't see that plan. The map shows ${battle.recipe ? "a plain advance" : `what ${foe.general} did in history`}, which may be nothing like it.`;
-  return { scenario: { ...scenario, armies: [{ ...own, story }, foe] }, rules, keep: `friend-${battle.id}-${side}`, ...(battle.recipe && { opening: "the plain advance" }), seal: { label, go } };
+  const note = () => `Only a trial, against ${battle.recipe ? "a plain advance" : `what ${foe.general} did in history`}. ${whose} may do something else.`;
+  return { scenario: { ...scenario, armies: [{ ...own, story }, foe] }, rules, keep: `friend-${battle.id}-${side}`, ...(battle.recipe && { opening: "the plain advance" }), note, seal: { label, go } };
 }
 
 function plan(stage: Stage, battle: Battle, side: Side) {
@@ -167,13 +175,22 @@ function plan(stage: Stage, battle: Battle, side: Side) {
     const secret = { battle: nameOf(battle), side, plan: drawn, key: newKey() };
     const mine: Secret = { ...secret, rules: TODAY.name, seal: await TODAY.sealOf(TODAY.name, secret) };
     keepSealed(mine);
-    sealed(stage, TODAY, battle, mine);
+    sealed(stage, TODAY, battle, mine, () => plan(stage, battle, side));
   }));
 }
 
-function sealed(stage: Stage, rules: Rules, battle: Battle, mine: Secret) {
+/** A way to take back a plan that has just been sealed. It goes as soon as anybody else may know of the seal. */
+function regret(seal: string, change?: () => void) {
+  const way = button("Change the plan", () => (drop(seal), change?.()));
+  way.hidden = !change;
+  return way;
+}
+
+function sealed(stage: Stage, rules: Rules, battle: Battle, mine: Secret, change?: () => void) {
+  const back = regret(mine.seal, change);
   const foe = battle.armies[other(mine.side)].name;
   const make = () => {
+    back.hidden = true;
     const from = kept().name;
     const letter: Sealed = { kind: "seal", battle: nameOf(battle), side: mine.side, seal: mine.seal, from };
     return posted(letter, rules, `${from || "A friend"} has sealed a plan for ${battle.title}.`);
@@ -181,10 +198,10 @@ function sealed(stage: Stage, rules: Rules, battle: Battle, mine: Secret) {
   const pass = () => stage.lay(sheet(`Now ${foe}`, [`Give this screen to whoever leads ${foe}. The plan of ${battle.armies[mine.side].name} stays hidden until both are sealed.`], row(button(`I lead ${foe}`, () => reply(stage, rules, battle, mine.side, mine.seal, "The other player"), "main"))));
   const paper = sheet(
     "Your plan is sealed",
-    [`Send this link to whoever leads ${foe}. It fixes your plan, so you can't change it any more, and it gives nothing of it away.`, `Your friend sends a link back. Open it ${lasting ? "in this browser" : "in this tab, and don't close it: this browser forgets everything once a page is closed"}, and both plans are opened together.`],
+    [`Send this link to whoever leads ${foe}. It gives nothing of your plan away, but it fixes it: once you have copied the link, you can't change the plan any more.`, `Your friend sends a link back. Open it ${lasting ? "in this browser" : "in this tab, and don't close it: this browser forgets everything once a page is closed"}, and both plans are opened together.`],
     signature(),
     sending("Copy the link", make, "Send it to your friend."),
-    row(button("Or hand over this screen", pass)),
+    row(button("Or hand over this screen", pass), back),
   );
   paper.querySelector("article")!.prepend(wax(inksOf(battle)[mine.side]));
   stage.lay(paper);
@@ -198,13 +215,15 @@ function reply(stage: Stage, rules: Rules, battle: Battle, theirs: Side, seal: s
     if (here) return settle(stage, rules, battle, here, { from: "", plan: drawn });
     const mine = { rules: rules.name, battle: nameOf(battle), side, seal, plan: drawn, to: from };
     keepAnswer(mine);
-    answered(stage, rules, battle, mine);
+    answered(stage, rules, battle, mine, () => reply(stage, rules, battle, theirs, seal, from));
   }));
 }
 
-function answered(stage: Stage, rules: Rules, battle: Battle, mine: Kept & { to: string }) {
+function answered(stage: Stage, rules: Rules, battle: Battle, mine: Answered, change?: () => void) {
+  const back = regret(mine.seal, change);
   const them = mine.to || "your friend";
   const make = () => {
+    back.hidden = true;
     const from = kept().name;
     const letter: Answer = { kind: "answer", battle: nameOf(battle), side: mine.side, seal: mine.seal, plan: mine.plan, from };
     return posted(letter, rules, `${from || "A friend"} has answered your sealed plan for ${battle.title}.`);
@@ -214,6 +233,7 @@ function answered(stage: Stage, rules: Rules, battle: Battle, mine: Kept & { to:
     [`Send this link to ${them}. Opening it opens both plans.`, `Then ask ${them} for the link to the battle, and you will see the very same one. Open it in this browser, which checks that the plan is the one that was sealed.`],
     signature(),
     sending("Copy the link", make, `Send it to ${them}.`),
+    row(back),
   );
   paper.querySelector("article")!.prepend(wax(inksOf(battle)[mine.side]));
   stage.lay(paper);
@@ -237,7 +257,7 @@ function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer
     sheet(
       "Both plans are open",
       [late ? "You have already opened an answer to this plan, and the first one counts." : `${them} has sealed a plan for ${battle.armies[other(mine.side)].name} without seeing yours. Neither can be changed any more.`],
-      row(button("Watch the battle", () => meet(stage, rules, battle, mine.side, mine.plan, plan, them), "main")),
+      row(button("Watch the battle", () => meet(stage, rules, battle, mine.side, mine.plan, plan, them, () => settle(stage, rules, battle, mine, answer)), "main")),
       element("h2", { textContent: `Let ${from || "your friend"} see it too` }),
       signature(),
       sending("Copy the link to the battle", make, `Send it to ${from || "your friend"}.`),
@@ -247,16 +267,19 @@ function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer
 }
 
 /** The battle of two people's plans, as the one who led this side sees it. */
-function meet(stage: Stage, rules: Rules, battle: Battle, side: Side, own: Plan, foe: Plan, them: string) {
+function meet(stage: Stage, rules: Rules, battle: Battle, side: Side, own: Plan, foe: Plan, them: string, share?: () => void) {
   const scenario = between(rules, battle, side);
   const [one, two] = scenario.armies;
+  const met: Scenario = { ...scenario, armies: [one, { ...two, plan: foe }] }, friend = them === "Your friend" ? "your friend" : them;
+  const story = fought(rules, met, own).won > 0 ? `Both plans are open, and yours won. See whether another would have beaten ${friend} with fewer men lost.` : `Both plans are open. Try what would have beaten ${friend}.`;
   void stage.fight({
-    scenario: { ...scenario, armies: [{ ...one, plan: own, story: `Both plans are open. Try what would have beaten ${them === "Your friend" ? "your friend" : them}.` }, { ...two, plan: foe }] },
+    scenario: { ...met, armies: [{ ...one, plan: own, story }, met.armies[1]] },
     rules,
     keep: `met-${battle.id}-${side}`,
+    opening: "the plan you sealed",
     begin: "watch",
     note: (now) => (JSON.stringify(now) === JSON.stringify(own) ? `${them} led ${two.name}.` : `This is not the plan you sealed. ${them} led ${two.name}.`),
-    onward: () => [{ label: "Play again", go: () => plan(stage, battleOf(TODAY, nameOf(battle)) ?? battle, side) }],
+    onward: () => [...(share ? [{ label: `Send it to ${friend}`, go: share }] : []), { label: "Play again", go: () => plan(stage, battleOf(TODAY, nameOf(battle)) ?? battle, side) }],
   });
 }
 
@@ -293,11 +316,13 @@ function dared(stage: Stage, rules: Rules, battle: Battle, { side, plan: theirs,
   const them = from || "Your friend";
   const same = (now: Plan) => JSON.stringify(now) === JSON.stringify(theirs);
   const send = challenge(rules, battle, side, from ? `Send this to ${from}` : "Send this back", foe);
+  const arrows = battle.recipe ? "a plain advance" : `${own.general}'s own plan`;
+  const story = `${own.story} The arrows are ${arrows}. ${them}'s battle to beat: ${mark(score)}.`;
   const match: Match = {
-    scenario, rules, keep: `dare-${battle.id}-${side}`,
+    scenario: { ...scenario, armies: [{ ...own, story }, scenario.armies[1]] }, rules, keep: `dare-${battle.id}-${side}`,
     note(now, recording) {
       const friend = from || "your friend";
-      if (same(now)) return `This is how ${friend} did it.`;
+      if (same(now)) return `This is how ${friend} did it. Can you do better?`;
       const by = better(resultOf(scenario, recording), score);
       return `${by > 0 ? `You did better than ${friend}` : by ? `${them} still did better` : `You did exactly as well as ${friend}`} (${mark(score)}).`;
     },
@@ -310,7 +335,7 @@ function dared(stage: Stage, rules: Rules, battle: Battle, { side, plan: theirs,
       [`${them} led ${own.name} and ${went(score)}.`, ...told(battle, them), "The same enemy waits for you, with the same plan. Can you do better?"],
       row(
         button(`Lead ${own.name}`, () => void stage.fight(match), "main"),
-        button(from ? `Watch ${from}'s battle` : "Watch that battle", () => void stage.fight({ ...match, begin: "watch", scenario: { ...scenario, armies: [{ ...own, plan: theirs }, scenario.armies[1]] } })),
+        button(from ? `Watch ${from}'s battle` : "Watch that battle", () => void stage.fight({ ...match, begin: "watch", keep: `seen-${battle.id}-${side}`, opening: `${from || "your friend"}'s plan`, scenario: { ...scenario, armies: [{ ...own, plan: theirs, story: `The arrows are ${from || "your friend"}'s plan. Draw a better one.` }, scenario.armies[1]] } })),
       ),
       small("What counts first is who wins, and then how many more men the enemy loses than you."),
       ...aged(rules),
@@ -340,6 +365,7 @@ async function opened(stage: Stage, rules: Rules, battle: Battle, letter: Duel) 
   const answer = letter.other ?? mine?.plan;
   if (!answer) return stage.lay(sheet("These plans don't belong together", ["Either you answered in another browser, and have to open the link there, or the plan in it is not the one that was sealed."]));
   if (mine && JSON.stringify(mine.plan) !== JSON.stringify(answer)) return stage.lay(sheet("This is not your plan", [`The plan for ${battle.armies[mine.side].name} in this link is not the one you sent.`]));
+  if (mine && !mine.theirs) keepAnswer({ ...mine, theirs: { from: letter.from, plan: letter.plan } });
   const [first, second] = [letter.from || "Your friend", letter.to || "a friend"];
   const [theirs, ours] = [battle.armies[letter.side].name, battle.armies[other(letter.side)].name];
   const watch = mine ? () => meet(stage, rules, battle, mine.side, mine.plan, letter.plan, first) : () => meet(stage, rules, battle, letter.side, letter.plan, answer, letter.to || "Your friend");
