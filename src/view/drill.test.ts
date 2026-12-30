@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alesia } from "../battles/alesia.ts";
 import { cannae } from "../battles/cannae.ts";
+import { pharsalus } from "../battles/pharsalus.ts";
 import { teutoburg } from "../battles/teutoburg.ts";
 import { thermopylae } from "../battles/thermopylae.ts";
 import { simulate } from "../rules/simulate.ts";
@@ -91,4 +92,36 @@ test("a marching column takes its time to become a line, and is there when the r
   assert.ok(gap(half, done) > 2, `${gap(half, done)} m still to go after 4 s`);
   assert.ok(gap(soon, half) < 4 * 2.5, `${gap(soon, half)} m in 3 s`);
   assert.ok(gap(done, later) < 0.5, `${gap(done, later)} m after they were formed`);
+});
+
+test("a block that turns quickly keeps its shape", () => {
+  const unit = pharsalus.units.findIndex((u) => u.id === "third-3"), start = simulate(pharsalus, [pharsalus.armies[0].plan, pharsalus.armies[1].plan]).frames[0], { first, count } = musterRoll(pharsalus)[unit];
+  const men = new Drill(pharsalus), page = new Uint32Array(men.people * WORDS), at = new Float32Array(page.buffer);
+  /** Square metres the men take, whichever way they face: a block that melts into a crowd takes less. */
+  const spread = (): number => {
+    men.write(page);
+    const p = Array.from({ length: count }, (_, k) => [at[(first + k) * WORDS], at[(first + k) * WORDS + 1]]), [x, y] = [0, 1].map((d) => p.reduce((n, v) => n + v[d], 0) / count), of = (f: (dx: number, dy: number) => number): number => p.reduce((n, v) => n + f(v[0] - x, v[1] - y), 0) / count;
+    return Math.sqrt(of((dx) => dx * dx) * of((_, dy) => dy * dy) - of((dx, dy) => dx * dy) ** 2);
+  };
+  for (const turned of [1, 1.6, 2.6]) {
+    const frames = Array.from({ length: 60 }, (_, k) => start.map((s, u) => (u === unit ? { ...s, facing: s.facing + turned * Math.min(1, Math.max(0, k - 10) / 10) } : s)));
+    men.take({ step: 0.4, frames, happenings: [], outcome: { winner: null, time: 24, why: "", lost: [0, 0] } });
+    men.raise(0);
+    const whole = spread();
+    while (men.tick / RATE < 23 * pharsalus.scale) men.step(STEP), assert.ok(spread() > whole * 0.85, `turned by ${turned}: ${spread()} of ${whole} at ${men.tick / RATE} s`);
+  }
+});
+
+test("winners who have no enemy left come out of their ranks and shout", () => {
+  const { winner, time } = recording.outcome, u = cannae.units.findIndex((c, k) => c.side === winner && recording.frames.at(-1)![k].doing === "stand"), { first, count } = roll[u], at = () => Array.from({ length: count }, (_, k) => [places[(first + k) * WORDS], places[(first + k) * WORDS + 1]]);
+  drill.raise(time * cannae.scale - 1);
+  drill.write(words);
+  const were = at(), shouted = new Set<number>();
+  while (drill.tick / RATE < drill.lasts - 1) {
+    drill.step(STEP);
+    drill.write(words);
+    for (let i = first; i < first + count; i++) if (((words[i * WORDS + 2] >>> 8) & 255) === Action.Shout) shouted.add(i);
+  }
+  assert.ok(shouted.size > count / 2, `${shouted.size} of ${count}`);
+  assert.ok(at().filter(([x, y], k) => Math.hypot(x - were[k][0], y - were[k][1]) > 0.5).length > count / 2);
 });

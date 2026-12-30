@@ -291,6 +291,14 @@ test("a line laid out narrow keeps its order and its second line clear of the fi
   assert.deepEqual(xs, [...xs].sort((a, b) => a - b));
 });
 
+test("two lines side by side behind a third stay level when all are laid out together", () => {
+  const wide = (o: Order, width: number): Order => ({ ...o, start: { ...o.start, width } });
+  const lines: Sheet = { orders: byUnit([wide(order("a", 250, 200), 160), wide(order("b", 210, 150), 70), wide(order("c", 290, 150), 70)]), picked: [] };
+  const { a, b, c } = front(lines, ["a", "b", "c"], v(500, 200), v(620, 200)).orders;
+  near(v(0, b.start.at.y), v(0, c.start.at.y), 0.1);
+  assert.ok(b.start.at.y < a.start.at.y && b.start.at.x < c.start.at.x);
+});
+
 test("a small unit can be grabbed from 14 pixels off, or 22 by touch, and the nearest one wins", () => {
   const far = new Hand(scenario, 10);
   const grab = (p: Vec) => far.feel(fresh, p);
