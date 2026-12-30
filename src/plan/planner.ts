@@ -50,18 +50,20 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     return { side, name: all.length > 1 && group ? scenario.groups?.[group]?.name ?? name : name, men: men.toLocaleString("en") };
   };
   /** Who ends their way before they get where their arrow leads. */
-  const met = (id: string): (string | Name)[] | undefined => {
+  const met = (id: string, after = ""): (string | Name)[] | undefined => {
     const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(id))!;
     const guide = hand.guide(piece);
     const move = foresight?.moves.find((m) => m.id === guide);
     if (!move?.foe || hand.walked(piece, sheet.orders[guide], move) === undefined) return undefined;
     const foe = { ...who(move.foe.id), men: undefined };
-    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` after ${clock(move.until)}.`] : [foe, ` will meet them on the way, after ${clock(move.until)}. If they win, they march on.`];
+    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` after ${clock(move.until)}.`] : [foe, ` will meet them on the way, after ${clock(move.until)}.${after}`];
   };
   /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
   const words = (): (string | Name)[] => {
     const grip = grab?.grip ?? hover;
     const many = sheet.picked.length > 1;
+    const [lead] = sheet.picked.map((id) => sheet.orders[id]);
+    if (grab && grip.on === "end" && givesGround(lead.start, lead.path)) return ["Their arrow leads behind them now: they hold until struck, then give ground."];
     if (grip.on === "end") return [many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them."];
     if (grip.on === "middle") return ["Pull to bow the line forward or back."];
     if (grip.on === "ground") {
@@ -75,7 +77,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     if (grab && marching()) {
       if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
       if (givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
-      const surprise = met(grip.unit);
+      const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
       if (order.target) return ["They attack ", { ...who(order.target), men: undefined }, "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];

@@ -40,6 +40,8 @@ export class Pencil {
     const foe = grip.on === "ground" && !s.held && grip.foe ? hand.enemies.find(({ units }) => units.includes(grip.foe!))?.units ?? [] : [];
     for (const move of s.foresight.moves) if (guides.has(move.id) || foe.includes(move.id)) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
     const foes = new Map<string, boolean>();
+    /** Where arrows are cut short, marked at all times and not only when the preview gets there. */
+    const cuts: Foresight["meetings"] = [];
     for (const piece of pieces) {
       const strong = piece.units.some((id) => picked.includes(id) || own.includes(id));
       if (piece.path.length) {
@@ -51,6 +53,8 @@ export class Pencil {
         else {
           // What they will not get to walk is only a shadow of their arrow.
           this.arrow(line, this.inks[0], alpha * 0.45, thick);
+          const { track, until } = s.foresight.moves.find((m) => m.id === guide)!;
+          cuts.push({ at: track.at(-1)!, seconds: until });
           this.arrow(line, this.inks[0], alpha, thick, false, walked / hand.metres - apart(piece.frame.at, line[0]) / hand.metres);
         }
       }
@@ -65,7 +69,7 @@ export class Pencil {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
     }
-    for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
+    for (const { at, seconds } of this.sparse([...cuts, ...s.foresight.meetings.filter((m) => s.seconds >= m.seconds)])) this.clash(at, seconds);
 
     for (const id of foe) this.outline(this.grown(hand.foe(id), 3), this.inks[1], 1.5, 0.9);
     const near = grip.on === "body" && !picked.includes(grip.unit) ? own : [];
