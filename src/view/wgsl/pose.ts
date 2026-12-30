@@ -20,7 +20,7 @@ struct Blow { land: f32, other: u32, info: u32, windup: f32 };   // info: means 
 @group(0) @binding(4) var<storage, read> took: array<Blow>;       // two for each man: last and next blow received
 @group(0) @binding(5) var<storage, read> jobs: array<vec2u>;      // man, slot | horse << 31
 @group(0) @binding(6) var<storage, read_write> bones: array<vec4f>;
-@group(0) @binding(7) var<storage, read> kinds: array<vec4u>;     // weapon, shield, mounted (2: on an elephant, 3: in a chariot), missile (2: a bow)
+@group(0) @binding(7) var<storage, read> kinds: array<vec4u>;     // weapon, shield, mounted, missile (2: a bow)
 
 const PI = 3.14159265;
 const NONE = 0xffffffffu;
@@ -499,48 +499,12 @@ fn arm(b: u32, m: f32, a: vec3f, grip: vec3f, haft: vec3f, pole: vec3f, chestR: 
 
 fn yawFrame(y: f32) -> mat3x3f { return rotZ(-y); }
 
-/** How an elephant's body stands or moves at this moment, which its driver has to know too. Lengths are those of the figure, whose middle lies half a metre behind its origin. */
-const BEAST = vec3f(0.0, -0.5, 1.55);
-struct Beast { R: mat3x3f, at: vec3f, side: f32, high: f32, wind: f32, hit: f32, way: f32, down: f32, roll: f32, shy: f32, reel: f32 };
-fn beastOf(i: u32) -> Beast {
-  let P = placed[i]; let s0 = seed(men[i].look, 11u); let s1 = seed(men[i].look, 12u); var b: Beast; b.side = select(-1.0, 1.0, s0 > 0.5); b.way = 1.0;
-  if (kinds[men[i].figure].z != 2u) { return b; }
-  let v = length(P.vel); let go = ramp(0.05, 0.6, v); let fast = ramp(2.6, 4.6, v); let beat = P.odo * 2.0 * PI; let up = P.fallen < 0.0;
-  let does = (P.flags >> 8u) & 255u; let held = P.mood.w;
-  if (up && does == 22u) { b.shy = ramp(0.0, 0.5, held) * (1.0 - ramp(1.6, 2.8, held)); }
-  if (up && does == 23u) { b.high = ramp(0.0, 0.6, held) * (1.0 - ramp(1.2, 2.2, held)); }
-  if (up && does == 7u) { b.reel = ramp(0.0, 0.15, held) * (1.0 - ramp(0.7, 1.6, held)); }
-  // a blow with the tusks: the head goes down and aside, then sweeps up and across as it lands
-  for (var k = 0u; k < 2u && up; k++) {
-    let g = gave[i * 2u + k]; let t = F.time - g.land; let w = max(g.windup, 0.6);
-    if ((g.info & 255u) == 10u && g.other != 0xfffffffeu && t > -w && t < 1.3) { b.way = select(-1.0, 1.0, hash1(u32(g.land * 10.0) + i) > 0.5); b.wind = ramp(-w, -0.3 * w, t) * (1.0 - ramp(-0.3 * w, 0.06, t)); b.hit = ramp(-0.3 * w, 0.06, t) * (1.0 - ramp(0.25, 1.2, t)); }
-  }
-  let idle = sin(F.sway * 0.45 + s1 * 40.0) * (1.0 - go);
-  let roll = 0.035 * go * sin(beat + 0.6) + 0.014 * idle + 0.09 * b.reel * sin(held * 6.0) - 0.05 * b.way * b.hit;
-  let pitch = 0.016 * go * (1.0 + fast) * sin(2.0 * beat) + 0.42 * b.high - 0.06 * b.wind + 0.05 * b.hit + 0.04 * b.shy; let yaw = 0.10 * b.way * (b.wind - b.hit) + 0.30 * b.shy * b.side;
-  b.at = BEAST + vec3f(0.035 * go * sin(beat + 0.6) + 0.02 * idle, 0.12 * b.hit - 0.45 * b.shy - 0.45 * b.high, -0.045 * go + 0.022 * go * (1.0 + fast) * cos(2.0 * beat) + 0.42 * b.high - 0.05 * b.reel);
-  b.R = rotZ(yaw) * rotX(pitch) * rotY(roll);
-  if (!up) {                                            // the forelegs give, then the hind legs; it settles, leans, and goes over on its side
-    b.down = ramp(0.0, 1.25, P.fallen); let q = clamp((P.fallen - 1.0) / 1.9, 0.0, 1.0); b.roll = q * q * (1.0 + 0.6 * q) / 1.6 - 0.03 * sin(clamp((P.fallen - 2.9) / 0.5, 0.0, 1.0) * PI);
-    b.R = rotY(b.side * b.roll * 1.52) * rotX(-0.17 * ramp(0.0, 0.7, P.fallen) * (1.0 - ramp(0.7, 1.8, P.fallen)));
-    b.at = BEAST + vec3f(b.side * 0.85 * b.roll, 0.0, mix(-0.74 * b.down, -0.94, b.roll) + 0.012 * sin(F.sway * 1.4) * living(men[i], F.time) * b.roll);
-  }
-  return b;
-}
-
 fn s_(M: Man, k: u32) -> f32 { return seed(M.look, k); }
 fn poseMan(i: u32, slot: u32) {
   var P = placed[i]; let M = men[i]; let K = kinds[M.figure];
   let s0 = seed(M.look, 1u); let s1 = seed(M.look, 2u); let s2 = seed(M.look, 3u); let s3 = seed(M.look, 4u);
-  let w = select(K.x, select(DART, BOW, K.w == 2u), (P.flags & 4u) != 0u); let long = K.y == 1u && w != BOW; let driver = K.z == 2u; let aboard = K.z == 3u; piker = w == PIKE;
-  // an elephant's driver falls when he is hit, and is thrown clear when it goes down
-  let drop = select(P.fallen - 0.7, F.time - M.drawn, F.time > M.drawn); let thrown = driver && drop >= 0.0; let mounted = K.z != 0u && !thrown && (P.flags & 1u) == 0u;
-  let beast = beastOf(i);
-  if (thrown) {
-    let seat = P.pos + yawFrame(P.yaw) * (beast.at + vec3f(0.0, 1.66, -0.03)); let air = clamp(drop / 0.65, 0.0, 1.0);
-    if (F.time > M.drawn) { P.pos = unseated(M); } else { P.pos += yawFrame(P.yaw) * vec3f(2.7 * beast.side, 1.2, 0.0); }
-    P.pos = vec3f(mix(seat.xy, P.pos.xy, air), mix(seat.z, P.pos.z, air * air)); P.fallen = drop; P.vel = vec2f(0.0); P.act = vec4f(0.0); P.on = NONE; P.flags = 0u; P.spare = P.yaw + 1.4 * beast.side;
-  } else if (driver) { P.fallen = -1.0; P.flags &= 0xffff00ffu; P.act.y = 0.0; P.act.z = 0.0; }
+  let w = select(K.x, select(DART, BOW, K.w == 2u), (P.flags & 4u) != 0u); let long = K.y == 1u && w != BOW; piker = w == PIKE;
+  let mounted = K.z != 0u && (P.flags & 1u) == 0u;
   let tired = 1.0 - P.mood.x; let fear = P.mood.y;
   root = yawFrame(P.yaw); rootPos = P.pos; base = slot * 60u;
   let v = length(P.vel); let local = transpose(root) * vec3f(P.vel, 0.0);
@@ -592,22 +556,14 @@ fn poseMan(i: u32, slot: u32) {
     let near = P.on != NONE && distance(placed[min(P.on, F.count - 1u)].pos, P.pos) < 9.0;
     p = piked(p, P.act.x * select(0.45 + 0.12 * s0, 1.0, near), s0);
   }
-  if (aboard && P.fallen < 0.0) {                        // standing in the car behind the team, knees loose, reins and goad out in front
-    let jolt = ramp(0.5, 5.0, v) * (0.5 * sin(P.odo * 12.6 + s0) + 0.5 * sin(P.odo * 29.0));
-    p.footL = vec4f(-0.17, 0.16, ANKLE.z, -0.15); p.footR = vec4f(0.17, -0.10, ANKLE.z, 0.35); p.heel = vec2f(0.0); p.hip = vec3f(0.0, 0.02, p.hip.z - 0.07 + 0.02 * jolt); p.lean = 0.10 + 0.14 * ramp(2.0, 7.0, v);
-    p.shield = vec3f(-0.10, 0.42, -0.14); p.hand = vec3f(0.18, 0.36, 0.02 + 0.03 * jolt); p.aim = normalize(vec3f(-0.05, 0.75, 0.70));
-    rootPos += root * vec3f(0.0, -1.02, 0.62 + 0.02 * jolt);
-  } else if (mounted) {
+  if (mounted) {
     p = riding(p, w, P.odo, v, s0, s1);
     if (w == LANCE) { p = lanced(p, max(P.act.x, ramp(3.5, 6.0, v))); }
     if (w == BOW) { p.shieldTurn = 0.25; }
-    if (driver) {                                        // astride the neck, knees behind the ears, going with every move it makes
-      p.footL = vec4f(-0.60, 0.16, 0.52, -0.1); p.footR = vec4f(0.60, 0.16, 0.52, 0.1); p.shield = vec3f(-0.16, 0.30, -0.26); p.lean += 0.05 + 0.25 * beast.high;
-      rootPos += root * (beast.at + beast.R * (vec3f(0.0, 0.66, 1.52) - BEAST)); root = root * beast.R;
-    } else { rootPos += vec3f(0.0, 0.0, 0.40) + root * vec3f(0.0, -0.05, 0.0); }
+    rootPos += vec3f(0.0, 0.0, 0.40) + root * vec3f(0.0, -0.05, 0.0);
   }
 
-  for (var k = 0u; k < 2u && !driver && !aboard; k++) {    // an elephant gives and takes the blows, not its driver
+  for (var k = 0u; k < 2u; k++) {
     let b = gave[i * 2u + k]; let t = F.time - b.land; let means = b.info & 255u;
     if (t > -1.6 && t < 0.9 && b.other != 0xfffffffeu) {
       if (means == 4u || means == 5u || means == 6u) { if (w == BOW) {
@@ -648,7 +604,7 @@ fn poseMan(i: u32, slot: u32) {
     var c = p; c.hip.z = p.hip.z - mix(0.26, 0.50, s3) * knees; c.lean = p.lean + 0.35 * knees * face; c.look.y = 0.5;
     let alive = alive(M, P, F.time); let curled = s3 > 0.62 && (P.flags & 8u) == 0u;
     p = blendPose(c, blendPose(lying(p, face, s0, s1, s2), wounded_(p, face, curled, s0, s1, s2), alive), lie);
-    if (K.z == 1u && (mounted || abs(F.time - t - M.lost) < 1.0)) { let drop = clamp(t / 0.55, 0.0, 1.0); rootPos.z += 0.40 * (1.0 + 0.5 * drop - 1.5 * drop * drop) - select(0.0, 0.40, mounted);
+    if (K.z != 0u && (mounted || abs(F.time - t - M.lost) < 1.0)) { let drop = clamp(t / 0.55, 0.0, 1.0); rootPos.z += 0.40 * (1.0 + 0.5 * drop - 1.5 * drop * drop) - select(0.0, 0.40, mounted);
       let aside = select(-select(-1.0, 1.0, s_(M, 12u) > 0.5), select(-1.0, 1.0, s_(M, 11u) > 0.5), F.time >= M.lost); rootPos += root * vec3f(aside * 0.75 * smooth01(drop * 1.4), 0.0, 0.0); }      // off to the side that the horse leaves free
     let a = topple * PI * 0.5 * face;
     let roll = select(0.0, alive * ramp(0.8, 1.8, t) * select(-1.25, 1.25, s1 > 0.5), curled);        // onto his side
@@ -678,11 +634,10 @@ fn hoofStep(phase: f32, len: f32, duty: f32, lift: f32) -> vec3f {
   if (p < duty) { return vec3f(len * (0.5 - p / duty), 0.0, 0.0); }
   let s = (p - duty) / (1.0 - duty); return vec3f(len * (smooth01(s) - 0.5), sin(PI * s) * lift, sin(PI * min(s * 1.25, 1.0)));
 }
-/** One horse, or a chariot with its four horses abreast, whose middle is the seat of the driver. */
 fn poseHorse(i: u32, slot: u32) {
   let P = placed[F.count + i]; let s0 = seed(men[i].look, 11u); let s1 = seed(men[i].look, 12u);
-  let team = kinds[men[i].figure].z == 3u; piker = false;
-  root = yawFrame(P.yaw); rootPos = P.pos + root * vec3f(0.0, select(0.0, 0.75, team), 0.0); base = slot * 60u;
+  piker = false;
+  root = yawFrame(P.yaw); rootPos = P.pos; base = slot * 60u;
   let v = length(P.vel); let gallop = ramp(3.6, 6.5, v); let trot = ramp(1.9, 2.8, v) * (1.0 - gallop); let go = ramp(0.05, 0.5, v);
   let ph = P.odo; let beat = ph * 2.0 * PI;
   let fallen = P.fallen >= 0.0; let restless = sin(F.sway * 0.6 + s0 * 50.0);
@@ -699,18 +654,13 @@ fn poseHorse(i: u32, slot: u32) {
   let rear = max(P.act.w * (0.5 + 0.5 * sin(F.sway * 1.6 + s1 * 20.0)) * 0.55 * (1.0 - go), up * (0.62 * f32(does == 23u) + 0.16 * f32(does == 22u)));
   var bodyR = rotZ(0.07 * shy) * rotX(pitch + rear + 0.05 * abs(shy)); let c = vec3f(0.0, -0.45 * rear * 1.6, 1.05); var bodyAt = vec3f(0.0, 0.0, 1.05 + bob + rear * 0.55);
   // killed, it goes down on its knees, its haunches follow, and it rolls over on its side; the neck comes down last
-  let falls = fallen && !team; let side = select(-1.0, 1.0, s0 > 0.5); let knelt = f32(falls) * ramp(0.0, 0.42, P.fallen); let sunk = f32(falls) * ramp(0.25, 0.85, P.fallen);
-  let over = f32(falls) * clamp((P.fallen - 0.55) / 0.75, 0.0, 1.0); let roll = over * over * (1.0 + 0.3 * over) / 1.3 - 0.03 * sin(clamp((P.fallen - 1.3) / 0.35, 0.0, 1.0) * PI) * f32(falls); let limp = f32(falls) * ramp(0.9, 1.7, P.fallen);
-  if (falls) { bodyR = rotY(side * roll * 1.50) * rotX(-0.42 * knelt * (1.0 - sunk) - 0.05 * sunk * (1.0 - roll)); bodyAt = vec3f(side * 0.35 * roll, 0.25 * knelt, mix(1.05 - 0.30 * knelt - 0.27 * sunk, 0.37, roll)); }
-  if (fallen) {
-    let q = smooth01(P.fallen / 1.1);
-    if (team) { rootPos.z -= 0.84 * q; root = root * rotZ(0.25 * side * q) * rotY(side * q * 0.12); }      // the horses go down in their traces and the car pitches over them
-  }
+  let side = select(-1.0, 1.0, s0 > 0.5); let knelt = f32(fallen) * ramp(0.0, 0.42, P.fallen); let sunk = f32(fallen) * ramp(0.25, 0.85, P.fallen);
+  let over = f32(fallen) * clamp((P.fallen - 0.55) / 0.75, 0.0, 1.0); let roll = over * over * (1.0 + 0.3 * over) / 1.3 - 0.03 * sin(clamp((P.fallen - 1.3) / 0.35, 0.0, 1.0) * PI) * f32(fallen); let limp = f32(fallen) * ramp(0.9, 1.7, P.fallen);
+  if (fallen) { bodyR = rotY(side * roll * 1.50) * rotX(-0.42 * knelt * (1.0 - sunk) - 0.05 * sunk * (1.0 - roll)); bodyAt = vec3f(side * 0.35 * roll, 0.25 * knelt, mix(1.05 - 0.30 * knelt - 0.27 * sunk, 0.37, roll)); }
   // a blown horse stands with its neck hanging and its flanks going like bellows
   let blown = smoothstep(0.22, 0.70, 1.0 - P.mood.x) * (1.0 - f32(fallen)); let heave = blown * sin(F.sway * 6.5 + s0 * 40.0);
   let barrel = mat3x3f(bodyR[0] * (1.0 + 0.035 * heave), bodyR[1], bodyR[2] * (1.0 + 0.012 * heave));
   put(0u, barrel, c, bodyAt);
-  if (team) { let wreck = f32(fallen) * smooth01(P.fallen / 1.1); put(16u, rotY(0.012 * sin(ph * 31.0) * go) * rotX(0.10 * wreck), vec3f(0.0), vec3f(0.0, 0.0, 0.50 * wreck)); }
   let nod = 0.05 * sin(beat) * go + 0.04 * restless * (1.0 - go) - 0.25 * gallop - (0.10 * go + 0.62 * (1.0 - go) * (1.0 - hot)) * blown + 0.42 * toss + 0.22 * abs(shy) - 0.12 * paws - 0.35 * knelt * (1.0 - limp) + 0.25 * sunk * (1.0 - limp) - 0.18 * limp;
   let nJ = vec3f(0.0, 0.50, 1.22); let nAt = bodyAt + bodyR * (nJ - c); let nR = bodyR * rotZ(0.12 * restless * (1.0 - go) * (1.0 - knelt) + 0.45 * shy - 0.22 * side * limp) * rotX(nod - rear * 0.4);
   put(1u, nR, nJ, nAt);
@@ -726,11 +676,11 @@ fn poseHorse(i: u32, slot: u32) {
     if (front && k == paw) { let up = max(sin(t * 25.0 + 1.0), 0.0) * paws; foot += vec3f(0.0, 0.16 * up, 0.26 * up); curl = max(curl, up); }
     if (shy != 0.0) { let up = max(sin(t * 18.0 + f32(k) * 1.57), 0.0) * abs(shy); foot += vec3f(0.05 * shy, 0.0, 0.10 * up); }
     if (rear > 0.01 && front) { foot = bodyAt + bodyR * (j0 - c) + vec3f(0.0, 0.32, -0.42 + 0.1 * restless); curl = 1.0; }
-    if (falls) {
+    if (fallen) {
       // folded under it, then flung out to the side as it rolls, one leg over the other
       let under = vec3f(j0.x * 1.1, j0.y + select(0.25, -0.42, front), 0.10); let stiff = vec3f(j2.x * 0.7, j2.y + select(-0.16, 0.10, front) + 0.30 * (hash1(men[i].look + k) - 0.5), mix(0.30, 0.42, hash1(men[i].look + k + 9u)));
       foot = mix(mix(foot, under, select(sunk, knelt, front)), bodyAt + bodyR * (stiff - c), roll); foot.z = max(foot.z, 0.07); curl = mix(select(sunk, knelt, front), 0.35, roll);
-    } else if (fallen) { foot = j2 + vec3f(0.0, select(-0.1, 0.12, front) + 0.15 * (s1 - 0.5), 0.10 + 0.12 * s0); curl = 0.5; }
+    }
     let a = bodyAt + bodyR * (j0 - c);
     let g = solve(a, foot, l1 + 0.012, l2 + 0.012, bodyR * vec3f(0.0, select(-1.0, 1.0, front), 0.05));
     let po = vec3f(0.0, select(-1.0, 1.0, front), 0.0); let b = 3u + k * 3u;
@@ -742,74 +692,11 @@ fn poseHorse(i: u32, slot: u32) {
   put(15u, bodyR * rotX(-0.10 - 0.55 * gallop - 0.12 * trot + 0.08 * sin(beat * 2.0) * go) * rotY(0.16 * sin(F.sway * 1.1 + s1 * 30.0)), tJ, bodyAt + bodyR * (tJ - c));
 }
 
-/**
- * An elephant never trots or gallops. At any speed its feet land one after another, hind then fore on each side, and it hurries by
- * taking longer and quicker steps with fewer feet on the ground.
- */
-fn poseElephant(i: u32, slot: u32) {
-  piker = false;
-  let P = placed[i]; let M = men[i]; let s0 = seed(M.look, 11u); let s1 = seed(M.look, 12u); let s2 = seed(M.look, 13u); let b = beastOf(i);
-  root = yawFrame(P.yaw); rootPos = P.pos + root * vec3f(0.0, 0.5, 0.0); base = slot * 60u;
-  let v = length(P.vel); let go = ramp(0.05, 0.6, v); let fast = ramp(2.6, 4.6, v); let ph = P.odo; let beat = ph * 2.0 * PI; let fallen = P.fallen >= 0.0;
-  let alive = select(1.0, max(1.0 - ramp(1.5, 3.5, P.fallen), living(M, F.time)), fallen);
-  let wild = P.act.z * alive; let call = max(P.act.w, b.high) * alive; let hot = clamp(max(P.act.x * 0.6 + P.mood.y * 0.5, fast), 0.0, 1.0) * alive;
-  put(0u, b.R, BEAST, b.at);
-
-  // the head
-  var look = 0.10 * sin(F.sway * 0.31 + s1 * 50.0) * (1.0 - hot);
-  if (P.on != NONE && !fallen) { let to = transpose(root) * (placed[P.on].pos - P.pos); look = -clamp(atan2(to.x, to.y), -0.45, 0.45); }
-  let toss = wild * sin(F.sway * 2.3 + s0 * 30.0);
-  let nod = 0.05 * sin(2.0 * beat + 0.8) * go + 0.03 * sin(F.sway * 0.7 + s2 * 30.0) * (1.0 - go) + 0.16 * hot + 0.22 * wild + 0.10 * toss + 0.18 * call + 0.26 * b.shy - 0.42 * b.wind + 0.40 * b.hit + 0.25 * b.reel - 0.10 * (1.0 - P.mood.x) - 0.35 * b.down * (1.0 - b.roll);
-  let turn = look + b.way * (0.50 * b.wind - 0.62 * b.hit) + 0.24 * toss + 0.55 * b.shy * b.side + 0.30 * b.reel * sin(P.mood.w * 7.0);
-  let nJ = vec3f(0.0, 0.95, 1.95); let nAt = b.at + b.R * (nJ - BEAST);
-  let nR = b.R * rotZ(mix(turn, -0.24 * b.side, b.roll)) * rotX(nod * (1.0 - b.roll)) * rotY(-0.25 * b.way * b.hit + 0.12 * b.way * b.wind);
-  put(1u, nR, nJ, nAt);
-
-  // the trunk hangs and swings as it walks, tucks under in a charge, and goes up when the elephant cries out or is beside itself
-  let raise = clamp(max(call, wild * (0.75 + 0.25 * sin(F.sway * 1.3 + s2 * 20.0))) + 0.75 * b.hit + 0.7 * b.reel + 0.4 * b.shy, 0.0, 1.0); let tuck = clamp(max(fast * 0.8, b.wind), 0.0, 1.0) * (1.0 - raise);
-  var at = nAt; var R = nR; var was = nJ;
-  let joints = array<vec3f, 4>(vec3f(0.0, 1.70, 1.92), vec3f(0.0, 1.86, 1.52), vec3f(0.0, 1.92, 1.10), vec3f(0.0, 1.93, 0.70));
-  let high = array<f32, 4>(1.05, 0.85, 0.45, -0.45); let under = array<f32, 4>(-0.30, -0.45, -0.75, -0.95);
-  for (var k = 0u; k < 4u; k++) {
-    let f = f32(k); at += R * (joints[k] - was); was = joints[k];
-    let lazy = (0.05 + 0.05 * f) * sin(F.sway * (0.5 + 0.3 * s2) - f * 0.8 + s0 * 30.0) * (1.0 - go) + (0.05 + 0.03 * f) * sin(2.0 * beat - f * 0.7) * go;
-    let curl = mix(mix(lazy + 0.04 * f - nod * select(0.0, 0.7, k == 0u), under[k], tuck), high[k] + 0.10 * sin(F.sway * 2.1 - f), raise) * (1.0 - b.roll) + b.roll * (0.10 + 0.10 * f * s1 + 0.18 * f * alive * sin(F.sway * 0.8 + s0 * 9.0));
-    let aside = (0.05 * sin(F.sway * 0.37 - f * 0.6 + s1 * 40.0) + 0.05 * sin(beat - f * 0.6) * go + 0.12 * wild * sin(F.sway * 1.7 - f * 0.8) + 0.34 * b.way * (b.hit - 0.6 * b.wind)) * (1.0 - b.roll) - b.side * b.roll * select(0.02, 0.14, k == 0u);
-    R = R * rotX(curl) * rotY(aside); put(2u + k, R, joints[k], at);
-  }
-
-  // ears fan the heat away at rest and stand out like sails when it threatens
-  let clock = F.sway * (0.35 + 0.2 * s1) + s0 * 60.0; let fan = pow(max(sin(clock * PI), 0.0), 2.0) * (0.5 + 0.5 * sin(F.sway * 4.2));
-  let open = clamp(max(max(0.10 + 0.45 * fan * (1.0 - go), 0.22 + 0.10 * sin(2.0 * beat)) * alive, max(max(hot, wild), max(max(b.shy, b.reel), call))) + 0.10 * hot * sin(F.sway * 5.0 + s2 * 9.0), 0.0, 1.0);
-  for (var k = 0u; k < 2u; k++) {
-    let m = select(-1.0, 1.0, k == 1u); let eJ = vec3f(0.30 * m, 1.27, 2.16);
-    put(6u + k, nR * rotZ(m * mix(mix(-0.40, 0.72, open), select(-0.25, -0.62, m == b.side), b.roll)) * rotY(m * 0.10 * sin(2.0 * beat) * go), eJ, nAt + nR * (eJ - nJ));
-  }
-
-  let duty = mix(0.66, 0.42, fast); let len = (1.5 + 0.3 * v) * duty * go; let lift = mix(0.12, 0.24, fast) * go;
-  let order = vec4f(0.78, 0.28, 0.0, 0.5);
-  for (var k = 0u; k < 4u; k++) {
-    let front = k < 2u; let m = select(-1.0, 1.0, k % 2u == 1u); let mir = vec3f(m, 1.0, 1.0);
-    let j0 = select(vec3f(0.29, -1.62, 1.58), vec3f(0.32, 0.58, 1.55), front) * mir; let j1 = select(vec3f(0.30, -1.52, 0.90), vec3f(0.32, 0.62, 0.64), front) * mir; let j2 = select(vec3f(0.30, -1.66, 0.18), vec3f(0.32, 0.62, 0.17), front) * mir;
-    let st = hoofStep(ph + order[k], len, duty, lift); let far = st.x / max(0.5 * len, 0.05);
-    var foot = j2 + vec3f(-m * 0.05 * go, st.x, st.y + 0.05 * far * far * go); var bend = st.z * go * 0.55 + max(-far, 0.0) * max(-far, 0.0) * 0.30 * go;
-    if (max(b.shy, b.reel) > 0.0) { let step_ = max(sin(P.mood.w * 5.0 + f32(k) * 2.2), 0.0) * max(b.shy, b.reel); foot += vec3f(0.0, -0.20 * step_, 0.12 * step_); bend = max(bend, step_ * 0.4); }
-    var a = b.at + b.R * (j0 + vec3f(0.0, select(0.10, 0.22, front) * st.x, 0.0) - BEAST);
-    if (front) { foot = mix(foot, a + vec3f(0.0, 0.42 + 0.1 * m, -0.86 - 0.12 * m), ramp(0.05, 0.6, b.high)); bend = max(bend, 0.7 * b.high); }
-    if (fallen) { let loose_ = b.at + b.R * (j2 - BEAST + vec3f(0.0, select(-0.22, 0.26, front) + 0.10 * (s1 - 0.5) * m, 0.06 + 0.10 * s2 + 0.05 * alive * sin(F.sway * 1.1 + f32(k)))); foot = mix(foot, loose_, ramp(0.9, 1.8, P.fallen)); }
-    let g = solve(a, foot, distance(j0, j1) + 0.01, distance(j1, j2) + 0.01, b.R * vec3f(0.0, 1.0, 0.05));
-    let po = vec3f(0.0, 1.0, 0.0); let n = 8u + k * 2u;
-    put(n, turnTo(normalize(j1 - j0), po, normalize(g.k - g.a), g.pole), j0, g.a);
-    put(n + 1u, turnTo(normalize(j2 - j1), po, normalize(g.t - g.k), g.pole), j1, g.k);
-    put(16u + k, rotY(b.side * b.roll * 1.52) * rotX(-bend), j2, g.t);
-  }
-}
-
 @compute @workgroup_size(32)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let n = jobs[0].x;
   if (id.x >= n) { return; }
   let j = jobs[id.x + 1u];
-  if ((j.y >> 31u) == 1u) { if (kinds[men[j.x].figure].z == 2u) { poseElephant(j.x, j.y & 0x7fffffffu); } else { poseHorse(j.x, j.y & 0x7fffffffu); } } else { poseMan(j.x, j.y); }
+  if ((j.y >> 31u) == 1u) { poseHorse(j.x, j.y & 0x7fffffffu); } else { poseMan(j.x, j.y); }
 }
 `;

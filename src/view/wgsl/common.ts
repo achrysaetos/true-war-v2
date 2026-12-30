@@ -37,7 +37,7 @@ fn noise2(p: vec2f) -> f32 {
 export const MEN = /* wgsl */ `
 struct Man {
   figure: u32, look: u32, unit: u32, place: u32,         // place: file | rank << 8 | role << 16 | side << 24
-  fell: f32, fate: u32, drawn: f32, arms: u32,           // when he fell; which way in 256ths of a turn | tenths of a second at which he died << 8; when he drew his sword; missiles carried. See also unseated()
+  fell: f32, fate: u32, drawn: f32, arms: u32,           // when he fell; which way in 256ths of a turn | tenths of a second at which he died << 8; when he drew his sword; missiles carried.
   lost: f32, horseAt: u32, horseWay: f32, scars: u32,      // when his horse went down, and where; wounds so far to head, trunk, arms, legs and horse, 3 bits each | shafts in his shield << 15 | 1 if they are arrows << 19
 };
 /** Badly wounded: he will not rise again, and has not died yet. */
@@ -47,10 +47,9 @@ fn living(M: Man, now: f32) -> f32 { let died = M.fate >> 8u; if (died == 0u) { 
 /** Seconds a man on the ground has been dead. */
 fn cold(M: Man, now: f32, fallen: f32) -> f32 { let died = M.fate >> 8u; if (died == 0u) { return fallen; } return select(max(now - f32(died) * 0.1, 0.0), 0.0, wounded(M)); }
 fn wounds(M: Man, part: u32) -> f32 { return f32((M.scars >> (part * 3u)) & 7u); }
-/** Where an elephant's driver fell off, and when: drawn, arms and place hold the time, the place and its height. */
+/** A place packed into one number, a tenth of a metre at a time. */
 fn spot(at: u32, z: f32) -> vec3f { return vec3f(f32(at & 65535u) * 0.1 - 3276.8, f32(at >> 16u) * 0.1 - 3276.8, z); }
-fn unseated(M: Man) -> vec3f { return spot(M.arms, bitcast<f32>(M.place)); }
-/** Every man's place, and after all of those, at F.count + i, the place of the horse or beast he came with. */
+/** Every man's place, and after all of those, at F.count + i, the place of the horse or camel he came with. */
 const MOUNT = 0x80000000u;      // marks a man's number when his mount is meant
 fn manOf(who: u32) -> u32 { return who & 0x7fffffffu; }
 struct Placed {
