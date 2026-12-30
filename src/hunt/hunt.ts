@@ -4,6 +4,7 @@
  *   npm run hunt -- --battles 1000 --rules ../other/src --out faults
  *   npm run hunt -- --from 300        the 300 after those
  *   npm run hunt -- --battle carrhae   only that battle, drawn anew each time
+ *   npm run hunt -- --trials          the commanders' plans and the trial plans of every battle, worst units first
  *   npm run hunt -- --case faults/stuck.json     one saved battle, told second by second
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +17,7 @@ import type { Recording, Scenario, Simulate } from "../shared/types.ts";
 import { type Case, draw, WISER } from "./cases.ts";
 import { examine, type Fault, FAULTS, margin, shrink } from "./faults.ts";
 
-const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, battle: { type: "string" }, case: { type: "string" } } });
+const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, battle: { type: "string" }, trials: { type: "boolean" }, case: { type: "string" } } });
 const load = (file: string) => import(pathToFileURL(resolve(ask.rules, file)).href);
 const { simulate } = (await load("rules/simulate.ts")) as { simulate: Simulate };
 const { battles } = (await load("battles/all.ts")) as { battles: Scenario[] };
@@ -24,6 +25,8 @@ const reals = ask.battle ? battles.filter((b) => b.id === ask.battle) : battles;
 if (!reals.length) throw new Error(`No battle ${ask.battle}: there are ${battles.map((b) => b.id).join(", ")}`);
 const pick = (n: number) => draw(n, reals, Boolean(ask.battle));
 
+/** Faults that look alike are counted together. */
+const key = (f: Fault) => (f.about ? `${f.kind} (${f.about})` : f.kind);
 const tell = (f: Fault) => `${f.time.toFixed(1).padStart(6)} s  ${f.kind}: ${f.unit ?? "the battle"} ${FAULTS[f.kind]} (${f.detail})`;
 
 function story(c: Case, { frames, step, happenings, outcome }: Recording) {
@@ -76,13 +79,25 @@ if (!isMainThread) {
   const { faults, recording } = examine(simulate, c);
   if (recording) story(c, recording);
   console.log(`\n${faults.map(tell).join("\n") || "Nothing odd."}`);
+} else if (ask.trials) {
+  const { trialsOf } = (await load("battles/trials.ts")) as typeof import("../battles/trials.ts");
+  for (const { id, title } of reals) {
+    const { scenario, trials } = await trialsOf(id);
+    for (const { name, plan } of trials) {
+      const c: Case = { name, scenario, plans: [plan, scenario.armies[1].plan] };
+      const { faults, recording } = examine(simulate, c);
+      console.log(`\n${title}, ${name}: ${recording?.outcome.time.toFixed(0)} s, winner ${recording?.outcome.winner}`);
+      const kinds = new Map<string, Fault[]>();
+      for (const f of faults) kinds.set(key(f), [...(kinds.get(key(f)) ?? []), f]);
+      for (const [kind, all] of kinds) console.log(`  ${String(all.length).padStart(3)}  ${kind}: ${all.toSorted((a, b) => b.weight - a.weight).slice(0, 3).map((f) => `${f.unit ?? "battle"} at ${f.time.toFixed(0)} s, ${f.detail}`).join("; ")}`);
+    }
+  }
 } else {
   const found = new Map<string, { battles: number; n: number | null; c: Case; worst: Fault }>();
   const add = (n: number | null, c: Case, faults: Fault[]) => {
     const worst = new Map<string, Fault>();
     for (const f of faults) {
-      const key = f.about ? `${f.kind} (${f.about})` : f.kind;
-      if (f.weight > (worst.get(key)?.weight ?? -1)) worst.set(key, f);
+      if (f.weight > (worst.get(key(f))?.weight ?? -1)) worst.set(key(f), f);
     }
     for (const [key, f] of worst) {
       const known = found.get(key);

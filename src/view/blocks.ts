@@ -36,7 +36,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
       mode = how;
       closer.whole();
     },
-    zoom: (at, factor) => mode === "plan" && closer.zoom(at, factor),
+    zoom: (at, factor, to) => mode === "plan" && closer.zoom(at, factor, to),
     sound: (on) => sound.on(on),
     dispose() {
       sound.dispose();
