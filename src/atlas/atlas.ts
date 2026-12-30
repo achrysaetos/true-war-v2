@@ -151,7 +151,7 @@ export class Atlas {
       h("h2", {}, title),
       h("p", { class: "date" }, `${date}. ${p.where}.`),
       h("p", {}, story),
-      h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name.replace(/^The /, "the ")}`), h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`)),
+      h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name}`), h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`)),
       ...(trouble ? [h("p", { class: "note", role: "alert" }, trouble)] : []),
     );
     const out = (href: string, words: string) => h("a", { href, target: "_blank", rel: "noopener" }, words);

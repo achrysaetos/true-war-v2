@@ -9,6 +9,7 @@ export default {
   look: spot(21.8, 39.0),
   span: 10,
   top: 0,
+  strays: true,
   marches: [
     {
       ink: "woad",

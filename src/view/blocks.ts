@@ -1,7 +1,8 @@
 import { corners } from "../shared/formation.ts";
 import { moment } from "../shared/moment.ts";
 import type { CreateField, Vec } from "../shared/types.ts";
-import { Closer } from "./closer.ts";
+import { Closer, whole } from "./closer.ts";
+import { inksOf } from "./inks.ts";
 import { createSound } from "./sound/index.ts";
 
 /** What a browser without WebGPU gets: the field from straight above, with a block for each unit. */
@@ -10,15 +11,16 @@ export const createBlocks: CreateField = async (host, scenario) => {
   const sound = createSound(scenario);
   let mode: "plan" | "watch" = "plan";
   const ink = canvas.getContext("2d")!;
-  const { width, height, areas } = scenario.ground;
-  const scale = () => Math.min(host.clientWidth / width, host.clientHeight / height);
-  const left = () => (host.clientWidth - width * scale()) / 2;
-  const top = () => (host.clientHeight - height * scale()) / 2;
-  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
-  const toScreen = (p: Vec) => closer.on({ x: left() + p.x * scale(), y: top() + (height - p.y) * scale() });
+  const { width, height, areas } = scenario.ground, inks = inksOf(scenario);
+  const page = () => ({ x: host.clientWidth, y: host.clientHeight });
+  const closer = new Closer(page);
+  const toScreen = (p: Vec) => {
+    const { scale, middle } = whole(page(), { x: width, y: height });
+    return closer.on({ x: middle.x + (p.x - width / 2) * scale, y: middle.y - (p.y - height / 2) * scale });
+  };
   const toGround = (at: Vec) => {
-    const p = closer.back(at);
-    return { x: (p.x - left()) / scale(), y: height - (p.y - top()) / scale() };
+    const p = closer.back(at), { scale, middle } = whole(page(), { x: width, y: height });
+    return { x: width / 2 + (p.x - middle.x) / scale, y: height / 2 - (p.y - middle.y) / scale };
   };
   const fill = (points: Vec[], color: string) => {
     ink.beginPath();
@@ -49,7 +51,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
       moment(recording, time).forEach((u, i) => {
         if (u.doing === "gone") return;
         ink.globalAlpha = u.doing === "rout" ? 0.35 : 1;
-        fill(corners(u, u.depth), scenario.units[i].side === 0 ? "#2c4f93" : "#b23a2e");
+        fill(corners(u, u.depth), inks[scenario.units[i].side]);
         ink.globalAlpha = 1;
       });
       sound.update({ recording, time, mode, ear: { x: width / 2, y: height / 2, height, right: 0 } });
