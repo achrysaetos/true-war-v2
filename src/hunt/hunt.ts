@@ -3,6 +3,7 @@
  *   npm run hunt                      300 battles under this copy's rules
  *   npm run hunt -- --battles 1000 --rules ../other/src --out faults
  *   npm run hunt -- --from 300        the 300 after those
+ *   npm run hunt -- --steady          how often each trial plan at Cannae keeps its winner when every point moves by a metre
  *   npm run hunt -- --case faults/stuck.json     one saved battle, told second by second
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,11 +12,11 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
-import type { Recording, Scenario, Simulate } from "../shared/types.ts";
-import { type Case, draw, WISER } from "./cases.ts";
+import type { Plan, Recording, Scenario, Simulate } from "../shared/types.ts";
+import { type Case, dice, draw, nudged, WISER } from "./cases.ts";
 import { examine, type Fault, FAULTS, margin, shrink } from "./faults.ts";
 
-const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, case: { type: "string" } } });
+const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, steady: { type: "boolean" }, case: { type: "string" } } });
 const load = (file: string) => import(pathToFileURL(resolve(ask.rules, file)).href);
 const { simulate } = (await load("rules/simulate.ts")) as { simulate: Simulate };
 const { cannae } = (await load("battles/cannae.ts")) as { cannae: Scenario };
@@ -68,6 +69,16 @@ async function all<T extends Done>(jobs: Job[]): Promise<T[]> {
 
 if (!isMainThread) {
   parentPort!.on("message", (job: Job) => parentPort!.postMessage(work(job)));
+} else if (ask.steady) {
+  const { trials } = (await load("battles/cannae.plans.ts")) as { trials: { name: string; plan: Plan }[] };
+  const enemy = cannae.armies[1].plan;
+  const tries = 30;
+  for (const { name, plan } of trials) {
+    const won = simulate(cannae, [plan, enemy]).outcome.winner;
+    let same = 0;
+    for (let n = 1; n <= tries; n++) if (simulate(cannae, [nudged(plan, dice(n)), enemy]).outcome.winner === won) same++;
+    console.log(`${same < tries ? "UNSTEADY" : "steady  "}  ${name.padEnd(54)} ${won === null ? "nobody" : cannae.armies[won].name} wins, and still does in ${same} of ${tries}`);
+  }
 } else if (ask.case) {
   const c = JSON.parse(readFileSync(ask.case, "utf8")) as Case;
   const { faults, recording } = examine(simulate, c);

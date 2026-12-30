@@ -157,6 +157,9 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       if (!fit(s(f + long)) || s(f).foe >= 0 || passed[f + long] > passed[f]) continue;
       for (let k = (w = 0); k < long; k += span) w += apart(s(f + k).at, s(Math.min(f + k + span, f + long)).at);
       const net = apart(s(f).at, s(f + long).at);
+      // Going out or stepping back once, and the walk home, is sense. Doing it again and again is not.
+      const near = happenings.filter((h) => h.unit === i && h.kind === "reflex" && Math.abs(h.time - at(f)) < 2 * LIMIT.wander).map((h) => h.what);
+      if (s(f).because !== "returns" && new Set(near).size === near.length && happenings.some((h) => h.kind === "reflex")) continue;
       // Missile troops on their arrow walk up, shoot and step back: that is their trade.
       const shooting = goal && s(f).because === "path" && frames.slice(f, f + long).some((_, k) => s(f + k).doing === "shoot");
       if (w > 60 && net < w / 4 && !shooting) {
@@ -220,7 +223,8 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         stretches(LIMIT.ghost, (f) => both(f) && s(f).foe !== j && frames[f][j].foe !== i && sunk(f) > 4, (f, t) => say("ghost", i, f, t, `inside ${units[j].id} for ${t.toFixed(0)} s, and neither fights the other`));
       } else {
         const small = (f: number) => Math.min(s(f).depth, frames[f][j].depth, s(f).width, frames[f][j].width);
-        if (sunk(0) <= 0) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
+        // Skirmishers may stand among friends.
+        if (sunk(0) <= 0 && u.kind !== "skirmisher" && units[j].kind !== "skirmisher") stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
       }
     }
   });
