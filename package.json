@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "tsc --noEmit",
+    "hunt": "node --experimental-strip-types --no-warnings src/hunt/hunt.ts",
     "test": "node --experimental-strip-types --no-warnings --test 'src/**/*.test.ts'"
   },
   "devDependencies": {
