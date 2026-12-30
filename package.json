@@ -9,6 +9,7 @@
     "hunt": "node --experimental-strip-types --no-warnings src/hunt/hunt.ts",
     "try": "node --experimental-strip-types --no-warnings src/battles/try.ts",
     "tell": "node --experimental-strip-types --no-warnings src/battles/tell.ts",
+    "bench": "node dev/bench/bench.mjs",
     "unused": "knip",
     "carry": "node --experimental-strip-types --no-warnings dev/ground/carry.ts",
     "test": "node --experimental-strip-types --no-warnings --test 'src/**/*.test.ts'"
