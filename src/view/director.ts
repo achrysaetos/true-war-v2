@@ -42,6 +42,8 @@ const PRESSING = 420, SURGE = 1.6;
 const OPENING = 9, OPENS = 600;
 /** Guessed: seconds of film that news which stays true waits for its picture. */
 const LATEST = 10;
+/** Metres to each side of the enemy's middle within which a beast in a long row is taken to strike him. */
+const STRIKES = 15;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Battle seconds after which it is no longer news that the lines have met. */
@@ -325,8 +327,9 @@ export class Director {
     const body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
     if (m.whole && distance > 300) return this.sees(m.x, m.y);
     if (Math.hypot(m.x - x, m.y - y) < near && this.sees(m.x, m.y)) return true;
+    const { breaks } = m;
     return body !== undefined && this.lookout.row(this.last).some((u) => {
-      if (this.rec.roster.units[u.unit]!.division !== body || u.standing < 1) return false;
+      if (this.rec.roster.units[u.unit]!.division !== body || u.standing < 1 || (breaks && !u.broken)) return false;
       const gap = Math.hypot(u.x - x, u.y - y);
       // close by, the middle of a long body may lie outside a picture full of its men
       return gap - Math.max(u.width, u.depth) / 2 < distance / 2 || (gap < near && this.sees(u.x, u.y));
@@ -504,7 +507,7 @@ export class Director {
     }
     // beasts and chariots are seen from beside them as they come on, and from above as they strike
     const beast = this.beasts(m) ? this.closest(m, m.first) : undefined;
-    if (beast !== undefined) return [{ ...this.beside(beast), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
+    if (beast !== undefined) return [{ ...this.beside(beast, m), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
@@ -645,8 +648,8 @@ export class Director {
     const unit = this.arriving(m) === undefined && !this.lookout.thickest(at + AFTER, 12) ? this.closest(m) : undefined;
     return unit === undefined ? [] : [{ ...this.beside(unit), of: m.tick }];
   }
-  /** Low beside the leading men of a body on its way, going along with them. */
-  private beside(unit: number): Spot {
+  /** Low beside the leading men of a body on its way, going along with them, or beside those of a long row who will strike at `there`. */
+  private beside(unit: number, there?: { x: number; y: number }): Spot {
     const r = this.rec.roster, side = hash(++this.count) > 0.5 ? 1 : -1, kind = r.kinds[r.units[unit]!.kind]!, distance = kind.drives ? 20 : kind.mounted ? 9 : 5.5;
     const men: number[] = [];
     for (let i = 0; i < r.people; i++) if ((r.men[i * 4 + 1]! & 65535) === unit) men.push(i);
@@ -664,13 +667,14 @@ export class Director {
         const fx = Math.sin(u.facing), fy = Math.cos(u.facing);
         if (leader === undefined && this.flown > 0.5) {
           // the foremost on the camera's side, so that the rest are seen coming on behind him
+          const aim = there && (there.x - u.x) * fy - (there.y - u.y) * fx;
           let top = -Infinity;
           for (const i of men) {
             const s = this.witness.sight(i, t);
             if (!s?.up) continue;
             const ahead = (s.x - u.x) * fx + (s.y - u.y) * fy, aside = (s.x - u.x) * fy - (s.y - u.y) * fx;
             // a man who has strayed from the others shows nothing but himself, so he is the last choice
-            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside;
+            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside - (aim === undefined ? 0 : 3 * Math.max(0, Math.abs(aside - aim) - STRIKES));
             if (score > top) (top = score), (leader = i);
           }
         }
