@@ -41,7 +41,7 @@ const plan = (side: Side, path: (id: string, at: Vec) => Vec[]): Plan => placed.
  * Hannibal's own plan. The light troops go back behind the line. The middle of the bowed centre gives ground when it is struck
  * and its ends stand, so the legions press into a sack. The Libyans close in to the way the legions will come,
  * Hasdrubal rides through the Roman horse by the river and then behind the legions, and the Numidians ride out
- * to throw at the allied horse and keep it busy.
+ * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
   "hasdrubal-1": [v(223, 500), v(360, 545), v(410, 540)],
@@ -57,11 +57,11 @@ const hannibal = plan(0, (id, at) => {
     return back < 5 ? [] : [v(at.x, at.y - back)];
   }
   if (id.startsWith("light")) return [v(at.x, 160)];
-  if (id.startsWith("numidians")) return [v(at.x + 110, 335)];
+  if (id.startsWith("numidians")) return [v(at.x + 110, 370)];
   return trap[id] ?? [];
 });
 
-/** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians. */
+/** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
 const varro = plan(1, (id, at) => {
   if (id.startsWith("velites")) return [v(at.x + (at.x < 480 ? -120 : 120), at.y + 20)];
   if (id.startsWith("allied-horse")) return [v(at.x, at.y - 25)];
@@ -105,6 +105,6 @@ export const cannae: Scenario = {
     "legions-left": { name: "Left legions" },
     triarii: { name: "Triarii" },
     velites: { name: "Velites" },
-    "allied-horse": { name: "Allied horse", leader: { name: "Varro", with: "allied-horse-1" } },
+    "allied-horse": { name: "Allied horse", leader: { name: "Varro", with: "allied-horse-2" } },
   },
 };
