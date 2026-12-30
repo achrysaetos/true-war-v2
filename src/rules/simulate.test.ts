@@ -556,6 +556,17 @@ test("a unit that waits says whether it had an arrow, and only the player is tol
   assert.equal(says(2), "Holding its place, as ordered.");
 });
 
+test("no unit says it has come to the end of its arrow while it stands far from there", () => {
+  for (const battle of battles) {
+    const { frames } = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
+    battle.units.forEach(({ id, side }, i) => {
+      const { plan } = battle.armies[side];
+      const end = plan.find((o) => o.unit === id)?.path.at(-1);
+      for (const f of frames) if (end && why(battle, plan, i, f[i]).includes("the end of its arrow")) assert.ok(Math.hypot(f[i].at.x - end.x, f[i].at.y - end.y) < 31, `${id} at ${battle.id}`);
+    });
+  }
+});
+
 test("in no battle does a unit that has gone for the next enemy ride back to the end of its arrow", () => {
   for (const battle of battles) {
     const { frames } = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);

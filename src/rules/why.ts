@@ -12,6 +12,7 @@ const SAYS: Record<Exclude<Cause, "hold">, (foe: string, ordered: string) => str
   supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
   gives: (foe, ordered) => `Giving ground slowly before ${foe}, ${ordered}.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,
+  cornered: (foe) => `It can get no farther away from ${foe}, so it turns to him.`,
   refills: () => "Out of arrows, so it rides to the camels for more.",
   forms: (foe) => `${foe} came near, so the column became a line where it stood.`,
   halts: () => "The column has halted, because a part of it is fighting.",
@@ -24,14 +25,25 @@ const SAYS: Record<Exclude<Cause, "hold">, (foe: string, ordered: string) => str
   over: () => "The battle is decided.",
 };
 
+/** So many metres from where its order ended, a unit is no longer in its place. */
+const STRAYED = 30;
+
 /** What a unit is doing and why, in a sentence or two, for every screen that has to say it. `plan` is the plan of its own side. */
 export function why(scenario: Scenario, plan: Plan, i: number, state: UnitState): string {
-  const { id, side } = scenario.units[i];
+  const { id, side, kind, column } = scenario.units[i];
   const ordered = side === 0 ? "as you ordered" : "as ordered";
   const foe = scenario.units[state.foe]?.name ?? "the enemy";
   if (state.because === "hold") {
     if (state.doing === "shoot") return `Shooting at ${foe} from its place.`;
-    const waits = plan.find((o) => o.unit === id)?.path.length ? "It has come to the end of its arrow and waits there" : side === 0 ? "You drew no arrow for it, so it holds its place" : "Holding its place, as ordered";
+    const order = plan.find((o) => o.unit === id);
+    // Only whoever has a backwards arrow stands with a part of it before him.
+    if (order && state.passed < order.path.length) return `Waiting for the enemy. Then it gives ground slowly, ${ordered}.`;
+    const [end = order?.start.at] = order?.path.slice(-1) ?? [];
+    const waits = end && Math.hypot(state.at.x - end.x, state.at.y - end.y) > STRAYED
+      ? kind === "skirmisher" ? "Keeping away from the enemy has brought it here, where it waits" : column ? "It met the enemy on the march, so it stays here in line" : "It has done what it was ordered, and waits here"
+      : order?.target ? "It has done what it was ordered, and waits here"
+      : order?.path.length ? "It has come to the end of its arrow and waits there"
+      : side === 0 ? "You drew no arrow for it, so it holds its place" : "Holding its place, as ordered";
     return `${waits}${state.foe >= 0 ? `, ready for ${foe}` : ""}.`;
   }
   if (state.because === "gives" && state.doing === "stand") return `Waiting for the enemy. Then it gives ground slowly, ${ordered}.`;
