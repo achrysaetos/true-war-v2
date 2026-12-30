@@ -44,6 +44,8 @@ const OPENING = 9, OPENS = 600;
 const LATEST = 10;
 /** Metres to each side of the enemy's middle within which a beast in a long row is taken to strike him. */
 const STRIKES = 15;
+/** Metres from the end of a row to the man whom the camera goes along with. */
+const INWARD = 10;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Battle seconds after which it is no longer news that the lines have met. */
@@ -698,17 +700,15 @@ export class Director {
         if (!u) return last ?? this.camera.now;
         const fx = Math.sin(u.facing), fy = Math.cos(u.facing);
         if (leader === undefined && this.flown > 0.5) {
-          // the foremost on the camera's side, so that the rest are seen coming on behind him
-          const aim = there && (there.x - u.x) * fy - (there.y - u.y) * fx;
-          let top = -Infinity;
-          for (const i of men) {
+          // one of the foremost on the camera's side, so that the rest are seen coming on behind him, but not the last of the row, or half the picture is empty
+          const aim = there ? (there.x - u.x) * fy - (there.y - u.y) * fx : side * Math.max(0, u.width / 2 - INWARD), wide = there ? STRIKES : 2;
+          const up = men.flatMap((i) => {
             const s = this.witness.sight(i, t);
-            if (!s?.up) continue;
-            const ahead = (s.x - u.x) * fx + (s.y - u.y) * fy, aside = (s.x - u.x) * fy - (s.y - u.y) * fx;
-            // a man who has strayed from the others shows nothing but himself, so he is the last choice
-            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside - (aim === undefined ? 0 : 3 * Math.max(0, Math.abs(aside - aim) - STRIKES));
-            if (score > top) (top = score), (leader = i);
-          }
+            return s?.up ? [{ i, ahead: (s.x - u.x) * fx + (s.y - u.y) * fy, off: Math.max(0, Math.abs((s.x - u.x) * fy - (s.y - u.y) * fx - aim) - wide) }] : [];
+          });
+          // of those abreast of that place, whichever way their block still has to turn; the very first may have strayed from the others and would show nothing but himself
+          const row = up.filter(({ off }) => off === 0).sort((p, q) => q.ahead - p.ahead);
+          leader = (row[Math.min(2, row.length - 1)] ?? up.sort((p, q) => p.off - q.off)[0])?.i;
         }
         const he = leader === undefined ? undefined : this.witness.sight(leader, t);
         const x = he?.up ? he.x : u.x + (fx * u.depth) / 2, y = he?.up ? he.y : u.y + (fy * u.depth) / 2;
