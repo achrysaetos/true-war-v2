@@ -1,13 +1,16 @@
 import "./planner.css";
-import type { CreatePlanner, Recording, Vec } from "../shared/types.ts";
+import { heads, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
-import { Pencil } from "./pencil.ts";
+import { clock, Pencil } from "./pencil.ts";
 import { inksOf } from "../view/inks.ts";
 
 /** Seconds the opening moves take when they are played over the map, and the rest before they start again. */
 const LOOP = 7;
 const REST = 1.6;
+
+/** Some of the men, as the line at the foot of the map names them. */
+type Name = { side: Side; name: string; men?: string };
 
 export const createPlanner: CreatePlanner = (host, field, scenario, plan, change) => {
   host.classList.add("planner");
@@ -15,8 +18,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const foot = Object.assign(document.createElement("div"), { className: "foot" });
   const undo = Object.assign(document.createElement("button"), { textContent: "Undo", onclick: () => step(past, future) });
   const over = Object.assign(document.createElement("button"), { textContent: "Start over", onclick: startOver });
-  const hint = document.createElement("p");
-  foot.append(undo, over, hint);
+  const hint = document.createElement("span");
+  const line = document.createElement("p");
+  line.append(hint);
+  foot.append(undo, over, line);
   host.append(canvas, foot);
 
   const ink = canvas.getContext("2d")!;
@@ -24,57 +29,81 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const pencil = new Pencil(ink, field, hand, inksOf(scenario));
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
+  const unitOf = (id: string) => scenario.units.find((u) => u.id === id)!;
   let sheet: Sheet = { orders: byUnit(plan), picked: [] };
   const past: Orders[] = [];
   const future: Orders[] = [];
   let recording: Recording | undefined;
-  let foresight: Foresight;
+  let foresight: Foresight | undefined;
   let hover: Grip = { on: "ground" };
   let grab: { grip: Grip; before: Sheet; from: Sheet; way: Vec[]; pointer: number } | undefined;
   let since = performance.now();
   let told = sheet.orders;
 
-  const nameOf = (id: string, orders = sheet.orders) => {
-    const { name, group } = scenario.units.find((u) => u.id === id)!;
-    return hand.together(orders, id).length > 1 && group ? scenario.groups?.[group]?.name ?? name : name;
+  /** Who acts together with this unit, by name and number. */
+  const who = (id: string): Name => {
+    const orders = id in enemy ? enemy : sheet.orders;
+    const { name, group, side } = unitOf(id);
+    const together = hand.together(orders, id);
+    const all = sheet.picked.includes(id) ? together.filter((one) => sheet.picked.includes(one)) : together;
+    const men = all.reduce((sum, one) => sum + heads(scenario, unitOf(one)), 0);
+    return { side, name: all.length > 1 && group ? scenario.groups?.[group]?.name ?? name : name, men: men.toLocaleString("en") };
   };
-  /** What the thing under the hand does, in one line. */
-  const words = () => {
+  /** Who ends their way before they get where their arrow leads. */
+  const met = (id: string): (string | Name)[] | undefined => {
+    const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(id))!;
+    const guide = hand.guide(piece);
+    const move = foresight?.moves.find((m) => m.id === guide);
+    if (!move?.foe || hand.walked(piece, sheet.orders[guide], move) === undefined) return undefined;
+    const foe = { ...who(move.foe.id), men: undefined };
+    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` after ${clock(move.until)}.`] : [foe, ` will meet them on the way, after ${clock(move.until)}. If they win, they march on.`];
+  };
+  /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
+  const words = (): (string | Name)[] => {
     const grip = grab?.grip ?? hover;
     const many = sheet.picked.length > 1;
-    if (grip.on === "end") return many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them.";
-    if (grip.on === "middle") return "Pull to bow the line forward or back.";
+    if (grip.on === "end") return [many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them."];
+    if (grip.on === "middle") return ["Pull to bow the line forward or back."];
     if (grip.on === "ground") {
-      if (!grab && !sheet.picked.length) return "Drag a line to place it. Pull its arrow to draw its march.";
-      return many ? "Whatever you do now, they all do." : "Drag a box round several to pick them together.";
+      if (!grab && grip.foe) return [who(grip.foe), "Pull an arrow onto them to attack them."];
+      if (many) return ["Whatever you do now, they all do."];
+      if (grab) return ["Drag a box round several to pick them together."];
+      if (!past.length) return ["Drag ", { side: 0, name: "your men" }, " to place them. Pull their arrows to draw their march."];
+      return [`Drag a box round several to pick them together. ${hand.touch ? "Spread two fingers" : "Turn the wheel"} to look closer.`];
     }
     const order = sheet.orders[grip.unit];
     if (grab && marching()) {
-      if (hand.isBarred(grab.way.at(-1)!)) return "Nobody can cross here.";
-      if (givesGround(order.start, order.path)) return "They hold until struck, then give ground to here.";
-      if (order.target) return `They attack: ${nameOf(order.target, enemy)}.`;
-      return order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground.";
+      if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
+      if (givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
+      const surprise = met(grip.unit);
+      if (surprise) return surprise;
+      if (order.target) return ["They attack ", { ...who(order.target), men: undefined }, "."];
+      return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
     }
-    if (grip.on === "arrow") return "Pull the arrow to draw their march.";
+    if (grip.on === "arrow") return met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."];
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = alone ? "Drag to move them together. Click to take out one unit."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
-    return `${nameOf(grip.unit)}. ${next}`;
+    return [who(grip.unit), ...(met(grip.unit) ?? [next])];
   };
   const marching = () => {
     const grip = grab!.grip;
     if (grip.on === "arrow") return grab!.way.length > 1;
-    return grip.on === "body" && sheet.orders[grip.unit].path !== grab!.from.orders[grip.unit].path;
+    return grip.on === "body" && grab!.way.length > 1 && sheet.orders[grip.unit].start === grab!.from.orders[grip.unit].start;
   };
   /** While an arrow is drawn, the map shows where everyone will be by the time that line gets there. */
   const arrival = () => {
     const grip = grab!.grip;
     if (!("unit" in grip) || !marching() || !sheet.orders[grip.unit].path.length) return 0;
     const guide = hand.guide(hand.pieces(sheet.orders).find((p) => p.units.includes(grip.unit))!);
-    return foresight.moves.find((m) => m.id === guide)!.arrives;
+    return foresight!.moves.find((m) => m.id === guide)!.arrives;
   };
   const tell = () => {
-    hint.textContent = words();
+    hint.replaceChildren(...words().flatMap((word) => {
+      if (typeof word === "string") return [word];
+      const name = Object.assign(document.createElement("b"), { className: `side-${word.side}`, textContent: word.name });
+      return word.men ? [name, `, ${word.men} men. `] : [name];
+    }));
     undo.disabled = !past.length;
     over.disabled = same(sheet.orders, first);
   };
@@ -87,8 +116,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const [a, b] = [0, 100].map((x) => field.toGround({ x: canvas.clientWidth / 2 + x - 50, y: canvas.clientHeight / 2 }));
     hand.metres = Math.hypot(a.x - b.x, a.y - b.y) / 100;
   };
-  const zoom = (place: Vec, factor: number) => {
-    field.zoom(place, factor);
+  const zoom = (place: Vec, factor: number, to = place) => {
+    field.zoom(place, factor, to);
     measure();
   };
   const wheel = (e: WheelEvent) => {
@@ -102,6 +131,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   /** Fingers on the map. A second one turns a drag into a pinch, which lasts until all are lifted. */
   const fingers = new Map<number, Vec>();
   let pinching = false;
+  /** Where the map is held while another button than the first pulls it along. */
+  let held: Vec | undefined;
   const pinch = (e: PointerEvent) => {
     const span = () => {
       const [a, b] = [...fingers.values()];
@@ -112,7 +143,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     fingers.set(e.pointerId, onPage(e));
     if (!before) return;
     const after = span();
-    zoom(after.middle, after.wide / Math.max(1, before.wide));
+    zoom(before.middle, after.wide / Math.max(1, before.wide), after.middle);
   };
 
   const down = (e: PointerEvent) => {
@@ -124,7 +155,11 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       }
     }
     if (pinching) return canvas.setPointerCapture(e.pointerId);
-    if (grab || e.button !== 0) return;
+    if (!grab && e.button !== 0) {
+      held = onPage(e);
+      return canvas.setPointerCapture(e.pointerId);
+    }
+    if (grab || held) return;
     hand.touch = e.pointerType === "touch";
     const p = at(e);
     const grip = hand.feel(sheet, p);
@@ -137,6 +172,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   };
   const move = (e: PointerEvent) => {
     if (pinching) return pinch(e);
+    if (held) return zoom(held, 1, (held = onPage(e)));
     const p = at(e);
     if (!grab) {
       hover = hand.feel(sheet, p);
@@ -152,6 +188,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   };
   const lift = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
+    held = undefined;
     if (!fingers.size) pinching = false;
   };
   const up = (e: PointerEvent) => {
@@ -202,7 +239,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       told = sheet.orders;
       change(Object.values(told));
     }
-    if (!recording) return;
+    if (!recording || !foresight) return;
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.round(n * devicePixelRatio));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
     measure();
@@ -222,6 +259,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   canvas.addEventListener("pointerup", up, { signal });
   canvas.addEventListener("pointercancel", (e) => (lift(e), letGo()), { signal });
   canvas.addEventListener("wheel", wheel, { signal, passive: false });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
   addEventListener("keydown", key, { signal });
   tell();
   let frame = requestAnimationFrame(show);
@@ -230,6 +268,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     preview(next) {
       recording = next;
       foresight = foresee(next, scenario);
+      tell();
     },
     dispose() {
       stop.abort();
