@@ -58,16 +58,16 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he rides off to the right behind his guards, the Persian horse beside Darius rides after him, and he turns back through the hole it leaves. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(893, 23), v(1001, 60), v(768, 20), v(633, 160), v(660, 285), v(643, 580)], target: "darius" },
-  "companions-2": { path: [v(880, 95), v(930, 80), v(862, 40), v(760, 70), v(690, 185), v(616, 360), v(675, 614), v(747, 770)], target: "darius" },
-  hypaspists: { path: [v(528, 630)], target: "darius" },
-  "phalanx-right-1": { path: [v(606, 629)] },
-  "phalanx-right-2": { path: [v(706, 662)] },
-  "right-guard-horse": { path: [v(940, 141)] },
-  "right-guard-foot": { path: [v(945, 115)] },
-  "second-line-1": { path: [v(200, 257)] },
-  "second-line-2": { path: [v(752, 168)] },
-  "second-line-3": { path: [v(843, 104)] },
+  "companions-1": { path: [v(893, 23), v(1001, 60), v(767, 12), v(633, 160), v(691, 302), v(643, 580)], target: "darius" },
+  "companions-2": { path: [v(880, 95), v(930, 80), v(854, 54), v(760, 70), v(690, 185), v(616, 360), v(649, 582), v(732, 739)], target: "darius" },
+  hypaspists: { path: [v(534, 633)], target: "darius" },
+  "phalanx-right-1": { path: [v(651, 588)] },
+  "phalanx-right-2": { path: [v(701, 694)] },
+  "right-guard-horse": { path: [v(928, 147)] },
+  "right-guard-foot": { path: [v(924, 60)] },
+  "second-line-1": { path: [v(241, 240)] },
+  "second-line-2": { path: [v(758, 174)] },
+  "second-line-3": { path: [v(909, 136)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
@@ -89,7 +89,7 @@ const sallies: Record<string, Partial<Order>> = {
   "cappadocians-1": { path: [v(270, 400)], target: "left-guard-horse" },
   "cappadocians-2": { path: [v(200, 400), v(190, 180)], target: "left-guard-foot" },
   "right-foot-1": { path: [v(512, 500)] },
-  "right-foot-2": { path: [v(438, 500)] },
+  "right-foot-2": { path: [v(438, 500)], target: "phalanx-left-1" },
 };
 const darius = plan(1, (id) => sallies[id] ?? {});
 
