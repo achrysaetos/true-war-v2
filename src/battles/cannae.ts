@@ -49,7 +49,7 @@ const trap: Record<string, Vec[]> = {
   "libyans-1": [v(305, 249)],
   "libyans-2": [v(390, 210)],
   "libyans-3": [v(664, 262)],
-  "libyans-4": [v(664,240)],
+  "libyans-4": [v(664, 240)],
 };
 const hannibal = plan(0, (id, at) => {
   if (id.startsWith("centre")) {
