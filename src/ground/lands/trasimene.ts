@@ -11,7 +11,7 @@ export const trasimene: Land = {
   walls: [],
   springs: [],
   works: [],
-  fog: {"sight":60,"top":20.12461179749811,"lifts":[45,75]},
+  fog: {"sight":60,"top":20.12461179749811,"lifts":[4.5,10]},
   cover: [],
   starts: 320,
   north: 0,
