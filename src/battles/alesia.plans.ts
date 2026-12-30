@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { alesia, caesar, drawnUp } from "./alesia.ts";
 import { redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 /** Caesar's plan, or everyone standing, with new orders for the units whose names begin so. */
 const [plan, fresh] = [caesar, drawnUp].map((from) => redrawn({ ...alesia, armies: [alesia.armies[1], { ...alesia.armies[0], plan: from }] }));
 /** Side by side along one of the lines, the cohorts of a legate `apart` metres from each other. */
