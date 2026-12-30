@@ -59,7 +59,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = alone ? "Drag to move them together. Click to take out one unit."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
-    return `${nameOf(grip.unit)}. ${next}`;
+    const { worth } = scenario.units.find((u) => u.id === grip.unit)!;
+    return `${nameOf(grip.unit)}${worth ? `, ${worth}` : ""}. ${next}`;
   };
   const marching = () => {
     const grip = grab!.grip;

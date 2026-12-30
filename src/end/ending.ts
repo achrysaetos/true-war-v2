@@ -11,6 +11,8 @@ export interface Ending {
 export interface Onward {
   label: string;
   go(): void;
+  /** It is the way most players take from here, instead of back to the plan. */
+  main?: boolean;
 }
 interface Ways {
   /** Back to the plan. */
@@ -53,12 +55,17 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
   find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
-  find<HTMLButtonElement>(".main").onclick = ways.plan;
-  for (const { label, go } of ways.onward ?? []) {
+  const plan = find<HTMLButtonElement>(".main");
+  plan.onclick = ways.plan;
+  for (const { label, go, main } of ways.onward ?? []) {
     const button = document.createElement("button");
     button.textContent = label;
     button.onclick = go;
-    find(".main").before(button);
+    if (main) {
+      plan.classList.remove("main");
+      button.className = "main";
+      plan.after(button);
+    } else plan.before(button);
   }
   const again = find<HTMLButtonElement>(".again");
   again.hidden = !told.length;

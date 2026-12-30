@@ -14,7 +14,8 @@ const marks = [find("page"), find("plan")];
 async function show() {
   const wanted = placeAt(location.hash);
   corner.hidden = true;
-  if (!wanted && open) {
+  const map = !wanted || !!wanted.behind;
+  if (map && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
     if (open.over) await atlas.rise(open.over);
@@ -22,15 +23,19 @@ async function show() {
   open?.dispose();
   open = null;
   for (const m of marks) m.hidden = false;
-  if (!wanted) return atlas.shown || atlas.show();
+  atlas.lend(!!wanted?.behind);
+  if (map) atlas.show(wanted?.behind);
+  if (!wanted) return;
   const opening = wanted.open().then((page) => (open = { ...page, over: wanted.over }).sound(sound));
   try {
     await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening) : opening);
-    atlas.close();
+    if (!map) atlas.close();
     corner.hidden = false;
+    button.hidden = map;
   } catch (why) {
     console.error(why);
     history.replaceState(null, "", "#");
+    atlas.lend(false);
     atlas.show(wanted.over, "The battlefield could not be drawn. Try again, or reload the page.");
   }
 }

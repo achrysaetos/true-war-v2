@@ -29,6 +29,8 @@ export interface Unit {
   group?: string;
   /** How its men are ranked. Left out, they stand in one solid block. */
   companies?: Companies;
+  /** What the player should know of it before risking it, in a few words. The planning screen says it beside its name. */
+  worth?: string;
 }
 
 /**

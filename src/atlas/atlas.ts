@@ -207,6 +207,11 @@ export class Atlas {
     this.close();
   }
 
+  /** Lends the map to a page that lies on it, and puts its own words away meanwhile. */
+  lend(out: boolean) {
+    this.el.classList.toggle("lent", out);
+  }
+
   close() {
     this.shown = false;
     this.el.hidden = true;
