@@ -42,12 +42,13 @@ function frame(war: Battle): UnitState[] {
     const was = war.last[i];
     const hit = b.strike > 0 && b.fled < 0 ? HIT[b.hit] : null;
     const morale = b.health / b.fresh;
-    const same = was && was.at.x === b.x && was.at.y === b.y && was.men === b.men && was.morale === morale && was.doing === b.doing && was.because === b.because && was.foe === b.foe && was.hit === hit && was.width === b.halfWidth * 2;
+    const ragged = b.kind.guard < 1 && !b.kind.beast && b.ragged > war.time;
+    const same = was && was.at.x === b.x && was.at.y === b.y && was.men === b.men && was.morale === morale && was.doing === b.doing && was.because === b.because && was.foe === b.foe && was.hit === hit && !was.ragged === !ragged && was.width === b.halfWidth * 2;
     const facing = atan2(b.fy, b.fx);
     if (same && was.facing === facing) return was;
     return {
       at: { x: b.x, y: b.y }, facing, width: b.halfWidth * 2, depth: b.halfDepth * 2,
-      men: b.men, morale, doing: b.doing, because: b.because, foe: b.foe, hit,
+      men: b.men, morale, doing: b.doing, because: b.because, foe: b.foe, hit, ...(ragged && { ragged }),
     };
   });
   return war.last;

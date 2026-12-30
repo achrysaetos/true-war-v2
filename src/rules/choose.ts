@@ -3,7 +3,7 @@ import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
 import { type Body, gap, gapTo, normal, overlap } from "./body.ts";
 import { RULES } from "./kinds.ts";
-import { aim, evade, refill, stalk } from "./missiles.ts";
+import { aim, evade, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
 import { backUp, friendAhead } from "./support.ts";
 import { length } from "./trig.ts";
@@ -17,7 +17,7 @@ const KEEPS = new Set<Cause>(["faces", "strikes", "next", "horn", "target"]);
 export function decide(war: Battle) {
   const { before } = war;
   // Whoever flees from a charge is never held, so without this it would land again at every tick.
-  for (const b of war.bodies) if (b.landed) [b.run, b.landed] = [0, false];
+  for (const b of war.bodies) if (b.landed) [b.run, b.landed, b.done] = [0, false, b.kind.once ?? false];
   war.bodies.forEach((b, i) => {
     const claim = before[i];
     claim.doing = b.doing;
@@ -46,7 +46,7 @@ export function decide(war: Battle) {
 function reflex(war: Battle, i: number, b: Body) {
   const what: Partial<Record<Cause, string>> = {
     faces: "turns to face", strikes: "strikes from its place", returns: "goes back to its place", next: "goes for the next enemy",
-    supports: "backs up a friend", gives: "gives ground", evades: "steps back", spent: "goes home, out of missiles", refills: "rides for more arrows", horn: "answers the horn",
+    supports: "backs up a friend", gives: "gives ground", evades: "steps back", spent: "goes home, out of missiles", done: "goes home after its charge", shies: "shies away", refills: "rides for more arrows", horn: "answers the horn",
   };
   if (!what[b.because]) return;
   const key = `${i} ${b.because}`;
@@ -64,15 +64,20 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   if (war.over >= 0) return say("stand", "over");
 
   if (b.kind.refill && b.missiles <= 0 && refill(war, i, b, before, say)) return;
-  if (b.kind.shy && b.kind.missile && b.missiles <= 0) {
+  if (b.done || (b.kind.shy && b.kind.missile && b.missiles <= 0)) {
     const [hx, hy] = war.homeOf(b);
     go(war, b, b.x + hx * 50, b.y + hy * 50, b.kind.speed);
-    if (!hasRoom(war, b, b.x + hx * 11, b.y + hy * 11)) leave(war, b);
-    else say("fallBack", "spent");
+    if (!hasRoom(war, b, b.x + hx * 11, b.y + hy * 11)) leave(war, b, b.done ? "done" : "spent");
+    else say("fallBack", b.done ? "done" : "spent");
     return;
   }
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
-  if ((b.missiles > 0 || b.kind.carries) && (!war.horn || b.kind.carries) && (b.kind.shy || waits) && evade(war, b, before, say)) {
+  if ((b.missiles > 0 || b.kind.carries) && (!war.horn || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
+    aim(war, i, b);
+    return;
+  }
+
+  if (b.kind.mounted && b.metres === 0 && shy(war, b, say)) {
     aim(war, i, b);
     return;
   }
@@ -120,7 +125,8 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   }
   if (b.because === "faces") b.prey = b.quarry;
 
-  const shot = aim(war, i, b);
+  // Foot that fights in line goes where it was sent before it shoots.
+  const shot = b.kind.mounted || b.kind.shy || b.gives || b.next >= b.route.length ? aim(war, i, b) : -1;
   if (b.gives && b.next < b.route.length) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
   // Horse shoots as it rides.
   if (b.next < b.route.length && b.kind.shy && !b.kind.mounted && shot >= 0) {
@@ -140,7 +146,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     b.quarry = -1;
     b.hunts = true;
   }
-  if ((war.horn || b.hunts) && !b.kind.carries) {
+  if ((war.horn || b.hunts) && b.kind.attack > 0) {
     const near = nextEnemy(war, i, b, before);
     // Light horse looks for an enemy who is busy, and otherwise keeps to its missiles.
     if (near >= 0 && b.kind.shy && b.kind.counts) return stalk(war, b, near, shot, say);
@@ -166,14 +172,14 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
     if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return attack(war, i, b, b.prey, "strikes", before);
   }
   // Nobody leaves the shelter of a wall for an enemy beyond it.
-  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
+  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
     return attack(war, i, b, close, "strikes", before);
   }
   b.prey = -1;
   // Whom it watches is judged from its middle, so that turning to him changes nothing, and it keeps to him.
   const [watched] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => gapTo(foe, b.x, b.y) * (j === b.foe && b.because !== "returns" ? 0.75 : 1), b.because === "returns" ? 45 : 75);
   const coming = watched >= 0;
-  if (away > 4 && !coming) {
+  if (away > 4 && !coming && b.kind.speed > 0) {
     go(war, b, post.x, post.y, b.kind.speed);
     return say("march", "returns");
   }

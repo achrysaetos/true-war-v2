@@ -125,9 +125,9 @@ function strike(war: Battle, i: number, j: number) {
 
   let harm = 0;
   const wall = war.ways && face === 0 && war.shelters(b, a) ? RULES.wall : 1;
-  const barred = a.kind.mounted && !b.kind.mounted && b.health >= b.fresh * RULES.shaken;
+  const barred = a.kind.mounted && !a.kind.once && !b.kind.mounted && b.health >= b.fresh * RULES.shaken;
   for (const f of [0, 1, 2, 3] as const) {
-    const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * b.kind.guard * wall : 1;
+    const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * (b.ragged > war.time ? 1 : b.kind.guard) * wall : (b.kind.sides ?? 1);
     harm += on[f] * each * HARM[f] * poor;
   }
   let done = harm * a.kind.attack * TICK;
@@ -135,7 +135,7 @@ function strike(war: Battle, i: number, j: number) {
   if (!a.fighting && a.run >= RULES.run && a.kind.charge > 0) {
     const stopped = face === 0 && barred;
     if (!stopped) {
-      done += harm * a.kind.charge;
+      done += harm * a.kind.charge * (a.unit.wedge ? RULES.wedge / 2 : 1);
       a.landed = true;
       war.tell("charge", i, j);
     }

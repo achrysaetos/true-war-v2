@@ -14,6 +14,8 @@ const SAYS: Record<Cause, (foe: string) => string> = {
   gives: (foe) => `Giving ground slowly before ${foe}, as you ordered.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,
   refills: () => "Out of arrows, so it rides to the camels for more.",
+  shies: (foe) => `Its horses will not go near ${foe}.`,
+  done: () => "It has made its one charge, and goes home.",
   spent: () => "Out of missiles, so it goes home.",
   horn: (foe) => `Nobody was fighting, so the horn sent everyone forward. It goes for ${foe}.`,
   broken: () => "Broken. It runs and will not come back.",

@@ -15,6 +15,8 @@ export class Battle {
   sides: [number[], number[]];
   home: { x: number; y: number };
   ways: Ways | null;
+  /** The units that the two generals ride with. */
+  generals: Set<string>;
   footing: Footing;
   time = 0;
   still = 0;
@@ -63,6 +65,8 @@ export class Battle {
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
     this.home = homeward(scenario, this.bodies);
+    const leaders = Object.values(scenario.groups ?? {}).flatMap(({ leader }) => leader ?? []);
+    this.generals = new Set(leaders.filter(({ name }) => scenario.armies.some(({ general }) => general === name)).map((leader) => leader.with));
     this.ways = waysOf(scenario.ground);
     this.footing = footingOf(scenario.ground);
   }
