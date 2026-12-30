@@ -21,7 +21,7 @@ export function nextEnemy(war: Battle, i: number, b: Body, before: Claim[]): num
   if (b.prey >= 0 && war.time < b.thinks && war.bodies[b.prey].fled < 0) return b.prey;
   const enemies = war.sides[1 - b.unit.side];
   // Foot could never catch horse archers.
-  const far = (foe: Body, j: number) => (foe.kind.shy && !(foe.kind.counts && (b.kind.mounted || b.kind.shy)) ? Infinity : length(foe.x - b.x, foe.y - b.y) - (j === b.prey ? 25 : 0));
+  const far = (foe: Body, j: number) => ((foe.kind.shy && !(foe.kind.counts && (b.kind.mounted || b.kind.shy))) || (foe.kind.beast && b.kind.mounted) ? Infinity : length(foe.x - b.x, foe.y - b.y) - (j === b.prey ? 25 : 0));
   const [any] = war.closest(b, enemies, far);
   if (any < 0 || freeFace(war, i, b, any, before) >= 0) return any;
   const [best] = war.closest(b, enemies, (foe, j) => (far(foe, j) < Infinity && freeFace(war, i, b, j, before) >= 0 ? far(foe, j) : Infinity));

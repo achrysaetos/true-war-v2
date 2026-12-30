@@ -339,3 +339,72 @@ test("a unit in a fight that is called back gives ground at once, and a broken o
   const broke = recording.happenings.find((h) => h.kind === "break")!.time;
   assert.deepEqual(back(Math.ceil((broke + 1) / recording.step) * recording.step), recording);
 });
+
+test("pikes hold their front, and fall fast when their back is struck or their ground is broken", () => {
+  const pikes: Put = { id: "pikes", side: 0, kind: "pikes", at: v(400, 200) };
+  const foe: Put = { id: "foe", side: 1, at: v(400, 330), men: 800, path: [v(400, 200)] };
+  const behind: Put = { id: "behind", side: 1, at: v(400, 40), facing: UP, path: [v(400, 40), v(400, 45), v(400, 200)] };
+  const ford: Area = { kind: "ford", outline: [v(300, 150), v(500, 150), v(500, 250), v(300, 250)] };
+  assert.equal(battle([], pikes, foe).when("pikes", "break"), Infinity);
+  assert.ok(battle([], pikes, foe, behind).when("pikes", "break") < 90);
+  const crossing = battle([ford], pikes, foe);
+  assert.ok(crossing.track("pikes").some((s) => s.ragged) && crossing.when("pikes", "break") < Infinity);
+});
+
+test("chariots charge once, foot in front too, and then go home", () => {
+  const { track, when, recording } = field({ id: "cars", side: 0, kind: "chariots", at: v(400, 200), men: 12, path: [v(400, 500)] }, { id: "foot", side: 1, at: v(400, 380) });
+  assert.ok(when("cars", "charge") < 30);
+  const [before, after] = [-2, 2].map((s) => at(recording, track("foot"), when("cars", "charge") + s).morale);
+  assert.ok(before - after > 0.05, `${before} ${after}`);
+  assert.ok(track("cars").some((s) => s.because === "done"));
+  assert.equal(recording.happenings.filter((h) => h.kind === "charge" && h.unit === 0).length, 1);
+});
+
+test("horse will not go near elephants", () => {
+  const { track, recording } = field({ id: "horse", side: 0, kind: "cavalry", at: v(400, 200) }, { id: "beast", side: 1, kind: "elephants", men: 40, at: v(400, 380), path: [v(400, 100)] });
+  assert.ok(track("horse").some((s) => s.because === "shies"));
+  const [a, b] = [track("horse"), track("beast")];
+  const close = a.filter((s, i) => i * recording.step < 40 && Math.hypot(s.at.x - b[i].at.x, s.at.y - b[i].at.y) < 25);
+  assert.equal(close.length, 0);
+});
+
+test("broken elephants trample the friends behind them", () => {
+  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 40, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 900 });
+  const broke = when("beast", "break");
+  assert.ok(at(recording, track("friend"), broke + 1).morale - at(recording, track("friend"), broke + 25).morale > 0.03);
+});
+
+test("bowmen keep their place and shoot, and then fight whoever reaches them", () => {
+  const { track } = field({ id: "bows", side: 0, kind: "bowmen", at: v(400, 200) }, { id: "foe", side: 1, at: v(400, 400), path: [v(400, 100)] });
+  const doing = new Set(track("bows").slice(0, 200).map((s) => s.doing));
+  assert.ok(doing.has("shoot") && doing.has("fight") && !doing.has("fallBack"), [...doing].join());
+});
+
+test("engines never leave their place", () => {
+  const { track } = field({ id: "engine", side: 0, kind: "engines", men: 20, at: v(400, 100) }, { id: "friend", side: 0, at: v(200, 100) }, { id: "foe", side: 1, at: v(400, 400) });
+  for (const s of track("engine").filter((s) => s.doing !== "rout" && s.doing !== "gone")) near(Math.hypot(s.at.x - 400, s.at.y - 100), 0, 1, "moved");
+  assert.ok(track("foe").some((s) => s.men < 400));
+});
+
+test("an army gives up sooner once its general has fallen, unless it only has to hold out", () => {
+  const { scenario } = field({ id: "guard", side: 1, at: v(200, 300), men: 200 }, { id: "rest", side: 1, at: v(500, 550), men: 330 }, { id: "a", side: 0, at: v(200, 200), men: 900, path: [v(200, 330)] });
+  const fight = (extra: Partial<Scenario>) => simulate({ ...scenario, ...extra, armies: [scenario.armies[0], { ...scenario.armies[1], general: "Darius" }], groups: { g: { name: "Guard", leader: { name: "Darius", with: "guard" } } } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
+  const fell = fight({});
+  assert.match(fell.outcome.why, /Darius had fallen/);
+  assert.ok(fell.happenings.some((h) => h.kind === "general"));
+  assert.doesNotMatch(fight({ goal: { holds: 1, until: 300 } }).outcome.why, /Darius/);
+});
+
+test("whoever only has to hold out keeps his place when the horn sounds", () => {
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 100) }, { id: "b", side: 1, at: v(400, 400) });
+  const { frames } = simulate({ ...scenario, goal: { holds: 1, until: 40 } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
+  assert.ok(frames.slice(0, 60).some(([a]) => a.because === "horn"));
+  assert.ok(frames.every(([, b]) => b.because !== "horn"));
+});
+
+test("a target means nothing to a unit that cannot strike", () => {
+  for (const kind of ["camels", "baggage"] as const) {
+    const { track } = field({ id: "a", side: 0, kind, at: v(200, 100), target: "b" }, { id: "friend", side: 0, at: v(500, 200) }, { id: "b", side: 1, at: v(500, 400) });
+    assert.ok(track("a").every((s) => s.because !== "target"));
+  }
+});
