@@ -51,10 +51,11 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Caesar's plan: the lines go forward, the few riders draw the great mass of horse past six cohorts who wait bent back behind the wing. */
 export const caesar: Plan = plan(0, (id, at) => {
-  if (/^(left|centre|right)/.test(id)) return { path: [v(at.x, at.y + 160)] };
-  if (id.startsWith("third")) return { path: [v(at.x, at.y + 190)] };
-  if (id === "horse") return { path: [v(at.x + 62, at.y - 150)] };
-  if (id === "runners") return { path: [v(at.x + 30, at.y - 130)] };
+  if (/front/.test(id)) return { path: [v(at.x, at.y + 180)] };
+  if (/second/.test(id)) return { path: [v(at.x, at.y + 200)] };
+  if (id.startsWith("third")) return { path: [v(at.x, at.y + 220)] };
+  if (id === "horse") return { path: [v(at.x + 100, at.y - 130)] };
+  if (id === "runners") return { path: [v(610, 190)], target: "labienus-2" };
   return {};
 });
 
@@ -64,10 +65,10 @@ const ride: Record<string, Partial<Order>> = {
   "labienus-2": { path: [v(745, 290), v(640, 215)], target: "right-second-2" },
   "labienus-3": { path: [v(700, 330)], target: "right-front-2" },
   "labienus-4": { path: [v(745, 330), v(640, 215)], target: "right-second-2" },
-  archers: { path: [v(690, 480), v(665, 425)] },
-  slingers: { path: [v(690, 505), v(675, 455)] },
+  archers: { path: [v(710, 335)] },
+  slingers: { path: [v(710, 365)] },
 };
-const pompey = plan(1, (id, at) => ride[id] ?? (id.endsWith("third-1") || id.endsWith("third-2") ? { path: [v(at.x, at.y - 18)] } : {}));
+const pompey = plan(1, (id, at) => ride[id] ?? (/second|third/.test(id) ? { path: [v(at.x, at.y - (id.includes("third") ? 40 : 20))] } : {}));
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
@@ -87,7 +88,7 @@ export const pharsalus: Scenario = {
   groups: {
     left: { name: "Eighth and Ninth legions", leader: { name: "Antony", with: "left-front-1" } },
     centre: { name: "Legions of the centre", leader: { name: "Calvinus", with: "centre-front-1" } },
-    right: { name: "Tenth legion", leader: { name: "Caesar", with: "right-front-2" } },
+    right: { name: "Tenth legion", leader: { name: "Caesar", with: "right-second-2" } },
     third: { name: "Third line" },
     fourth: { name: "Fourth line" },
     horse: { name: "Gallic and German horse" },

@@ -28,5 +28,5 @@ export const trials: Trial[] = [
   { name: "The fourth line walks out against the horse", wins: null, plan: fourth({ path: [v(690, 340)] }) },
   { name: "Everyone straight ahead", wins: false, plan: all((at) => ({ path: [v(at.x, at.y + 200)] })) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
-  { name: "Caesar's lines wait, the fourth line guards", wins: null, plan: plan(Object.fromEntries(caesar.filter((o) => /left|centre|right/.test(o.unit)).map((o) => [o.unit, { path: [] }]))) },
+  { name: "Caesar's lines wait, the fourth line guards", wins: null, plan: plan(Object.fromEntries(caesar.filter((o) => /left|centre|right|third/.test(o.unit)).map((o) => [o.unit, { path: [] }]))) },
 ];
