@@ -16,7 +16,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |
 | `src/end` | `createEnding`: who won, and the moments that decided it, drawn over the field | Show why a battle was won |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
-| `src/battles` | One file per battle: ground, armies, both plans | Make Cannae a battle worth winning |
+| `src/battles` | One file per battle: ground, armies, both plans. `all.ts` lists the ones that can be played; the address opens one by its id, as in `#cannae` | Make Cannae a battle worth winning |
 
 - The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
   metres to a metre and real seconds to a second, and every one of `Army.strength` men. Only `src/view/field.ts` and
