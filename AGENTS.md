@@ -29,4 +29,17 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 - `Math.sin`, `cos`, `atan2`, `exp` and `pow` may differ between browsers, so `src/rules` brings its own.
 - Tests sit beside the code as `NAME.test.ts`.
 
-`npm install`, then `npm run dev`, `npm run check`, `npm test`, `npm run build`.
+## What comes over from version 1
+
+Formations, armies, battlefields and the look come over. The simulation does not: no engine, officers, messengers,
+soldier-by-soldier combat, chance or written orders. If a part you copy needs one of these, cut that end off.
+
+- Copy what a battle in `all.ts` uses, or one being added now, and leave the rest behind. Version 1's repository keeps it.
+- Delete a replaced part in the change that replaces it. No second way of doing a thing stays "for now".
+- One name means one thing. Before adding a type or helper, look in `src/shared` and your folder for one that does it.
+- Read version 1's files once, when you bring something in. Nothing here reads its formats while the game runs.
+- Notes, measurements, trial pictures and one-off scripts stay out of the repository. A tool that stays is named here
+  or in `package.json`.
+- Before handing work over, run `npm run unused`. It lists files, exports and packages nobody uses, and should list none.
+
+`npm install`, then `npm run dev`, `npm run check`, `npm run unused`, `npm test`, `npm run build`.
