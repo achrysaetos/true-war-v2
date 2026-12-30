@@ -6,6 +6,7 @@ import { Chronicle } from "./chronicle.ts";
 import { Closer, whole } from "./closer.ts";
 import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
+import { inksOf } from "./inks.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
@@ -29,7 +30,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
   host.append(canvas);
-  const captions = new Captions(host), sound = createSound(scenario);
+  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario);
 
   const { camera } = stage;
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = performance.now(), touched = -Infinity;
