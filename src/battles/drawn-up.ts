@@ -39,7 +39,7 @@ const MEN = {
   "persian-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.9 },
   "cissian-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.3 },
   "persian-horse-490": { kind: "horseArcher", spacing: [1.8, 3.4] },
-  "theban-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.3 },
+  "theban-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.7 },
   "sacred-band-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.5 },
   "boeotian-371": { kind: "spears", spacing: [0.92, 1.3] },
   "theban-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.7 },

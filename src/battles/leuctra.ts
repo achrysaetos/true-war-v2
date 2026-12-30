@@ -46,7 +46,7 @@ const cleombrotus = plan(1, {
   "laconian-horse": [[250, 60]],
   "first-mora": [[400, -60], [420, 80], [330, 110]],
   king: [[260, 130]],
-  morai: [[210, 130]],
+  morai: [[186, 130]],
   "allies-right-1": [[-50, 200]],
   "allies-right-2": [[75, 200]],
   "allies-left-1": [[-300, 260], [-60, 300]],
