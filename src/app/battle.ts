@@ -183,7 +183,8 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
       attempts.keep();
     }
     const at = attempts.all.indexOf(attempt);
-    const last = attempts.all[stem(attempts.all, at)?.from ?? -1];
+    // The first try came from no other, so it is laid beside the newest.
+    const last = attempts.all[stem(attempts.all, at)?.from ?? attempts.all.findLastIndex((a) => a !== attempt)];
     page.replaceChildren();
     const shown = createEnding(page, field, scenario, recording, {
       plan: () => back(attempt),
