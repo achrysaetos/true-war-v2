@@ -36,8 +36,10 @@ try {
           field.muster.watch(recording, tick, true);
           await new Promise((r) => setTimeout(r, 20));
         } while (!field.muster.around(tick));
-        // the first picture after a jump can come out empty
+        // the first picture after a jump can come out empty, and the camera is still flying up to the map
         await window.shoot("plan", time);
+        const { camera } = field.stage;
+        camera.jump(camera.want);
         still.src = (await window.shoot("plan", time)).url;
         await still.decode();
         for (let k = 0; k < 40; k++) ending.tick(0.1);

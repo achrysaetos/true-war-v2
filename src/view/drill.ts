@@ -1,5 +1,5 @@
 import { layout, SPACING, type Layout } from "../shared/formation.ts";
-import { duration } from "../shared/moment.ts";
+import { duration, wentHome } from "../shared/moment.ts";
 import { heads, type Recording, type Scenario, type Unit, type UnitState, type Vec } from "../shared/types.ts";
 import { cornerOf } from "./corner.ts";
 import { Dry } from "./dry.ts";
@@ -335,7 +335,7 @@ export class Drill {
     if (s.doing === "rout" && b.broke === Infinity) b.broke = t;
     if (s.doing === "gone" && b.left === Infinity) {
       b.left = t;
-      if (s.because !== "spent") b.broke = Math.min(b.broke, t);
+      if (!wentHome(s)) b.broke = Math.min(b.broke, t);
     }
     const c = Math.cos(s.facing), n = Math.sin(s.facing);
     for (let lost = b.living.length - this.left(b, s); lost > 0; lost--) {
@@ -521,13 +521,13 @@ export class Drill {
       const s = now[u];
       if (s.doing === "rout" && b.broke === Infinity) b.broke = t;
       if (s.doing === "gone" && b.left === Infinity) b.left = t;
-      const spent = s.because === "spent";
-      if (b.left < Infinity && b.broke === Infinity && !spent) b.broke = b.left;
+      const home = wentHome(s);
+      if (b.left < Infinity && b.broke === Infinity && !home) b.broke = b.left;
       if (b.left + 40 < t) return;
       this.bury(b, s, t);
       let vx = (s.at.x - before[u].at.x) / this.dt, vy = (s.at.y - before[u].at.y) / this.dt;
-      if (b.left < Infinity && spent) {
-        // out of missiles and off home, they march on past the place where the rules let them go
+      if (b.left < Infinity && home) {
+        // on their way home they march on past the place where the rules let them go
         [vx, vy] = [Math.cos(s.facing) * HOMEWARD, Math.sin(s.facing) * HOMEWARD];
         now[u] = { ...s, at: { x: s.at.x + vx * (t - b.left), y: s.at.y + vy * (t - b.left) } };
       }
