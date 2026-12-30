@@ -26,9 +26,10 @@ const armies: Division[] = [
   ]),
   division(0, "lancers", 0, -440, 0, { of: ["cataphract"], abreast: 4, files: 22, ranks: 11, gap: 4, units: cut("lancers", "Lancers in mail", 2, 2) }),
   division(0, "camels", 0, -720, 0, { of: ["arrow-camel"], abreast: 3, files: 18, ranks: 4, gap: 60, lines: 2, back: 60, units: cut("camels", "Camels with arrows", 1, 1, 1) }),
+  // Its sides stand 7 m farther out than in version 1, where the corner cohorts stood in each other.
   side("square-front", "Front of the square", 0, -76, 180),
-  side("square-right", "Right side of the square", -77, 0, 270),
-  side("square-left", "Left side of the square", 77, 0, 90),
+  side("square-right", "Right side of the square", -84, 0, 270),
+  side("square-left", "Left side of the square", 84, 0, 90),
   side("square-rear", "Rear of the square", 0, 76, 0),
   division(1, "reserve", 0, -26, 180, { ...COHORTS, abreast: 7, gap: 2, lines: 2, back: 20, units: cut("reserve", "Cohorts in the centre", 4, 3) }),
   division(1, "publius", 118, -8, 180, { of: ["gallic-horse-53"], abreast: 2, files: 24, ranks: 13, gap: 3, lines: 2, back: 32, units: cut("publius-horse", "Publius's Gallic horse", 2) }),
@@ -45,8 +46,16 @@ const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan 
 /** Everyone straight at the square, lancers first, as Surena first meant to. It loses: finding something better is the game. */
 const straightAhead = plan(0, (id, at) => (id.startsWith("camels") ? {} : { path: [v(at.x, at.y + 300)] }));
 
-/** The hollow square stands. Publius rides out at the archers on his side with his horse, and his cohorts follow. */
-const crassus = plan(1, (id) => (id.startsWith("publius") && id !== "publius-archers" ? { target: "east-front-1" } : {}));
+/** The hollow square stands. All the horse rides out: Publius at the archers on his side with his cohorts behind him, the allied horse for the camels. */
+const publius = { target: "east-front-1" };
+const sallies: Record<string, Partial<Order>> = {
+  "publius-horse": publius,
+  "publius-foot-1": publius,
+  "publius-foot-2": publius,
+  "allied-horse-1": { path: [v(790, 700)], target: "camels-3" },
+  "allied-horse-2": { path: [v(500, 790), v(470, 600)], target: "camels-1" },
+};
+const crassus = plan(1, (id) => sallies[id] ?? {});
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
@@ -57,6 +66,7 @@ export const carrhae: Scenario = {
   story:
     "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
   scale: SCALE,
+  dusk: { at: 300, saves: 1 },
   ground: { width: 1300, height: 1100, areas: [] },
   armies: [
     { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: straightAhead },
