@@ -5,7 +5,7 @@ import { type Happening, heads, type Recording, type Scenario, type Side, type U
 import { called, whose } from "../shared/called.ts";
 import { within } from "../ground/areas.ts";
 
-/** How a blow landed. "trampled" is by beasts of its own side that ran wild. "near" is a battle in which nobody broke: the unit that came closest to it. "unseen" is known only from the rules, which say who hurt the unit most. */
+/** How a blow landed. "trampled" is by beasts of either side that ran wild. "near" is a battle in which nobody broke: the unit that came closest to it. "unseen" is known only from the rules, which say who hurt the unit most. */
 export type Cause = "rear" | "flank" | "charge" | "volley" | "contact" | "trampled" | "unseen" | "near";
 
 /** Where the strikers came from, when that is half of what they did. */
@@ -171,7 +171,8 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
   const from = Math.max(0, end - Math.round(LAST / step));
   const blow = (striker: number, f: number): Cause | null => {
     const s = frames[f][striker];
-    if (units[striker].side === units[unit].side) return KINDS[units[striker].kind].beast && s.doing === "rout" && striker !== unit && upon(frames[f][unit], s) ? "trampled" : null;
+    if (KINDS[units[striker].kind].beast && s.doing === "rout") return striker !== unit && upon(frames[f][unit], s) ? "trampled" : null;
+    if (units[striker].side === units[unit].side) return null;
     // whoever a unit fights with hurts it, also when he has turned to someone else
     const body = frames[f][unit];
     if (s.foe !== unit) return body.foe === striker && body.doing !== "march" && body.hit && s.doing !== "rout" && touching(body, s) ? sideOf(body, s.at) : null;
