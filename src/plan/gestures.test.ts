@@ -63,6 +63,13 @@ test("a hand that goes back a little beside a bent line rubs it out too", () => 
   near(orders.c.path.at(-1)!, v(500, 330));
 });
 
+test("a bent arrow pulled back from its end to somebody else goes there without the old way round", () => {
+  const sent = drag(fresh, tip(fresh, "c"), v(700, 350), v(800, 420), v(870, 500));
+  const { orders } = drag(sent, v(870, 500), v(680, 400));
+  assert.ok(orders.c.path.every((p) => p.x <= 730), JSON.stringify(orders.c.path));
+  near(orders.c.path.at(-1)!, v(680, 400));
+});
+
 test("an arrow pulled by its middle bends there and still ends where it did", () => {
   const sent = drag(fresh, tip(fresh, "c"), v(700, 600));
   const bent = drag(sent, v(700, 350), v(850, 340), v(850, 350));
