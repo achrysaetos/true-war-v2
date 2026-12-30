@@ -146,7 +146,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     const crowd = (y: number) => spots.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
     const [over, under] = [-radius - 14, radius + 26];
     const fuller = crowd(at.y + under) - crowd(at.y + over);
-    const fromBelow = field.toScreen(frames[last][moment.strikers[0]].at).y > at.y;
+    const fromBelow = field.toScreen(frames[last][moment.strikers[0] ?? moment.struck[0]].at).y > at.y;
     const lift = fuller > 0 || (fuller === 0 && fromBelow) ? over : under;
     const [top, bottom] = [sheet.parentElement!.querySelector("header")!.offsetHeight, sheet.parentElement!.querySelector("footer")!.offsetTop + 20];
     const written: DOMRect[] = [];
