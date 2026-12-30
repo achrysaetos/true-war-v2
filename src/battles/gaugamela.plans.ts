@@ -29,7 +29,7 @@ export const trials: Trial[] = [
   { name: "Wings bent back, wait for them", wins: null, plan: draw({ "second-line-1": { path: [v(330, 120)] }, "second-line-3": { path: [v(880, 130)] }, "second-line-2": { path: [v(760, 130)] } }) },
   { name: "Everyone rides far to the right", wins: false, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(Math.min(1150, at.x + 250), at.y + 60)] }]))) },
   { name: "Nobody helps the guards of the right", wins: false, plan: ride(each(["right-guard-horse", "second-line-1", "second-line-2", "second-line-3"], () => ({ path: [] }))) },
-  { name: "The guards of the right ride out alone", wins: false, plan: draw(each(["right-guard-horse", "right-guard-foot"], () => ({ path: [v(990, 420)] }))) },
+  { name: "The guards of the right ride out alone", wins: false, plan: draw(each(["right-guard-horse", "right-guard-foot"], () => ({ path: [v(1010, 640)] }))) },
 ];
 
 const persia = redrawn(gaugamela);
