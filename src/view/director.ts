@@ -46,6 +46,8 @@ const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 const OLD = 45, AGED = 10;
 /** Guessed: how much a body of men who wait is worth beside them. */
 const WAITS = 0.8;
+/** Guessed: battle seconds before a turning point from which there is time to go down to a fight and be back. */
+const WAITING = 30;
 /** Guessed: seconds of film for which men on the march are watched from close by. */
 const MARCHED = 4;
 /** Guessed: battle seconds between two visits to men who wait. */
@@ -56,8 +58,8 @@ const REST = 40;
 const FAREWELL = 240, AGAIN = 75;
 /** Battle seconds before an army is beaten from which it is watched whole, so that a ring is seen to close, and the most of the battle that this may take. */
 const CLOSING = 100, SHARE = 0.2;
-/** Metres from its foot within which others belong to that picture, for a large body, and the most metres from which it is taken. */
-const AROUND = 200, HIGHEST = 3000;
+/** Metres from its foot within which others belong to that picture, for a large body; metres round the last stand that are seen once it is over; and the most metres from which either is taken. */
+const AROUND = 200, ENDS = 700, HIGHEST = 3000;
 /** Metres of open ground between two units of an army beyond which they are parted. */
 const PARTED = 90;
 /** Battle seconds ahead for which the blows are known, to choose two men who will fight. */
@@ -714,7 +716,7 @@ export class Director {
   }
   /** Low beside the leading men of a body on its way, going along with them. */
   private beside(unit: number): Spot {
-    const r = this.rec.roster, side = hash(++this.count) > 0.5 ? 1 : -1, kind = r.kinds[r.units[unit]!.kind]!, distance = kind.mounted ? 9 : 5.5;
+    const r = this.rec.roster, side = hash(++this.count) > 0.5 ? 1 : -1, kind = r.kinds[r.units[unit]!.kind]!, distance = kind.drives ? 20 : kind.mounted ? 9 : 5.5;
     const men: number[] = [];
     for (let i = 0; i < r.people; i++) if ((r.men[i * 4 + 1]! & 65535) === unit) men.push(i);
     let leader: number | undefined, last: Pose | undefined, seen = 0;
@@ -751,9 +753,9 @@ export class Director {
       },
     };
   }
-  /** The largest body of an army that has come apart. */
+  /** The body of an army that has come apart by which it stands or falls: the largest, but above all one that still fights. */
   private together(units: readonly UnitMoment[]): UnitMoment[] {
-    const men = (g: readonly UnitMoment[]): number => g.reduce((n, u) => n + u.standing, 0);
+    const weight = (g: readonly UnitMoment[]): number => g.reduce((n, u) => n + u.standing * (u.contact > 0 ? 6 : 1), 0);
     let kept: UnitMoment[] = [];
     let left = [...units];
     while (left.length) {
@@ -763,7 +765,7 @@ export class Director {
         group.push(...left.filter(near));
         left = left.filter((o) => !near(o));
       }
-      if (men(group) > men(kept)) kept = group;
+      if (weight(group) > weight(kept)) kept = group;
     }
     return kept;
   }
@@ -787,7 +789,7 @@ export class Director {
       }
       const two = !whole && !one && this.last < at - 2 ? this.approach(this.last, at, m.x, m.y) : undefined;
       if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
-      const near = whole ? this.foot(t, m.whole || m.weight >= 1 ? undefined : m.side) : this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
+      const near = whole ? this.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => m.weight < 1 || Math.hypot(u.x - x, u.y - y) < ENDS) : this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
@@ -1031,6 +1033,11 @@ export class Director {
         const over = this.above(turning!);
         this.queue.push({ ...over, of: undefined, dwells: false, stay: 2.5, until: at - lead - this.cost(over.pose(at, 0, 0), arrive) });
       } else if (faces) faces.stay += clamp(spare, 0, 7);
+      // rather than look down on one place until something happens there, it goes to those who fight in the meantime
+      if (turning && his === undefined && spare > WAITING) {
+        const close = this.down(now + 8, best.x, best.y, true).map((s) => ({ ...s, until: undefined, stay: Math.min(s.stay, spare / 2) }));
+        this.queue.unshift(...close);
+      }
       spot.until ??= at + 3;
       this.queue.push(spot);
       if (turning && comes !== undefined && his !== undefined) this.queue.push({ ...this.above(turning), until: at + 30 });
@@ -1150,7 +1157,7 @@ export class Director {
         const gap = Math.hypot(far[0] - near[0], far[1] - near[1]), way = Math.atan2(far[0] - near[0], far[1] - near[1]);
         heading = heading === undefined ? way : heading + turn(heading, way) * ease(dt, 0.5);
         // from far apart the nearer body fills the foreground and the other stands beyond
-        const share = Math.min(0.4, 24 / gap), distance = clamp(gap * share + 30, 42, 60) * (1 - 0.010 * Math.min(held, 14));
+        const share = Math.min(0.4, 12 / gap), distance = clamp(gap * share + 30, 42, 60) * (1 - 0.010 * Math.min(held, 14));
         return { x: lerp(near[0], far[0], share), y: lerp(near[1], far[1], share), lift: 0, distance, heading: heading + side * (0.2 + 0.012 * held), pitch: 0.125 };
       },
     };
@@ -1329,7 +1336,8 @@ export class Director {
     if (shooters) [place.x, place.y] = ends.from;
     // shooters are where they were a moment ago, and what they do is seen where it lands
     const middle = (t: number): { x: number; y: number } => {
-      if (!shooters) return this.heart(t, place.x, place.y, 60);
+      // of two fights the nearer one: the middle between them would show neither
+      if (!shooters) { const hot = this.thickest(t, 6, { x: place.x, y: place.y, reach: 60 }) ?? place; return this.heart(t, hot.x, hot.y, 24); }
       const now = this.exchange(t, ...ends.to, 50);
       if (now) (ends.to = now.to), (ends.from = now.from);
       return { x: ends.from[0], y: ends.from[1] };

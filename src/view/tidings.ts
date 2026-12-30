@@ -64,6 +64,11 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
       const [first, second] = !own.leader && other.leader ? [other, own] : [own, other];
       if (once(`meet ${[me.division, foe.division].sort().join()}`) && !foot(h.unit)) add(s, at, first.side, 0.82, `${called(first.name)} ${verb(first.name, "meet")} ${called(second.name)}`, { about: divisions.indexOf(first), tale: 0.4 });
     }
+    // beasts and chariots strike once, and that is what everyone waits for
+    if (h.kind === "contact" && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
+      const mine = divisions[one.division];
+      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, at, one.side, SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
+    }
     if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe)) {
       // foot that comes up long after the rest have met changes the battle
       const late = [me, foe].find((c) => !engaged.has(c.division));
@@ -131,7 +136,7 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
-export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give"): string {
+export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges" }[many];
 }
