@@ -8,19 +8,22 @@ interface Shot { from: number; to: number; units: [number, number]; at: { x: num
 
 /** How much each kind of news is worth going down to see. What is left out is never visited. */
 const WORTH: Partial<Record<Happening["kind"], number>> = { rear: 5, flank: 4, break: 3.5, general: 4.5, contact: 1.5, charge: 1.5 };
-/** Seconds a look begins before its news and lasts after it, and seconds of the whole field between two looks. */
-const BEFORE = 3.5, AFTER = 5, BETWEEN = 18;
+/** Real seconds a look begins before its news and lasts after it, the way down from above included, and seconds as watched of the whole field between two looks. */
+const BEFORE = 10, AFTER = 5, BETWEEN = 24;
 
 /** Films a battle that is known from beginning to end: the whole field most of the time, and close by whenever something decides it. */
 export class Film {
   private readonly scenario: Scenario;
   private readonly recording: Recording;
   private readonly shots: Shot[] = [];
+  /** Real metres to a metre of the scenario, and real seconds to one as watched. */
+  private readonly scale: number;
   private clock = 0;
   private was = 0;
 
   constructor(scenario: Scenario, recording: Recording) {
     this.scenario = scenario;
+    this.scale = scenario.scale;
     this.recording = recording;
     const seen = new Set<string>(), first = recording.happenings.find((h) => h.kind === "contact")?.time ?? 0;
     const news = recording.happenings
@@ -30,7 +33,7 @@ export class Film {
     for (const { h, worth } of news) {
       // the same kind of news again is worth less than something new
       if (worth < 1 || (seen.has(h.kind) && worth < 2) || h.time < 3 || h.time > recording.outcome.time) continue;
-      const from = h.time - BEFORE, to = h.time + AFTER;
+      const from = h.time - BEFORE / this.scale, to = h.time + AFTER / this.scale;
       if (this.shots.some((s) => from < s.to + BETWEEN && to > s.from - BETWEEN)) continue;
       seen.add(h.kind);
       this.shots.push(this.frame(h, from, to));
@@ -53,13 +56,13 @@ export class Film {
   /** Tells the camera where to go at a second of the battle. */
   guide(camera: Camera, time: number, dt: number, aspect: number): void {
     this.clock += dt;
-    const jumped = Math.abs(time - this.was) > 2, { width, height } = this.scenario.ground, shot = this.shots.find((s) => time >= s.from && time < s.to);
+    const jumped = Math.abs(time - this.was) > 2, { width, height } = this.scenario.ground, K = this.scale, shot = this.shots.find((s) => time >= s.from && time < s.to);
     this.was = time;
     camera.ease = jumped ? 0.5 : shot ? 1.1 : 1.5;
     if (shot) {
       const k = (time - shot.from) / (shot.to - shot.from), [a, b] = this.pair({ unit: shot.units[0], foe: shot.units[1] }, time);
       const x = b ? (a.at.x + b.at.x) / 2 : a.at.x, y = b ? (a.at.y + b.at.y) / 2 : a.at.y, near = clamp(1 - Math.hypot(x - shot.at.x, y - shot.at.y) / 80), distance = shot.distance * lerp(1.1, 0.85, k);
-      Object.assign(camera.want, { x: lerp(shot.at.x, x, near) - width / 2, y: lerp(shot.at.y, y, near) - height / 2, distance, heading: shot.heading + 0.12 * (k - 0.5), pitch: easyPitch(distance) + 0.04, lift: 1 });
+      Object.assign(camera.want, { x: (lerp(shot.at.x, x, near) - width / 2) * K, y: (lerp(shot.at.y, y, near) - height / 2) * K, distance, heading: shot.heading + 0.12 * (k - 0.5), pitch: easyPitch(distance) + 0.04, lift: 1 });
       return;
     }
     // everybody who still counts, now and a few seconds from now
@@ -71,8 +74,8 @@ export class Film {
         (x0 = Math.min(x0, u.at.x - r)), (x1 = Math.max(x1, u.at.x + r)), (y0 = Math.min(y0, u.at.y - r)), (y1 = Math.max(y1, u.at.y + r));
       });
     if (x0 > x1) [x0, x1, y0, y1] = [0, width, 0, height];
-    const pitch = 0.92, tall = (y1 - y0) * Math.sin(pitch) + 40, wide = (x1 - x0 + 40) / Math.min(aspect, 2.2);
-    const distance = clamp((Math.max(tall, wide) * 1.04) / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(aspect, 0.4)), 260, 2400);
-    Object.assign(camera.want, { x: (x0 + x1) / 2 - width / 2, y: (y0 + y1) / 2 - height / 2 - distance * 0.02, distance, heading: 0.16 * Math.sin(this.clock * 0.05), pitch: lerp(pitch, 1.05, smooth(700, 1500, distance)), lift: 0 });
+    const pitch = 0.92, tall = K * ((y1 - y0) * Math.sin(pitch) + 40), wide = K * (x1 - x0 + 40) / Math.min(aspect, 2.2);
+    const distance = clamp((Math.max(tall, wide) * 1.04) / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(aspect, 0.4)), 260 * K, 2400 * K);
+    Object.assign(camera.want, { x: ((x0 + x1) / 2 - width / 2) * K, y: ((y0 + y1) / 2 - height / 2) * K - distance * 0.02, distance, heading: 0.16 * Math.sin(this.clock * 0.05), pitch: lerp(pitch, 1.05, smooth(700 * K, 1500 * K, distance)), lift: 0 });
   }
 }

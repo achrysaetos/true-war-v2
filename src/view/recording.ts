@@ -90,27 +90,8 @@ export interface Blow {
   part: number;
 }
 
-/** A body of men once a second, for dust and sound. */
-export interface UnitMoment { unit: number; x: number; y: number; facing: number; width: number; depth: number; standing: number; running: number; fallen: number; order: number; margin: number; contact: number }
-
-/** What men near a place do to the enemy within one second. */
-export interface Clash {
-  x: number;
-  y: number;
-  /** Hand blows that fall here. */
-  blows: number;
-  /** Javelins, arrows and stones sent from here. */
-  shots: number;
-  /** Shots that strike a man or his shield here. */
-  struck: number;
-  /** Where those came from, on average. The place itself when there are none. */
-  source: [number, number];
-  /** Men wounded or killed here, by whatever means. */
-  hurt: number;
-}
-
-/** Something meant to be heard all over the field. */
-export interface Call { time: number; unit: number; x: number; y: number; what: "advance" | "charge" | "withdraw" | "rally" | "cry" }
+/** A body of men at a second of the battle, for dust and worn ground. */
+export interface UnitMoment { unit: number; x: number; y: number; facing: number; width: number; depth: number; standing: number; running: number; fallen: number; contact: number }
 
 export interface Recording {
   readonly roster: Roster;
@@ -121,7 +102,8 @@ export interface Recording {
   around(tick: number): { a: Frame; b: Frame; mix: number } | null;
   /** Blows and shots with `from <= tick < to`. */
   blows(from: number, to: number): Blow[];
-  readonly calls: Call[];
-  readonly units: UnitMoment[][];
-  readonly fights: Clash[][];
+  /** Only what flies, for as long as it can be seen in the air or in the ground. */
+  shots(from: number, to: number): Blow[];
+  /** Every unit at any whole second of the battle, or undefined outside it. */
+  bodies(second: number): UnitMoment[] | undefined;
 }

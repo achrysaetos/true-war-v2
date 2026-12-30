@@ -2,11 +2,11 @@ import type { Happening, Recording, Scenario, Side, Unit, UnitState } from "../.
 import type { Ear } from "../director.ts";
 
 const unit = (id: string, side: Side, kind: Unit["kind"], people: string, men: number): Unit => ({ id, side, name: id, kind, people, men });
-const army = (name: string) => ({ name, general: name, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 700 } }, plan: [] });
+const army = (name: string) => ({ name, general: name, strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 700 } }, plan: [] });
 
 /** A small field with foot and horse on each side. Units 0 and 1 are the player's, 2 and 3 the enemy's. */
 export const field: Scenario = {
-  id: "staged", title: "", date: "", story: "", stands: 1,
+  id: "staged", title: "", date: "", story: "", scale: 1,
   ground: { width: 1000, height: 700, areas: [{ kind: "river", outline: [{ x: 0, y: 0 }, { x: 80, y: 0 }, { x: 80, y: 700 }, { x: 0, y: 700 }] }] },
   armies: [army("Carthage"), army("Rome")],
   units: [unit("gauls", 0, "light", "gaul", 400), unit("numidians", 0, "lightCavalry", "numidian", 200), unit("legion", 1, "heavy", "roman", 400), unit("horse", 1, "cavalry", "italian", 200)],

@@ -10,28 +10,28 @@
   import { paint } from "/src/view/field.ts";
   const asked = new URLSearchParams(location.search), plan = trials[asked.get("plan")]?.plan ?? cannae.armies[0].plan;
   const recording = (window.recording = simulate(cannae, [plan, cannae.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, cannae));
-  const { muster, stage } = field, { camera, device } = stage;
-  /** Draws one picture and answers with it. `pose` stands the camera by hand, in metres of the field. */
+  const { muster, stage } = field, K = cannae.scale, tps = muster.roster.ticks_per_second, { camera, device } = stage;
+  /** Draws one picture and answers with it. `pose` stands the camera by hand, at a place in metres of the scenario, from real metres away. */
   window.shoot = async (mode, time, pose) => {
     field.look(mode);
     field.show(recording, time);
-    while (mode === "watch" && !muster.around(time * 10)) muster.work(time * 10);
-    const at = () => (pose ? { ...pose, x: pose.x - cannae.ground.width / 2, y: pose.y - cannae.ground.height / 2 } : camera.want);
+    while (mode === "watch" && !muster.around(time * K * tps)) await new Promise((r) => setTimeout(r, 20));
+    const at = () => (pose ? { ...pose, x: (pose.x - cannae.ground.width / 2) * K, y: (pose.y - cannae.ground.height / 2) * K } : camera.want);
     camera.jump(at());
     // the wear on the ground is laid down a little in every picture
-    for (let last = -1; mode === "watch" && last !== stage.land.seenTo; ) (last = stage.land.seenTo), stage.land.remember(time * 10, 360, 50);
+    for (let last = -1; mode === "watch" && last !== stage.land.seenTo; ) (last = stage.land.seenTo), stage.land.remember(time * K, 420 * K, 50);
     let url = "";
     for (let k = 0; k < 2; k++) {
       camera.jump(at());
       const began = performance.now();
       field.show(recording, time);
-      if (pose) (camera.jump(at()), stage.draw(time, performance.now()));
+      if (pose) (camera.jump(at()), stage.draw(time * K, performance.now()));
       const sheet = Object.assign(document.createElement("canvas"), { width: stage.canvas.width, height: stage.canvas.height }), ink = sheet.getContext("2d");
       // read at once, while the picture is still there
       const picture = Object.assign(new Image(), { src: stage.canvas.toDataURL("image/png") });
       await picture.decode();
       ink.drawImage(picture, 0, 0);
-      if (mode === "watch") (field.signs.draw(recording, time, camera.now.distance, stage.sight()), ink.drawImage(field.signs.canvas, 0, 0));
+      if (mode === "watch") (field.ink(recording, time), ink.drawImage(field.signs.canvas, 0, 0));
       url = sheet.toDataURL("image/png");
       await device.queue.onSubmittedWorkDone();
       window.took = performance.now() - began;

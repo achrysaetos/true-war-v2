@@ -1,9 +1,11 @@
-/** What is given up, in order, when a machine cannot keep up: a little sharpness and the finest sculpting of far men, never a man. */
+/** What is given up, in order, when a machine cannot keep up: a little sharpness and the finest sculpting of far men, and in the end some of the men who are only dots from there. */
 export const QUALITY = [
-  { scale: 1, detail: 1 },
-  { scale: 0.85, detail: 0.9 },
-  { scale: 0.72, detail: 0.75 },
-  { scale: 0.6, detail: 0.6 },
+  { scale: 1, detail: 1, men: 1 },
+  { scale: 0.85, detail: 0.9, men: 1 },
+  { scale: 0.72, detail: 0.75, men: 1 },
+  { scale: 0.6, detail: 0.6, men: 1 },
+  { scale: 0.6, detail: 0.6, men: 0.6 },
+  { scale: 0.6, detail: 0.6, men: 0.35 },
 ] as const;
 const SLOW = 20, FINE = 17.6, LOOK = 90;
 

@@ -9,7 +9,7 @@ export const CULL = /* wgsl */ `
 ${COMMON}
 ${MEN}
 struct Sample { x: f32, y: f32, state: u32, mood: u32, on: u32, since: u32 };      // the recording's own six words
-struct Slots { at: vec4u, bin: u32, per: f32, gapA: u32, gapB: u32, reach: vec4f, first: array<vec4u, ${FIGURES}> };   // first: per figure, start of its list, horse figure, count, 2 for riders of elephants
+struct Slots { at: vec4u, bin: u32, per: f32, share: f32, gap: u32, reach: vec4f, first: array<vec4u, ${FIGURES}> };   // first: per figure, start of its list, horse figure, count, 2 for riders of elephants
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<uniform> S: Slots;
 @group(0) @binding(2) var<storage, read> men: array<Man>;
@@ -147,11 +147,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   let r = select(select(7.6, 8.6, horse), 11.0, beast);
   if (!hidden && (!beast || F.time <= M.drawn) && inView(P.pos, r)) {
-    let lod = worth(P); var slot = 0xffffffffu; var l = lod; if (l < 4u) { slot = claim(i, 0u); if (slot == 0xffffffffu) { l = 4u; } }
+    let lod = worth(P); if (lod == 4u && seed(M.look, 31u) > S.share) { return; } var slot = 0xffffffffu; var l = lod; if (l < 4u) { slot = claim(i, 0u); if (slot == 0xffffffffu) { l = 4u; } }
     emit(M.figure, l, i, slot);
   }
   if (horse && H.fallen > -1.5 && inView(H.pos, r)) {
-    var l = worth(H); if (beast) { l = nearness(tall(H.pos) * 1.6); } var slot = 0xffffffffu; if (l < 4u) { slot = claim(i, 1u); if (slot == 0xffffffffu) { l = 4u; } }
+    var l = worth(H); if (l == 4u && seed(M.look, 31u) > S.share) { return; } if (beast) { l = nearness(tall(H.pos) * 1.6); } var slot = 0xffffffffu; if (l < 4u) { slot = claim(i, 1u); if (slot == 0xffffffffu) { l = 4u; } }
     emit(S.first[M.figure].y, l, i | MOUNT, slot);
   }
 }

@@ -4,19 +4,19 @@ import type { Point, Roster } from "./recording.ts";
 import { bed, cloud, inside } from "./land/survey.ts";
 
 /** Metres between two heights. */
-const CELL = 10;
+const CELL = 36;
 /** Metres a hill rises, and how far in from its foot it goes on rising. */
-const HILL = 9, SLOPE = 110;
+const HILL = 14, SLOPE = 230;
 
-/** The battle's ground as the land painter wants it: with its origin in the middle, and with heights. */
-export function scene({ id, ground }: Scenario): Pick<Roster, "scenario" | "ground"> {
-  const { width, height, areas } = ground, size: Point = [width, height], cols = Math.round(width / CELL) + 1, rows = Math.round(height / CELL) + 1;
-  const of = (kind: string): Point[][] => areas.filter((a) => a.kind === kind).map((a) => a.outline.map((p: Vec): Point => [p.x - width / 2, p.y - height / 2]));
+/** The battle's ground as the land painter wants it: in real metres, with its origin in the middle, and with heights. */
+export function scene({ id, ground, scale }: Scenario): Pick<Roster, "scenario" | "ground"> {
+  const { areas } = ground, width = ground.width * scale, height = ground.height * scale, size: Point = [width, height], cols = Math.round(width / CELL) + 1, rows = Math.round(height / CELL) + 1;
+  const of = (kind: string): Point[][] => areas.filter((a) => a.kind === kind).map((a) => a.outline.map((p: Vec): Point => [p.x * scale - width / 2, p.y * scale - height / 2]));
   // a hill that touches the edge of the field goes on beyond it
-  const hills = of("hill").map((h) => bed(h, size, 400)), heights = new Float32Array(cols * rows);
+  const hills = of("hill").map((h) => bed(h, size, 1400)), heights = new Float32Array(cols * rows);
   for (let i = 0; i < heights.length; i++) {
     const x = (i % cols) * CELL - width / 2, y = Math.floor(i / cols) * CELL - height / 2;
-    heights[i] = 40 + 3.2 * (cloud(x / 260 + 3, y / 230 + 8) - 0.5) + hills.reduce((sum, h) => sum + (inside(h, x, y) ? HILL * smooth(0, SLOPE, within(h, x, y)) * (0.75 + 0.5 * cloud(x / 130, y / 130)) : 0), 0);
+    heights[i] = 40 + 9 * (cloud(x / 940 + 3, y / 830 + 8) - 0.5) + hills.reduce((sum, h) => sum + (inside(h, x, y) ? HILL * smooth(0, SLOPE, within(h, x, y)) * (0.9 + 0.2 * cloud(x / 470, y / 470)) : 0), 0);
   }
   const woods = of("woods"), marshes = of("marsh"), trunks: number[] = [], gap = 9;
   woods.forEach((edge, n) => {
@@ -28,7 +28,7 @@ export function scene({ id, ground }: Scenario): Pick<Roster, "scenario" | "grou
   });
   return {
     scenario: {
-      id, starts: 9 * 60, longest: 6,
+      id, starts: 9 * 60, longest: 7 * scale,
       ground: {
         size, rivers: of("river"), dust: 0.7, wet: 0,
         cover: [
