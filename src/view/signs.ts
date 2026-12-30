@@ -7,10 +7,15 @@ const INK = "46, 38, 34", SIDES = ["44, 79, 147", "165, 53, 43"];
 /** Below this much heart a unit is about to break. */
 const WAVERS = 0.35;
 /** Seconds words stay beside a unit, and how many may be read at once. */
-const STAYS = 4, MOST = 4;
+const STAYS = 4, MOST = 2;
+/** A body gets ink only once it has lost this much heart, and only this many fights are marked at once, the nearest to a decision first. */
+const SHAKEN = 0.75, FIGHTS = 3;
 /** An army gives up when this share of its men has broken, by the rules. */
 const LOST = 0.5;
 
+/** Left, top, right and bottom on the page. */
+type Box = [number, number, number, number];
+const meets = (a: Box, b: Box): boolean => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 type Sight = (x: number, y: number) => [number, number] | null;
 /** News of one unit, worded. */
 interface Word { from: number; unit: number; text: string; worth: number }
@@ -27,6 +32,8 @@ export class Signs {
   private readonly strength: [number, number];
   private recording?: Recording;
   private words: Word[] = [];
+  /** How far above or below its unit each word was put, so that it stays there while it is read. */
+  private readonly put = new Map<Word, number>();
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
@@ -66,19 +73,27 @@ export class Signs {
   private read(recording: Recording): void {
     this.recording = recording;
     const told = new Map<string, number>();
-    this.words = recording.happenings.flatMap((h) => {
+    this.put.clear();
+    const news = recording.happenings.flatMap((h) => {
       const who = this.scenario.units[h.unit].name.split(",")[0], says = SAYS[h.kind], key = `${h.unit} ${h.kind}`;
       if (!says || this.light(h.unit) || h.time - (told.get(key) ?? -Infinity) < 25) return [];
       told.set(key, h.time);
       const many = /(s|i|en)$/.test(who), text = many ? says[0].replace("is ", "are ").replace(/^(waver|break)s$/, "$1") : says[0];
       return [{ from: h.time, unit: h.unit, text: `${who} ${text}`, worth: says[1] }];
     });
+    // the weightiest first, and never more at once than can be read
+    this.words = [];
+    for (const n of news.sort((a, b) => b.worth - a.worth || a.from - b.from)) {
+      const beside = this.words.filter((o) => Math.abs(o.from - n.from) < STAYS);
+      if (beside.length < MOST && beside.every((o) => o.text !== n.text && o.unit !== n.unit)) this.words.push(n);
+    }
   }
 
   /** A line around the body as a draughtsman would make it: whole while the men hold, worn through as their heart goes. */
   private body(u: UnitState, i: number, over: number, time: number, at: (p: Vec) => [number, number] | null): void {
     const { ink } = this, wide = { ...u, width: u.width + 3 }, edge = corners(wide, u.depth + 3), side = this.scenario.units[i].side, firm = clamp(u.morale), wavers = firm < WAVERS;
-    ink.strokeStyle = `rgba(${wavers ? SIDES[side] : INK}, ${over * (wavers ? 0.75 + 0.25 * Math.sin(time * 7) : 0.5)})`;
+    if (firm >= SHAKEN) return;
+    ink.strokeStyle = `rgba(${wavers ? SIDES[side] : INK}, ${over * (wavers ? 0.75 + 0.25 * Math.sin(time * 7) : 0.6 * smooth(SHAKEN, SHAKEN - 0.15, firm))})`;
     ink.lineWidth = wavers ? 2 : 1.1;
     let along = 0;
     ink.beginPath();
@@ -96,8 +111,12 @@ export class Signs {
   /** Short strokes driven into the side or back of a body that is struck there, in the color of those who strike. */
   private blows(now: UnitState[], over: number, at: (p: Vec) => [number, number] | null): void {
     const { ink, scenario } = this;
-    now.forEach((u, i) => {
-      if (this.light(i) || !u.hit || u.hit === "front" || u.doing === "gone") return;
+    const struck = now.map((_, i) => i).filter((i) => now[i].morale < SHAKEN).sort((a, b) => now[a].morale - now[b].morale);
+    let left = FIGHTS;
+    struck.forEach((i) => {
+      const u = now[i];
+      if (left <= 0 || this.light(i) || !u.hit || u.hit === "front" || u.doing === "gone") return;
+      left--;
       now.forEach((o, j) => {
         if (scenario.units[j].side === scenario.units[i].side || this.light(j) || (o.doing !== "fight" && o.doing !== "charge") || Math.hypot(o.at.x - u.at.x, o.at.y - u.at.y) > (o.width + o.depth + u.width + u.depth) / 2 + 4) return;
         const c = Math.cos(u.facing), s = Math.sin(u.facing), dx = o.at.x - u.at.x, dy = o.at.y - u.at.y, ahead = (dx * c + dy * s) / (u.depth / 2 + 1), left = (-dx * s + dy * c) / (u.width / 2 + 1);
@@ -120,12 +139,15 @@ export class Signs {
   /** Arrowheads where two fronts meet, pointing at whoever will break first if it goes on like this. */
   private odds(now: UnitState[], then: UnitState[], over: number, at: (p: Vec) => [number, number] | null): void {
     const { ink, scenario } = this, lasts = (i: number): number => now[i].morale / Math.max(0.0005, (then[i].morale - now[i].morale) / 5);
-    now.forEach((a, i) => {
-      const j = a.foe, b = now[j];
+    const least = (i: number): number => Math.min(now[i].morale, now[now[i].foe]?.morale ?? 1);
+    let left = FIGHTS;
+    now.map((_, i) => i).sort((p, q) => least(p) - least(q)).forEach((i) => {
+      const a = now[i], j = a.foe, b = now[j];
       // each pair once
-      if (!b || this.light(i) || this.light(j) || a.doing !== "fight" || b.doing !== "fight" || (b.foe === i && j < i)) return;
+      if (!b || left <= 0 || least(i) > SHAKEN || this.light(i) || this.light(j) || a.doing !== "fight" || b.doing !== "fight" || (b.foe === i && j < i)) return;
       const ratio = Math.log2(lasts(i) / lasts(j)), heads = Math.min(3, Math.floor(Math.abs(ratio) / 0.6));
       if (!heads) return;
+      left--;
       const [win, lose] = ratio > 0 ? [a, b] : [b, a], side = scenario.units[ratio > 0 ? i : j].side;
       const p = at(mix(win.at, lose.at, (win.depth / 2 + 1) / Math.max(1, (win.depth + lose.depth) / 2 + 2))), q = at(lose.at);
       if (!p || !q) return;
@@ -145,29 +167,47 @@ export class Signs {
     });
   }
 
-  /** The news of the moment beside those it is about, the weightiest first. */
+  /** The news of the moment near those it is about, clear of the bodies and of each other, with a thin line where it has to stand off. */
   private say(now: UnitState[], time: number, at: (p: Vec) => [number, number] | null, w: number, h: number): void {
-    const { ink, scenario } = this, taken: [number, number, number, number][] = [], said = new Set<number | string>();
-    const news = this.words.filter((n) => time >= n.from && time < n.from + STAYS).sort((a, b) => b.worth - a.worth || b.from - a.from);
+    const { ink, scenario } = this, news = this.words.filter((n) => time >= n.from && time < n.from + STAYS);
+    if (!news.length) return;
+    const boxOf = (u: UnitState): Box | null => {
+      const c = corners(u, u.depth).map(at).filter((p) => p !== null);
+      return c.length ? [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))] : null;
+    };
+    const bodies = now.flatMap((u, i) => (u.doing === "gone" || this.light(i) ? [] : [boxOf(u)])).filter((b) => b !== null), taken: Box[] = [];
     ink.textAlign = "center";
     ink.lineJoin = "round";
+    ink.font = `italic 17px "Libre Caslon Text", Georgia, serif`;
     for (const n of news) {
-      if (taken.length >= MOST || said.has(n.unit) || said.has(n.text)) continue;
-      const u = now[n.unit], p = at(u.at);
-      if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
-      const { text } = n, shows = smooth(0, 0.35, time - n.from) * (1 - smooth(STAYS - 0.8, STAYS, time - n.from));
-      ink.font = `italic 17px "Libre Caslon Text", Georgia, serif`;
-      const half = ink.measureText(text).width / 2 + 8, x = clamp(p[0], half, w - half), body = corners(u, u.depth).map(at), top = Math.min(...body.map((c) => c?.[1] ?? p[1])), under = Math.max(...body.map((c) => c?.[1] ?? p[1]));
-      const y = [top - 12, under + 24, top - 34, under + 46].find((y) => y > 90 && y < h - 90 && taken.every(([l, t, r, b]) => x + half < l || x - half > r || y + 6 < t || y - 18 > b));
-      if (y === undefined) continue;
-      taken.push([x - half, y - 18, x + half, y + 6]);
-      said.add(n.unit).add(n.text);
-      ink.globalAlpha = shows;
+      const own = boxOf(now[n.unit]), p = at(now[n.unit].at);
+      if (!own || !p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
+      const half = ink.measureText(n.text).width / 2 + 8, x = clamp(p[0], half, w - half), label = (off: number): Box => [x - half, p[1] + off - 18, x + half, p[1] + off + 7];
+      const fits = (off: number): boolean => p[1] + off > 90 && p[1] + off < h - 90 && !taken.some((b) => meets(b, label(off)));
+      let off = this.put.get(n);
+      if (off === undefined || !fits(off)) {
+        const up = own[1] - p[1] - 12, down = own[3] - p[1] + 24, cost = (o: number): number => bodies.filter((b) => meets(b, label(o))).length * 120 + Math.min(Math.abs(o - up), Math.abs(o - down));
+        off = Array.from({ length: 11 }, (_, k) => [up - k * 24, down + k * 24]).flat().filter(fits).sort((a, b) => cost(a) - cost(b))[0];
+        if (off === undefined) continue;
+        this.put.set(n, off);
+      }
+      const y = p[1] + off, color = SIDES[scenario.units[n.unit].side];
+      taken.push(label(off));
+      ink.globalAlpha = smooth(0, 0.35, time - n.from) * (1 - smooth(STAYS - 0.8, STAYS, time - n.from));
+      const edge = off < 0 ? own[1] : own[3], from = off < 0 ? y + 8 : y - 20;
+      if (Math.abs(edge - from) > 14) {
+        ink.strokeStyle = `rgba(${color}, 0.8)`;
+        ink.lineWidth = 1.2;
+        ink.beginPath();
+        ink.moveTo(clamp(p[0], x - half + 8, x + half - 8), from);
+        ink.lineTo(p[0], edge);
+        ink.stroke();
+      }
       ink.strokeStyle = "rgba(247, 243, 234, 0.9)";
       ink.lineWidth = 5;
-      ink.strokeText(text, x, y);
-      ink.fillStyle = `rgb(${SIDES[scenario.units[n.unit].side]})`;
-      ink.fillText(text, x, y);
+      ink.strokeText(n.text, x, y);
+      ink.fillStyle = `rgb(${color})`;
+      ink.fillText(n.text, x, y);
       ink.globalAlpha = 1;
     }
   }
