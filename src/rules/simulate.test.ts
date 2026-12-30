@@ -256,6 +256,28 @@ test("horse archers fetch new arrows as long as camels carry them", () => {
   assert.ok(volleys(field(...put, camels)) >= 3);
 });
 
+test("horse archers sent at one enemy each shoot from a place of their own, and keep still there", () => {
+  const ids = ["one", "two", "three"];
+  const { recording, track } = field(...ids.map((id, i): Put => ({ id, side: 0, kind: "horseArcher", men: 100, width: 80, at: v(400, 60 + i * 40), target: "square" })), { id: "square", side: 1, at: v(400, 400), men: 900 });
+  const tracks = ids.map(track);
+  const end = Math.round(60 / recording.step), start = Math.round(45 / recording.step);
+  for (const [i, t] of tracks.entries()) {
+    for (const f of [start, end]) assert.equal(t[f].doing, "shoot", ids[i]);
+    near(t[start].at.x, t[end].at.x, 1, `${ids[i]} keeps its place`);
+    for (const other of tracks.slice(i + 1)) assert.ok(Math.hypot(t[end].at.x - other[end].at.x, t[end].at.y - other[end].at.y) > 15, "two of them stand in one place");
+  }
+});
+
+test("horse archers stay out of the reach of enemies who shoot less far", () => {
+  const { recording, track } = field(
+    { id: "archers", side: 0, kind: "horseArcher", men: 100, width: 60, at: v(400, 150), target: "square" },
+    { id: "square", side: 1, at: v(400, 450), men: 600 },
+    { id: "slingers", side: 1, kind: "skirmisher", at: v(400, 420), men: 100 },
+  );
+  assert.equal(at(recording, track("archers"), 60).men, 100);
+  assert.ok(at(recording, track("slingers"), 60).men < 100);
+});
+
 test("a unit whose arrow ends at the edge of the field marches off and counts no more", () => {
   const { recording, track } = field(
     { id: "goes", side: 0, at: v(100, 100), men: 2000, path: [v(1, 100)] },

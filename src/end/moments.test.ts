@@ -75,6 +75,35 @@ test("a charge that breaks a unit between two frames is known from the news, and
   assert.deepEqual(story(battle(0, [], [happen(50, "break", 2, 0)])), [[50, "Horse broke Legion 1."]]);
 });
 
+test("a unit that has run since is not said to have broken anyone", () => {
+  const r = battle(0, [], [happen(50, "break", 2, 0)]);
+  r.frames[50][0].doing = "rout";
+  assert.deepEqual(story(r), []);
+});
+
+test("arrows are shown while most of the archers shoot, and foot who give ground are not said to shoot", () => {
+  const pairs = [[1, 2], [0, 3]];
+  const r = battle(0, [], [happen(60, "break", 2, 1), happen(80, "break", 3, 0)]);
+  const doing = (from: number, to: number, what: UnitState["doing"]) => r.frames.slice(from, to).forEach((f) => pairs.forEach(([u, foe]) => Object.assign(f[u], { doing: what, foe })));
+  doing(40, 61, "shoot");
+  r.frames.slice(61, 81).forEach((f) => Object.assign(f[0], { doing: "shoot", foe: 3 }));
+  assert.deepEqual(story(r), [[60, "Gauls and Horse shot down Legion 1 and Legion 2. 2 of the 4 units of Rome broke within 40 seconds."]]);
+
+  const back = battle(0, [], [happen(60, "break", 2, 1)]);
+  back.frames.slice(40, 61).forEach((f) => Object.assign(f[1], { doing: "fallBack", foe: 2 }));
+  assert.match(String(story(back)[0][1]), /^Gauls beat Legion 1 face to face/);
+});
+
+test("the same units are not told twice, and nothing after the end counts", () => {
+  const twice: Fight[] = [[0, 2, "rear", 20, 30], [0, 3, "rear", 120, 130]];
+  const same = { ...scenario, units: units.map((u, i) => (i === 3 ? { ...u, name: "Legion 1" } : u)) };
+  const r = battle(0, twice, [happen(30, "break", 2), happen(130, "break", 3)]);
+  assert.equal(moments(scenario, r).length, 2);
+  assert.equal(moments(same, r).length, 1);
+  r.outcome.time = 100;
+  assert.equal(moments(scenario, r).length, 1);
+});
+
 test("units of one name are named once", () => {
   const r = battle(0, [[0, 2, "rear", 60, 70], [1, 3, "rear", 60, 70]], [happen(70, "break", 2), happen(70, "break", 3)]);
   const same = { ...scenario, units: units.map((u, i) => (i === 3 ? { ...u, name: "Legion 1" } : u)) };
