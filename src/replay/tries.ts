@@ -2,7 +2,7 @@ import "./replay.css";
 import { clock, duration } from "../shared/moment.ts";
 import type { Recording, Scenario } from "../shared/types.ts";
 import { type Attempt, names, stem } from "./attempts.ts";
-import { line, make, svg } from "./dom.ts";
+import { element, line, svg } from "../app/dom.ts";
 
 const of = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;
 
@@ -26,10 +26,10 @@ const HIGH = 40, WIDE = 240, EDGE = 8;
 
 /** A button that unfolds every attempt as a tree of lines: each leaves the one it came from where they part, and ends in its colour. */
 export function tries(scenario: Scenario, attempts: Attempt[], current: Attempt | null, doors: Doors): HTMLElement {
-  const box = make("div", { className: "tries" });
+  const box = element("div", { className: "tries" });
   if (!attempts.some((a) => a !== current)) return box;
-  const button = make("button", { textContent: attempts.length === 1 ? "1 try" : `${attempts.length} tries` });
-  const sheet = make("div", { className: "sheet", hidden: true });
+  const button = element("button", { textContent: attempts.length === 1 ? "1 try" : `${attempts.length} tries` });
+  const sheet = element("div", { className: "sheet", hidden: true });
   const fold = (open: boolean) => {
     sheet.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
@@ -59,13 +59,13 @@ export function tries(scenario: Scenario, attempts: Attempt[], current: Attempt 
         svg("polyline", { class: own ? "own" : "", points: line([...way, [x(duration(fought[i])), y(i)]].map(([x, y]) => ({ x, y }))) }),
         svg("circle", { class: winner === null ? "" : `side-${winner}`, cx: x(duration(fought[i])), cy: y(i), r: own ? 6 : 4.5 }),
       );
-      const open = make("button", { className: "try", onclick: () => doors.open(attempt) }, make("span", { textContent: called(scenario, attempts, i) }), make("strong", { textContent: result(fought[i]), className: winner === null ? "" : `side-${winner}` }));
+      const open = element("button", { className: "try", onclick: () => doors.open(attempt) }, element("span", { textContent: called(scenario, attempts, i) }), element("strong", { textContent: result(fought[i]), className: winner === null ? "" : `side-${winner}` }));
       if (own) open.setAttribute("aria-current", "true");
-      const beside = make("button", { className: "beside", textContent: "Compare", onclick: () => doors.compare(attempt) });
+      const beside = element("button", { className: "beside", textContent: "Compare", onclick: () => doors.compare(attempt) });
       beside.setAttribute("aria-label", `Compare with: ${called(scenario, attempts, i)}`);
       if (own || !current) beside.style.visibility = "hidden";
-      return make("li", {}, open, beside);
+      return element("li", {}, open, beside);
     });
-    return [drawing, make("ol", {}, ...rows)];
+    return [drawing, element("ol", {}, ...rows)];
   }
 }

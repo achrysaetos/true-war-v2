@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { carrhae, drawnUp, surena } from "./carrhae.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(carrhae, drawnUp);
 const each = (ids: string[], change: (i: number, id: string) => Change) => Object.fromEntries(ids.map((id, i) => [id, change(i, id)]));
 const archers = ["west", "centre", "east"].flatMap((wing) => ["front", "rear"].flatMap((line) => [1, 2].map((n) => `${wing}-${line}-${n}`)));

@@ -1,23 +1,9 @@
-import type { Order, Plan, Vec } from "../shared/types.ts";
+import type { Vec } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
-import { redrawn, type Trial } from "./trials.ts";
+import { drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
-type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
-/** What becomes of a unit that stands here at the start, by the beginning of its id. */
-type Changes = Record<string, (at: Vec, id: string) => Change>;
-
-/** Hannibal's plan with some units placed or sent elsewhere. The longest name that fits a unit counts. */
-export function draw(changes: Changes): Plan {
-  const plan = cannae.armies[0].plan;
-  for (const name in changes) if (!plan.some((o) => o.unit.startsWith(name))) throw new Error(`No unit ${name}`);
-  return plan.map((o): Order => {
-    const name = Object.keys(changes).filter((n) => o.unit.startsWith(n)).sort((a, b) => b.length - a.length)[0];
-    const { path = o.path, target, ...start } = name === undefined ? {} : changes[name](o.start.at, o.unit);
-    return { ...o, start: { ...o.start, ...start }, path, ...(target && { target }) };
-  });
-}
-
+const draw = drawer(cannae);
 const hold = () => ({ path: [] });
 const ahead = (at: Vec, id: string) => ({ path: [v(at.x, id.startsWith("light") ? at.y + 30 : 500)] });
 const to = (x: number, y: number) => () => ({ path: [v(x, y)] });

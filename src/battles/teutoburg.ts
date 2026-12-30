@@ -1,8 +1,6 @@
-import type { Order, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import type { Plan, Scenario, Unit } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
-import { type Division, drawUp, type Soldier } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import { cut, deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
 /** Version 1 fought in the Teutoburg Forest with a third of the men. Here everything is √3 as long, so a metre of the rules is a metre of version 1's map. */
 const SCALE = Math.sqrt(3), WIDTH = 1300, HEIGHT = 520;
@@ -13,7 +11,7 @@ const ROAD = 78;
 type Block = Pick<Division, "files" | "ranks" | "gap"> & { lines: number; back: number };
 const bands = (x: number, y: number, who: Soldier, id: string, name: string, { gap, back, ...block }: Block, ...abreast: number[]): Division => ({
   side: 0, group: id, at: v(x * SCALE, y * SCALE), facing: Math.PI / 2, of: [who], ...block, gap: gap * SCALE, back: back * SCALE,
-  abreast: abreast.reduce((n, a) => n + a, 0), units: abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n })),
+  abreast: abreast.reduce((n, a) => n + a, 0), units: cut(id, name, ...abreast),
 });
 /** Part of the column on the road, two companies side by side, its head at `x`. */
 const marching = (x: number, who: Soldier, group: string, id: string, name: string, { gap, back, ...block }: Block): Division => ({
@@ -38,11 +36,9 @@ const armies: Division[] = [
   marching(455, "servant-9", "baggage", "servants", "Servants and families", { files: 9, ranks: 20, gap: 2, lines: 2, back: 32 }),
   ...legion(540, "nineteen", "Nineteenth Legion"),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const { placed, plan, men } = deploy(armies, SCALE, CORNER);
 /** The woods hide the bands. Whatever is on the road is a column on the march, which forms a line once it sees an enemy near. */
 const units = placed.map(({ unit }): Unit => (unit.side === 1 ? { ...unit, column: true } : unit));
-
-const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -59,8 +55,6 @@ export const arminius: Plan = plan(0, (id, at) => {
 
 /** Every step along the road is a step toward the Rhine. */
 const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 export const teutoburg: Scenario = {
   id: "teutoburg",
