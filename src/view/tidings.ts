@@ -76,7 +76,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       const name = generals.get(king), wing = divisions[one.division], bold = generals.get(i);
       if (name && !loose(i) && sought(i, h.time) && once(`reach ${him.side}`)) add(s, at, one.side, COMMANDER, `${bold ?? called(wing.name)} ${bold ? "reaches" : verb(wing.name, "reach")} ${name}`, { about: one.division, tale: 0.9, fresh: one.division });
     }
-    if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, `${generals.get(h.unit)} takes flight, and his army loses heart`, { about: me.division, tale: 0.9, lasts: true });
+    if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, course.outcome.winner === 1 - me.side && over - s < SOON ? `${generals.get(h.unit)} takes flight, and his army loses heart` : `${generals.get(h.unit)} is driven back`, { about: me.division, tale: 0.9, lasts: true });
     // beasts and chariots strike once, and that is what everyone waits for
     if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
       const mine = divisions[one.division];

@@ -582,7 +582,7 @@ export class Director {
     if (here && (here.clash || here.first !== undefined) && now < here.tick / this.tps + 14 && !this.bereft(m)) return undefined;
     // an army's defeat can wait until those who lost its commander have been seen
     if (here && m.weight >= 1 && this.bereft(here) && now < here.tick / this.tps + 75) return undefined;
-    return m.tick / this.tps - (m.first !== undefined ? FIRST : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 12)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
+    return m.tick / this.tps - (m.first !== undefined ? FIRST : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 0)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
   }
   /** Above a turning point in time to see it come, and then down into it. */
   private keep(m: Turning): Spot[] {
