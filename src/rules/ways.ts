@@ -7,6 +7,9 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 /** Metres a way keeps from a corner, the most that fits first. */
 const CLEAR = [15, 8, 4, 2];
 
+/** A corner this near is reached. */
+export const REACHED = 2;
+
 /** The ground nobody crosses, and the ways round it. */
 export interface Ways {
   /** Whether nothing bars the straight line. */
@@ -119,15 +122,19 @@ function survey(ground: Ground): Ways | null {
     },
     way(a, b) {
       if (open(a, b)) return null;
+      // At a corner it looks on from there, or it would turn back to the one before.
+      let at = -1;
+      for (let i = 0; i < n; i++) if (length(nodes[i].x - a.x, nodes[i].y - a.y) < REACHED && (at < 0 || length(nodes[i].x - a.x, nodes[i].y - a.y) < length(nodes[at].x - a.x, nodes[at].y - a.y))) at = i;
+      const from = at < 0 ? a : nodes[at];
       const seen = nodes.map((p) => (open(p, b) ? length(p.x - b.x, p.y - b.y) : Infinity));
       let best: Vec | null = null;
       let least = Infinity;
       for (let i = 0; i < n; i++) {
+        if (i === at) continue;
         let rest = Infinity;
         for (let j = 0; j < n; j++) rest = Math.min(rest, far[i][j] + seen[j]);
-        const whole = length(nodes[i].x - a.x, nodes[i].y - a.y) + rest;
-        // A corner already reached is behind it.
-        if (whole < least - 1e-6 && length(nodes[i].x - a.x, nodes[i].y - a.y) > 1 && open(a, nodes[i])) [best, least] = [nodes[i], whole];
+        const whole = length(nodes[i].x - from.x, nodes[i].y - from.y) + rest;
+        if (whole < least - 1e-6 && open(from, nodes[i])) [best, least] = [nodes[i], whole];
       }
       return best;
     },
