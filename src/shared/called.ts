@@ -16,6 +16,7 @@ const PLAIN = [
   "Cataphracts",
   "Centre",
   "Chariots",
+  "Citizens",
   "Cohorts",
   "Elephants",
   "Foot",

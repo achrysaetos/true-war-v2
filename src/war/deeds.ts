@@ -3,6 +3,8 @@ import type { Doing, Recording, Scenario } from "../shared/types.ts";
 
 const FIGHTS: Doing[] = ["charge", "fight", "shoot", "pursue"];
 
+/** Seconds for which an enemy must be led about before it is worth telling. */
+const LONG = 15;
 const HELD = "Held its ground";
 const STOOD = "Stood by";
 /** The words for a body that did nothing to be told of. */
@@ -28,6 +30,11 @@ export function deed(scenario: Scenario, recording: Recording, own: number[]): {
     return men(beaten.filter((u) => nameOf(scenario, u) === name));
   }
   const did = round ? `Struck ${nameOf(scenario, round.foe)} ${round.kind === "rear" ? "from behind" : "in the flank"}` : names.length ? `Broke ${names.slice(0, 2).join(" and ")}` : "";
-  const what = did ? (ran ? `${did}, then broke` : did) : ran ? "Broke and ran" : fought ? HELD : STOOD;
-  return { what, earns: fought && !ran };
+  /** Whoever keeps away from an enemy who comes after them does their part too: he is not where he is wanted. */
+  const after = new Map<number, number>();
+  for (const frame of frames) for (const u of own) if (frame[u].because === "evades" && frame[u].foe >= 0) after.set(frame[u].foe, (after.get(frame[u].foe) ?? 0) + recording.step);
+  const [chaser, seconds] = [...after].sort((a, b) => b[1] - a[1])[0] ?? [-1, 0];
+  const drew = !fought && seconds >= LONG;
+  const what = did ? (ran ? `${did}, then broke` : did) : ran ? "Broke and ran" : fought ? HELD : drew ? `Drew off ${nameOf(scenario, chaser)}` : STOOD;
+  return { what, earns: (fought || drew) && !ran };
 }

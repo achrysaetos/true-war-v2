@@ -31,7 +31,7 @@ export interface Chapter {
 export interface Standing {
   /** Share of its places that are filled. */
   strength: number;
-  /** One for every battle it fought in without breaking. */
+  /** One for every battle it did its part in without breaking. */
   marks: number;
   deeds: { battle: string; what: string }[];
 }

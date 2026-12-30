@@ -96,7 +96,7 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
     el.replaceChildren(
       h("header", {}, nav, h("h1", {}, chapter ? chapter.battle.title : "The war is won", chapter && " ", chapter && h("span", {}, chapter.battle.date)), h("p", {}, chapter ? chapter.story : war.end)),
       ...(joined ? [h("p", { class: "ask", role: "status" }, ...asked(joined, left, rows))] : []),
-      ...(chapter ? [h("p", { class: "heads", "aria-hidden": "true" }, h("span", {}, at ? `At ${inside(war.chapters[at - 1].battle.title)}` : ""), h("span", {}, "Who is left"), h("span", {}, `In ${general}'s plan`))] : []),
+      ...(chapter ? [h("p", { class: "heads", "aria-hidden": "true" }, h("span", {}, at ? `At ${inside(war.chapters[at - 1].battle.title)}` : ""), h("span", {}, at ? "Who is left" : "Your men"), h("span", {}, `In ${general}'s plan`))] : []),
       h("ol", { class: "roll" }, ...rows.map((row) => line(row, chapter?.next[row.id], !!joined, left, filled.includes(row.id), fill(row.id)))),
       h(
         "footer",
