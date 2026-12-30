@@ -417,8 +417,9 @@ export class Director {
     // nothing to go to yet: stay above and look again in a moment
     if (this.queue.length === 0) return void (this.askAt = this.filmed + 1.5);
     // nor does it climb away from where a great clash or a general's first blow is a moment off
-    const near = this.queue[0]!.of === undefined ? this.appointment(seconds) : undefined, soon = near && this.once(near) && near.tick / this.tps - seconds < 28 ? near : undefined;
-    const called = soon ?? this.called(seconds, this.queue[0]!);
+    const near = this.queue[0]!.of === undefined ? this.appointment(seconds) : undefined, calls = this.called(seconds, this.queue[0]!);
+    // and of two calls close together the greater is followed
+    const called = near && this.once(near) && near.tick / this.tps - seconds < (calls ? NEXT : 28) ? near : calls;
     if (called) this.queue = this.keep(called);
     this.next();
   }
@@ -613,7 +614,8 @@ export class Director {
     let place: { x: number; y: number; at: number } | undefined, most = 0;
     for (const e of this.rec.events) {
       const s = e.tick / this.tps;
-      if (s < now + 14 || s > this.ending!.from - 12) continue;
+      // nor does it wait down there for what is still far off
+      if (s < now + 14 || s > Math.min(now + NEXT, this.ending!.from - 12)) continue;
       const men = this.lookout.row(s)[e.unit]?.standing ?? 0;
       if (e.what === "broke" && e.side === lost && men > most && this.lookout.heat(s - 4, e.x, e.y, 60, 12) > 20) (most = men), (place = { x: e.x, y: e.y, at: s });
     }
@@ -623,7 +625,7 @@ export class Director {
     }
     const spots = place ? this.down(place.at - 4, place.x, place.y, true) : [];
     if (!spots.length) return undefined;
-    this.parted = place!.at;
+    this.parted = now;
     return spots;
   }
   /** Down from a turning point: into the fighting, or beside those who are on their way when nobody fights there. */
