@@ -26,6 +26,8 @@ const AFOOT = 5;
 const FLIES: Partial<Record<number, number>> = { [Means.Javelin]: 19, [Means.Stone]: 34, [Means.Arrow]: 42 };
 /** Metres between two bodies up to which their men close, and from which they no longer do. */
 const CLOSE = [36, 50];
+/** Most metres that front ranks run out before their unit to throw. */
+const OUT = 60;
 /** Metres between two fronts that fight, and how many metres a second a company's front moves to get there. */
 const MEET = 1.4, HEAVE = 2.2;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
@@ -307,7 +309,7 @@ export class Drill {
       const who = this.leads(b, chosen) ? (b.living.find((o) => !this.leads(b, o)) ?? chosen) : chosen, p = hash(who * 61) - 0.5, q = hash(who * 61 + 1), wide = b.broke < t;
       b.living[b.living.indexOf(who)] = b.living[b.living.length - 1];
       b.living.pop();
-      const ahead = wide ? (q - 0.5) * s.depth * 2 : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
+      const ahead = wide ? (q - 0.5) * s.depth * 2 : s.hit === null ? (0.5 - q) * s.depth : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
       const side = !wide && s.hit === "flank" ? (hash(who * 61 + 2) < 0.5 ? -1 : 1) * (s.width / 2 - q * 5) : p * s.width * (wide ? 1.4 : 1);
       this.x[who] = s.at.x + c * ahead + n * side;
       this.y[who] = s.at.y + n * ahead - c * side;
@@ -501,7 +503,7 @@ export class Drill {
     const s = now[u], o = now[s.foe];
     if (!o || o.doing === "gone" || s.doing !== "shoot") return 0;
     const [p, q] = meeting(s, o);
-    return Math.max(0, Math.hypot(q.x - p.x, q.y - p.y) - reachOf(this.bodies[u]) * 0.8);
+    return clamp(Math.hypot(q.x - p.x, q.y - p.y) - reachOf(this.bodies[u]) * 0.8, 0, OUT);
   }
 
   /** Finds those near an enemy's body, and lays out the ground on which they look for each other. */
