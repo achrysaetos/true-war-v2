@@ -146,7 +146,8 @@ export function move(war: Battle) {
       if (friends && !(settled(a) && settled(b))) continue;
       const o = overlap(a, b, friends ? 0 : 1);
       if (!o || (friends && o.deep < 2)) continue;
-      const firm = !friends && war.ways ? [war.shelters(a, b), war.shelters(b, a)] : null;
+      // Nobody is driven from behind a wall, or into water, a cliff or a wall at his back.
+      const firm = !friends && war.ways ? [war.shelters(a, b) || !war.footing(a.x + o.x, a.y + o.y, a.kind.mounted), war.shelters(b, a) || !war.footing(b.x - o.x, b.y - o.y, b.kind.mounted)] : null;
       const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
       // Half at a time, or a unit between two enemies would be thrown to and fro.
       const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
