@@ -45,7 +45,7 @@ export function freeFace(war: Battle, i: number, b: Body, j: number, before: Cla
     const [nx, ny] = normal(foe, f);
     const out = (f === 0 || f === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
     const beyond = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
-    if (war.ways && !fits(war, b, foe, f, war.ways)) continue;
+    if (b.ways && !fits(war, b, foe, f, b.ways)) continue;
     if (crowded(war, i, b, foe, f, before)) continue;
     const way = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
     if (way < least) [best, least] = [f, way];
@@ -89,7 +89,7 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   if (!keeps) b.thinks = war.time + RULES.thinks;
   const ahead = friendAhead(war, i, b, before);
   const face: Face = free === -1 ? b.face : free;
-  if (ahead >= 0 && (free < 0 || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, b, ahead);
+  if (ahead >= 0 && (free < 0 || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, i, b, ahead);
   if (b.prey !== j || b.face !== face) b.since = war.time;
   if (b.prey !== j) b.nears = false;
   b.nears = length(foe.x - b.x, foe.y - b.y) - foe.round - b.round < RULES.round * (b.nears ? 2 : 1);
@@ -114,9 +114,9 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   b.rounds = beyond < out - (b.rounds ? 0 : 8);
   if (!b.rounds) {
     go(war, b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), b.kind.speed);
-    if (beyond < out + 30) {
+    const far = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) || 1;
+    if (far < (b.fx * nx + b.fy * ny < -0.9 ? 25 : 12)) {
       // Close in, it faces the side it goes for and slides into place.
-      const far = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) || 1;
       const pace = Math.min(b.kind.speed, far / TICK) * (Math.abs(aside) > beyond - out + 5 ? 0.6 : 1);
       b.vx = ((foe.x + nx * out - b.x) / far) * pace;
       b.vy = ((foe.y + ny * out - b.y) / far) * pace;

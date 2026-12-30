@@ -1,0 +1,107 @@
+import { groundOf } from "../ground/land.ts";
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { type Division, drawUp } from "./drawn-up.ts";
+
+const v = (x: number, y: number): Vec => ({ x, y });
+
+/** Version 1 fought Lake Trasimene with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
+const SCALE = Math.sqrt(5), WIDTH = 1100, HEIGHT = 1020;
+/** The field's middle on version 1's map. */
+const MIDDLE = v(0, -150), LOW = v(MIDDLE.x - WIDTH / 2, MIDDLE.y - HEIGHT / 2), CORNER = v(LOW.x * SCALE, LOW.y * SCALE);
+/** A place on version 1's map. */
+const at = (x: number, y: number) => v(x - LOW.x, y - LOW.y);
+
+/** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
+const division = (side: Side, group: string, x: number, y: number, heading: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
+  side, group, at: v(x * SCALE, y * SCALE), facing: ((90 - heading) * Math.PI) / 180, gap: gap * SCALE, back: back * SCALE, ...rest,
+});
+const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
+
+/** A stretch of the Roman column: companies two abreast and `lines` behind each other, 13 files wide as they march. */
+const marching = (id: string, name: string, x: number, y: number, lines: number): Division =>
+  division(1, id, x, y, 55, { of: ["legionary"], abreast: 2, files: 13, ranks: 29, gap: 2, lines, back: 20, units: cut(id, name, 2) });
+const GAULS = { of: ["gaul" as const], abreast: 12, files: 22, ranks: 16, gap: 0.6, lines: 2, back: 16 };
+const armies: Division[] = [
+  division(0, "africans", 232, 130, 212, { of: ["libyan-218"], abreast: 16, files: 11, ranks: 27, gap: 0.6, units: cut("africans-front", "Africans", 8, 8) }),
+  division(0, "africans", 252, 150, 212, { of: ["libyan-218"], abreast: 14, files: 11, ranks: 27, gap: 0.6, units: cut("africans-rear", "Rear Africans", 7, 7) }),
+  division(0, "iberians", 138, 268, 236, { of: ["iberian"], abreast: 8, files: 22, ranks: 16, gap: 0.6, lines: 2, back: 16, units: cut("iberians", "Iberians", 4, 4) }),
+  division(0, "gauls-north", -375, 145, 128, { ...GAULS, units: cut("gauls-north", "Northern Gauls", 6, 6) }),
+  division(0, "gauls-south", -385, -20, 128, { ...GAULS, units: cut("gauls-south", "Southern Gauls", 6, 6) }),
+  division(0, "light", 405, 250, 205, { of: ["spearman", "balearic", "spearman"], abreast: 5, files: 42, ranks: 13, gap: 4, lines: 3, back: 24, units: cut("light", "Slingers and spearmen", 3, 2) }),
+  division(0, "heavy", -385, -225, 140, { of: ["punic-horse"], abreast: 5, files: 22, ranks: 13, gap: 4, lines: 2, back: 25, units: cut("heavy-front", "Gallic and Iberian horse", 5) }),
+  division(0, "heavy", -417, -187, 140, { of: ["punic-horse"], abreast: 5, files: 22, ranks: 13, gap: 4, lines: 2, back: 25, units: cut("heavy-rear", "Second line of horse", 5) }),
+  division(0, "numidians", -250, 260, 160, { of: ["numidian"], abreast: 6, files: 22, ranks: 13, gap: 5, lines: 2, back: 32, units: cut("numidians", "Numidian horse", 3, 3) }),
+  division(1, "velites", 152, -208, 55, { of: ["veles"], abreast: 3, files: 45, ranks: 13, gap: 4, lines: 2, back: 24, units: cut("velites", "Velites", 3) }),
+  marching("van", "Picked allied foot", 74, -262, 3),
+  marching("allies-right", "Right allied foot", 17, -302, 5),
+  marching("first-legion", "First legion", -73, -365, 4),
+  division(1, "first-legion", -140, -412, 55, { of: ["triarius"], abreast: 2, files: 13, ranks: 22, gap: 2, lines: 2, back: 17, units: cut("first-triarii", "Triarii of the first legion", 2) }),
+  marching("second-legion", "Second legion", -176, -437, 4),
+  division(1, "second-legion", -243, -484, 55, { of: ["triarius"], abreast: 2, files: 13, ranks: 22, gap: 2, lines: 2, back: 17, units: cut("second-triarii", "Triarii of the second legion", 2) }),
+  marching("allies-left", "Left allied foot", -278, -509, 5),
+  division(1, "horse", -371, -571, 66, { of: ["roman-horse"], abreast: 2, files: 11, ranks: 27, gap: 3, units: cut("roman-horse", "Roman horse", 2) }),
+  division(1, "horse", -413, -590, 66, { of: ["allied-horse"], abreast: 2, files: 11, ranks: 27, gap: 3, lines: 3, back: 46, units: cut("allied-horse", "Allied horse", 2) }),
+];
+const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const units = placed.map((p) => p.unit);
+
+const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+
+/** The bodies as version 1 drew them up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Hannibal's plan: the Africans bar the way below the camp. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
+const ambush: Record<string, Vec[]> = {
+  "iberians-1": [at(110, 10)], "iberians-2": [at(80, 40)],
+  "gauls-north-1": [at(20, -90)], "gauls-north-2": [at(-20, -130)],
+  "gauls-south-1": [at(-70, -190)], "gauls-south-2": [at(-120, -240)],
+  "light-1": [at(270, 20)], "light-2": [at(290, -30)],
+  "heavy-front": [at(-300, -430), at(-280, -500)], "heavy-rear": [at(-370, -540)],
+  "numidians-1": [at(60, 0)], "numidians-2": [at(30, -40)],
+};
+const hannibal = plan(0, (id) => ({ path: ambush[id] ?? [] }));
+
+/** Flaminius's march: through the narrows and along the shore toward the camp on the hill, with nobody looking into the hills. */
+const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60)];
+const flaminius = plan(1, (_, here) => ({ path: ROAD.filter((p) => p.x > here.x + 10) }));
+
+const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
+
+export const trasimene: Scenario = {
+  id: "trasimene",
+  title: "Lake Trasimene",
+  date: "June, 217 BC",
+  scale: SCALE,
+  ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
+  armies: [
+    {
+      name: "Carthage", general: "Hannibal",
+      story:
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Africans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight.",
+      strength: men(0), zone: { min: at(-540, -330), max: at(540, 350) }, plan: hannibal,
+    },
+    {
+      name: "Rome", general: "Flaminius",
+      story:
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left.",
+      strength: men(1), zone: { min: at(-540, -650), max: at(540, 350) }, plan: flaminius,
+    },
+  ],
+  units,
+  groups: {
+    africans: { name: "Africans", leader: { name: "Hannibal", with: "africans-front-1" } },
+    iberians: { name: "Iberians" },
+    "gauls-north": { name: "Northern Gauls" },
+    "gauls-south": { name: "Southern Gauls" },
+    light: { name: "Slingers and spearmen" },
+    heavy: { name: "Gallic and Iberian horse", leader: { name: "Maharbal", with: "heavy-front" } },
+    numidians: { name: "Numidian horse" },
+    velites: { name: "Velites" },
+    van: { name: "Picked allied foot" },
+    "allies-right": { name: "Right allied foot" },
+    "first-legion": { name: "First legion", leader: { name: "Flaminius", with: "first-legion" } },
+    "second-legion": { name: "Second legion" },
+    "allies-left": { name: "Left allied foot" },
+    horse: { name: "Roman and allied horse" },
+  },
+};
