@@ -5,6 +5,7 @@ export default {
   ...spot(12.07, 43.2),
   id: "trasimene",
   where: "The north shore of the lake, below Tuoro",
+  lure: "An army marches past you in the fog, and does not know you are there.",
   sheets: ["trasimene", "trasimene-near"],
   look: spot(11.55, 43.85),
   span: 4.2,

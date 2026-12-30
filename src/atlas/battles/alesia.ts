@@ -5,6 +5,7 @@ export default {
   ...spot(4.4745, 47.5497),
   id: "alesia",
   where: "Burgundy, below Mont Réa",
+  lure: "Besieger and besieged at once: hold two walls with few men.",
   sheets: ["alesia", "alesia-near"],
   look: spot(4.6, 46.9),
   span: 8,
