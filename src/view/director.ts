@@ -322,7 +322,7 @@ export class Director {
   holds(m: Turning): boolean {
     if (this.flown > 0.1 && this.flown < 0.75 && this.goal && !this.shows(m, this.goal)) return false;
     // where the lines have met in two places the picture is of both, and the middle of either may lie outside it
-    if (m.whole && this.spot.of === m.tick && this.flown >= 0.75) return true;
+    if (m.whole && this.spot.of === m.tick && this.flown >= 1) return true;
     return this.shows(m, this.camera.now);
   }
   private shows(m: Turning, { x, y, distance }: Pose): boolean {
@@ -464,7 +464,7 @@ export class Director {
 
   /** The next turning point that the camera has to be present at. */
   private appointment(now: number): Turning | undefined {
-    const ahead = this.turnings.filter((m) => (this.arriving(m) !== undefined || m.first !== undefined || m.whole || m.guard || m.weight >= (this.spot.yields ? this.told : this.filmed - this.keptAt > BREATH ? DECISIVE : PRESSES)) && (m.clash || m.guard ? !this.clashed.has(m.tick) : m.tick > this.kept) && m.tick / this.tps > now - (m.guard ? 90 : m.clash ? 60 : this.spot.yields || this.once(m) ? 30 : 2)), first = ahead[0];
+    const ahead = this.turnings.filter((m) => (this.arriving(m) !== undefined || m.first !== undefined || m.whole || m.guard || m.rides || m.weight >= (this.spot.yields ? this.told : this.filmed - this.keptAt > BREATH ? DECISIVE : PRESSES)) && (m.clash || m.guard ? !this.clashed.has(m.tick) : m.tick > this.kept) && m.tick / this.tps > now - (m.guard ? 90 : m.clash ? 60 : this.spot.yields || this.once(m) ? 30 : 2)), first = ahead[0];
     // of several told within a minute, the one that matters most; but the end can still be told when its commander has fallen, since the film stays there
     return first && ahead.filter((m) => m.tick < first.tick + 60 * this.tps && !(m.weight >= 1 && this.bereft(first))).reduce((a, b) => (press(b) > press(a) + OUTWEIGHS ? b : a));
   }
@@ -492,7 +492,7 @@ export class Director {
     if (here && here.fresh !== undefined && here.weight >= PRESSES && now < here.tick / this.tps + KEPT_BACK && !this.bereft(m) && press(m) <= press(here) + OUTWEIGHS) return undefined;
     // an army's defeat can wait until those who lost its commander have been seen
     if (here && m.weight >= 1 && this.bereft(here) && now < here.tick / this.tps + 75) return undefined;
-    return m.tick / this.tps - (m.first !== undefined ? FIRST : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 0)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
+    return m.tick / this.tps - (m.first !== undefined ? FIRST : m.rides ? 0 : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 0)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
   }
   /** Above a turning point in time to see it come, and then down into it. */
   private keep(m: Turning): Spot[] {
@@ -514,9 +514,9 @@ export class Director {
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
-    // men on a long way are ridden along with, unless something as great is close at hand
+    // men on a long way are ridden along with until they have been spoken of, unless something as great is close at hand
     const along = m.rides && !this.turnings.some((o) => o.tick > m.tick && o.tick < m.tick + BESIDE * this.tps && o.weight >= m.weight) ? this.closest(m, m.about) : undefined;
-    if (along !== undefined) return [{ ...this.beside(along), of: m.tick, yields: false, until: at + 6 }];
+    if (along !== undefined) return [{ ...this.beside(along), of: m.tick, yields: false, until: at + 6, spent: () => false }];
     // men who come up fresh, or behind the enemy, are met on their way, and then seen from above as they arrive; late in a long day only from above
     const division = this.arriving(m), coming = division !== undefined && (m.first !== undefined || this.sated < 0.5) ? this.closest(m, division) : undefined;
     const leader = this.leads(m) ? this.closest(m, m.about) : undefined;
