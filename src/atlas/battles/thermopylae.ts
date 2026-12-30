@@ -5,6 +5,7 @@ export default {
   ...spot(22.537, 38.797),
   id: "thermopylae",
   where: "Locris, between the cliffs and the sea",
+  lure: "Hold a narrow pass until evening, with enemies on both sides.",
   sheets: ["thermopylae", "thermopylae-near"],
   look: spot(21.8, 39.0),
   span: 10,

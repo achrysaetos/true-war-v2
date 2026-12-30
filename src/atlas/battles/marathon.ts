@@ -5,6 +5,7 @@ export default {
   ...spot(23.978, 38.118),
   id: "marathon",
   where: "Attica, on the plain by the sea",
+  lure: "Ten thousand men, a mile of open ground and a sky full of arrows.",
   sheets: ["marathon", "marathon-near"],
   look: spot(23.45, 37.9),
   span: 6,

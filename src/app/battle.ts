@@ -13,6 +13,7 @@ import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "..
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
+import { win } from "./won.ts";
 
 /** A battle about to be opened, whoever made it: the atlas, a challenge, the player's own hand or a war. */
 export interface Match {
@@ -219,6 +220,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       attempt.seen = true;
       attempts.keep();
     }
+    if (recording.outcome.winner === 0) win(name, !attempt.turns.length && isOwn(attempt.plan) ? "given" : "drawn");
     const at = attempts.all.indexOf(attempt);
     // The first try came from no other, so it is laid beside the newest.
     const last = attempts.all[stem(attempts.all, at)?.from ?? attempts.all.findLastIndex((a) => a !== attempt)];

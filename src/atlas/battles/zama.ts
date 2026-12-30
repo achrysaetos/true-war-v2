@@ -5,6 +5,7 @@ export default {
   ...spot(8.601, 36.0616),
   id: "zama",
   where: "Africa, five days' march west of Carthage",
+  lure: "Eighty elephants are coming, and Hannibal stands behind them.",
   sheets: ["zama", "zama-near"],
   look: spot(9.4, 36.2),
   span: 12,

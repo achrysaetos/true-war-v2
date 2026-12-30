@@ -5,9 +5,10 @@ import type { Ground } from "../shared/types.ts";
 import type { Page } from "./battle.ts";
 import { element, find } from "./dom.ts";
 import { doors, placeAt } from "./ways.ts";
+import { newcomer, winAt } from "./won.ts";
 
 let open: (Page & { over?: string; part?: Ground }) | null = null;
-const atlas = new Atlas(battles, doors, (address) => (location.hash = address));
+const atlas = new Atlas(battles, doors, (address) => (location.hash = address), { newcomer, winAt: (address) => winAt(address.replace("/", "-")) });
 /** What a screen writes over the field. */
 const marks = [find("page"), find("plan")];
 
