@@ -100,6 +100,6 @@ export const alesia: Scenario = {
     first: { name: "Vercassivellaunus's Gauls", leader: { name: "Vercassivellaunus", with: "first-front-2" } },
     second: { name: "Sedulius's Gauls", leader: { name: "Sedulius", with: "second-front-2" } },
     third: { name: "Commius's Gauls", leader: { name: "Commius", with: "third-front-2" } },
-    besieged: { name: "Men of Alesia", leader: { name: "Vercingetorix", with: "besieged-front-2" }, zone: { min: v(300, 10), max: v(900, 205) } },
+    besieged: { name: "Men of Alesia", leader: { name: "Vercingetorix", with: "besieged-second-2" }, zone: { min: v(300, 10), max: v(900, 205) } },
   },
 };
