@@ -44,20 +44,21 @@ const plan = (side: Side, path: (id: string, at: Vec) => Vec[]): Plan => placed.
  * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(223, 500), v(360, 545), v(410, 540)],
+  "hasdrubal-1": [v(223, 500), v(360, 545), v(410, 525)],
   "hasdrubal-2": [v(280, 510), v(340, 560), v(478, 491)],
   "libyans-1": [v(305, 249)],
-  "libyans-2": [v(390, 210)],
-  "libyans-3": [v(664, 262)],
-  "libyans-4": [v(664, 240)],
+  "libyans-2": [v(424, 210)],
+  "libyans-3": [v(677, 249)],
+  "libyans-4": [v(696, 242)],
+  "numidians-1": [v(827, 370)],
+  "numidians-2": [v(907, 370)],
 };
 const hannibal = plan(0, (id, at) => {
   if (id.startsWith("centre")) {
-    const back = 100 - Math.abs(at.x - 487) * 0.58;
+    const back = 90 - Math.abs(at.x - 487) * 0.58;
     return back < 5 ? [] : [v(at.x, at.y - back)];
   }
   if (id.startsWith("light")) return [v(at.x, 160)];
-  if (id.startsWith("numidians")) return [v(at.x + 110, 370)];
   return trap[id] ?? [];
 });
 
