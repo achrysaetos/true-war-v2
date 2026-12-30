@@ -223,7 +223,9 @@ export class Drill {
     this.course = course;
     this.fates = this.staff.fates(course, this.scenario);
     const k = this.scale;
-    this.bodies.forEach((b, u) => (b.beside = this.neighbours(u, course.frames[0])));
+    // Two stand in one line only if each is the other's neighbour: whoever stands behind a line has none in it.
+    const beside = this.bodies.map((_, u) => this.neighbours(u, course.frames[0]));
+    this.bodies.forEach((b, u) => (b.beside = beside[u].map((v) => (v >= 0 && beside[v].includes(u) ? v : -1)) as [number, number]));
     this.cheer = course.happenings.filter((h) => h.kind === "break" && h.foe >= 0).map((h) => [h.time * k + 0.8, h.foe]);
   }
   /** Seconds the men have to act, a few after the end included. */
