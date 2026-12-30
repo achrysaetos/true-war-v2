@@ -1,5 +1,7 @@
 import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
+import { measure } from "../end/measure.ts";
+import { nameOf } from "../end/moments.ts";
 import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
 import { clock, duration } from "../shared/moment.ts";
@@ -43,6 +45,7 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
   const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const field = await createField(find("field"), scenario);
   const page = find("page");
+  const flat = !(await navigator.gpu?.requestAdapter());
   for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
 
   const attempts = new Attempts(scenario, name);
@@ -53,6 +56,11 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     return known.get(attempt)!;
   };
   const fight = ({ plan, turns }: Pick<Attempt, "plan" | "turns">) => rules.simulate(scenario, [plan, scenario.armies[1].plan], turns);
+  const { plan: owned, general } = scenario.armies[0];
+  /** The commander's own plan, fought to the end. It is there for the player to beat. */
+  let own: Recording | undefined;
+  const isOwn = (plan: Plan) => JSON.stringify(plan) === JSON.stringify(owned);
+  const measured = ({ plan, turns }: Attempt, recording: Recording) => measure(scenario, recording, (own ??= !turns.length && isOwn(plan) ? recording : fight({ plan: owned, turns: [] })), !turns.length && isOwn(plan));
   const foresight = new Worker(new URL("./foresight.worker.ts", import.meta.url), { type: "module" });
   foresight.postMessage({ scenario, file: rules.file });
   /** How often it has been asked. */
@@ -73,7 +81,7 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     let asked: typeof drawn | null = null;
     const planner: Planner = createPlanner(find("plan"), field, on, begin, (plan) => {
       drawn = orders(plan);
-      texts.querySelector("p")?.classList.add("read");
+      for (const p of texts.querySelectorAll("p")) p.classList.add("read");
     }, midway);
     let posted: ReturnType<typeof placed> | undefined;
     planner.preview(recording);
@@ -111,7 +119,10 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
       }
       return { plan, turns: [] };
     };
-    drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story), [unfold(null, 0)]);
+    const texts = heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story);
+    if (!note && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. Fight it, or draw a better one.` }));
+    if (flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
+    drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), texts, [unfold(null, 0)]);
   }
 
   /** New orders from a moment of a battle that has been fought. Where there are some already, they lie ready to be changed. */
@@ -166,8 +177,8 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     });
     line.setAttribute("aria-label", "Time");
     const marks = recording.happenings.filter((h) => h.kind === "break").map((h) => {
-      const { name, side } = scenario.units[h.unit];
-      const mark = element("button", { className: `mark side-${side}`, title: `${name} broke`, onclick: () => (time = Math.max(0, h.time - 4)) });
+      const { side } = scenario.units[h.unit], name = nameOf(scenario, h.unit);
+      const mark = element("button", { className: `mark side-${side}`, title: `Some of ${name} broke`, onclick: () => (time = Math.max(0, h.time - 4)) });
       mark.setAttribute("aria-label", `See ${name} break`);
       mark.style.left = `${(h.time / end) * 100}%`;
       return mark;
@@ -210,7 +221,8 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
       ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),
       ...(last && { compare: () => comparing(attempt, last) }),
       // They speak of a plan alone, and with new orders in the middle it was another battle.
-      ...(!attempt.turns.length && { onward: onward?.(attempt.plan, recording), note: note?.(attempt.plan, recording) }),
+      ...(!attempt.turns.length && { onward: onward?.(attempt.plan, recording) }),
+      note: note ? (attempt.turns.length ? undefined : note(attempt.plan, recording)) : measured(attempt, recording),
     });
     clear = () => shown.dispose();
     tick = shown.tick;
@@ -229,6 +241,8 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     attempts.draft = scenario.armies[0].plan;
     watching(attempts.fight(attempts.draft, []));
   } else planning();
+  tick(0);
+  await field.shown?.();
   return {
     tick: (seconds) => tick(seconds),
     sound: (on) => field.sound(on),

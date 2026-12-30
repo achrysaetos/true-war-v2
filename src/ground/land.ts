@@ -11,10 +11,11 @@ export interface Land {
   size: Point;
   /** How many times as long and high as in version 1. What stands there by the hectare, and all that lies beyond the map, is told in metres of version 1. */
   grown: number;
-  /** Metres between two heights, metres to a unit of `heights`, and the heights row by row from the bottom left. */
+  /** Metres between two heights and metres to a unit of them. */
   cell: number;
   unit: number;
-  heights: string;
+  /** The heights row by row from the bottom left. They are most of a land, so they are only fetched for the battle that is opened. */
+  heights: () => Promise<{ heights: string }>;
   /** Its bends as drawn, and how deep it is at each of them. */
   river?: { course: Point[]; width: number; depths: number[] };
   /** Height of the water. Everything lower is sea. */
@@ -60,7 +61,7 @@ function clipped(outline: Vec[], width: number, height: number): Vec[] {
 }
 
 /** Height in metres at any place, smooth through the measured ones. Beyond the map it stays as at its edge. */
-export function heightsOf({ size, cell, unit, heights }: Pick<Land, "size" | "cell" | "unit" | "heights">): (x: number, y: number) => number {
+export function heightsOf({ size, cell, unit }: Pick<Land, "size" | "cell" | "unit">, heights: string): (x: number, y: number) => number {
   const known = Float64Array.from(heights.split(" "), Number), [cols, rows] = size.map((m) => Math.round(m / cell) + 1);
   if (known.length !== cols * rows) throw new Error(`${known.length} heights, not ${cols} by ${rows}`);
   const weights = (t: number): number[] => [(-t * t * t + 2 * t * t - t) / 2, (3 * t * t * t - 5 * t * t + 2) / 2, (-3 * t * t * t + 4 * t * t + t) / 2, (t * t * t - t * t) / 2];

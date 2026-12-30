@@ -28,7 +28,7 @@ fn depthAt(p: vec2f) -> f32 { let q = clamp(vec2i(p), vec2i(0), vec2i(F.size) - 
   // contact shade
   let world = clamp(0.42 / (z * F.pixel), 3.0 * scale, 70.0 * scale); let reach = max(0.42, world * z * F.pixel); var hid = 0.0;
   let bare = blade(raw.a);
-  for (var i = 0; i < 7 && !bare; i++) {        // opposite pairs, because one over depth is straight across any flat surface
+  for (var i = 0; i < 7 && !bare && z < 220.0; i++) {        // opposite pairs, because one over depth is straight across any flat surface
     let r = (f32(i) + 0.6) / 7.0; let a = f32(i) * 2.39996 + ang; let o = vec2f(cos(a), sin(a)) * r * world;
     let near = kindAt(at.xy + o); let far = kindAt(at.xy - o);
     if (blade(near) || blade(far) || max(raw.a, max(near, far)) < 0.2) { continue; }   // grass is too fine to shade, and open ground seen edge on would shade itself in lines

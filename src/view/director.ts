@@ -23,15 +23,13 @@ const HURT = 10;
 /** An event that ends a calm however few it hurts, until the film falls behind: then it takes a graver one, and at last only what is told. */
 const GRAVE = 0.6;
 /**
- * How long a watcher gladly sits, in seconds of film: half an hour of battle takes about 3 minutes to show, and the longest day
- * LONGEST, with NEWS on top for all that is decided in it, for the longer men press against each other the less of it is news. A film that has fallen behind this hurries: it runs through
- * fighting that goes on as it was, gives less to lesser news, and is quicker while it looks on from above. It never hurries among the men.
+ * How long a watcher gladly sits, in seconds of film: SHORTEST for a battle that is over at once, SHOWN more for each battle second, and never above LONGEST.
+ * A film that has fallen behind this hurries: it runs through fighting that goes on as it was, gives less to lesser news, and is quicker
+ * while it looks on from above. It never hurries among the men.
  */
-const LONGEST = 5 * 60, WEARS = 40 * 60;
-/** Guessed: seconds of film that every piece of news adds to that, for a short day on which much is decided deserves more than its length; and seconds of film in which the words about it can be read. */
-const NEWS = 8, READ = 4.5;
-/** Guessed: so many pieces of news later, one more adds only a third as much: a day full of news is not watched for ever. */
-const MANY = 18;
+const SHORTEST = 60, SHOWN = 0.35, LONGEST = 285;
+/** Guessed: seconds of film in which the words about a piece of news can be read. */
+const READ = 4.5;
 /** What news must weigh for the game to put words about it up. */
 const SPOKEN = 0.8;
 /** Guessed: seconds of film from which it gives less time to all but its great moments, and at which it does so fully; and the battle seconds of a day that is that long. Seconds of film behind that at which it hurries as much as it can, and the most it remembers, either way. */
@@ -43,9 +41,11 @@ const OPENING = 9, OPENS = 600, HELD_BACK = 300;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Guessed: battle seconds after which news is no longer news, and the seconds of film it has in any case. */
-const OLD = 200, AGED = 12;
+const OLD = 45, AGED = 10;
 /** Guessed: how much a body of men who wait is worth beside them. */
 const WAITS = 0.8;
+/** Guessed: seconds of film for which men on the march are watched from close by. */
+const MARCHED = 4;
 /** Guessed: battle seconds between two visits to men who wait. */
 const WATCHES = 300;
 /** Real seconds that a film in a hurry keeps away from the men after it has been among them. */
@@ -54,7 +54,7 @@ const REST = 40;
 const FAREWELL = 240, AGAIN = 75;
 /** Battle seconds before an army is beaten from which it is watched whole, so that a ring is seen to close, and the most of the battle that this may take. */
 const CLOSING = 100, SHARE = 0.2;
-/** Metres from its foot within which others belong to that picture, and the most metres from which it is taken. */
+/** Metres from its foot within which others belong to that picture, for a large body, and the most metres from which it is taken. */
 const AROUND = 200, HIGHEST = 3000;
 /** Metres of open ground between two units of an army beyond which they are parted. */
 const PARTED = 90;
@@ -63,7 +63,7 @@ const AHEAD = 7;
 /** Guessed: men on their feet in the middle of a picture below which it shows an empty place. */
 const FEW = 8;
 /** Metres from the fighting within which a man is taken for part of it, and how thick it must be there. */
-const AMONG = 22, BUSY = 40;
+const AMONG = 12, BUSY = 25;
 /** Real seconds the camera takes for each unit of its path. */
 const PACE = 1.55;
 /** What a second at a place is worth watching. Shots count where they strike, not where they are loosed: that is where something happens to someone. */
@@ -286,13 +286,13 @@ export class Director {
   private get quick(): number {
     return Math.min(lerp(MARCHING, 20, this.hurry) + 12 * this.pressed, this.telling);
   }
-  /** How much of what is told falls after one battle second and up to another. */
-  private news(from: number, to: number): number {
-    return this.turnings.filter((m) => m.weight >= SPOKEN && !m.untold && m.tick > from * this.tps && m.tick <= to * this.tps).length;
+  /** Seconds of film that this battle is worth. */
+  private get length(): number {
+    return Math.min(SHORTEST + (SHOWN * this.rec.end) / this.tps, LONGEST);
   }
   /** The fastest at which the news of the next minute can still be told one after another, unless the film is far behind. */
   private get telling(): number {
-    const n = this.news(this.last, this.last + 60);
+    const n = this.turnings.filter((m) => m.weight >= SPOKEN && !m.untold && m.tick > this.last * this.tps && m.tick <= (this.last + 60) * this.tps).length;
     return n < 2 ? Infinity : lerp(Math.max(3, 60 / (n * READ)), 20, this.pressed);
   }
   /** How much it should hurry beyond that, 0 to 1, once hurrying has not been enough. */
@@ -312,7 +312,7 @@ export class Director {
   know(told: readonly Turning[]): void {
     this.turnings = [...told.filter((m) => !m.sums && !m.spare), ...this.entries(told), ...this.clashes()].sort((a, b) => a.tick - b.tick);
     this.names = told.filter((m) => (m.man ?? m.about) !== undefined && !m.sums);
-    this.great = told.filter((m) => !m.sums && !m.spare && (m.weight >= DECISIVE || m.tale));
+    this.great = told.filter((m) => !m.sums && !m.spare && (m.weight >= SPOKEN || m.tale));
   }
 
   /** When each division first struck with a good part of its men, where, and how many it brought; and the second up to which that is known. */
@@ -391,7 +391,7 @@ export class Director {
     return (this.last - tick / this.tps > (m.presents ? 2 : 1) * OLD && this.filmed - asked > AGED) || (this.waiting.has(tick) && !this.holds(m) && !this.coming(tick));
   }
   /** Whether the picture shows where news happens, or the men it is about, near enough to be taken for them. */
-  private holds(m: Turning): boolean {
+  holds(m: Turning): boolean {
     const { x, y, distance } = this.camera.now, body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
     if (m.whole && distance > 300) return this.sees(m.x, m.y);
     if (Math.hypot(m.x - x, m.y - y) < near && this.sees(m.x, m.y)) return true;
@@ -439,7 +439,7 @@ export class Director {
     const opening = this.opened && this.filmed < OPENING;
     if (this.spot.rushes) this.stilled += Math.max(0, seconds - before);
     // counted at the film's own pace, whatever pace the viewer has chosen
-    this.late = clamp(this.late + (seconds - before) / this.speed(speedAt(this.camera.now.distance)) - (LONGEST / WEARS) * Math.exp(-seconds / WEARS) * (seconds - before) - NEWS * Math.exp(-seconds / WEARS - this.news(0, before) / MANY) * this.news(before, seconds), -IN_HAND, ARREARS);
+    this.late = clamp(this.late + (seconds - before) * (1 / this.speed(speedAt(this.camera.now.distance)) - this.length / (this.rec.end / this.tps)), -IN_HAND, ARREARS);
     this.fastest = lerp(this.fastest, this.spot.rushes && (this.spot.until ?? 0) - seconds > 25 ? Math.min(this.haste(seconds), this.telling) : this.spot.dwells && this.flown > 0.8 ? lerp(SOLEMN, 6, this.hurry) + (this.once(this.turnings.find((m) => m.tick === this.spot.of)) ? 0 : 6 * this.sated) : this.quick, ease(dt, 1.2));
     // and it does not race past a moment that comes only once before the camera can be there
     const once = this.turnings.find((m) => this.once(m) && m.tick > this.kept && m.tick !== this.spot.of && m.tick / this.tps > seconds - 10 && m.tick / this.tps < seconds + 120);
@@ -699,7 +699,7 @@ export class Director {
     const at = m.tick / this.tps, hot = this.thickest(at + AFTER, 12, { x: m.x, y: m.y, reach: 320 });
     if (hot && hot.heat > 3) return this.down(at + AFTER + 8, hot.x, hot.y);
     // those who arrive have been met already
-    const unit = this.arriving(m) === undefined ? this.closest(m) : undefined;
+    const unit = this.arriving(m) === undefined && !this.thickest(at + AFTER, 12) ? this.closest(m) : undefined;
     return unit === undefined ? [] : [{ ...this.beside(unit), of: m.tick }];
   }
   /** Low beside the leading men of a body on its way, going along with them. */
@@ -711,9 +711,9 @@ export class Director {
     return {
       why: "on their way",
       // marching men are soon understood, however long they still have to go
-      spent: () => seen > lerp(13, 8, this.sated),
+      spent: () => seen > MARCHED,
       yields: true,
-      stay: lerp(10, 7, this.sated),
+      stay: MARCHED,
       pose: (t, held, dt) => {
         seen = held;
         const u = this.unit(t, unit);
@@ -766,7 +766,7 @@ export class Director {
       let [n, sx, sy, sxx, syy] = [0, 0, 0, 0, 0];
       // a battle that is over is seen in those who won it and those who leave, together
       // an army that is about to give up is seen together with whoever stands around it
-      const doomed = whole && m.weight >= 1 && t < at ? this.together(this.foot(t, m.side)) : [], beaten = doomed.length ? this.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < AROUND)) : [];
+      const doomed = whole && m.weight >= 1 && t < at ? this.together(this.foot(t, m.side)) : [], around = Math.min(AROUND, 60 + Math.max(0, ...doomed.map((u) => Math.hypot(u.x - doomed[0]!.x, u.y - doomed[0]!.y)))), beaten = doomed.length ? this.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < around)) : [];
       if (beaten.length) {
         const reach = (of: "x" | "y"): [number, number] => {
           const ends = beaten.flatMap((u) => [u[of] - Math.max(u.width, u.depth) / 2, u[of] + Math.max(u.width, u.depth) / 2]);
@@ -800,7 +800,7 @@ export class Director {
       pose: (t, held, dt) => {
         const k = ease(dt, 0.7), [bx, by, bw] = box(m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
         (x = lerp(x, bx, k)), (y = lerp(y, by, k)), (across = lerp(across, bw, k));
-        const distance = clamp((across + 130) * 1.2, 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
+        const distance = clamp((across + 80) * 1.2, 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
         return { x, y, lift: 0, distance, heading: heading + 0.008 * held, pitch: easyPitch(distance) };
       },
     };
@@ -1347,7 +1347,7 @@ export class Director {
             else if (then === null) misses++;
           }
           // nobody has struck here for a while, nor will soon: move on
-          if (held > 3 && quiet(t, c, 40) < 1 && !(pair && quiet(t, pair, 14) > 0.5)) misses = 3;
+          if (held > 2 && quiet(t, c, 24) < BUSY / 4 && !(pair && quiet(t, pair, 14) > 0.5)) misses = 3;
           const goal = pair && this.between(t, pair, near);
           const want: Pose = goal ? { x: goal.x, y: goal.y, lift: pair!.room ? 1.5 : 1.15, distance: (near + pair!.room) * (1 - 0.010 * Math.min(held, 16)), heading: goal.heading + side * 0.012 * held, pitch: 0.045 + 0.05 * far } : meeting;
           if (!last) return (last = want);

@@ -1,5 +1,7 @@
 import { type Plan, type Recording, type Scenario, type Side, stands } from "../shared/types.ts";
+import { readOwn } from "../own/own.ts";
 import { fits, RULES, unwrap, wrap } from "./envelope.ts";
+import type { Named, Recipe } from "./fields.ts";
 import type { Letter } from "./letters.ts";
 import * as today from "./rules.ts";
 
@@ -11,6 +13,8 @@ export interface Rules {
   name: string;
   file?: string;
   battles: Scenario[];
+  /** Missing from rules older than battles of the players' own. No letter written under them speaks of one. */
+  raised?: typeof today.raised;
   simulate: typeof today.simulate;
   led: typeof today.led;
   plain: typeof today.plain;
@@ -19,6 +23,16 @@ export interface Rules {
   sealOf: typeof today.sealOf;
 }
 export const TODAY: Rules = { name: RULES, ...today };
+
+/** A battle as people play it with each other. */
+export type Battle = Scenario & { recipe?: Recipe };
+export const nameOf = ({ id, recipe }: Battle): Named => recipe ?? id;
+/** Undefined when these rules know of no such battle. */
+export function battleOf(rules: Rules, named: Named): Battle | undefined {
+  if (typeof named === "string") return rules.battles.find((b) => b.id === named);
+  const recipe = readOwn(named);
+  return recipe && rules.raised ? { ...rules.raised(recipe), recipe: { ground: recipe.ground, hosts: recipe.hosts } } : undefined;
+}
 
 /** Null when the page no longer has them. */
 export async function rulesOf(name: string): Promise<Rules | null> {

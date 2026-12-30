@@ -3,20 +3,25 @@ import { element } from "../app/dom.ts";
 import type { Onward } from "../end/ending.ts";
 import type { Plan, Recording, Scenario, Side } from "../shared/types.ts";
 import { inksOf } from "../view/inks.ts";
+import { kept as keptOwn } from "../own/kept.ts";
 import { find } from "./envelope.ts";
+import type { Recipe } from "./fields.ts";
 import { keepAnswer, keepSealed, kept, type Kept, lasting, type Secret } from "./kept.ts";
 import { type Answer, type Dare, type Duel, newKey, type Sealed } from "./letters.ts";
-import { better, between, fought, posted, receive, type Result, resultOf, type Rules, rulesOf, TODAY } from "./post.ts";
+import { type Battle, battleOf, better, between, fought, nameOf, posted, receive, type Result, resultOf, type Rules, rulesOf, TODAY } from "./post.ts";
 import { button, row, sending, sheet, signature, small, wax } from "./sheet.ts";
 
 const other = (side: Side) => (1 - side) as Side;
 const men = (n: number) => (n ? `about ${n.toLocaleString("en")} men` : "nobody");
-const listed = (rules: Rules, id: string) => rules.battles.find((b) => b.id === id)!;
 /** How a battle went, as a sentence goes on after the name of whoever led. */
 const went = ({ won, lost }: Result) => `${won > 0 ? "won" : won ? "lost" : "neither won nor lost"}. That cost ${men(lost[0])}, and the enemy ${men(lost[1])}`;
 /** The same in a few words. */
 const mark = ({ won, lost: [own, foe] }: Result) => `${won > 0 ? "victory" : won ? "defeat" : "no victor"}, ${own.toLocaleString("en")} men lost against ${foe.toLocaleString("en")}`;
 const aged = (rules: Rules) => (rules === TODAY ? [] : [small("The game has changed since this was written. This battle keeps to the older rules, so that you both see the same one.")]);
+
+/** What there is to know of a battle that somebody put together. */
+const told = ({ recipe, armies: [one, two] }: Battle, who: string) =>
+  recipe ? [`${who} put this battle together: ${one.strength.toLocaleString("en")} soldiers of ${one.name} against ${two.strength.toLocaleString("en")} of ${two.name}.`] : [];
 
 /** A page of the game on which one thing gives way to the next: letters, plans and battles. */
 class Stage {
@@ -62,15 +67,15 @@ class Stage {
 }
 
 /** The way from an ending to a friend: a battle just fought, for him to do better. */
-export function challenge(rules: Rules, battle: Scenario, side: Side, label = "Challenge a friend", foe?: Plan): NonNullable<Match["onward"]> {
+export function challenge(rules: Rules, battle: Battle, side: Side, label = "Challenge a friend", foe?: Plan): NonNullable<Match["onward"]> {
   return (plan: Plan, recording: Recording): Onward[] => [{ label, go: () => dareSheet(rules, battle, side, plan, resultOf(rules.led(battle, side), recording), foe) }];
 }
 
-function dareSheet(rules: Rules, battle: Scenario, side: Side, plan: Plan, result: Result, foe?: Plan) {
+function dareSheet(rules: Rules, battle: Battle, side: Side, plan: Plan, result: Result, foe?: Plan) {
   const army = battle.armies[side].name;
   const make = () => {
     const from = kept().name;
-    const dare: Dare = { kind: "dare", battle: battle.id, side, from, plan, ...(foe && { foe }) };
+    const dare: Dare = { kind: "dare", battle: nameOf(battle), side, from, plan, ...(foe && { foe }) };
     return posted(dare, rules, `${from || "A friend"} dares you to do better at ${battle.title}.`);
   };
   const paper = sheet(
@@ -84,6 +89,25 @@ function dareSheet(rules: Rules, battle: Scenario, side: Side, plan: Plan, resul
   const close = () => (leave.abort(), paper.remove());
   addEventListener("hashchange", close, { signal: leave.signal });
   document.body.querySelector(".corner")!.before(paper);
+}
+
+/**
+ * A battle of the player's own, once the enemy general has his plan. It gets the plans that a letter can carry, and the way
+ * from its ending to a friend.
+ */
+export function ownBattle({ ground, hosts }: Recipe, drawn: Scenario): Pick<Match, "scenario"> & { send: NonNullable<Match["onward"]> } {
+  const battle = battleOf(TODAY, { ground, hosts })!;
+  const [own] = battle.armies;
+  const plan = TODAY.plain(drawn.armies[1].plan, battle, 1);
+  return { scenario: { ...drawn, armies: [{ ...drawn.armies[0], plan: own.plan }, { ...drawn.armies[1], plan }] }, send: challenge(TODAY, battle, 0, undefined, plan) };
+}
+
+/** Seals a plan for the battle this player last put together. */
+export async function againstOwn(): Promise<Page> {
+  const stage = new Stage();
+  const { ground, hosts } = keptOwn();
+  plan(stage, battleOf(TODAY, { ground, hosts })!, 0);
+  return stage.page;
 }
 
 /** The first page of playing with others: who leads whom, and a place for what a friend sent. */
@@ -109,7 +133,7 @@ function home(stage: Stage) {
     else said.textContent = box.value.trim() ? "There is no whole letter in this. Copy all of what your friend sent, to the last character." : "";
   };
   const waiting = kept().sealed.filter((s) => !s.answer).slice(0, 5);
-  const title = (s: Kept) => TODAY.battles.find((b) => b.id === s.battle);
+  const title = (s: Kept) => battleOf(TODAY, s.battle);
   const out = waiting.filter(title);
   stage.lay(
     sheet(
@@ -119,38 +143,39 @@ function home(stage: Stage) {
       element("h2", {}, element("label", { htmlFor: "came", textContent: "Did a friend send you something?" })),
       box, said,
       element("h2", { textContent: "Or choose the army you want to lead" }), list,
+      row(button("Fight over a battle of your own", () => (location.hash = "own"))),
     ),
   );
 }
 
 const again = async (stage: Stage, s: Secret) => {
   const rules = await rulesOf(s.rules);
-  rules ? sealed(stage, rules, listed(rules, s.battle), s) : gone(stage);
+  rules ? sealed(stage, rules, battleOf(rules, s.battle)!, s) : gone(stage);
 };
 const gone = (stage: Stage) => stage.lay(sheet("This was written in an earlier version", ["The game has changed since, and this page no longer has the older rules. Ask for a new link, or start a new battle yourself."], row(button("Play against a friend", () => home(stage), "main"))));
 
 /** Planning against somebody whose plan is hidden. The map shows what history had the enemy do. */
-function blind(rules: Rules, battle: Scenario, side: Side, whose: string, label: string, go: (plan: Plan) => void): Match {
+function blind(rules: Rules, battle: Battle, side: Side, whose: string, label: string, go: (plan: Plan) => void): Match {
   const scenario = between(rules, battle, side);
   const [own, foe] = scenario.armies;
-  const story = `${whose} leads ${foe.name}, and you can't see that plan. The map shows what ${foe.general} did in history, which may be nothing like it.`;
+  const story = `${whose} leads ${foe.name}, and you can't see that plan. The map shows ${battle.recipe ? "a plain advance" : `what ${foe.general} did in history`}, which may be nothing like it.`;
   return { scenario: { ...scenario, armies: [{ ...own, story }, foe] }, rules, keep: `friend-${battle.id}-${side}`, seal: { label, go } };
 }
 
-function plan(stage: Stage, battle: Scenario, side: Side) {
+function plan(stage: Stage, battle: Battle, side: Side) {
   void stage.fight(blind(TODAY, battle, side, "Your friend", "Seal this plan", async (drawn) => {
-    const secret = { battle: battle.id, side, plan: drawn, key: newKey() };
+    const secret = { battle: nameOf(battle), side, plan: drawn, key: newKey() };
     const mine: Secret = { ...secret, rules: TODAY.name, seal: await TODAY.sealOf(TODAY.name, secret) };
     keepSealed(mine);
     sealed(stage, TODAY, battle, mine);
   }));
 }
 
-function sealed(stage: Stage, rules: Rules, battle: Scenario, mine: Secret) {
+function sealed(stage: Stage, rules: Rules, battle: Battle, mine: Secret) {
   const foe = battle.armies[other(mine.side)].name;
   const make = () => {
     const from = kept().name;
-    const letter: Sealed = { kind: "seal", battle: battle.id, side: mine.side, seal: mine.seal, from };
+    const letter: Sealed = { kind: "seal", battle: nameOf(battle), side: mine.side, seal: mine.seal, from };
     return posted(letter, rules, `${from || "A friend"} has sealed a plan for ${battle.title}.`);
   };
   const pass = () => stage.lay(sheet(`Now ${foe}`, [`Give this screen to whoever leads ${foe}. The plan of ${battle.armies[mine.side].name} stays hidden until both are sealed.`], row(button(`I lead ${foe}`, () => reply(stage, rules, battle, mine.side, mine.seal, "The other player"), "main"))));
@@ -166,22 +191,22 @@ function sealed(stage: Stage, rules: Rules, battle: Scenario, mine: Secret) {
 }
 
 /** Answers a sealed plan of the other side. */
-function reply(stage: Stage, rules: Rules, battle: Scenario, theirs: Side, seal: string, from: string) {
+function reply(stage: Stage, rules: Rules, battle: Battle, theirs: Side, seal: string, from: string) {
   const side = other(theirs);
   void stage.fight(blind(rules, battle, side, from || "Your friend", "Seal my answer", (drawn) => {
     const here = kept().sealed.find((s) => s.seal === seal);
     if (here) return settle(stage, rules, battle, here, { from: "", plan: drawn });
-    const mine = { rules: rules.name, battle: battle.id, side, seal, plan: drawn, to: from };
+    const mine = { rules: rules.name, battle: nameOf(battle), side, seal, plan: drawn, to: from };
     keepAnswer(mine);
     answered(stage, rules, battle, mine);
   }));
 }
 
-function answered(stage: Stage, rules: Rules, battle: Scenario, mine: Kept & { to: string }) {
+function answered(stage: Stage, rules: Rules, battle: Battle, mine: Kept & { to: string }) {
   const them = mine.to || "your friend";
   const make = () => {
     const from = kept().name;
-    const letter: Answer = { kind: "answer", battle: battle.id, side: mine.side, seal: mine.seal, plan: mine.plan, from };
+    const letter: Answer = { kind: "answer", battle: nameOf(battle), side: mine.side, seal: mine.seal, plan: mine.plan, from };
     return posted(letter, rules, `${from || "A friend"} has answered your sealed plan for ${battle.title}.`);
   };
   const paper = sheet(
@@ -195,14 +220,14 @@ function answered(stage: Stage, rules: Rules, battle: Scenario, mine: Kept & { t
 }
 
 /** Both plans are known to whoever sealed first. The first answer counts, whatever comes later. */
-function settle(stage: Stage, rules: Rules, battle: Scenario, mine: Secret, answer: NonNullable<Secret["answer"]>) {
+function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer: NonNullable<Secret["answer"]>) {
   const late = mine.answer && JSON.stringify(mine.answer.plan) !== JSON.stringify(answer.plan);
   const { from, plan } = mine.answer ?? answer;
   if (!mine.answer) keepSealed({ ...mine, answer });
   const them = from || "Your friend";
   const make = () => {
     const [name, words] = [kept().name, `The battle of ${battle.title}: both plans are open.`];
-    const letter: Duel = { kind: "duel", battle: battle.id, side: mine.side, key: mine.key, plan: mine.plan, other: plan, from: name, to: from };
+    const letter: Duel = { kind: "duel", battle: nameOf(battle), side: mine.side, key: mine.key, plan: mine.plan, other: plan, from: name, to: from };
     const whole = posted(letter, rules, words);
     // Whoever answered still has that plan, so the link may leave it out.
     const { other: _, ...half } = letter;
@@ -222,7 +247,7 @@ function settle(stage: Stage, rules: Rules, battle: Scenario, mine: Secret, answ
 }
 
 /** The battle of two people's plans, as the one who led this side sees it. */
-function meet(stage: Stage, rules: Rules, battle: Scenario, side: Side, own: Plan, foe: Plan, them: string) {
+function meet(stage: Stage, rules: Rules, battle: Battle, side: Side, own: Plan, foe: Plan, them: string) {
   const scenario = between(rules, battle, side);
   const [one, two] = scenario.armies;
   void stage.fight({
@@ -231,7 +256,7 @@ function meet(stage: Stage, rules: Rules, battle: Scenario, side: Side, own: Pla
     keep: `met-${battle.id}-${side}`,
     begin: "watch",
     note: (now) => (JSON.stringify(now) === JSON.stringify(own) ? `${them} led ${two.name}.` : `This is not the plan you sealed. ${them} led ${two.name}.`),
-    onward: () => [{ label: "Play again", go: () => plan(stage, listed(TODAY, battle.id) ?? battle, side) }],
+    onward: () => [{ label: "Play again", go: () => plan(stage, battleOf(TODAY, nameOf(battle)) ?? battle, side) }],
   });
 }
 
@@ -247,7 +272,7 @@ async function open(stage: Stage, word: string) {
   if (found === "gone") return gone(stage);
   if (found === "damaged") return stage.lay(sheet("This link is not whole", ["Something is missing from it. Copy all of what your friend sent, to the last character, and open it again."], row(button("Paste it here", () => home(stage), "main"))));
   const { letter, rules } = found;
-  const battle = listed(rules, letter.battle);
+  const battle = battleOf(rules, letter.battle)!;
   if (letter.kind === "dare") return dared(stage, rules, battle, letter);
   if (letter.kind === "seal") return challenged(stage, rules, battle, letter);
   if (letter.kind === "answer") {
@@ -260,7 +285,7 @@ async function open(stage: Stage, word: string) {
   return opened(stage, rules, battle, letter);
 }
 
-function dared(stage: Stage, rules: Rules, battle: Scenario, { side, plan: theirs, foe, from }: Dare) {
+function dared(stage: Stage, rules: Rules, battle: Battle, { side, plan: theirs, foe, from }: Dare) {
   const base = rules.led(battle, side);
   const [own, enemy] = base.armies;
   const scenario: Scenario = foe ? { ...base, armies: [own, { ...enemy, plan: foe }] } : base;
@@ -282,7 +307,7 @@ function dared(stage: Stage, rules: Rules, battle: Scenario, { side, plan: their
   stage.lay(
     sheet(
       `${from || "A friend"} dares you at ${battle.title}`,
-      [`${them} led ${own.name} and ${went(score)}.`, "The same enemy waits for you, with the same plan. Can you do better?"],
+      [`${them} led ${own.name} and ${went(score)}.`, ...told(battle, them), "The same enemy waits for you, with the same plan. Can you do better?"],
       row(
         button(`Lead ${own.name}`, () => void stage.fight(match), "main"),
         button(from ? `Watch ${from}'s battle` : "Watch that battle", () => void stage.fight({ ...match, begin: "watch", scenario: { ...scenario, armies: [{ ...own, plan: theirs }, scenario.armies[1]] } })),
@@ -293,7 +318,7 @@ function dared(stage: Stage, rules: Rules, battle: Scenario, { side, plan: their
   );
 }
 
-function challenged(stage: Stage, rules: Rules, battle: Scenario, { side, seal, from }: Sealed) {
+function challenged(stage: Stage, rules: Rules, battle: Battle, { side, seal, from }: Sealed) {
   const mine = kept().sealed.find((s) => s.seal === seal);
   if (mine) return sealed(stage, rules, battle, mine);
   const sent = kept().answers.find((a) => a.seal === seal);
@@ -301,7 +326,7 @@ function challenged(stage: Stage, rules: Rules, battle: Scenario, { side, seal, 
   const [theirs, ours] = [battle.armies[side].name, battle.armies[other(side)].name];
   const paper = sheet(
     `${from || "A friend"} has sealed a plan for ${battle.title}`,
-    [`It is for ${theirs}, and you lead ${ours}. The plan can't be changed any more, and you can't see it until yours is sealed too.`],
+    [`It is for ${theirs}, and you lead ${ours}. The plan can't be changed any more, and you can't see it until yours is sealed too.`, ...told(battle, from || "Your friend")],
     row(button(`Lead ${ours}`, () => reply(stage, rules, battle, side, seal, from), "main")),
     ...aged(rules),
   );
@@ -309,7 +334,7 @@ function challenged(stage: Stage, rules: Rules, battle: Scenario, { side, seal, 
   stage.lay(paper);
 }
 
-async function opened(stage: Stage, rules: Rules, battle: Scenario, letter: Duel) {
+async function opened(stage: Stage, rules: Rules, battle: Battle, letter: Duel) {
   const seal = await rules.sealOf(rules.name, letter);
   const mine = kept().answers.find((a) => a.seal === seal);
   const answer = letter.other ?? mine?.plan;

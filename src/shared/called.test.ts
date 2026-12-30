@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { called, capital } from "./called.ts";
+import { called, capital, whose } from "./called.ts";
 
 test("names of units read well inside a sentence, and at its start", () => {
-  const said = { "Front of the square": "the front of the square", "Rear centre horse archers": "the rear centre horse archers", "Lancers in mail": "the lancers in mail", "Publius's cohorts": "Publius's cohorts", "Gauls and Iberians": "the Gauls and Iberians", "Legions, left": "the legions on the left", "First Allies": "the first Allies" };
+  const said = { "Front of the square": "the front of the square", "Rear centre horse archers": "the rear centre horse archers", "Lancers in mail": "the lancers in mail", "Publius's cohorts": "Publius's cohorts", "Gauls and Iberians": "the Gauls and Iberians", "Legions, left": "the legions on the left", "First Allies": "the first Allies", "Inner sea wing": "the inner sea wing", "Allies beside the Spartans": "the allies beside the Spartans", "Tribe Antiochis": "the tribe Antiochis" };
   for (const [name, words] of Object.entries(said)) assert.equal(called(name), words);
   assert.equal(capital(called("Lancers in mail")), "The lancers in mail");
+});
+
+test("what belongs to an army", () => {
+  assert.deepEqual(["Rome", "Thebes", "The Greeks"].map(whose), ["Rome's", "Thebes's", "the Greeks'"]);
 });
