@@ -126,13 +126,18 @@ export class Chronicle {
     });
     divisions.forEach((d, division) => {
       const s = this.breaks(division);
-      if (s !== undefined && d.units > 1) at(s, d.first, "wing broke");
+      if (s !== undefined && d.units > 1) at(s, this.breaking(division, s), "wing broke");
     });
     const { winner, time } = this.course.outcome;
     if (winner !== null) at(time * K, units.findIndex((u) => u.side !== winner), "army broke", time * K * tps);
     return found.sort((a, b) => a.tick - b.tick);
   }
 
+  /** The unit of a division whose flight breaks the whole at that second: others may have fled long before, and far from there. */
+  breaking(division: number, second: number): number {
+    const { first, units } = this.roster.divisions[division]!, was = this.units[Math.max(0, second - 1)];
+    return this.units[second].findIndex((u, i) => i >= first && i < first + units && u.broken && !was[i].broken);
+  }
   /** The second at which most of a division has run, if it does. */
   breaks(division: number): number | undefined {
     const { first, units } = this.roster.divisions[division]!, cards = this.roster.units.slice(first, first + units), all = cards.reduce((n, u) => n + u.count, 0);

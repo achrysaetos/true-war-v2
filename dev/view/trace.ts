@@ -1,6 +1,7 @@
 // Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`, or battle/army for the other side, as in an address of the game. With --quick the men are left out: a second or two for each battle, but nothing is said of BARE.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
+// STARE marks a near shot of twenty-five seconds or more.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall or the meeting of the lines, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { battles } from "../../src/battles/all.ts";
 import { addressOf, led } from "../../src/shared/led.ts";
@@ -52,7 +53,7 @@ const bare = (at: number): boolean => {
 };
 // as often as a screen draws: at 15 pictures a second the camera chose other shots, and news went untold that was told here
 const FPS = 60, LOOK = 20, end = told.units.length - 1, close = [0, 0, 0, 0];
-let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0;
+let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0, stare = 0;
 for (; second < end; film += 1 / FPS) {
   if (!quick) muster.watch(course, second * 10, false);
   while (!quick && !muster.around(second * 10)) await new Promise((r) => (waits++, setTimeout(r, 1)));
@@ -62,6 +63,11 @@ for (; second < end; film += 1 / FPS) {
   const speed = director.speed(speedAt(camera.now.distance)), then = second, { distance, x, y } = camera.now;
   close[distance < 40 ? 0 : distance < 200 ? 1 : distance < 900 ? 2 : 3]++;
   second = Math.min(end, second + speed / FPS);
+  if (distance < 40) stare += 1 / FPS;
+  else {
+    if (stare >= 25) console.log(`STARE ${stare.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
+    stare = 0;
+  }
   for (const n of news) if (n.tick > then * 10 && n.tick <= second * 10) console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  * ${n.weight} ${n.title}`);
   const said = line.textContent;
   words.draw(second, 1 / FPS, blind, director);

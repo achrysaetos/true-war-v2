@@ -7,7 +7,7 @@ export const action = (c: Clash): number => c.blows + 0.25 * c.struck + 1.5 * c.
 /** Metres of open ground between two units of an army beyond which they are parted. */
 const PARTED = 90;
 /** Battle seconds ahead for which the blows are known, to choose two men who will fight. */
-const AHEAD = 7;
+const AHEAD = 7, LEAST = 3;
 /** Metres between shooters and their marks beyond which a picture has to be made to hold both. */
 const APART = 25;
 /** The share of all men still in order who stand near a scene that belongs to the battle itself, and what is left of its worth when hardly anyone does. */
@@ -192,11 +192,14 @@ export class Lookout {
     return p && q && { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, apart: Math.hypot(p.x - q.x, p.y - q.y) + (Math.min(p.width, 120) + Math.min(q.width, 120)) / 2 };
   }
 
-  /** Two men near a place who will be busy with each other for a while after the given second, on foot if there is a choice, or one man who shoots or, with `targets`, is shot at. Undefined while that part of the record is not open yet. */
+  /** Two men near a place who will be busy with each other for a while after the given second, on foot if there is a choice, or one man who shoots or, with `targets`, is shot at. Undefined while next to nothing of that part of the record is open yet. */
   fighters(t: number, near: { x: number; y: number; reach: number }, targets: boolean): Pair | null | undefined {
-    if (!this.rec.around(t * this.tps) || !this.rec.around((t + AHEAD) * this.tps)) return undefined;
+    // on a slow computer less is known of what comes, and a shorter fight is better than none
+    let open = AHEAD;
+    while (open >= LEAST && !this.rec.around((t + open) * this.tps)) open--;
+    if (open < LEAST) return undefined;
     const found = new Map<number, Pair & { score: number }>();
-    for (const b of this.rec.blows((t - 1) * this.tps, (t + AHEAD) * this.tps)) {
+    for (const b of this.rec.blows((t - 1) * this.tps, (t + open) * this.tps)) {
       const shot = isMissile(b.means);
       if (b.from === NOBODY || (!shot && b.on === NOBODY)) continue;
       // a man who shoots is a scene by himself, and so is a man who is shot at
