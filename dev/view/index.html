@@ -5,15 +5,16 @@
 <script type="module">
   import "/src/app/style.css";
   import { groundOf } from "/src/ground/land.ts";
+  import { led } from "/src/shared/led.ts";
   import { simulate } from "/src/rules/simulate.ts";
   import { paint } from "/src/view/field.ts";
-  const asked = new URLSearchParams(location.search), staged = asked.get("stage"), id = staged ?? asked.get("battle") ?? "cannae", battle = (await import(staged ? `./${id}.ts` : `/src/battles/${id}.ts`))[id], [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number);
+  const asked = new URLSearchParams(location.search), staged = asked.get("stage"), id = staged ?? asked.get("battle") ?? "cannae", whole = (await import(staged ? `./${id}.ts` : `/src/battles/${id}.ts`))[id], battle = asked.has("other") ? led(whole, 1) : whole, [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number);
   // another land under a battle's armies, to look at the ground alone
   const land = asked.get("land"), scale = Number(asked.get("scale") ?? battle.scale), scenario = land ? { ...battle, scale, ground: groundOf(land, scale, width, height) } : battle;
-  const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`)).trials[asked.get("plan")].plan : scenario.armies[0].plan;
+  const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`))[asked.has("other") ? "others" : "trials"][asked.get("plan")].plan : scenario.armies[0].plan;
   const recording = (window.recording = simulate(scenario, [plan, scenario.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, scenario));
   const { muster, stage } = field, K = scenario.scale, tps = muster.roster.ticks_per_second, { camera, device } = stage;
-  stage.pace.frame = () => false; // stills are drawn at full quality, however long they take
+  stage.pace.frame = () => false, stage.rest = (now) => stage.draw(0, now); // stills are drawn every time and at full quality, however long they take
   const later = (ms) => new Promise((r) => setTimeout(r, ms)), clock = performance.now.bind(performance), draw = stage.draw.bind(stage);
   /** What was last drawn, as an address. Read at once, while the picture is still there. */
   const picture = async () => {
@@ -68,5 +69,6 @@
     }
     return { url };
   };
+  window.scenario = scenario;
   window.ready = true;
 </script>
