@@ -204,8 +204,8 @@ fn crag(w: vec3f, turned: f32, size: f32, px: f32) -> vec3f {
   if (depth > 0.0) { lit = mix(lit, waterColor(o.world, depth, bank, wat.yz, shade, d), smoothstep(0.0, 0.05 + px * 0.03, depth)); }
   // beyond the surveyed field the print grows faint and the bare sheet goes on
   lit = mix(lit, F.haze.rgb * (F.sunColor * direct * 0.62 + F.skyColor * 0.86), smoothstep(0.0, 2600.0, off) * 0.75);
-  // the farthest ridges stay as a faint pressed edge against the blank page
-  lit = mix(aerial(lit, o.world), lit * vec3f(0.93, 0.95, 1.0), 0.24 * smoothstep(0.0, 600.0, off));
+  // the farthest ridges stay as a faint pressed edge against the blank page, unless fog hides them
+  lit = mix(aerial(lit, o.world), lit * vec3f(0.93, 0.95, 1.0), 0.24 * smoothstep(0.0, 600.0, off) * throughFog(o.world, d));
   return vec4f(tone(lit), 0.0);        // alpha 0: the pen outlines men and things, never open ground
 }
 `;

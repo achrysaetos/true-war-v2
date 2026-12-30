@@ -198,7 +198,8 @@ export class BattleStage {
     // where the view leaps instead of flying, whoever stands before the lens is out of the way at once
     const leapt = Math.hypot(...e.eye.map((v, i) => v - this.eyeWas[i]!)) > Math.max(6, c.distance * 0.5);
     this.eyeWas = e.eye;
-    const near = clamp(c.distance * 0.06, 0.12, 12), vp = mat(perspective(e.focal, aspect, near), view(e.eye, e.right, e.up, e.forward));
+    // never so far off that it cuts away the ground at the viewer's feet
+    const height = e.eye[2] - this.land.height(e.eye[0], e.eye[1]), near = clamp(Math.min(c.distance * 0.06, height * 0.5), 0.12, 12), vp = mat(perspective(e.focal, aspect, near), view(e.eye, e.right, e.up, e.forward));
     const day = daylight(this.rec.roster.scenario.starts + t / 60, this.rec.roster.scenario.ground, this.land.survey.place.rain);
     const f = new Float32Array(FRAME / 4), u = new Uint32Array(f.buffer);
     f.set(vp, 0);
@@ -212,7 +213,7 @@ export class BattleStage {
     f.set([...e.forward, now.blend], 64);
     f.set(day.color, 68);
     u[71] = this.crowd.count;
-    f.set([...day.sky, e.eye[2] - this.land.height(e.eye[0], e.eye[1])], 72);
+    f.set([...day.sky, height], 72);
     f.set([...day.haze, 620 + c.distance * 2.6], 76);
     f.set([...this.land.sheet, longest, this.land.contour], 80);
     f.set([texel[0]!, texel[1]!, ...fogAt(this.rec.roster.scenario.ground.fog, t / 60)], 84);
