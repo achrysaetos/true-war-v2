@@ -1,7 +1,7 @@
 import { corners as around } from "../shared/formation.ts";
 import { moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec } from "../shared/types.ts";
-import { add, heading, inside, minus, type Block } from "./geometry.ts";
+import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
 import { givesGround, type Grip, type Hand, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
 
@@ -30,7 +30,7 @@ export class Pencil {
     for (const move of s.foresight.moves) this.track(move.track, LOOK.sides[move.side], move.side ? 0.38 : 0.5);
     for (const [id, order] of Object.entries(s.sheet.orders)) {
       const strong = s.sheet.picked.includes(id) || (grip.on !== "ground" && grip.on !== "end" && grip.unit === id);
-      if (order.path.length) this.arrow(leaving(hand.block(order), order.path), LOOK.sides[0], strong ? 0.92 : 0.6, strong ? 9 : 7, givesGround(order));
+      if (order.path.length) this.arrow(leaving(hand.block(order), order.path), LOOK.sides[0], strong ? 0.92 : 0.5, strong ? 9 : 5, givesGround(order));
       else this.stub(hand.block(order), hand.tip(order), strong);
       if (order.target) {
         const enemy = hand.enemy[order.target];
@@ -41,7 +41,7 @@ export class Pencil {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, LOOK.sides[move.side]);
     }
-    for (const { at, seconds } of s.foresight.meetings) this.clash(at, seconds, s.seconds >= seconds);
+    for (const { at, seconds } of this.sparse(s.foresight.meetings)) this.clash(at, seconds, s.seconds >= seconds);
 
     if (grip.on === "body" && !s.sheet.picked.includes(grip.unit))
       this.outline(this.grown(hand.block(s.sheet.orders[grip.unit]), 4), LOOK.ink, 1.2, 0.5);
@@ -55,6 +55,13 @@ export class Pencil {
     }
     if (s.box) this.boxed(...s.box);
     on.globalAlpha = 1;
+  }
+
+  /** Marks that would cover each other become one, for the first of them to happen. */
+  private sparse(meetings: Foresight["meetings"]) {
+    const kept: Foresight["meetings"] = [];
+    for (const m of meetings) if (kept.every(({ at }) => apart(at, m.at) > 60 * this.hand.metres)) kept.push(m);
+    return kept;
   }
 
   /** How far forward we may set up. Past it, a drag becomes a march. */
@@ -197,19 +204,26 @@ const leaving = (body: Block, path: Vec[]): Vec[] => {
   return [to, ...line.slice(1)];
 };
 
-/** Corners cut twice, for the eye only: the body still walks through the points that were drawn. */
+/** Bends are eased only close to the corner, so that the stroke stays on the way the unit will really walk. */
+const EASE = 16;
 const rounded = (line: Vec[]): Vec[] => {
-  let pts = line;
-  for (let round = 0; round < 5 && line.length > 2; round++) {
-    const next = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const [a, b] = [pts[i - 1], pts[i]];
-      if (i > 1) next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
-      if (i < pts.length - 1) next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+  const pts = [line[0]];
+  for (let i = 1; i < line.length - 1; i++) {
+    const corner = line[i];
+    const beside = (other: Vec) => {
+      const far = apart(corner, other) || 1;
+      return add(corner, minus(other, corner), Math.min(EASE / far, 0.5));
+    };
+    const [a, b] = [beside(line[i - 1]), beside(line[i + 1])];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      pts.push({
+        x: a.x * (1 - t) ** 2 + 2 * corner.x * t * (1 - t) + b.x * t ** 2,
+        y: a.y * (1 - t) ** 2 + 2 * corner.y * t * (1 - t) + b.y * t ** 2,
+      });
     }
-    next.push(pts.at(-1)!);
-    pts = next;
   }
+  pts.push(line.at(-1)!);
   const fine = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]];
