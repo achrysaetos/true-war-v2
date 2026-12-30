@@ -68,7 +68,7 @@ export class Attempts {
     try {
       const { drawnOn, plan, fought, attempts } = JSON.parse(localStorage.getItem(this.key) ?? "{}");
       if (drawnOn === this.drawnOn()) this.draft = this.whole(plan);
-      if (fought === JSON.stringify(scenario)) this.all.push(...attempts.map((a: Attempt) => ({ ...a, plan: this.whole(a.plan) })));
+      if (fought === this.foughtBy()) this.all.push(...attempts.map((a: Attempt) => ({ ...a, plan: this.whole(a.plan) })));
     } catch {
       // A page without storage still plays.
     }
@@ -87,16 +87,21 @@ export class Attempts {
   keep() {
     try {
       const attempts = this.all.map((a) => ({ ...a, plan: this.changed(a.plan) }));
-      localStorage.setItem(this.key, JSON.stringify({ drawnOn: this.drawnOn(), plan: this.changed(this.draft), fought: JSON.stringify(this.scenario), attempts }));
+      localStorage.setItem(this.key, JSON.stringify({ drawnOn: this.drawnOn(), plan: this.changed(this.draft), fought: this.foughtBy(), attempts }));
     } catch {
       // A page without storage still plays.
     }
   }
 
-  /** A plan still fits after its battle's men or words have changed. What came of it does not. */
+  /** A plan still fits after its battle's men have changed. What came of it does not. */
   private drawnOn = () => {
     const { ground, armies, units } = this.scenario;
     return JSON.stringify([ground, armies.map((a) => [a.zone, a.plan]), units.map((u) => u.id)]);
+  };
+  /** All that the rules read of the battle. New words in it take no try away. */
+  private foughtBy = () => {
+    const { units, goal } = this.scenario;
+    return this.drawnOn() + JSON.stringify([goal, units.map(({ side, kind, men, quality, companies }) => [side, kind, men, quality, companies])]);
   };
   /** Only what the player drew himself is written down. */
   private changed = (plan: Plan) => plan.filter((o) => JSON.stringify(o) !== JSON.stringify(this.scenario.armies[0].plan.find(({ unit }) => unit === o.unit)));
