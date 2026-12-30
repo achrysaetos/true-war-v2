@@ -489,7 +489,7 @@ export class Director {
     this.filmedFights = [...this.filmedFights.slice(-9), { x: m.x, y: m.y, at }];
     if (m.weight >= 1) return [this.above(m)];
     // where a general strikes in the midst of a great clash, it is seen whole first and then from beside him
-    const led = m.clash ? this.turnings.find((o) => o.first !== undefined && Math.abs(o.tick - m.tick) < 45 * this.tps) : undefined, among = led && this.closest(led, led.first);
+    const led = m.clash ? this.turnings.filter((o) => o.first !== undefined && Math.abs(o.tick - m.tick) < 45 * this.tps).sort((a, b) => press(b) - press(a))[0] : undefined, among = led && this.closest(led, led.first);
     if (led && this.beasts(led) && led.tick < m.tick + 15 * this.tps) return this.keep(led);
     if (led && among !== undefined) {
       this.kept = Math.max(this.kept, led.tick);
