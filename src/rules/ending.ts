@@ -16,17 +16,17 @@ export function settle(war: Battle) {
 
 const name = (war: Battle, side: number) => war.scenario.armies[side].name;
 
-/** The share of each army's strength that still stands: its men, and the heart they have left. */
-const strength = (war: Battle) => war.sides.map((side) => {
+/** The share of each army that still stands. How shaken it is does not count, or a fresh wing that never fought would beat an army that has broken all the rest. */
+const standing = (war: Battle) => war.sides.map((side) => {
   let [all, now] = [0, 0];
   for (const i of side) if (!war.bodies[i].left) {
-    const { unit, men, health, fresh, fled } = war.bodies[i];
-    [all, now] = [all + unit.men, now + (fled < 0 ? (men * health) / fresh : 0)];
+    const { unit, men, fled } = war.bodies[i];
+    [all, now] = [all + unit.men, now + (fled < 0 ? men : 0)];
   }
   return now / all;
 });
 
-/** An army gives up once enough of its men have broken and the enemy has clearly more fight left. */
+/** An army gives up once enough of its men have broken and clearly more of the enemy still stands. */
 function giveUp(war: Battle) {
   const broken = war.sides.map((side) => {
     let [all, gone] = [0, 0];
@@ -41,8 +41,8 @@ function giveUp(war: Battle) {
   // An army whose general's own unit has broken gives up sooner, unless it has sworn to fight to the last.
   const fallen = war.sides.map((side, of) => !(war.scenario.goal?.last && of === war.scenario.goal.holds) && side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
   const bears = fallen.map((gone) => (gone ? RULES.leaderless : RULES.armyBreaks));
-  // While it has about as much fight left as the enemy it does not give up.
-  const left = strength(war);
+  // While about as many of its men still stand as of the enemy's it does not give up.
+  const left = standing(war);
   const beaten = broken.map((share, side) => share >= RULES.lost || (share >= bears[side] && left[1 - side] - left[side] >= RULES.ahead));
   if (!beaten[0] && !beaten[1]) return;
   if (beaten[0] && beaten[1] && Math.abs(broken[0] - broken[1]) < 0.02) return finish(war, null, "Both armies broke at once.");
@@ -69,7 +69,7 @@ function callTime(war: Battle) {
   if (goal?.past && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(war, 1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(war, goal.holds)} was still standing.`);
   if (war.time < RULES.evening) return;
-  const left = strength(war);
+  const left = standing(war);
   if (Math.abs(left[0] - left[1]) < 0.02) return finish(war, null, "Evening came with neither army ahead.");
   const best = left[0] > left[1] ? 0 : 1;
   finish(war, best, `Evening came, and ${name(war, best)} had more of its army left.`);
