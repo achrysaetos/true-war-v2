@@ -21,6 +21,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const ink = canvas.getContext("2d")!;
   const hand = new Hand(scenario, 1);
   const pencil = new Pencil(ink, field, hand);
+  const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
   let sheet: Sheet = { orders: byUnit(plan), picked: [] };
   const past: Orders[] = [];
@@ -28,33 +29,48 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   let recording: Recording | undefined;
   let foresight: Foresight;
   let hover: Grip = { on: "ground" };
-  let grab: { grip: Grip; from: Sheet; way: Vec[]; pointer: number } | undefined;
+  let grab: { grip: Grip; before: Sheet; from: Sheet; way: Vec[]; pointer: number } | undefined;
   let since = performance.now();
   let told = sheet.orders;
 
+  const nameOf = (id: string, orders = sheet.orders) => {
+    const { name, group } = scenario.units.find((u) => u.id === id)!;
+    return hand.together(orders, id).length > 1 && group ? scenario.groups?.[group]?.name ?? name : name;
+  };
   /** What the thing under the hand does, in one line. */
   const words = () => {
     const grip = grab?.grip ?? hover;
     const many = sheet.picked.length > 1;
-    if (grip.on === "end") return many ? "Pull to spread or turn the whole line." : "Pull to widen or turn the line.";
-    if (grip.on === "ground") return many ? "Whatever you do to one, they all do." : "Drag a unit to place it. Pull its arrow to draw its march.";
+    if (grip.on === "end") return many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them.";
+    if (grip.on === "middle") return "Pull to bow the line forward or back.";
+    if (grip.on === "ground") {
+      if (!grab && !sheet.picked.length) return "Drag a line to place it. Pull its arrow to draw its march.";
+      return many ? "Whatever you do now, they all do." : "Drag a box round several to pick them together.";
+    }
     const order = sheet.orders[grip.unit];
-    if (grab && order.path !== grab.from.orders[grip.unit].path) {
+    if (grab && marching()) {
       if (hand.wet(grab.way.at(-1)!)) return "Nobody can cross the river.";
-      if (givesGround(order)) return "They hold until struck, then give ground to here.";
-      if (order.target) return `They attack ${scenario.units.find((u) => u.id === order.target)!.name}.`;
+      if (givesGround(order.start, order.path)) return "They hold until struck, then give ground to here.";
+      if (order.target) return `They attack: ${nameOf(order.target, enemy)}.`;
       return order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground.";
     }
     if (grip.on === "arrow") return "Pull the arrow to draw their march.";
-    return many && sheet.picked.includes(grip.unit) ? "Drag to move them together."
-      : !order.path.length ? "They hold here and strike whoever enters the ring. Drag to place them." : "Drag to place them. Pull their arrow to send them off.";
+    const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
+    const next = alone ? "Drag to move them together. Click to take out one unit."
+      : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
+    return `${nameOf(grip.unit)}. ${next}`;
   };
-  /** While an arrow is drawn, the map shows where everyone will be by the time that unit gets there. */
+  const marching = () => {
+    const grip = grab!.grip;
+    if (grip.on === "arrow") return grab!.way.length > 1;
+    return grip.on === "body" && sheet.orders[grip.unit].path !== grab!.from.orders[grip.unit].path;
+  };
+  /** While an arrow is drawn, the map shows where everyone will be by the time that line gets there. */
   const arrival = () => {
     const grip = grab!.grip;
-    if (grip.on === "ground" || grip.on === "end" || !sheet.orders[grip.unit].path.length) return 0;
-    if (sheet.orders[grip.unit].path === grab!.from.orders[grip.unit].path) return 0;
-    return foresight.moves[scenario.units.findIndex((u) => u.id === grip.unit)].arrives;
+    if (!("unit" in grip) || !marching() || !sheet.orders[grip.unit].path.length) return 0;
+    const guide = hand.guide(hand.pieces(sheet.orders).find((p) => p.units.includes(grip.unit))!);
+    return foresight.moves.find((m) => m.id === guide)!.arrives;
   };
   const tell = () => {
     hint.textContent = words();
@@ -71,9 +87,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     hand.reach = e.pointerType === "mouse" ? 14 : 26;
     const p = at(e);
     const grip = hand.feel(sheet, p);
+    const before = sheet;
     const joins = e.shiftKey && grip.on === "body" && !sheet.picked.includes(grip.unit);
-    sheet = joins ? { ...sheet, picked: [...sheet.picked, grip.unit] } : hand.press(sheet, grip);
-    grab = { grip, from: sheet, way: [p], pointer: e.pointerId };
+    sheet = joins ? { ...sheet, picked: [...sheet.picked, ...hand.together(sheet.orders, grip.unit)] } : hand.press(sheet, grip);
+    grab = { grip, before: joins ? sheet : before, from: sheet, way: [p], pointer: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
     tell();
   };
@@ -81,7 +98,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const p = at(e);
     if (!grab) {
       hover = hand.feel(sheet, p);
-      canvas.style.cursor = { ground: "crosshair", body: "move", arrow: "grab", end: "grab" }[hover.on];
+      canvas.style.cursor = { ground: "crosshair", body: "move", arrow: "grab", end: "grab", middle: "ns-resize" }[hover.on];
       return tell();
     }
     if (e.pointerId !== grab.pointer) return;
@@ -93,7 +110,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   };
   const up = (e: PointerEvent) => {
     if (!grab || e.pointerId !== grab.pointer) return;
-    if (!same(sheet.orders, grab.from.orders)) {
+    if (grab.way.length === 1) {
+      if (grab.grip.on === "body" && !e.shiftKey) sheet = hand.click(grab.before, grab.grip.unit);
+    } else if (!same(sheet.orders, grab.from.orders)) {
       past.push(grab.from.orders);
       future.length = 0;
       since = performance.now();
