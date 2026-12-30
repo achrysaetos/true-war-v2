@@ -16,7 +16,7 @@ const division = (side: Side, group: string, x: number, y: number, heading: numb
 });
 const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
-const PIKES = { of: ["phalangite" as const], abreast: 6, files: 50, ranks: 21, gap: 1 };
+const PIKES = { of: ["phalangite" as const], abreast: 6, files: 44, ranks: 24, gap: 1 };
 const PERSIANS = { of: ["persian-horse-333" as const], files: 32, ranks: 13 };
 const armies: Division[] = [
   division(0, "companions", 168, -200, 0, { of: ["companion"], wedge: true, abreast: 4, files: 25, ranks: 14, gap: 6, lines: 2, back: 30, units: cut("companions", "Companion cavalry", 2, 2) }),
@@ -38,10 +38,10 @@ const armies: Division[] = [
   division(1, "greeks", -126, -22, 180, { of: ["kings-greek-333"], abreast: 10, files: 47, ranks: 32, gap: 2, units: cut("greeks", "Hired Greeks of the king", 3, 4, 3) }),
   division(1, "cardaces-left", 26, 0, 174, { of: ["cardaces"], abreast: 5, files: 47, ranks: 24, gap: 3, lines: 2, back: 15, units: cut("cardaces-left", "Left Cardacians", 2, 3) }),
   division(1, "cardaces-left", 29, 30, 174, { of: ["cardaces"], abreast: 5, files: 47, ranks: 24, gap: 3, lines: 2, back: 15, units: cut("cardaces-rear", "Rear left Cardacians", 2, 3) }),
-  division(1, "bowmen", 26, -8, 174, { of: ["bowman-333"], abreast: 4, files: 43, ranks: 11, gap: 1, units: cut("bowmen", "Archers and slingers", 4) }),
+  division(1, "bowmen", 26, -12, 174, { of: ["bowman-333"], abreast: 4, files: 43, ranks: 11, gap: 1, units: cut("bowmen", "Archers and slingers", 4) }),
   division(1, "left-horse", 172, 62, 185, { ...PERSIANS, abreast: 3, gap: 5, units: cut("left-horse", "Medes and Hyrcanians on horseback", 3) }),
   division(1, "darius", -84, 74, 180, { of: ["apple-bearer"], abreast: 3, files: 47, ranks: 16, gap: 3, units: cut("darius", "Royal guard", 3) }),
-  division(1, "darius", -84, 48, 180, { of: ["kinsman-333"], abreast: 4, files: 27, ranks: 13, gap: 5, units: cut("kinsmen", "Royal kinsmen", 4) }),
+  division(1, "kinsmen", -84, 48, 180, { of: ["kinsman-333"], abreast: 4, files: 27, ranks: 13, gap: 5, units: cut("kinsmen", "Royal kinsmen", 4) }),
   division(1, "levies", -70, 115, 180, { of: ["levy-333"], abreast: 6, files: 64, ranks: 37, gap: 5, lines: 2, back: 24, units: cut("levies", "Levies of many peoples", 2, 2, 2) }),
   division(1, "mountain", 392, -128, 250, { of: ["levy-333"], abreast: 6, files: 48, ranks: 13, gap: 6, units: cut("mountain", "Men on the mountain", 6) }),
 ];
@@ -55,18 +55,18 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(660, 270), v(665, 370), v(600, 440)], target: "darius" },
-  "companions-2": { path: [v(700, 270), v(710, 390), v(620, 460)], target: "darius" },
-  lancers: { path: [v(640, 260)], target: "left-horse" },
-  agrianians: { path: [] },
-  "hypaspists-1": { path: [v(475, 260)], target: "cardaces-left-2" },
-  "hypaspists-2": { path: [v(511, 260)], target: "cardaces-left-1" },
+  "companions-1": { path: [v(709, 213), v(665, 370), v(600, 440)], target: "darius" },
+  "companions-2": { path: [v(700, 270), v(710, 390), v(550, 409)], target: "darius" },
+  lancers: { path: [v(676, 223)], target: "left-horse" },
+  archers: { path: [v(611, 254)], target: "bowmen" },
+  "hypaspists-1": { path: [v(535, 292)], target: "cardaces-left-2" },
+  "hypaspists-2": { path: [v(611, 170)], target: "cardaces-left-1" },
   "phalanx-right-1": { target: "greeks-2" },
   "phalanx-right-2": { target: "greeks-1" },
   "phalanx-left-1": { target: "cardaces-right" },
   "phalanx-left-2": { target: "greeks-3" },
-  "thessalians-1": { path: [v(400, 50), v(230, 70), v(170, 140)] },
-  "thessalians-2": { path: [v(420, 40), v(230, 50), v(110, 130)] },
+  "thessalians-1": { path: [v(400, 50), v(230, 70), v(195, 91)] },
+  "thessalians-2": { path: [v(375, 40), v(240, 33), v(52, 136)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
@@ -89,7 +89,7 @@ export const issus: Scenario = {
   goal: { holds: 1, until: 330 },
   ground: groundOf("issus", SCALE, WIDTH, HEIGHT),
   armies: [
-    { name: "Macedon", general: "Alexander", story: "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.", strength: men(0), zone: { min: v(60, 20), max: v(840, 250) }, plan: alexander },
+    { name: "Macedon", general: "Alexander", story: "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.", strength: men(0), zone: { min: v(60, 20), max: v(840, 270) }, plan: alexander },
     { name: "Persia", general: "Darius", story: "You have come down behind Alexander and stand across his road home, with a river before your line and hills on one side. You are Darius. Hold the bank until evening, and use your horse by the sea, where the ground is open.", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
   ],
   units,
@@ -112,6 +112,7 @@ export const issus: Scenario = {
     bowmen: { name: "Archers and slingers" },
     "left-horse": { name: "Medes and Hyrcanians on horseback" },
     darius: { name: "The king and his guards", leader: { name: "Darius", with: "darius" } },
+    kinsmen: { name: "Royal kinsmen" },
     levies: { name: "Levies of many peoples" },
     mountain: { name: "Men on the mountain" },
   },
