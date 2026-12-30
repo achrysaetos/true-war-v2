@@ -1,5 +1,5 @@
 import { groundOf } from "../ground/land.ts";
-import type { Scenario, Side } from "../shared/types.ts";
+import type { Order, Scenario, Side } from "../shared/types.ts";
 import { cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought Zama with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
@@ -59,6 +59,20 @@ const scipio = plan(0, (id, here) => {
   return {};
 });
 
+/** Against a player who leads Hannibal he keeps his foot together: the legions go forward only a little, the triarii stand behind their ends instead of swinging round them, and Masinissa's men go no farther than the horse before them. */
+const together = scipio.map((o): Order => {
+  const { unit, start: { at: here } } = o;
+  if (/^velites-\d/.test(unit)) return { ...o, path: [v(here.x, at(0, -140).y)] };
+  if (unit === "legions-1") return { ...o, path: [at(-165, 85)] };
+  if (unit === "legions-5") return { ...o, path: [at(172, 85)] };
+  if (unit.startsWith("legions")) return { ...o, path: [v(here.x, at(0, 105).y)] };
+  if (unit === "triarii-right") return { ...o, path: [at(-150, 200), at(-150, 118)] };
+  if (unit === "triarii-left") return { ...o, path: [at(150, 200), at(150, 118)] };
+  if (unit === "masinissa-1") return { ...o, path: [at(-340, -200)] };
+  if (unit === "masinissa-2") return { ...o, path: [at(-295, -200)] };
+  return o;
+});
+
 /** Hannibal's plan: elephants first, then the hired men, then the citizens, and his veterans far behind. */
 const hannibal = plan(1, (id, here) => {
   if (id.startsWith("elephants")) return { path: [v(here.x, HEIGHT)] };
@@ -77,7 +91,7 @@ export const zama: Scenario = {
   date: "October, 202 BC",
   scale: SCALE,
   ground: groundOf("zama", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  other: { goal: { holds: 0, until: 420 } },
+  other: { goal: { holds: 0, until: 420 }, plan: together },
   armies: [
     {
       name: "Rome", general: "Scipio",
