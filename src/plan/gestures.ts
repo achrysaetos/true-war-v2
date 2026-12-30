@@ -2,8 +2,8 @@ import { KINDS, PACE } from "../rules/kinds.ts";
 import { layout, widths } from "../shared/formation.ts";
 import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
 import {
-  add, angleOf, apart, ashore, dot, heading, inside, minus, nearestOn, parting, point, rightOf, steady, trace, turn, wrap,
-  type Block,
+  across, add, angleOf, apart, clearOf, dot, heading, inside, isBarred, minus, nearestOn, outside, parting, point, rightOf, steady, trace, turn, wrap,
+  type Barred, type Block,
 } from "./geometry.ts";
 
 export type Orders = Readonly<Record<string, Order>>;
@@ -28,19 +28,20 @@ const STRAIGHT = Math.PI / 45;
 export class Hand {
   /** How many metres a screen pixel covers. */
   metres: number;
-  reach: number;
+  /** A finger needs more room than a mouse. */
+  touch = false;
   private readonly units: Map<string, Unit>;
   private readonly field: Area;
   readonly ours: Area;
   private readonly enemy: Orders;
-  private readonly rivers: Vec[][];
-  constructor(scenario: Scenario, metres: number, reach = 14) {
+  /** Rivers, and whatever else no foot can cross. */
+  private readonly barred: Barred;
+  constructor(scenario: Scenario, metres: number) {
     this.metres = metres;
-    this.reach = reach;
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.ours = scenario.armies[0].zone;
-    this.rivers = scenario.ground.areas.filter((a) => !PACE[a.kind].foot).map((a) => a.outline);
+    this.barred = { outlines: scenario.ground.areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
     this.enemy = byUnit(scenario.armies[1].plan);
   }
 
@@ -67,10 +68,9 @@ export class Hand {
     return ring || (missile?.range ?? 0);
   }
 
-  /** Nobody crosses a river. The margin leaves room for the line to be straightened a little. */
-  private readonly land = (p: Vec) => ashore(p, this.rivers, 2 + 5 * this.metres);
-  wet(p: Vec) {
-    return this.rivers.length > 0 && apart(p, ashore(p, this.rivers, 0)) > 1e-6;
+  private readonly land = (p: Vec) => clearOf(p, this.barred) ?? p;
+  isBarred(p: Vec) {
+    return isBarred(p, this.barred);
   }
 
   private limits(id: string) {
@@ -104,7 +104,7 @@ export class Hand {
     const steps = all[0].path.length;
     const path = all.every((o) => o.path.length === steps)
       ? all[0].path.map((_, i) => middle(all.map((o) => o.path[i])))
-      // Someone had to go round water: the arrow is that of whoever stands nearest the middle.
+      // Someone had to go round something: the arrow is that of whoever stands nearest the middle.
       : all.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) ? b : a)).path;
     return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path };
   }
@@ -152,7 +152,7 @@ export class Hand {
 
   /** What lies under the hand, smallest things first. */
   feel(sheet: Sheet, p: Vec): Grip {
-    const near = this.reach * this.metres;
+    const near = (this.touch ? 26 : 14) * this.metres;
     const handles = this.handles(sheet);
     const pieces = this.pieces(sheet.orders);
     const spots: { grip: Grip; off: number }[] = [];
@@ -164,11 +164,16 @@ export class Hand {
     for (const piece of pieces)
       spots.push({ grip: { on: "arrow", unit: piece.units[0], kept: [piece.frame.at, ...piece.path] }, off: apart(p, this.tip(piece)) });
     const spot = spots.sort((a, b) => a.off - b.off)[0];
-    if (spot && spot.off <= near) return spot.grip;
-
-    const bodies = Object.entries(sheet.orders).filter(([, o]) => inside(p, this.block(o), 5 * this.metres));
-    bodies.sort((a, b) => apart(p, a[1].start.at) - apart(p, b[1].start.at));
-    if (bodies[0]) return { on: "body", unit: bodies[0][0] };
+    // Small units can be grabbed a little outside, up to a mark of 28 pixels, or 44 for a finger. The nearest one wins.
+    const room = (this.touch ? 22 : 14) * this.metres;
+    const body = Object.values(sheet.orders).map((order) => {
+      const block = this.block(order);
+      const grown = { ...block, width: Math.max(block.width + 10 * this.metres, room * 2), depth: Math.max(block.depth + 10 * this.metres, room * 2) };
+      return { unit: order.unit, off: outside(p, block), centre: apart(p, block.at), near: inside(p, grown) };
+    }).filter((u) => u.near).sort((a, b) => a.off - b.off || a.centre - b.centre)[0];
+    // On the unit itself a handle must be right under the hand to come before it.
+    if (spot && spot.off <= (body?.off === 0 ? Math.min(near, 8 * this.metres) : near)) return spot.grip;
+    if (body) return { on: "body", unit: body.unit };
 
     let best: Grip = { on: "ground" };
     let least = near * 0.7;
@@ -346,7 +351,7 @@ export class Hand {
   /** Draws the arrow of one piece. Everyone picked goes along, wheeling where it bends, so that the line stays a line. */
   private send({ orders, picked }: Sheet, unit: string, kept: Vec[], hand: Vec[]): Orders {
     const { frame } = this.pieceOf(orders, unit);
-    const draw = (from: Vec[], way: Vec[]) => steady(trace(from, way, 6 * this.metres, this.land), 4 * this.metres).slice(1);
+    const draw = (from: Vec[], way: Vec[]) => steady(trace(from, way, 6 * this.metres, this.barred), 4 * this.metres, this.barred).slice(1);
     const drawn = draw(kept, hand);
     const going = picked.includes(unit) ? picked : this.together(orders, unit);
     const turns = this.wheel(frame, drawn, going.map((id) => minus(orders[id].start.at, frame.at)));
@@ -362,7 +367,7 @@ export class Hand {
       }
       const from = minus(start.at, frame.at);
       const line = drawn.map((p, i) => this.land(held(add(p, turn(from, turns[i])), this.field)));
-      const path = this.isDry([start.at, ...line]) ? line : draw([start.at], line);
+      const path = this.isOpen([start.at, ...line]) ? line : draw([start.at], line);
       const target = foe && nearest(path.at(-1) ?? start.at, foe);
       next[id] = target ? { ...order, path, target: target.unit } : { ...order, path };
     }
@@ -400,13 +405,8 @@ export class Hand {
       && Math.abs(dot(from, rightOf(frame.facing))) < Math.min(frame.width / 2, 30 * this.metres) + 8 * this.metres;
   }
 
-  private isDry(line: Vec[]) {
-    if (!this.rivers.length) return true;
-    return line.every((p, i) => {
-      if (!i) return true;
-      const pieces = Math.ceil(apart(p, line[i - 1]) / 4);
-      return Array.from({ length: pieces }, (_, k) => add(line[i - 1], minus(p, line[i - 1]), k / pieces)).every((q) => !this.wet(q));
-    });
+  private isOpen(line: Vec[]) {
+    return line.every((p, i) => !i || !across(line[i - 1], p, this.barred));
   }
 
   /** The enemies an arrow ending here is drawn onto: the whole line of whoever stands there. */

@@ -33,7 +33,6 @@
       const picture = Object.assign(new Image(), { src: stage.canvas.toDataURL("image/png") });
       await picture.decode();
       ink.drawImage(picture, 0, 0);
-      if (mode === "watch") (field.ink(recording, time), ink.drawImage(field.signs.canvas, 0, 0));
       url = sheet.toDataURL("image/png");
       await device.queue.onSubmittedWorkDone();
       window.took = performance.now() - began;

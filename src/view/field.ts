@@ -1,47 +1,64 @@
 import type { CreateField, FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
 import { createBlocks } from "./blocks.ts";
-import { DOWN, FOV } from "./camera.ts";
-import { Film } from "./film.ts";
+import { DOWN, FOV, speedAt } from "./camera.ts";
+import { Captions } from "./captions.ts";
+import { Chronicle } from "./chronicle.ts";
+import { Closer } from "./closer.ts";
+import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
-import { lerp, smooth } from "./math.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
-import { Signs } from "./signs.ts";
 import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
+import { tidings } from "./tidings.ts";
 
 /** Pixels kept free for the title and the buttons, above and below the map. */
 const TITLE = 76, BAR = 84, SIDE = 16;
 /** Seconds after the last drag before the camera goes back to filming by itself. */
 const RETURNS = 14;
-/** Real metres from the camera: nearer than the first, where legs can be told apart, time runs as in life, and beyond the second as fast as the battle is watched. */
-const LIFELIKE = 260, FAST = 1100;
+/** Battle seconds in a second at most: soldiers further ahead cannot be worked out in time. */
+const FASTEST = 9;
 
 /** The battle as living figures on a paper atlas. */
 export const createField: CreateField = paint;
 
 /** The same, with its workings within reach of `dev/view`. */
-export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; signs?: Signs; ink?: (recording: Recording, time: number) => void }> {
+export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; direct?: () => Director | null }> {
   // the rules and the plan have metres of their own; everything the stage draws is in real ones
   const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, { scenario: scenery, ground } = scene(scenario);
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
-  const signs = new Signs(scenario), sound = createSound(scenario);
-  host.append(canvas, signs.canvas);
+  host.append(canvas);
+  const captions = new Captions(host), sound = createSound(scenario);
 
   const { camera } = stage;
-  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, film: Film | null = null, last = performance.now(), touched = -Infinity;
+  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = performance.now(), touched = -Infinity;
   /** The recording whose first moment the men stand in, and whether the ground is being worn by the one on show. */
   let lined: Recording | null = null, worn = false;
-  /** Straight down and still, the whole field between the title and the buttons. */
+  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
+  /** Straight down and still, the whole field between the title and the buttons, or closer when the player looks closer. */
   const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
     const w = host.clientWidth, h = host.clientHeight, scale = Math.min((w - SIDE * 2) / width, (h - TITLE - BAR) / height), tall = h / scale;
-    return { x: 0, y: (TITLE - BAR) / 2 / scale, distance: tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)), pitch: DOWN, heading: 0, lift: 0 };
+    const middle = closer.back({ x: w / 2, y: h / 2 }), distance = tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)) / closer.times;
+    return { x: (middle.x - w / 2) / scale, y: (TITLE - BAR) / 2 / scale - (middle.y - h / 2) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
   };
   const speed = speedometer(host, () => stage.pace);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
+
+  /** The camera and the words for a battle that is about to be watched. */
+  const direct = (recording: Recording): Director => {
+    const told = new Chronicle(scenario, recording, muster), news = tidings(scenario, recording, told), director = new Director(told, camera);
+    director.know(news);
+    director.sees = (x, y) => {
+      const p = stage.project(x, y);
+      return !!p && p[0] >= 0 && p[1] >= 0 && p[0] <= canvas.clientWidth && p[1] <= canvas.clientHeight;
+    };
+    captions.follow(told, news);
+    takes = true;
+    return director;
+  };
 
   /** Places along the front of every unit at the start, in real metres from the middle of the field. */
   const posts = ({ frames }: Recording): [number, number][] =>
@@ -49,22 +66,16 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       const along = ((i + 0.5) / n - 0.5) * s.width;
       return [(s.at.x + along * Math.sin(s.facing)) * K - width / 2, (s.at.y - along * Math.cos(s.facing)) * K - height / 2];
     }));
-
-  /** The marks over the picture, which know only the metres of the rules. */
-  const ink = (recording: Recording, time: number): void => {
-    const sight = stage.sight();
-    signs.draw(recording, time, camera.now.distance / K, (x, y) => sight(x * K, y * K));
-  };
+  const steered = (): boolean => performance.now() - touched <= RETURNS * 1000;
 
   return {
-    ink,
+    direct: () => director,
     muster,
     stage,
-    signs,
     show(recording, time) {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (recording !== shown) (shown = recording), (film = null), (worn = false);
+      if (recording !== shown) (shown = recording), (director = null), (worn = false);
       if (mode === "plan" && time === 0) {
         const moved = lined === recording ? [] : muster.lineUp(recording);
         lined = recording;
@@ -83,19 +94,24 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
         Object.assign(camera.want, map());
         camera.update(dt);
       } else {
-        film ??= new Film(scenario, recording);
-        if (now - touched > RETURNS * 1000) film.guide(camera, time, dt, host.clientWidth / host.clientHeight);
-        camera.update(dt);
+        director ??= direct(recording);
+        if (steered()) camera.update(dt), (takes = true);
+        else {
+          if (takes) director.take();
+          takes = false;
+          director.update(dt, time * K);
+        }
       }
       const drawn = stage.draw(time * K, now);
-      if (mode === "plan") signs.clear();
-      else if (drawn) ink(recording, time);
+      if (mode === "plan") captions.clear();
+      else if (drawn) captions.draw(time * K, dt, stage, steered() ? null : director);
       const { x, y, distance, pitch, heading } = camera.now;
       sound.update({ recording, time, mode, ear: { x: (x + width / 2) / K, y: (y + height / 2) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
     },
-    pace: () => (mode === "plan" ? 1 : lerp(1 / K, 1, smooth(Math.log(LIFELIKE), Math.log(FAST), Math.log(camera.now.distance)))),
+    pace: () => (mode === "plan" ? 1 : Math.min(FASTEST, director && !steered() ? director.speed(speedAt(camera.now.distance)) : speedAt(camera.now.distance)) / K),
     look(how) {
       mode = how;
+      closer.whole();
       touched = -Infinity;
     },
     sound: (on) => sound.on(on),
@@ -107,6 +123,11 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       const at = stage.ground(p.x, p.y);
       return at ? { x: (at[0] + width / 2) / K, y: (at[1] + height / 2) / K } : { x: -1e4, y: -1e4 };
     },
+    zoom(at, factor) {
+      if (mode !== "plan") return;
+      closer.zoom(at, factor);
+      camera.jump(map());
+    },
     dispose() {
       letGo();
       speed();
@@ -114,7 +135,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       stage.destroy();
       muster.dispose();
       canvas.remove();
-      signs.canvas.remove();
+      captions.dispose();
     },
   };
 }

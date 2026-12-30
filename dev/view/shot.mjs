@@ -19,7 +19,16 @@ try {
     const [when, where] = a.split(":"), [mode, time] = when.split("@"), n = where?.split(",").map(Number);
     const pose = n && { x: n[0], y: n[1], distance: n[2], heading: n[3] ?? 0, pitch: n[4] ?? 0.9, lift: 0 };
     const url = await page.evaluate(([m, t, p]) => window.shoot(m, t, p), [mode, Number(time), pose]), file = `${out}/${a.replace(/[:,]/g, "_")}.png`;
-    writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
+    // the page's own screenshot leaves the drawing black, so the drawing is laid under the words as a picture
+    await page.evaluate(async (src) => {
+      const img = document.getElementById("still") ?? Object.assign(document.createElement("img"), { id: "still" });
+      img.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+      const canvas = document.querySelector("#field canvas");
+      canvas.after(img);
+      img.src = src;
+      await img.decode();
+    }, url);
+    writeFileSync(file, await page.screenshot());
     console.log(file, Math.round(await page.evaluate("window.took")), "ms");
   }
 } finally {
