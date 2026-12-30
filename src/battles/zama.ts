@@ -99,8 +99,8 @@ export const zama: Scenario = {
   units,
   groups: {
     velites: { name: "Velites" },
-    legions: { name: "Legions", leader: { name: "Scipio", with: "legions-3" } },
-    triarii: { name: "Triarii" },
+    legions: { name: "Legions" },
+    triarii: { name: "Triarii", leader: { name: "Scipio", with: "triarii-right" } },
     laelius: { name: "Italian horse", leader: { name: "Laelius", with: "laelius" } },
     "numidian-foot": { name: "Numidian foot" },
     masinissa: { name: "Masinissa's Numidians", leader: { name: "Masinissa", with: "masinissa-1" } },
