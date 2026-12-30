@@ -175,8 +175,9 @@ export class Crowd {
     // a figure's colors belong to its kind, so the same model worn by two kinds becomes two entries
     const worn: Worn[] = [];
     const key = new Map<string, number>();
-    const entry = (model: number, kind: string, side: number, mount: Mount): number => {
-      const k = `${model}/${kind}/${side}/${mount}`;
+    const entry = (model: number, kind: string, side: number, mount: Mount, rides = false): number => {
+      // an officer on foot and one in the saddle may wear the same, and only one of them has a horse
+      const k = `${model}/${kind}/${side}/${mount}/${rides}`;
       let e = key.get(k);
       if (e === undefined) {
         e = worn.length;
@@ -189,7 +190,7 @@ export class Crowd {
       const look = r.men[i * 4]!, uk = r.men[i * 4 + 1]!, fr = r.men[i * 4 + 2]!, sr = r.men[i * 4 + 3]!;
       const side = sr & 255, role = (sr >>> 8) & 255, kind = r.kinds[uk >>> 16]!;
       const id = guise(kind, r.names.role[role] ?? ""), dress = dressOf(id), pool = dress.figures.flatMap((f) => byName.get(f) ?? []);
-      const e = entry(pool[(look >>> 7) % pool.length]!, id, side, 0);
+      const e = entry(pool[(look >>> 7) % pool.length]!, id, side, 0, kind.mounted);
       worn[e]!.count++;
       this.figureOf[i] = e;
       if (kind.mounted) {
