@@ -923,7 +923,7 @@ export class Director {
       }
       // the shape of the battle is the story, so the camera keeps going back up to it
       const wide = this.wide(now, 5), over = wide.pose(now, 0, 0), aloft = spare + this.cost(before, arrive) - this.cost(before, over) - this.cost(over, arrive);
-      if (aloft > 2.5 * this.quick || (!faces && this.filmed - this.wideAt > 42)) {
+      if (aloft > 2.5 * this.quick || (!faces && (this.filmed - this.wideAt > 42 || (!turning && spare > WAITING)))) {
         wide.stay = clamp(aloft / this.quick, 2.5, 5);
         wide.until = Math.max(now, at - lead - this.cost(over, arrive));
         this.queue.push(wide);
