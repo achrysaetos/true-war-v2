@@ -94,13 +94,15 @@ export function screened(war: Battle, i: number, b: Body, j: number, before: Cla
 
 /** The nearest foot fighting before a unit that waits behind it, and not backed up by another yet. */
 export function fightingAhead(war: Battle, i: number, b: Body, before: Claim[]): number {
+  // On its way to one friend it keeps to him.
+  const keeps = b.because === "supports" ? b.mate : -1;
   const [best] = war.closest(b, war.sides[b.unit.side], (f, j) => {
-    if (j === i || f.kind.shy || f.kind.mounted || !before[j].pinned || f.fx * b.fx + f.fy * b.fy < 0.6) return Infinity;
-    if (war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && before[k].mate === j && war.nearer(f, k, i))) return Infinity;
+    if (j === i || f.kind.shy || f.kind.mounted || !before[j].pinned || f.fx * b.fx + f.fy * b.fy < (j === keeps ? 0.3 : 0.6)) return Infinity;
+    if (j !== keeps && war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && before[k].mate === j && war.nearer(f, k, i))) return Infinity;
     const [dx, dy] = [f.x - b.x, f.y - b.y];
     const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
     const room = dx * f.fx + dy * f.fy;
-    return room > 1 && beside > 0.6 * Math.min(b.halfWidth, f.halfWidth) ? room : Infinity;
+    return room > 1 && beside > (j === keeps ? 0.3 : 0.6) * Math.min(b.halfWidth, f.halfWidth) ? room - (j === keeps ? 30 : 0) : Infinity;
   }, RULES.reserve);
   return best;
 }
