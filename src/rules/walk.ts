@@ -26,7 +26,7 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
     const to = b.route[b.next];
     const last = b.next === b.route.length - 1;
     const near = length(to.x - b.x, to.y - b.y);
-    if (near > (last ? 1 : 4) && b.stuck < 3 && !(!last && beyond(war, b, to))) {
+    if (near > (last ? 1 : 4) && b.stuck < 3 && !(!last && beyond(b, to))) {
       go(war, b, to.x, to.y, speed, turning);
       if (turning) fallIn(war, b);
       if (last) b.post = { x: to.x, y: to.y, fx: b.wx, fy: b.wy };
@@ -37,7 +37,7 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
     if (!last) continue;
     const { width, height } = war.scenario.ground;
     if (Math.min(b.x, b.y, width - b.x, height - b.y) < RULES.edge + 1 && Math.min(to.x, to.y, width - to.x, height - to.y) <= RULES.edge) {
-      leave(war, b, "path");
+      leave(b, "path");
       b.left = true;
       return true;
     }
@@ -68,14 +68,14 @@ function fallIn(war: Battle, b: Body) {
 }
 
 /** Whether a fight has carried a unit past a point of its path, so that going back for it would make no sense. */
-function beyond(war: Battle, b: Body, to: Vec) {
+function beyond(b: Body, to: Vec) {
   const [from, on] = [b.next ? b.route[b.next - 1] : b.order.start.at, b.route[b.next + 1]];
   const [dx, dy] = [b.x - to.x, b.y - to.y];
   return dx * (to.x - from.x) + dy * (to.y - from.y) > 0 && dx * (on.x - to.x) + dy * (on.y - to.y) > 0 && (!b.ways || b.ways.open(b, on) || b.ways.reach(b, on) < b.ways.reach(to, on));
 }
 
 /** Takes up the front drawn for the end of the path. */
-export function reshape(war: Battle, b: Body): boolean {
+export function reshape(b: Body): boolean {
   if (!b.forms) return false;
   const { width } = b.order.end!;
   b.forms = Math.abs(width - b.full) > 0.01 || b.fx * b.post.fx + b.fy * b.post.fy < 0.9999;
@@ -109,7 +109,7 @@ export function go(war: Battle, b: Body, x: number, y: number, speed: number, tu
   }
 }
 
-export function lookAt(war: Battle, b: Body, foe: Body) {
+export function lookAt(b: Body, foe: Body) {
   const far = length(foe.x - b.x, foe.y - b.y) || 1;
   b.wx = (foe.x - b.x) / far;
   b.wy = (foe.y - b.y) / far;

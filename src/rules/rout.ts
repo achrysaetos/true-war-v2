@@ -191,7 +191,7 @@ export function flee(war: Battle, b: Body) {
   const far = length(x, y);
   if (far < 0.1) [x, y] = [hx, hy];
   else [x, y] = [x / far, y / far];
-  if (b.ways) [x, y] = escape(war, b, x, y);
+  if (b.ways) [x, y] = escape(b, x, y);
   b.wx = x;
   b.wy = y;
   b.rate = 3;
@@ -229,7 +229,7 @@ function wayOut(war: Battle, b: Body): Vec {
 }
 
 /** The way nearest to the one a fleeing unit wants on which it does not run into water or a wall. */
-function escape(war: Battle, b: Body, x: number, y: number): [number, number] {
+function escape(b: Body, x: number, y: number): [number, number] {
   let best: [number, number] = [x, y];
   let most = -1;
   for (const turn of ESCAPES) {
@@ -243,7 +243,7 @@ function escape(war: Battle, b: Body, x: number, y: number): [number, number] {
 }
 
 /** Walks off the field unbroken. */
-export function leave(war: Battle, b: Body, because: Cause = "spent") {
+export function leave(b: Body, because: Cause = "spent") {
   b.doing = "gone";
   b.because = because;
   b.foe = -1;
