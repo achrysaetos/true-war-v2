@@ -7,12 +7,12 @@ const UP = Math.PI / 2;
 const order = (unit: string, x: number, y: number, facing = UP): Order => ({ unit, start: { at: { x, y }, facing, width: 40 }, path: [] });
 const unit = (id: string, side: Side, kind: Kind = "heavy") => ({ id, side, name: id, kind, people: "gaul", men: 400 });
 const scenario: Scenario = {
-  id: "t", title: "", date: "", story: "", scale: 1,
+  id: "t", title: "", date: "", scale: 1,
   ground: { width: 1000, height: 700, areas: [] },
   units: [unit("a", 0), unit("b", 0), unit("c", 0), unit("foe", 1)],
   armies: [
-    { name: "", general: "", strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 300 } }, plan: [order("a", 200, 200), order("b", 300, 200), order("c", 700, 100)] },
-    { name: "", general: "", strength: 1000, zone: { min: { x: 0, y: 400 }, max: { x: 1000, y: 700 } }, plan: [order("foe", 200, 500, -UP)] },
+    { name: "", general: "", story: "", strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 300 } }, plan: [order("a", 200, 200), order("b", 300, 200), order("c", 700, 100)] },
+    { name: "", general: "", story: "", strength: 1000, zone: { min: { x: 0, y: 400 }, max: { x: 1000, y: 700 } }, plan: [order("foe", 200, 500, -UP)] },
   ],
 };
 const hand = new Hand(scenario, 1);
