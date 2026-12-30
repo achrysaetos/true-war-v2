@@ -1,8 +1,9 @@
 import type { Order, Plan, Vec } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
-import type { Change, Trial } from "./trials.ts";
+import type { Trial } from "./trials.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
+type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
 /** What becomes of a unit that stands here at the start, by the beginning of its id. */
 type Changes = Record<string, (at: Vec, id: string) => Change>;
 
@@ -40,6 +41,13 @@ const jaws: Changes = {
 
 export const hannibal = draw({ ...everyone, ...round, ...yielding, ...jaws, ...numidians });
 
+export const groups: [string, RegExp][] = [
+  ["all", /./],
+  ["horse", /hasdrubal|numidians/],
+  ["Libyans", /libyans/],
+  ["centre", /centre/],
+];
+
 export const trials: Trial[] = [
   { name: "Hannibal's trap", wins: true, plan: hannibal },
   { name: "The centre stands firm, Hasdrubal goes round", wins: null, plan: draw({ ...everyone, ...round, ...numidians }) },
@@ -54,11 +62,4 @@ export const trials: Trial[] = [
   },
   { name: "The trap with Hasdrubal left at home", wins: false, plan: draw({ ...everyone, ...yielding, ...numidians }) },
   { name: "The trap with the Libyans marching in the line", wins: false, plan: draw({ ...everyone, ...round, ...yielding, ...numidians, libyans: (at) => ({ path: [v(at.x, 500)] }) }) },
-];
-
-export const groups: [string, RegExp][] = [
-  ["all", /./],
-  ["horse", /hasdrubal|numidians/],
-  ["Libyans", /libyans/],
-  ["centre", /centre/],
 ];

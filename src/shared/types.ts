@@ -96,6 +96,8 @@ export interface Scenario {
   ground: Ground;
   armies: [Army, Army];
   units: Unit[];
+  /** One side only has to hold out until this second. The other wins by breaking it, or once a unit has marched off past it. */
+  goal?: { holds: Side; until: number };
   /** The wings and lines that units belong to, by `Unit.group`. */
   groups?: Record<string, Group>;
 }

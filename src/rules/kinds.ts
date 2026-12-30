@@ -39,7 +39,7 @@ export const KINDS: Record<Kind, Strength> = {
   skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.03, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 }, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
   cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.072, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
   lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.048, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 }, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.012, lasts: 60 }, guard: 1, cover: 1, refill: 8, carries: false, counts: true },
+  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.024, lasts: 90 }, guard: 1, cover: 1, refill: 8, carries: false, counts: true },
   lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.085, stay: 1.7, mass: 2, charge: 1, ring: 60, shy: false, missile: null, guard: 1, cover: 0.35, refill: 0, carries: false, counts: true },
   camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: true, counts: false },
 };
@@ -52,14 +52,18 @@ export const RULES = {
   horseOnFront: 0.35,
   /** Foot with less morale than this no longer stops horse in front. */
   shaken: 0.4,
+  /** Missiles are shared over the enemies before the front, also those a little beyond the range at which it stops. */
+  spread: 1.15,
   /** How near, as a share of its range, a unit that fights from afar goes to the enemy it was sent against. */
-  stalk: 0.75,
+  stalk: 0.9,
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
   givingGround: 0.6,
   /** A unit that holds its place behind a wall takes this share of the harm from across it, and is not pushed back. */
   wall: 0.5,
   /** The narrowest front a unit takes up to pass between waters, cliffs or walls, in metres. */
   narrow: 4,
+  /** How many metres before a gap it begins to narrow. */
+  foresees: 15,
   /** Metres between two bodies that fight. */
   reach: 3,
   /** How far a wider front laps round the end of a narrower one, in metres. */

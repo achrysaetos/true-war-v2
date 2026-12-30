@@ -50,6 +50,8 @@ export interface Body {
   hunts: boolean;
   /** Metres run since it last fought or stood. */
   run: number;
+  /** Its charge landed at this tick. */
+  landed: boolean;
   /** Where it goes now to get round something, and until when it need not look again. */
   via: Vec | null;
   looks: number;
@@ -126,7 +128,7 @@ export function muster(unit: Unit, order: Order): Body {
     order, route: order.path, next: 0,
     gives: !order.target && dx * fx + dy * fy < -0.5 * length(dx, dy), struck: false,
     post: { x: at.x, y: at.y, fx, fy },
-    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, stuck: 0, via: null, looks: 0,
+    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0,
     doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
@@ -190,8 +192,10 @@ export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; dee
     if (into <= 0) return null;
     if (into >= deep - 1e-6) continue;
     deep = into;
-    x = d < 0 ? -nx : nx;
-    y = d < 0 ? -ny : ny;
+    // Exactly level, the way they lie along the other axis decides, whichever of the two is asked first.
+    const back = d !== 0 ? d < 0 : dy * nx - dx * ny < 0;
+    x = back ? -nx : nx;
+    y = back ? -ny : ny;
   }
   return { x, y, deep };
 }
