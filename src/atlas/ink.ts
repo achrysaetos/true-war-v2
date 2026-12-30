@@ -93,14 +93,15 @@ export class Ink {
         s.mark.setAttribute("opacity", String(here));
         const [x, y] = at(s.stop);
         const side = s.stop.side ?? "right";
-        // A name that the edge would cut is left out.
+        // A name that the edge would cut or a battle's own name would cover is left out.
         let whole = true;
         if (s.stop.name && strength) {
           const long = s.stop.name.length * LETTER;
           const from = x + (side === "left" ? -11 - long : side === "right" ? 11 : -long / 2);
           const foot = y + (side === "above" ? -8 : side === "below" ? 27 : 9);
-          whole = from > 0 && from + long < w;
-          if (whole) this.labels.push([from, foot - 17, from + long, foot]);
+          const box: Box = [from, foot - 17, from + long, foot];
+          whole = from > 0 && from + long < w && !words.some((b) => crosses(b, box));
+          if (whole) this.labels.push(box);
         }
         s.label.setAttribute("opacity", String(whole ? here * (1 - smooth(30, 60, v.span)) : 0));
         if (!here) continue;
