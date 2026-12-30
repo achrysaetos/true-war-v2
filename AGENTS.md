@@ -16,7 +16,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |
 | `src/end` | `createEnding`: who won, and the moments that decided it, drawn over the field | Show why a battle was won |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
-| `src/battles` | One file per battle: ground, armies, both plans | Make Cannae a battle worth winning |
+| `src/battles` | One file per battle: ground, armies, both plans. `all.ts` lists the ones that can be played; the address opens one by its id, as in `#cannae` | Make Cannae a battle worth winning |
 
 - The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
   metres to a metre and real seconds to a second, and every one of `Army.strength` men. Only `src/view/field.ts` and
@@ -28,4 +28,17 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 - `Math.sin`, `cos`, `atan2`, `exp` and `pow` may differ between browsers, so `src/rules` brings its own.
 - Tests sit beside the code as `NAME.test.ts`.
 
-`npm install`, then `npm run dev`, `npm run check`, `npm test`, `npm run build`.
+## What comes over from version 1
+
+Formations, armies, battlefields and the look come over. The simulation does not: no engine, officers, messengers,
+soldier-by-soldier combat, chance or written orders. If a part you copy needs one of these, cut that end off.
+
+- Copy what a battle in `all.ts` uses, or one being added now, and leave the rest behind. Version 1's repository keeps it.
+- Delete a replaced part in the change that replaces it. No second way of doing a thing stays "for now".
+- One name means one thing. Before adding a type or helper, look in `src/shared` and your folder for one that does it.
+- Read version 1's files once, when you bring something in. Nothing here reads its formats while the game runs.
+- Notes, measurements, trial pictures and one-off scripts stay out of the repository. A tool that stays is named here
+  or in `package.json`.
+- Before handing work over, run `npm run unused`. It lists files, exports and packages nobody uses, and should list none.
+
+`npm install`, then `npm run dev`, `npm run check`, `npm run unused`, `npm test`, `npm run build`.
