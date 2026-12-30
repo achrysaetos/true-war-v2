@@ -1,7 +1,7 @@
 import { corners } from "../shared/formation.ts";
 import { moment } from "../shared/moment.ts";
 import type { CreateField, Vec } from "../shared/types.ts";
-import { Closer, whole } from "./closer.ts";
+import { Closer } from "./closer.ts";
 import { inksOf } from "./inks.ts";
 import { createSound } from "./sound/index.ts";
 
@@ -13,13 +13,13 @@ export const createBlocks: CreateField = async (host, scenario) => {
   const ink = canvas.getContext("2d")!;
   const { width, height, areas } = scenario.ground, inks = inksOf(scenario);
   const page = () => ({ x: host.clientWidth, y: host.clientHeight });
-  const closer = new Closer(page);
+  const closer = new Closer(page, scenario);
   const toScreen = (p: Vec) => {
-    const { scale, middle } = whole(page(), { x: width, y: height });
+    const { scale, middle } = closer.fit;
     return closer.on({ x: middle.x + (p.x - width / 2) * scale, y: middle.y - (p.y - height / 2) * scale });
   };
   const toGround = (at: Vec) => {
-    const p = closer.back(at), { scale, middle } = whole(page(), { x: width, y: height });
+    const p = closer.back(at), { scale, middle } = closer.fit;
     return { x: width / 2 + (p.x - middle.x) / scale, y: height / 2 - (p.y - middle.y) / scale };
   };
   const fill = (points: Vec[], color: string) => {
@@ -35,7 +35,9 @@ export const createBlocks: CreateField = async (host, scenario) => {
     look(how) {
       mode = how;
       closer.whole();
+      closer.clearOf({ x: 0, y: 0 });
     },
+    clearOf: (words) => closer.clearOf(words),
     zoom: (at, factor, to) => mode === "plan" && closer.zoom(at, factor, to),
     sound: (on) => sound.on(on),
     dispose() {

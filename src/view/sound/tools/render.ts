@@ -24,6 +24,7 @@ if (values.help || !positionals.length) {
 const root = new URL("../../../", import.meta.url);
 const scenario = (await import(new URL(`battles/${values.battle}.ts`, root).href))[values.battle] as Scenario;
 const [x, y, height, right = 0] = values.ear?.split(",").map(Number) ?? [scenario.ground.width / 2, scenario.ground.height / 2, 300];
+const { rain } = scenario.ground.land ? ((await import(new URL(`view/land/places/${scenario.ground.land}.ts`, root).href)).default as { rain: number }) : { rain: 0 };
 const ear = { x, y, height, right };
 
 async function job(name: string): Promise<{ call: "play"; job: Job } | { call: "sound"; name: string }> {
@@ -31,11 +32,11 @@ async function job(name: string): Promise<{ call: "play"; job: Job } | { call: "
   if (what === "battle") {
     const { simulate } = (await import(new URL("rules/simulate.ts", root).href)) as { simulate: Simulate };
     const recording = simulate(scenario, scenario.armies.map((army) => army.plan) as [Plan, Plan]), end = (recording.frames.length - 1) * recording.step;
-    return { call: "play", job: { scenario, recording, from: Number(a ?? 0), to: b ? Number(b) : end + 6, ear } };
+    return { call: "play", job: { scenario, recording, from: Number(a ?? 0), to: b ? Number(b) : end + 6, ear, rain } };
   }
   if (a === undefined) return { call: "sound", name };
   const side = Number(a) as Side, recording = what === "fight" ? fight(side) : happening(what as Happening["kind"], side);
-  return { call: "play", job: { scenario: field, recording, from: what === "fight" ? 0 : 4, to: what === "fight" ? 12 : 10, ear: values.ear ? ear : above() } };
+  return { call: "play", job: { scenario: field, recording, from: what === "fight" ? 0 : 4, to: what === "fight" ? 12 : 10, ear: values.ear ? ear : above(), rain: 0 } };
 }
 
 function wav(pcm: Buffer) {

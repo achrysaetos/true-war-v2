@@ -1,4 +1,4 @@
-import { moment } from "../shared/moment.ts";
+import { moment, wentHome } from "../shared/moment.ts";
 import type { Recording, Scenario, Unit, UnitState } from "../shared/types.ts";
 import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
@@ -42,6 +42,7 @@ export class Muster implements Footage {
   private sent?: Recording;
   private run = 0;
   private from = 0;
+  private readonly trees: Float32Array;
   private stride = STEP;
   /** In order of time. */
   private frames: Frame[] = [];
@@ -55,13 +56,14 @@ export class Muster implements Footage {
 
   constructor(scenario: Scenario, scenery: Roster["scenario"], ground: Roster["ground"]) {
     this.scenario = scenario;
-    this.drill = new Drill(scenario);
+    this.trees = scenery.trees;
+    this.drill = new Drill(scenario, scenery.trees);
     try {
       const worker = (this.worker = new Worker(new URL("./drill.worker.ts", import.meta.url), { type: "module" }));
       worker.onmessage = ({ data }: MessageEvent<Answer>) => this.take(data);
       worker.onerror = (e) => (e.preventDefault(), this.alone(e.message ?? "it could not be loaded"));
       this.ask = (ask, give = []) => worker.postMessage(ask, give);
-      this.ask({ scenario });
+      this.ask({ scenario, trees: scenery.trees });
     } catch (e) {
       this.alone(String(e));
     }
@@ -97,7 +99,7 @@ export class Muster implements Footage {
     this.answered = true;
     this.sent = undefined;
     this.ask = serve((a) => this.take(a));
-    this.ask({ scenario: this.scenario });
+    this.ask({ scenario: this.scenario, trees: this.trees });
   }
 
   /** Lines the men up for the start of a battle. Says which units had to be placed again, or null when all of them were. */
@@ -202,7 +204,7 @@ export class Muster implements Footage {
     if (!this.course || second < 0 || second * RATE > this.last(this.course)) return undefined;
     return (this.passed[second] ??= this.states(second).map((s, unit, all) => {
       const { count } = this.roster.units[unit], up = Math.round((s.men / scenario.units[unit].men) * count), runs = s.doing === "rout", gone = s.doing === "gone", near = closing(unit, all);
-      return { unit, x: s.at.x + near.x + corner.x, y: s.at.y + near.y + corner.y, facing: Math.PI / 2 - s.facing, width: s.width, depth: s.depth, standing: runs || gone ? 0 : up, running: runs ? up : 0, fallen: count - up, contact: s.doing === "fight" || s.doing === "charge" ? 0.35 : 0, broken: runs || (gone && s.because !== "spent") };
+      return { unit, x: s.at.x + near.x + corner.x, y: s.at.y + near.y + corner.y, facing: Math.PI / 2 - s.facing, width: s.width, depth: s.depth, standing: runs || gone ? 0 : up, running: runs ? up : 0, fallen: count - up, contact: s.doing === "fight" || s.doing === "charge" ? 0.35 : 0, broken: runs || (gone && !wentHome(s)) };
     }));
   }
   /** The units by the rules at a second, in real metres from the field's lower left corner. */
