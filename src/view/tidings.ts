@@ -2,13 +2,13 @@ import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
-import type { Turning } from "./turnings.ts";
+import { oneByOne, type Turning } from "./turnings.ts";
 import type { UnitMoment } from "./footage.ts";
 
 /** A turning point, and the line in which the viewer is told of it. */
 export interface Tiding extends Turning { title: string }
 
-/** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, an army caught on every side, and the end. */
+/** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, beasts that charge and hidden men who rise, an army caught on every side, and the end. */
 const FALL = 0.85, COMMANDER = 0.93, FELL = 0.94, RUN = 0.85, SIDE = 0.9, BACK = 0.93, LINES = 0.92, BEASTS = 0.94, TRAP = 0.95, END = 1;
 /** Seconds after which each general is named. */
 const PRESENTED = [6, 14];
@@ -69,6 +69,18 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   let struck = { s: -Infinity, x: 0, y: 0 };
   const first = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && foot(h.unit) && foot(h.foe)), began = first ? first.time * K : Infinity;
   const met = course.happenings.find((h) => h.kind === "contact")!;
+  // men who lay hidden rise all at once, and that is what the battle was planned for: a whole army is told of as it rises, and a single body once it strikes
+  for (const side of [0, 1]) {
+    const hid = units.flatMap((u, i) => (u.side === side && u.ambush ? [i] : [])), row = course.frames.findIndex((f, k) => k > 0 && hid.some((i) => course.frames[k - 1][i].because === "lurks" && f[i].because !== "lurks"));
+    if (row < 0) continue;
+    const enemies = course.frames[row].filter((_, i) => cards[i].side !== side), gap = (i: number): number => Math.min(...enemies.map((e) => Math.hypot(e.at.x - course.frames[row][i].at.x, e.at.y - course.frames[row][i].at.y)));
+    const s = row * course.step * K, unit = hid.reduce((a, b) => (gap(b) < gap(a) ? b : a)), about = cards[unit].division, d = divisions[about];
+    if (hid.some((i) => cards[i].division !== about)) add(s, spot(s, (u) => u.unit === unit), side, BEASTS, `${armyOf(armies[side].name)} springs the ambush`, { about, man: unit, tale: 1.1 });
+    else {
+      const blow = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && h.time >= row * course.step && [h.unit, h.foe].some((u) => hid.includes(u))), foe = blow && (hid.includes(blow.unit) ? blow.foe : blow.unit);
+      if (blow && once(`meet ${[about, cards[foe!].division].sort().join()}`)) add(blow.time * K, spot(blow.time * K, (u) => u.unit === foe), side, TRAP, `${called(d.name)} ${verb(d.name, "strike")} ${called(divisions[cards[foe!].division].name)}`, { about, fresh: about, tale: 0.9 });
+    }
+  }
   for (const h of course.happenings) {
     const s = h.time * K, me = cards[h.unit], foe = cards[h.foe], own = divisions[me.division], other = foe && divisions[foe.division], at = spot(s, (u) => u.unit === h.unit);
     if (h.kind === "contact" && other && ((foot(h.unit) && foot(h.foe)) || (rides(h.unit) && rides(h.foe)))) {
@@ -186,7 +198,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   const { winner, time } = course.outcome;
   if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
   for (const n of lesser) if (n.tick < (over - LAST) * tps && found.every((o) => Math.abs(o.tick - n.tick) > QUIET * tps)) found.push(n);
-  return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
+  return oneByOne(found.filter((n) => n.tick <= Math.round(over * tps)));
 
   function rides(unit: number): boolean {
     const { mounted, drives } = rec.roster.kinds[cards[unit].kind];

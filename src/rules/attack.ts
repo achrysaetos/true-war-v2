@@ -1,6 +1,6 @@
 import type { Cause } from "../shared/types.ts";
-import { type Battle, type Claim, clamp, TICK } from "./battle.ts";
-import { type Body, type Face, normal, overlap } from "./body.ts";
+import { type Battle, clamp, TICK } from "./battle.ts";
+import { type Body, depthTo, type Face, normal, overlap, placeAt } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { backUp, friendAhead, screened } from "./support.ts";
 import { length } from "./trig.ts";
@@ -10,44 +10,44 @@ import type { Ways } from "./ways.ts";
 /** Going for an enemy: which one, on which side, and the way round to it. */
 
 /** Whether steady foot would only stop this horse. Of its own accord it rides at their front only when friends hold them or they are shaken. */
-export function stops(war: Battle, b: Body, j: number, before: Claim[]) {
+export function stops(war: Battle, b: Body, j: number) {
   const foe = war.bodies[j];
   const ahead = (b.x - foe.x) * foe.fx + (b.y - foe.y) * foe.fy;
-  return b.kind.mounted && !foe.kind.mounted && ahead > 0 && !before[j].pinned && foe.health >= foe.fresh * RULES.shaken;
+  return b.kind.mounted && !foe.kind.mounted && ahead > 0 && !war.before[j].pinned && foe.health >= foe.fresh * RULES.shaken;
 }
 
 /** The enemy it can reach soonest on a side that no friend has taken. */
-export function nextEnemy(war: Battle, i: number, b: Body, before: Claim[]): number {
+export function nextEnemy(war: Battle, i: number, b: Body): number {
   if (b.prey >= 0 && war.time < b.thinks && war.bodies[b.prey].fled < 0) return b.prey;
   const enemies = war.sides[1 - b.unit.side];
   // Foot could never catch horse archers.
   const far = (foe: Body, j: number) => ((foe.kind.shy && !(foe.kind.counts && (b.kind.mounted || b.kind.shy))) || (foe.kind.beast && b.kind.mounted) ? Infinity : length(foe.x - b.x, foe.y - b.y) - (j === b.prey ? 25 : 0));
   const [any] = war.closest(b, enemies, far);
-  if (any < 0 || freeFace(war, i, b, any, before) >= 0) return any;
-  const [best] = war.closest(b, enemies, (foe, j) => (far(foe, j) < Infinity && freeFace(war, i, b, j, before) >= 0 ? far(foe, j) : Infinity));
+  if (any < 0 || freeFace(war, i, b, any) >= 0) return any;
+  const [best] = war.closest(b, enemies, (foe, j) => (far(foe, j) < Infinity && freeFace(war, i, b, j) >= 0 ? far(foe, j) : Infinity));
   return best >= 0 ? best : any;
 }
 
 /** The nearest side of an enemy that no friend is on, or on his way to since before this unit. */
-export function freeFace(war: Battle, i: number, b: Body, j: number, before: Claim[]): Face | -1 {
+export function freeFace(war: Battle, i: number, b: Body, j: number): Face | -1 {
   const foe = war.bodies[j];
   const taken = [false, false, false, false];
   for (const k of war.sides[b.unit.side]) {
     const f = war.bodies[k];
     if (k === i || f.fled >= 0) continue;
-    if (before[k].pinned && before[k].foe === j) taken[f.frontFoe === j ? f.frontFace : f.lastFace] = true;
-    else if (before[k].prey === j && before[k].since > 0 && (b.prey !== j || before[k].since < b.since || (before[k].since === b.since && war.nearer(foe, k, i)))) taken[before[k].face] = true;
+    if (war.before[k].pinned && war.before[k].foe === j) taken[f.frontFoe === j ? f.frontFace : f.lastFace] = true;
+    else if (war.before[k].prey === j && war.before[k].since > 0 && (b.prey !== j || war.before[k].since < b.since || (war.before[k].since === b.since && war.nearer(foe, k, i)))) taken[war.before[k].face] = true;
   }
   let best = -1 as Face | -1;
   let least = Infinity;
   for (const f of [0, 1, 2, 3] as const) {
     if (taken[f]) continue;
     const [nx, ny] = normal(foe, f);
-    const out = (f === 0 || f === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+    const place = placeAt(foe, f, b);
     const beyond = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
     if (b.ways && !fits(war, b, foe, f, b.ways)) continue;
-    if (crowded(war, i, b, foe, f, before)) continue;
-    const way = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
+    if (crowded(war, i, b, foe, f)) continue;
+    const way = length(place.x - b.x, place.y - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
     if (way < least) [best, least] = [f, way];
   }
   return best;
@@ -56,40 +56,47 @@ export function freeFace(war: Battle, i: number, b: Body, j: number, before: Cla
 /** Whether water and cliffs leave a unit room at one side of an enemy, and to get there. */
 function fits(war: Battle, b: Body, foe: Body, face: Face, ways: Ways): boolean {
   const [nx, ny] = normal(foe, face);
-  const deep = face === 0 || face === 3;
-  const out = (deep ? foe.halfDepth : foe.halfWidth) + b.halfDepth * 2;
+  const out = depthTo(foe, face) + b.halfDepth * 2;
   if (ways.room(foe, nx, ny, out) < out) return false;
   return face !== 3 || (b.x - foe.x) * nx + (b.y - foe.y) * ny > 0 || fits(war, b, foe, 1, ways) || fits(war, b, foe, 2, ways);
 }
 
 /** Whether a friend who fights already stands where the unit would have to. */
-function crowded(war: Battle, i: number, b: Body, foe: Body, face: Face, before: Claim[]): boolean {
+function crowded(war: Battle, i: number, b: Body, foe: Body, face: Face): boolean {
   const [nx, ny] = normal(foe, face);
-  const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
-  const place = { ...b, x: foe.x + nx * out, y: foe.y + ny * out, fx: -nx, fy: -ny };
+  const place = { ...b, ...placeAt(foe, face, b), fx: -nx, fy: -ny };
   return war.sides[b.unit.side].some((k) => {
     const f = war.bodies[k];
-    if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned) return false;
+    if (k === i || f.fled >= 0 || f.kind.shy || !war.before[k].pinned) return false;
     const o = overlap(place, f);
     return o !== null && o.deep > RULES.crowd;
   });
 }
 
 /** How far a unit stands from its place at one side of an enemy. */
-function toFace(war: Battle, b: Body, foe: Body, face: Face) {
-  const [nx, ny] = normal(foe, face);
-  const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
-  return length(foe.x + nx * out - b.x, foe.y + ny * out - b.y);
+function toFace(b: Body, foe: Body, face: Face) {
+  const { x, y } = placeAt(foe, face, b);
+  return length(x - b.x, y - b.y);
 }
 
-export function attack(war: Battle, i: number, b: Body, j: number, because: Cause, before: Claim[]) {
+/** Whether a unit can get at a side of an enemy past the friends who fight him. Horse rides round them if that side lies open, and foot falls in behind. */
+export function opens(war: Battle, i: number, b: Body, j: number): boolean {
+  const foe = war.bodies[j];
+  const face = freeFace(war, i, b, j);
+  if (face === -1) return false;
+  if (!screened(war, i, b, foe)) return true;
+  return b.kind.mounted && !screened(war, i, b, placeAt(foe, face, b));
+}
+
+/** Goes for one side of an enemy, or falls in behind the friend who fights him. */
+export function attack(war: Battle, i: number, b: Body, j: number, because: Cause): true {
   const foe = war.bodies[j];
   const keeps = b.prey === j && war.time < b.thinks;
-  const free = keeps ? b.face : freeFace(war, i, b, j, before);
+  const free = keeps ? b.face : freeFace(war, i, b, j);
   if (!keeps) b.thinks = war.time + RULES.thinks;
-  const ahead = friendAhead(war, i, b, before);
+  const ahead = friendAhead(war, i, b);
   const face: Face = free === -1 ? b.face : free;
-  if (ahead >= 0 && (free < 0 || screened(war, i, b, j, before) || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, i, b, ahead);
+  if (ahead >= 0 && (free < 0 || screened(war, i, b, foe) || (war.before[ahead].foe === j && toFace(b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, i, b, ahead);
   if (b.prey !== j || b.face !== face) b.since = war.time;
   if (b.prey !== j) b.nears = false;
   b.nears = length(foe.x - b.x, foe.y - b.y) - foe.round - b.round < RULES.round * (b.nears ? 2 : 1);
@@ -97,29 +104,29 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   b.face = face;
   b.foe = j;
   b.because = because;
-  if (!before[j].pinned || !b.nears) {
+  if (!war.before[j].pinned || !b.nears) {
     // He is free to turn and meet it, or still far off, so there is no side to go round to yet.
     go(war, b, foe.x, foe.y, b.kind.speed);
     b.doing = gait(war, i, b);
-    return;
+    return true;
   }
   const [nx, ny] = normal(foe, face);
-  const deep = face === 0 || face === 3;
-  const out = (deep ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+  const out = depthTo(foe, face) + b.halfDepth;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const beyond = dx * nx + dy * ny;
   const aside = dy * nx - dx * ny;
-  const clear = (deep ? foe.halfWidth : foe.halfDepth) + b.halfWidth + 8;
+  const clear = depthTo(foe, face === 0 || face === 3 ? 1 : 0) + b.halfWidth + 8;
   // Going round, it must be well past the corner before it turns in.
   b.rounds = beyond < out - (b.rounds ? 0 : 8);
   if (!b.rounds) {
     go(war, b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), b.kind.speed);
-    const far = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) || 1;
+    const place = placeAt(foe, face, b);
+    const far = length(place.x - b.x, place.y - b.y) || 1;
     if (far < (b.fx * nx + b.fy * ny < -0.9 ? 25 : 12)) {
       // Close in, it faces the side it goes for and slides into place.
       const pace = Math.min(b.kind.speed, far / TICK) * (Math.abs(aside) > beyond - out + 5 ? 0.6 : 1);
-      b.vx = ((foe.x + nx * out - b.x) / far) * pace;
-      b.vy = ((foe.y + ny * out - b.y) / far) * pace;
+      b.vx = ((place.x - b.x) / far) * pace;
+      b.vy = ((place.y - b.y) / far) * pace;
       b.wx = -nx;
       b.wy = -ny;
     }
@@ -132,4 +139,5 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
     go(war, b, foe.x + nx * along - ny * hand * wide, foe.y + ny * along + nx * hand * wide, b.kind.speed);
   }
   b.doing = gait(war, i, b);
+  return true;
 }

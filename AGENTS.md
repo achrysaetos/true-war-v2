@@ -22,7 +22,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/own` | Battles of the player's own: the armies and soldiers of every battle in `all.ts`, raised to equal worth, and a general who fights out the plans he knows and picks one. A new battle's soldiers need a line in `soldiers.ts` (the type check asks for it). An open battlefield can be lent to others by a line in `fields.ts` | Let players build battles |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
 | `src/war` | One army led through several battles: what its bodies keep, the screen between two battles, and `hannibal.ts`, which names the units each body fights as | Lead one army through a war |
-| `src/battles` | One file per battle: ground, armies, both plans. `deploy` in `drawn-up.ts` places both armies and writes plans for them. `all.ts` lists the battles on offer and those `coming`, which only their address opens, as in `#zama` | Make Cannae a battle worth winning |
+| `src/battles` | One file per battle: ground, armies, both plans. `deploy` in `drawn-up.ts` places both armies and writes plans for them. `all.ts` lists them all | Make Cannae a battle worth winning |
 
 - The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
   metres to a metre and real seconds to a second, and every one of `Army.strength` men. Only `src/view/field.ts` and

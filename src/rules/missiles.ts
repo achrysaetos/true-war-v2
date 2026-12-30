@@ -1,5 +1,5 @@
 import { type Battle, type Claim, type Say, TICK } from "./battle.ts";
-import { type Body, boxAt, gap, gapTo, normal, overlap, type Spot, tidy, trim } from "./body.ts";
+import { type Body, boxAt, depthTo, gap, gapTo, normal, overlap, seenBy, type Spot, tidy, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
 import { go, hasRoom, lookAt } from "./walk.ts";
@@ -42,9 +42,8 @@ function shares(war: Battle, b: Body, range: number): [number, number][] | null 
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];
     if (foe.fled >= 0 || foe.hidden || gapTo(foe, b.x, b.y) >= range) continue;
-    const [dx, dy] = [foe.x - b.x, foe.y - b.y];
-    if (dx * b.fx + dy * b.fy < 0) continue;
-    const aside = dy * b.fx - dx * b.fy;
+    const [ahead, aside] = seenBy(b, foe);
+    if (ahead < 0) continue;
     const half = foe.halfWidth * Math.abs(foe.fx * b.fx + foe.fy * b.fy) + foe.halfDepth * Math.abs(foe.fx * b.fy - foe.fy * b.fx);
     const covers = trim(Math.min(b.halfWidth, aside + half) - Math.max(-b.halfWidth, aside - half));
     if (covers <= 0) continue;
@@ -56,15 +55,15 @@ function shares(war: Battle, b: Body, range: number): [number, number][] | null 
 }
 
 /** Goes near enough to an enemy to shoot well, and stays there. */
-export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, before: Claim[], say: Say) {
+export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, say: Say) {
   const foe = war.bodies[j];
   const range = b.kind.missile!.range;
   const because = war.calls(b) ? "horn" : b.quarry === j ? "target" : "next";
-  if (perches(b) && calm(before[j])) {
+  if (perches(b) && calm(war.before[j])) {
     if (war.time >= war.sure[i] || war.judged[i] !== j) {
       // Whoever screens him is shot at first, from beyond his own reach.
-      const [screen] = war.closest(b, war.sides[1 - b.unit.side], (foe, k) => (before[k].pinned ? Infinity : gapTo(foe, b.x, b.y)));
-      war.perch[i] = perchFor(war, i, b, j, before) ?? (screen >= 0 ? perchFor(war, i, b, screen, before) : null);
+      const [screen] = war.closest(b, war.sides[1 - b.unit.side], (foe, k) => (war.before[k].pinned ? Infinity : gapTo(foe, b.x, b.y)));
+      war.perch[i] = perchFor(war, i, b, j) ?? (screen >= 0 ? perchFor(war, i, b, screen) : null);
       [war.sure[i], war.judged[i]] = [war.time + 1, j];
     }
     const perch = war.perch[i];
@@ -73,12 +72,12 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
       // The last steps it takes sideways, with its front to the enemy.
       const aside = off < RULES.perch.aside;
       go(war, b, perch.x, perch.y, aside ? b.kind.speed / 3 : b.kind.speed, !aside);
-      if (aside) lookAt(war, b, shot >= 0 ? war.bodies[shot] : foe);
+      if (aside) lookAt(b, shot >= 0 ? war.bodies[shot] : foe);
       return say("march", because, shot >= 0 ? shot : j);
     }
     // Every place in range is taken, so it waits for one.
     if (perch && shot < 0) {
-      lookAt(war, b, foe);
+      lookAt(b, foe);
       return say("stand", because, j);
     }
   }
@@ -87,8 +86,8 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
     go(war, b, foe.x, foe.y, b.kind.speed);
     return say("march", because, j);
   }
-  lookAt(war, b, shot >= 0 ? war.bodies[shot] : foe);
-  say("shoot", because, shot >= 0 ? shot : j);
+  lookAt(b, shot >= 0 ? war.bodies[shot] : foe);
+  return say("shoot", because, shot >= 0 ? shot : j);
 }
 
 /** Riders who shoot pick places of their own round the enemy. Skirmishers on foot stand among their friends. */
@@ -107,7 +106,7 @@ export function inSight(war: Battle, b: Body): number {
 }
 
 /** Whether a rider can go back to its place without meeting the enemy it left it for. */
-export const cleared = (war: Battle, b: Body, before: Claim[]) => safe(war, b, { ...b.post, since: 0, row: 0 }, before, 1.5);
+export const cleared = (war: Battle, b: Body) => safe(war, b, { ...b.post, since: 0, row: 0 }, 1.5);
 
 /** Whether an enemy keeps his place. Whoever only turns to face someone does too. */
 const calm = ({ doing, turns }: Claim) => turns || doing === "stand" || doing === "shoot" || doing === "fight" || doing === "support";
@@ -116,13 +115,13 @@ const calm = ({ doing, turns }: Claim) => turns || doing === "stand" || doing ==
 const ROUND = Array.from({ length: 24 }, (_, k) => [cos((k * Math.PI) / 12), sin((k * Math.PI) / 12)]);
 
 /** Whether a place is clear of the places friends have picked, and of those who stand without one. */
-function vacant(war: Battle, i: number, b: Body, spot: Spot, before: Claim[]): boolean {
+function vacant(war: Battle, i: number, b: Body, spot: Spot): boolean {
   const there = boxAt(b, spot);
   return war.sides[b.unit.side].every((k) => {
     const f = war.bodies[k];
     if (k === i || f.fled >= 0 || (f.kind.shy && !f.kind.mounted)) return true;
-    const his = before[k].spot;
-    if (!his && (before[k].doing === "march" || before[k].doing === "charge" || before[k].doing === "fallBack")) return true;
+    const his = war.before[k].spot;
+    if (!his && (war.before[k].doing === "march" || war.before[k].doing === "charge" || war.before[k].doing === "fallBack")) return true;
     const [dx, dy, apart] = [(his ?? f).x - spot.x, (his ?? f).y - spot.y, b.round + f.round];
     if (dx * dx + dy * dy > apart * apart) return true;
     const o = overlap(there, his ? boxAt(f, his) : f);
@@ -135,7 +134,7 @@ function vacant(war: Battle, i: number, b: Body, spot: Spot, before: Claim[]): b
 }
 
 /** Whether a place is out of the way of every enemy, and out of the reach of those who shoot less far. */
-function safe(war: Battle, b: Body, spot: Spot, before: Claim[], times: number) {
+function safe(war: Battle, b: Body, spot: Spot, times: number) {
   return war.sides[1 - b.unit.side].every((j) => {
     const foe = war.bodies[j];
     if (foe.fled >= 0) return true;
@@ -147,16 +146,16 @@ function safe(war: Battle, b: Body, spot: Spot, before: Claim[], times: number) 
       const [ahead, aside] = [Math.max(0, Math.abs(dx * spot.fx + dy * spot.fy) - b.halfDepth), Math.max(0, Math.abs(dy * spot.fx - dx * spot.fy) - b.halfWidth)];
       if (length(ahead, aside) < reach + 8) return false;
     }
-    return foe.kind.shy || gapTo(foe, spot.x, spot.y) - b.halfWidth * 0.6 >= (calm(before[j]) ? RULES.evade.calm : keepsOff(war, foe) * times);
+    return foe.kind.shy || gapTo(foe, spot.x, spot.y) - b.halfWidth * 0.6 >= (calm(war.before[j]) ? RULES.evade.calm : keepsOff(foe) * times);
   });
 }
 
 /** Where a unit shoots at an enemy from: the place it has while that serves, or the nearest free one round him. */
-function perchFor(war: Battle, i: number, b: Body, j: number, before: Claim[]): Spot | null {
+function perchFor(war: Battle, i: number, b: Body, j: number): Spot | null {
   const foe = war.bodies[j];
   const { range } = b.kind.missile!;
   const waits = RULES.perch.rows.length - 1;
-  const serves = (s: Spot, times: number) => (s.row === waits || gapTo(foe, s.x, s.y) < range * 0.98) && safe(war, b, s, before, times) && vacant(war, i, b, s, before);
+  const serves = (s: Spot, times: number) => (s.row === waits || gapTo(foe, s.x, s.y) < range * 0.98) && safe(war, b, s, times) && vacant(war, i, b, s);
   // Near enough: where friends let it stand is its place now, so that they know of it.
   const old = war.perch[i];
   if (old && old.row < waits && war.time > old.since + RULES.thinks && length(old.x - b.x, old.y - b.y) < 8 && gapTo(foe, b.x, b.y) < range * 0.98) war.perch[i] = { ...old, x: b.x, y: b.y };
@@ -184,19 +183,19 @@ function perchFor(war: Battle, i: number, b: Body, j: number, before: Claim[]): 
 }
 
 /** Missile troops keep their distance while they have something to throw. False when nobody is near, or when it is caught. */
-export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean {
+export function evade(war: Battle, b: Body, say: Say): boolean {
   const [close] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => {
     if (far(foe, b, 220)) return Infinity;
     // Whoever is busy with a friend will not come.
-    const still = before[j].turns || before[j].doing === "stand";
+    const still = war.before[j].turns || war.before[j].doing === "stand";
     // From a corner of the field it comes out again once he has halted.
     const from = j === b.foe && (b.cornered ? !still : b.because === "evades");
-    if (foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) return Infinity;
+    if (foe.kind.shy || (war.before[j].pinned && b.striker !== j && !from)) return Infinity;
     // One who stands his ground may be shot at from nearer than one who comes.
     const calm = still && !from;
     // It waits until he is in range, or it would never throw.
-    const room = calm ? RULES.evade.calm : from ? keepsOff(war, foe) * 2 : Math.min(keepsOff(war, foe), (b.kind.missile?.range ?? Infinity) * 0.9);
-    const g = groundTo(war, b, foe);
+    const room = calm ? RULES.evade.calm : from ? keepsOff(foe) * 2 : Math.min(keepsOff(foe), (b.kind.missile?.range ?? Infinity) * 0.9);
+    const g = groundTo(b, foe);
     return g >= room ? Infinity : from ? g * 0.6 - 5 : g;
   });
   if (close < 0) return (b.cornered = false);
@@ -219,51 +218,47 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
   if (b.cornered) {
     // Nowhere left to go: it turns while there is time, and stays with that until he is gone.
     if (b.metres > 0 || b.striker >= 0) return false;
-    lookAt(war, b, foe);
-    say("stand", "hold", close);
-    return true;
+    lookAt(b, foe);
+    return say("stand", "cornered", close);
   }
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
   // Where foot stops is its new place. Horse is quick enough to come back and throw again once he has turned round.
   if (!b.kind.mounted) b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
-  say("fallBack", "evades", close);
-  return true;
+  return say("fallBack", "evades", close);
 }
 
 /** Horse steps back before elephants, and waits until they are well away. False when none is near. */
 export function shy(war: Battle, b: Body, say: Say): boolean {
   const from = b.because === "shies";
   const goes = from && b.doing === "fallBack";
-  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => (foe.kind.beast ? groundTo(war, b, foe) - (from && j === b.foe ? 10 : 0) : Infinity), RULES.dread * (from ? 2.5 : 1));
+  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => (foe.kind.beast ? groundTo(b, foe) - (from && j === b.foe ? 10 : 0) : Infinity), RULES.dread * (from ? 2.5 : 1));
   if (close < 0) return false;
   const foe = war.bodies[close];
   // Once it goes it puts some way behind it, or it would stop and start with every step they take.
   if (metres >= RULES.dread * (goes ? 2 : 1)) {
-    lookAt(war, b, foe);
-    say("stand", "shies", close);
-    return true;
+    lookAt(b, foe);
+    return say("stand", "shies", close);
   }
   const apart = length(b.x - foe.x, b.y - foe.y) || 1;
   const [nx, ny] = [(b.x - foe.x) / apart, (b.y - foe.y) / apart];
   if (!hasRoom(war, b, b.x + nx * 15, b.y + ny * 15)) return false;
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
   b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
-  say("fallBack", "shies", close);
-  return true;
+  return say("fallBack", "shies", close);
 }
 
 /** How near an enemy may come before missile troops step back. */
-function keepsOff(war: Battle, foe: Body) {
+function keepsOff(foe: Body) {
   return RULES.evade.metres + RULES.evade.seconds * foe.kind.speed;
 }
 
 /** Ground between a unit and an enemy, taken from its middle so that turning does not change it. */
-function groundTo(war: Battle, b: Body, foe: Body) {
+function groundTo(b: Body, foe: Body) {
   return Math.max(0, gapTo(foe, b.x, b.y) - b.halfWidth * 0.6);
 }
 
 /** Rides to a friend who carries missiles and takes new ones at a free place beside him. False when there is none. */
-export function refill(war: Battle, i: number, b: Body, before: Claim[], say: Say): boolean {
+export function refill(war: Battle, i: number, b: Body, say: Say): boolean {
   const [nearest] = war.closest(b, war.sides[b.unit.side], (f) => (f.kind.carries ? length(f.x - b.x, f.y - b.y) : Infinity));
   if (nearest < 0) return false;
   const berth = war.berth[i];
@@ -272,20 +267,18 @@ export function refill(war: Battle, i: number, b: Body, before: Claim[], say: Sa
     b.wy = berth.fy;
     b.filled += TICK;
     if (b.filled >= b.kind.refill) [b.missiles, b.filled, war.berth[i]] = [b.kind.missile!.lasts, 0, null];
-    say("stand", "refills");
-    return true;
+    return say("stand", "refills");
   }
   b.filled = 0;
-  if (evade(war, b, before, say)) return true;
-  if (!berth || (berth.row >= RULES.perch.served && war.time >= berth.since + RULES.thinks) || !vacant(war, i, b, berth, before)) war.berth[i] = berthFor(war, i, b, before);
+  if (evade(war, b, say)) return true;
+  if (!berth || (berth.row >= RULES.perch.served && war.time >= berth.since + RULES.thinks) || !vacant(war, i, b, berth)) war.berth[i] = berthFor(war, i, b);
   const { x, y } = war.berth[i] ?? war.bodies[nearest];
   go(war, b, x, y, b.kind.speed);
-  say("march", "refills");
-  return true;
+  return say("march", "refills");
 }
 
 /** The nearest free place beside friends who carry missiles, or one behind it to wait in. */
-function berthFor(war: Battle, i: number, b: Body, before: Claim[]): Spot | null {
+function berthFor(war: Battle, i: number, b: Body): Spot | null {
   let best: Spot | null = null;
   let least = Infinity;
   for (const k of war.sides[b.unit.side]) {
@@ -294,10 +287,10 @@ function berthFor(war: Battle, i: number, b: Body, before: Claim[]): Spot | null
     for (const face of [0, 1, 2, 3] as const) {
       const [nx, ny] = normal(store, face);
       for (let row = 0; row <= RULES.perch.served; row++) {
-        const out = (face === 0 || face === 3 ? store.halfDepth : store.halfWidth) + b.halfDepth + 2 + row * (b.halfDepth * 2 + 4);
+        const out = depthTo(store, face) + b.halfDepth + 2 + row * (b.halfDepth * 2 + 4);
         const s = { x: tidy(store.x + nx * out), y: tidy(store.y + ny * out), fx: -nx, fy: -ny, since: war.time, row };
         const way = length(s.x - b.x, s.y - b.y) + (row < RULES.perch.served ? row * 30 : 1e4);
-        if (way >= least - 1e-6 || !hasRoom(war, b, s.x, s.y) || !vacant(war, i, b, s, before)) continue;
+        if (way >= least - 1e-6 || !hasRoom(war, b, s.x, s.y) || !vacant(war, i, b, s)) continue;
         [best, least] = [s, way];
       }
     }

@@ -43,6 +43,20 @@ const CLASH = 0.94, CLASHED = 0.25;
 /** How many battle seconds later than the rest of its army a body that stood back strikes. */
 const HELD_BACK = 300;
 
+/** Gives every piece of news a moment of its own, since camera and words know it by its tick. The greater of two keeps its time and the other comes a tenth of a second later. */
+export function oneByOne<T extends Turning>(news: readonly T[], others: readonly Turning[] = []): T[] {
+  const taken = new Set(others.map((o) => o.tick));
+  return news
+    .toSorted((a, b) => b.weight - a.weight)
+    .map((n) => {
+      let { tick } = n;
+      while (taken.has(tick)) tick++;
+      taken.add(tick);
+      return { ...n, tick };
+    })
+    .sort((a, b) => a.tick - b.tick);
+}
+
 /** The first blows of the great clashes, found as the record grows. */
 export class Clashes {
   private readonly rec: Chronicle;
@@ -74,10 +88,12 @@ export class Clashes {
       if (men < most * 1.25 || with_.every((o) => o.side === one.side)) continue;
       most = men;
       const mean = (of: "x" | "y"): number => with_.reduce((n, o) => n + o[of] * o.men, 0) / men;
+      // the blow nearest to their middle: between several fights the middle itself may be empty ground
+      const middle = { x: mean("x"), y: mean("y") }, off = (o: { x: number; y: number }): number => Math.hypot(o.x - middle.x, o.y - middle.y), { x, y } = with_.reduce((a, b) => (off(b) < off(a) ? b : a));
       const last = found.at(-1), same = last && one.at * tps - last.tick < 60 * tps;
       // lines that meet company by company are one clash, which begins with the first of them
       if (same) found.pop();
-      found.push({ tick: same ? last.tick : one.at * tps, x: mean("x"), y: mean("y"), side: one.side, weight: CLASH, clash: men, untold: true });
+      found.push({ tick: same ? last.tick : one.at * tps, x, y, side: one.side, weight: CLASH, clash: men, untold: true });
     }
     return found;
   }

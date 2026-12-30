@@ -17,7 +17,4 @@ import { trebia } from "./trebia.ts";
 import { zama } from "./zama.ts";
 
 /** The battles a player is offered, in this order: on the atlas, against a friend, and for the armies of battles of one's own. */
-export const battles: Scenario[] = [cannae, thermopylae, carrhae, pydna, marathon, trebia, zama, gaugamela, pharsalus, trasimene, plataea, issus];
-/** Those that are joined but still have something a player would call odd. They open only by their address, such as #pharsalus. */
-const coming: Scenario[] = [leuctra, alesia, hydaspes, teutoburg];
-export const every: Scenario[] = [...battles, ...coming];
+export const battles: Scenario[] = [cannae, thermopylae, carrhae, pydna, marathon, trebia, zama, gaugamela, pharsalus, trasimene, plataea, issus, leuctra, alesia, teutoburg, hydaspes];
