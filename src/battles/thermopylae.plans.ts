@@ -37,7 +37,7 @@ export const trials: Trial[] = [
     plan: draw({ ...narrows, ...column(["allies-1", "allies-3", "allies-5"], [470, 165], EAST, 20, { path: way([585, 190]) }), ...column(["allies-2", "allies-4", "allies-6"], [470, 195], EAST, 20, { path: way([585, 220]) }) }),
   },
   { name: "In the narrows, the allies sent home", wins: false, plan: draw(narrows) },
-  { name: "Everybody out in front", wins: false, plan: draw(column(allies, [100, 60], WEST, 18, { path: way([20, 12], [-40, 8], [-240, -20]) })) },
+  { name: "Everybody out in front", wins: false, plan: draw(column(allies, [100, 60], WEST, 18, { path: way([20, 9], [-30, 9], [-240, -20]) })) },
   { name: "Out in front, the allies stay where they are", wins: null, plan: draw(Object.fromEntries(allies.map((id) => [id, { path: [] }]))) },
-  { name: "Everyone goes home", wins: false, plan: draw(Object.fromEntries(["spartans", ...thespians, "thebans", "helots"].map((id) => [id, { path: [...way([20, 12], [70, 75], [160, 120]), ...home] }]))) },
+  { name: "Everyone goes home", wins: false, plan: draw(Object.fromEntries(["spartans", ...thespians, "thebans", "helots"].map((id) => [id, { path: [...way([-30, 9], [20, 9], [70, 75], [160, 120]), ...home] }]))) },
 ];
