@@ -80,7 +80,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
 
   for (const m of found) m.struck.sort((a, b) => weight([b]) - weight([a]) || a - b);
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
-  const freed = rest.find((m) => m.ended < first.time && m.strikers.some((s) => first.strikers.includes(s)));
+  const freed = rest.find((m) => m.ended < first.time && m.struck.some((u) => share(units[u]) === 1) && m.strikers.some((s) => first.strikers.includes(s)));
   const second = freed ?? rest.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
 }
