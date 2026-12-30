@@ -63,7 +63,7 @@ const AHEAD = 7;
 /** Guessed: men on their feet in the middle of a picture below which it shows an empty place. */
 const FEW = 8;
 /** Metres from the fighting within which a man is taken for part of it, and how thick it must be there. */
-const AMONG = 22, BUSY = 40;
+const AMONG = 12, BUSY = 25;
 /** Real seconds the camera takes for each unit of its path. */
 const PACE = 1.55;
 /** What a second at a place is worth watching. Shots count where they strike, not where they are loosed: that is where something happens to someone. */
