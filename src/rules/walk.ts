@@ -201,6 +201,13 @@ export function move(war: Battle) {
   });
 }
 
+/** Whether the ground just before a unit is much too narrow for its front, as at a gate. */
+export function barred(b: Body) {
+  if (!b.ways) return false;
+  const [left, right] = b.ways.beside({ x: b.x + b.fx * (b.halfDepth + 1), y: b.y + b.fy * (b.halfDepth + 1) }, b.fx, b.fy, 3, 1, b.halfWidth);
+  return left + right < RULES.gate * 2 * b.halfWidth;
+}
+
 /** Takes the front that the ground leaves room for, and its own again where it can. */
 function fit(war: Battle, b: Body, ways: Ways) {
   // On the move it begins to narrow before the gap, and whoever gives ground moves backwards.
