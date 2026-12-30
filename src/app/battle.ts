@@ -2,6 +2,7 @@ import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
+import { layout } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
 import type { Plan, Planner, Recording, Scenario, Simulate } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
@@ -104,8 +105,22 @@ export async function openBattle({ scenario, keep: name, onward, note, rules = {
     page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story), bar(...go));
     tick = () => {
       if (fought !== plan && !asked) foresight.postMessage({ plan: (asked = plan) });
-      field.show(recording, 0);
+      field.show(drawn(), 0);
     };
+  }
+
+  /** The recording with everyone where the plan puts him, so that the men go with the hand and do not wait for the battle to be worked out. */
+  let standing = recording;
+  let stands = plan;
+  function drawn() {
+    if (stands === plan && standing.frames[1] === recording.frames[1]) return standing;
+    stands = plan;
+    const starts = new Map(plan.map((order) => [order.unit, order.start]));
+    const first = recording.frames[0].map((state, i) => {
+      const start = starts.get(scenario.units[i].id);
+      return start ? { ...state, ...start, depth: layout(scenario.units[i], start.width).depth } : state;
+    });
+    return (standing = { ...recording, frames: [first, ...recording.frames.slice(1)] });
   }
 
   function watching(from = 0) {
