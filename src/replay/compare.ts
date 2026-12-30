@@ -1,5 +1,6 @@
 import "./replay.css";
 import { type Moment, moments, tell } from "../end/moments.ts";
+import { spoken } from "../end/spoken.ts";
 import { corners } from "../shared/formation.ts";
 import { clock, duration, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
@@ -48,7 +49,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
   const tabs = pair.map((p, i) => {
     const words = make("strong");
     const { what } = decided[i] ? tell(scenario, decided[i]!) : { what: [p.recording.outcome.why] };
-    words.append(...what.map((w) => (typeof w === "string" ? w : make("span", { className: `side-${w.side}`, textContent: w.name }))));
+    words.append(...spoken(scenario, what));
     return make("button", { className: "tab", onclick: () => turn(i as 0 | 1, true) }, make("span", { textContent: `${results[i]} at ${clock(p.recording.outcome.time)}. ${p.name}` }), words);
   });
   const legend = make("p", { className: "legend" });

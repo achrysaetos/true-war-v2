@@ -22,16 +22,16 @@
 #page .ending header .note { font: 400 20px/1.35 var(--caslon); color: var(--ink); max-width: 34ch; }
 .ending footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .ending ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 28px; }
-.ending .here { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 4px; }
-.ending .here button { padding: 0; }
 .ending li { flex: 0 1 34ch; }
-.ending li button { display: grid; align-content: start; gap: 4px; width: 100%; height: 100%; padding: 10px 0 0; text-align: left; border-top: 2px solid var(--line); color: var(--ink); line-height: 1.35; }
+.ending li > button { display: grid; align-content: start; gap: 4px; width: 100%; padding: 10px 0 0; text-align: left; border-top: 2px solid var(--line); color: var(--ink); line-height: 1.35; }
 .ending li strong { font: 400 20px/1.25 var(--caslon); text-wrap: balance; }
 .ending li strong span { color: var(--ink-of); }
-.ending li button > span { color: var(--soft); }
-.ending li button[aria-pressed="true"] { border-color: var(--ink); }
-.ending li button[aria-pressed="false"] strong { opacity: 0.6; }
-.ending li button:hover strong { opacity: 1; }
+.ending li > button > span { color: var(--soft); }
+.ending li > button[aria-pressed="true"] { border-color: var(--ink); }
+.ending li > button[aria-pressed="false"] strong { opacity: 0.6; }
+.ending li > button:hover strong { opacity: 1; }
+.ending .here { display: flex; flex-wrap: wrap; gap: 0 20px; margin-bottom: -12px; }
+.ending .here button { padding: 0; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
 .ending .ways { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
 
 @media (max-width: 1000px) {

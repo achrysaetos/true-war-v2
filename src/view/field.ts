@@ -107,7 +107,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       const { x, y, distance, pitch, heading } = camera.now;
       sound.update({ recording, time, mode, ear: { x: (x + width / 2) / K, y: (y + height / 2) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
     },
-    pace: () => (mode === "plan" ? 1 : Math.min(FASTEST, director && !steered() ? director.speed(speedAt(camera.now.distance)) : speedAt(camera.now.distance)) / K),
+    pace: () => (mode === "plan" ? 1 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
     look(how) {
       mode = how;
       closer.whole();
