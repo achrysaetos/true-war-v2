@@ -50,8 +50,8 @@ test("on a phone, upright or sideways, the armies are all on the page and stand 
     closer.clearOf(words, men);
     const places = men.map((p) => closer.on({ x: middle.x + p.x * scale, y: middle.y - p.y * scale })), at = `${battle.id} at ${page.x}`;
     assert.ok(places.every((p) => p.x > 0 && p.x < page.x && p.y > 0 && p.y < page.y), `${at}: all on the page`);
-    // The column in the forest is as long as a phone held sideways, story and all.
-    if (battle.id !== "teutoburg") assert.ok(places.every((p) => p.x > words.x || p.y > words.y), `${at}: clear of the story`);
+    // The column in the forest is as long as a phone held sideways, and at Marathon the Persian horse stands a mile behind the rest: there the story lies over some until the first touch.
+    if (!(page.x === 750 ? "teutoburg" : "marathon").includes(battle.id)) assert.ok(places.every((p) => p.x > words.x || p.y > words.y), `${at}: clear of the story`);
   }
 });
 

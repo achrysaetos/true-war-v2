@@ -65,6 +65,13 @@ function round(field: Vec, men: Vec[]): { size: Vec; middle: Vec } {
   return { size: { x: x.size, y: y.size }, middle: { x: x.middle, y: y.middle } };
 }
 
+/** How the field is drawn when planning begins: all of it, or on a phone as much as both armies need. */
+export function begins(page: Vec, field: Vec, men: Vec[], words: Vec = { x: 0, y: 0 }): Fit {
+  if (!handheld(page) || !men.length) return whole(page, field);
+  const { size, middle } = round(field, men), near = beside(page, size, words, men.map((p) => ({ x: p.x - middle.x, y: p.y - middle.y })));
+  return { scale: near.scale, middle: { x: near.middle.x - middle.x * near.scale, y: near.middle.y + middle.y * near.scale } };
+}
+
 type View = { times: number; x: number; y: number };
 const WHOLE: View = { times: 1, x: 0, y: 0 };
 
@@ -93,11 +100,8 @@ export class Closer {
     if (!asked) return (this.known = { page, fit: all, view: WHOLE });
     if ("places" in asked) return (this.known = { page, fit: all, view: this.within(all, asked.places, asked.part) });
     if (!handheld(page)) return (this.known = { page, fit: beside(page, field, asked.words, asked.men), view: WHOLE });
-    const { size, middle } = round(field, asked.men);
-    const near = beside(page, size, asked.words, asked.men.map((p) => ({ x: p.x - middle.x, y: p.y - middle.y }))), times = near.scale / all.scale;
-    return (this.known = { page, fit: all, view: {
-      times, x: near.middle.x - (all.middle.x + middle.x * all.scale) * times, y: near.middle.y - (all.middle.y - middle.y * all.scale) * times,
-    } });
+    const near = begins(page, field, asked.men, asked.words), times = near.scale / all.scale;
+    return (this.known = { page, fit: all, view: { times, x: near.middle.x - all.middle.x * times, y: near.middle.y - all.middle.y * times } });
   }
   private within({ scale, middle }: Fit, places: Vec[], part: Part): View {
     const on = places.map((p) => ({ x: middle.x + (p.x - this.field.x / 2) * scale, y: middle.y - (p.y - this.field.y / 2) * scale }));
