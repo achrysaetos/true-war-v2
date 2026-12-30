@@ -1,6 +1,6 @@
 import { KINDS, PACE } from "../rules/kinds.ts";
 import { layout, widths } from "../shared/formation.ts";
-import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
+import type { Order, Scenario, Unit, UnitState, Vec } from "../shared/types.ts";
 import {
   across, add, angleOf, apart, clearOf, dot, heading, inside, isBarred, minus, nearestOn, outside, parting, point, rightOf, steady, trace, turn, wrap,
   type Barred, type Block,
@@ -36,8 +36,11 @@ export class Hand {
   private readonly enemy: Orders;
   /** Rivers, and whatever else no foot can cross. */
   private readonly barred: Barred;
-  constructor(scenario: Scenario, metres: number) {
+  /** In the middle of a battle: how everyone stands. Nobody can be placed any more, only sent, turned and widened. */
+  private readonly now?: Map<string, UnitState>;
+  constructor(scenario: Scenario, metres: number, midway?: UnitState[]) {
     this.metres = metres;
+    this.now = midway && new Map(scenario.units.map((u, i) => [u.id, midway[i]]));
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.ours = scenario.armies[0].zone;
@@ -66,6 +69,15 @@ export class Hand {
   ring(order: Order): number {
     const { ring, missile } = KINDS[this.units.get(order.unit)!.kind];
     return ring || (missile?.range ?? 0);
+  }
+
+  isFighting(unit: string) {
+    return this.now?.get(unit)?.doing === "fight";
+  }
+
+  /** Whether a piece will give ground step by step along its arrow. In the middle of a battle only those who are fighting do. */
+  givesGround({ units, frame, path }: Pick<Piece, "units" | "frame" | "path">) {
+    return givesGround(frame, path) && (!this.now || units.some((id) => this.isFighting(id)));
   }
 
   private readonly land = (p: Vec) => clearOf(p, this.barred) ?? p;
@@ -238,7 +250,7 @@ export class Hand {
     const { orders } = sheet;
     const by = minus(hand.at(-1)!, hand[0]);
     const wanted = add(orders[unit].start.at, by);
-    if (apart(wanted, held(wanted, this.ours)) > 22 * this.metres)
+    if (this.now || apart(wanted, held(wanted, this.ours)) > 22 * this.metres)
       return this.send(sheet, unit, [this.pieceOf(orders, unit).frame.at], hand.slice(1));
     // Where there is no room, they wait at the last spot on the way that had some.
     const back = Math.ceil(hand.length / 40);
@@ -267,7 +279,8 @@ export class Hand {
   /** Moves everyone picked, kept on our ground and off each other's feet. */
   private settle({ orders, picked }: Sheet, wanted: Vec): Orders | undefined {
     const own = new Set(picked);
-    const others = Object.keys(orders).filter((id) => !own.has(id)).map((id) => this.block(orders[id]));
+    // In the middle of a battle friends stand among each other already.
+    const others = this.now ? [] : Object.keys(orders).filter((id) => !own.has(id)).map((id) => this.block(orders[id]));
     const mine = picked.map((id) => this.block(orders[id]));
     const keep = (by: Vec) => picked.reduce((all, id) => {
       const to = add(orders[id].start.at, all);
@@ -298,7 +311,8 @@ export class Hand {
     const frame = this.frame(picked.map((id) => orders[id]));
     const side = right ? 1 : -1;
     const along = rightOf(frame.facing);
-    const anchor = add(frame.at, along, (-side * frame.width) / 2);
+    // In the middle of a battle they turn about their own middle, for nobody can walk sideways.
+    const anchor = this.now ? frame.at : add(frame.at, along, (-side * frame.width) / 2);
     const end = add(add(frame.at, along, (side * frame.width) / 2), minus(hand.at(-1)!, hand[0]));
     const line = minus(end, anchor);
     let by = wrap(angleOf(line) - angleOf(point(along.x * side, along.y * side)));
@@ -310,7 +324,7 @@ export class Hand {
     const tightest = Math.max(...picked.map((id) => this.limits(id).min / share(id)));
     const alone = picked.length === 1;
     const widest = Math.min(...picked.map((id) => this.limits(id).max / share(id)));
-    const scale = Math.min(widest, Math.max(tightest, Math.hypot(line.x, line.y) / frame.width));
+    const scale = Math.min(widest, Math.max(tightest, Math.hypot(line.x, line.y) / apart(anchor, add(frame.at, along, (side * frame.width) / 2))));
 
     const next: Record<string, Order> = { ...orders };
         // Narrower units are deeper, so the lines behind move back to keep clear of those in front.
@@ -369,7 +383,9 @@ export class Hand {
       const line = drawn.map((p, i) => this.land(held(add(p, turn(from, turns[i])), this.field)));
       const path = this.isOpen([start.at, ...line]) ? line : draw([start.at], line);
       const target = foe && nearest(path.at(-1) ?? start.at, foe);
-      next[id] = target ? { ...order, path, target: target.unit } : { ...order, path };
+      // Called back in the middle of a battle, they face the enemy again when they get there.
+      const end = this.now && !target && givesGround(start, path) ? { facing: start.facing, width: start.width } : undefined;
+      next[id] = { ...order, path, ...(end && { end }), ...(target && { target: target.unit }) };
     }
     return next;
   }

@@ -9,7 +9,7 @@ import { inksOf } from "../view/inks.ts";
 const LOOP = 7;
 const REST = 1.6;
 
-export const createPlanner: CreatePlanner = (host, field, scenario, plan, change) => {
+export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
   host.classList.add("planner");
   const canvas = document.createElement("canvas");
   const foot = Object.assign(document.createElement("div"), { className: "foot" });
@@ -20,7 +20,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   host.append(canvas, foot);
 
   const ink = canvas.getContext("2d")!;
-  const hand = new Hand(scenario, 1);
+  const hand = new Hand(scenario, 1, midway?.states);
   const pencil = new Pencil(ink, field, hand, inksOf(scenario));
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
@@ -45,19 +45,21 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     if (grip.on === "end") return many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them.";
     if (grip.on === "middle") return "Pull to bow the line forward or back.";
     if (grip.on === "ground") {
-      if (!grab && !sheet.picked.length) return "Drag a line to place it. Pull its arrow to draw its march.";
+      if (!grab && !sheet.picked.length) return midway ? "Drag a line to where it should go now. The rest goes on as it was." : "Drag a line to place it. Pull its arrow to draw its march.";
       return many ? "Whatever you do now, they all do." : "Drag a box round several to pick them together.";
     }
     const order = sheet.orders[grip.unit];
     if (grab && marching()) {
       if (hand.isBarred(grab.way.at(-1)!)) return "Nobody can cross here.";
-      if (givesGround(order.start, order.path)) return "They hold until struck, then give ground to here.";
+      if (midway && hand.isFighting(grip.unit) && order.path.length) return givesGround(order.start, order.path) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go.";
+      if (!midway && givesGround(order.start, order.path)) return "They hold until struck, then give ground to here.";
       if (order.target) return `They attack: ${nameOf(order.target, enemy)}.`;
       return order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground.";
     }
     if (grip.on === "arrow") return "Pull the arrow to draw their march.";
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = alone ? "Drag to move them together. Click to take out one unit."
+      : midway ? "Drag them to where they should go now."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
     return `${nameOf(grip.unit)}. ${next}`;
   };
@@ -69,7 +71,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   /** While an arrow is drawn, the map shows where everyone will be by the time that line gets there. */
   const arrival = () => {
     const grip = grab!.grip;
-    if (!("unit" in grip) || !marching() || !sheet.orders[grip.unit].path.length) return 0;
+    if (!("unit" in grip) || !marching() || !sheet.orders[grip.unit].path.length) return foresight.from;
     const guide = hand.guide(hand.pieces(sheet.orders).find((p) => p.units.includes(grip.unit))!);
     return foresight.moves.find((m) => m.id === guide)!.arrives;
   };
@@ -209,9 +211,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     ink.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pencil.draw({
-      sheet, hover, held: grab?.grip, recording, foresight,
+      sheet, hover, held: grab?.grip, recording, foresight, first: midway && first,
       box: grab?.grip.on === "ground" && grab.way.length > 1 ? [grab.way[0], grab.way.at(-1)!] : undefined,
-      seconds: grab ? arrival() : Math.min(1, (((now - since) / 1000) % (LOOP + REST)) / LOOP) * foresight.until,
+      seconds: grab ? arrival() : Math.min(1, (((now - since) / 1000) % (LOOP + REST)) / LOOP) * (foresight.until - foresight.from) + foresight.from,
     });
   };
 
@@ -229,7 +231,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   return {
     preview(next) {
       recording = next;
-      foresight = foresee(next, scenario);
+      foresight = foresee(next, scenario, midway?.time);
     },
     dispose() {
       stop.abort();
