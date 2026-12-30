@@ -1,8 +1,8 @@
 import { battles } from "../battles/all.ts";
 import { redraw } from "../battles/trials.ts";
-import { steady, trace } from "../plan/geometry.ts";
-import { PACE } from "../rules/kinds.ts";
-import type { Formation, Kind, Order, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import { add, apart, heading, minus, rightOf } from "../plan/geometry.ts";
+import { byUnit, Hand, type Sheet } from "../plan/gestures.ts";
+import type { Kind, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
 import { widths } from "../shared/formation.ts";
 
 /** One battle to fight. `other` is a second pair of plans that should end much like the first. */
@@ -41,6 +41,9 @@ interface Piece {
   target?: string;
 }
 
+/** The id of every battle that is not a real one. */
+export const MADE_UP = "made-up";
+
 /** A small battle from a table of units. Ids are the table's keys. */
 export function battle(name: string, pieces: Record<string, Piece>): Case {
   const units: Unit[] = [];
@@ -57,9 +60,9 @@ export function battle(name: string, pieces: Record<string, Piece>): Case {
     name,
     plans,
     scenario: {
-      id: "made-up", title: name, date: "", story: "", scale: 1, units,
+      id: MADE_UP, title: name, date: "", scale: 1, units,
       ground: { width: WIDTH, height: HEIGHT, areas: [] },
-      armies: [{ name: "Blue", general: "", strength: 1000, zone, plan: plans[0] }, { name: "Red", general: "", strength: 1000, zone, plan: plans[1] }],
+      armies: [{ name: "Blue", general: "", story: "", strength: 1000, zone, plan: plans[0] }, { name: "Red", general: "", story: "", strength: 1000, zone, plan: plans[1] }],
     },
   };
 }
@@ -175,38 +178,60 @@ function anyArmies(d: Dice): Case {
   return battle("small armies with any paths", pieces);
 }
 
-const inside = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
-
-/** The player's side of a real battle drawn anew, against the enemy's own plan. Paths keep to ground that can be crossed, as on the planning screen. */
-function redrawn(scenario: Scenario, d: Dice): Case {
-  const { zone, plan } = scenario.armies[0];
-  const { width, height, areas } = scenario.ground;
-  const barred = { outlines: areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
-  const bold = d.pick([20, 60, 200]);
-  const drift = (p: Vec, by: number): Vec => ({ x: inside(p.x + d.between(-by, by), 20, width - 20), y: inside(p.y + d.between(-by, by), 20, height - 20) });
-  const mine = plan.map((o): Order => {
-    const { min, max } = widths(scenario.units.find((u) => u.id === o.unit)!);
-    const at = drift(o.start.at, bold / 2);
-    const start: Formation = { at: { x: inside(at.x, zone.min.x, zone.max.x), y: inside(at.y, zone.min.y, zone.max.y) }, facing: o.start.facing, width: inside(o.start.width * d.between(0.7, 1.4), min, max) };
-    const drawn = d.chance(0.7) ? o.path : d.chance(0.5) ? [] : [{ x: d.between(0.15, 0.85) * width, y: d.between(0.35, 0.85) * height }];
-    const { target, ...rest } = o;
-    return { ...rest, ...(target && drawn === o.path && { target }), start, path: steady(trace([start.at], drawn.map((p) => drift(p, bold)), 6, barred), 4, barred).slice(1) };
-  });
-  return { name: `${scenario.title} drawn anew`, scenario, plans: [mine, scenario.armies[1].plan] };
+/** The player's side of a real battle as somebody might draw it: a handful of drags on the opening plan, through the planning screen's own hand. */
+function byHand(scenario: Scenario, d: Dice): Case {
+  const { width, height } = scenario.ground;
+  const hand = new Hand(scenario, width / 1100);
+  const shaky = (p: Vec, by = 4): Vec => ({ x: p.x + d.between(-by, by), y: p.y + d.between(-by, by) });
+  const line = (way: Vec[]) => way.flatMap((p, i) => (i ? Array.from({ length: 8 }, (_, k) => shaky(add(way[i - 1], minus(p, way[i - 1]), (k + 1) / 8), 1.5)) : [p]));
+  let sheet: Sheet = { orders: byUnit(d.chance(0.7) ? scenario.armies[0].plan : scenario.armies[0].plan.map(({ target: _, ...o }) => ({ ...o, path: [] }))), picked: [] };
+  const drawn: string[] = [];
+  for (let drags = d.pick([1, 2, 3, 4, 6, 8]); drags > 0; drags--) {
+    const piece = d.pick(hand.pieces(sheet.orders));
+    const foes = hand.enemies.toSorted((a, b) => apart(a.frame.at, piece.frame.at) - apart(b.frame.at, piece.frame.at));
+    const foe = d.pick(foes.slice(0, 4));
+    const ahead = heading(piece.frame.facing);
+    const [unit] = piece.units;
+    const arrow = (...way: Vec[]) => hand.drag(hand.press({ ...sheet, picked: [] }, { on: "body", unit }), { on: "arrow", unit, kept: [piece.frame.at] }, line([piece.frame.at, ...way]));
+    const idea = d.pick(["attack", "attack", "attack", "round", "round", "forward", "forward", "hold", "place", "stretch", "one", "back"] as const);
+    drawn.push(`${idea} ${unit}`);
+    if (idea === "attack") sheet = arrow(shaky(foe.frame.at));
+    else if (idea === "round") {
+      const beside = rightOf(foe.frame.facing);
+      const near = Math.sign((piece.frame.at.x - foe.frame.at.x) * beside.x + (piece.frame.at.y - foe.frame.at.y) * beside.y) || 1;
+      const wide = add(foe.frame.at, beside, near * (foe.frame.width / 2 + d.between(30, 90)));
+      const behind = add(foe.frame.at, heading(foe.frame.facing), -d.between(20, 60) - foe.frame.depth / 2);
+      sheet = arrow(shaky(wide, 10), shaky(add(wide, minus(behind, foe.frame.at)), 10), ...(d.chance(0.6) ? [shaky(behind, 10)] : []));
+    } else if (idea === "forward") sheet = arrow(shaky(add(piece.frame.at, ahead, d.between(0.1, 0.6) * height), 15));
+    else if (idea === "back") sheet = arrow(shaky(add(piece.frame.at, ahead, -d.between(50, 150)), 15));
+    else if (idea === "hold") sheet = arrow(piece.frame.at);
+    else if (idea === "one") {
+      const alone = d.pick(piece.units);
+      sheet = hand.drag({ ...sheet, picked: [alone] }, { on: "arrow", unit: alone, kept: [sheet.orders[alone].start.at] }, line([sheet.orders[alone].start.at, shaky(foe.frame.at)]));
+    } else {
+      const picked = hand.press({ ...sheet, picked: [] }, { on: "body", unit });
+      const by = idea === "place" ? shaky(piece.frame.at, 60) : undefined;
+      const end = hand.handles(picked)!.right;
+      sheet = by ? hand.drag(picked, { on: "body", unit }, line([piece.frame.at, by])) : hand.drag(picked, { on: "end", right: true }, line([end, shaky(end, 40)]));
+    }
+  }
+  return { name: `${scenario.title}, drawn by hand: ${drawn.join(", ")}`, scenario, plans: [Object.values(sheet.orders), scenario.armies[1].plan] };
 }
 
 /** The nth battle of the hunt. */
 export function draw(n: number, reals = battles, only = false): Case {
   const d = dice(n);
   const names = Object.keys(SITUATIONS);
-  const round = only ? n : Math.floor(n / 3);
-  const real = reals[round % reals.length];
+  const round = only ? n : Math.floor(n / 4);
+  const made = n % 4;
+  const turn = only ? n : n >> 1;
+  const real = reals[turn % reals.length];
   const name = names[round % names.length];
   let c: Case;
-  if (!only && n % 3 === 1) c = battle(name, SITUATIONS[name](d));
-  else if (!only && n % 3 === 2) c = anyArmies(d);
-  else if (round < reals.length) c = { name: `${real.title} as it was`, scenario: real, plans: [real.armies[0].plan, real.armies[1].plan] };
-  else c = redrawn(real, d);
+  if (!only && made === 1) c = battle(name, SITUATIONS[name](d));
+  else if (!only && made === 3) c = anyArmies(d);
+  else if (turn < reals.length) c = { name: `${real.title} as it was`, scenario: real, plans: [real.armies[0].plan, real.armies[1].plan] };
+  else c = byHand(real, d);
   return { ...c, other: [redraw(c.plans[0], n + 1, 1), c.plans[1]] };
 }
 

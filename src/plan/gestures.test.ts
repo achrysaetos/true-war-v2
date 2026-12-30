@@ -7,12 +7,12 @@ const UP = Math.PI / 2;
 const order = (unit: string, x: number, y: number, facing = UP): Order => ({ unit, start: { at: { x, y }, facing, width: 40 }, path: [] });
 const unit = (id: string, side: Side, kind: Kind = "heavy") => ({ id, side, name: id, kind, people: "gaul", men: 400 });
 const scenario: Scenario = {
-  id: "t", title: "", date: "", story: "", scale: 1,
+  id: "t", title: "", date: "", scale: 1,
   ground: { width: 1000, height: 700, areas: [] },
   units: [unit("a", 0), unit("b", 0), unit("c", 0), unit("foe", 1)],
   armies: [
-    { name: "", general: "", strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 300 } }, plan: [order("a", 200, 200), order("b", 300, 200), order("c", 700, 100)] },
-    { name: "", general: "", strength: 1000, zone: { min: { x: 0, y: 400 }, max: { x: 1000, y: 700 } }, plan: [order("foe", 200, 500, -UP)] },
+    { name: "", general: "", story: "", strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 300 } }, plan: [order("a", 200, 200), order("b", 300, 200), order("c", 700, 100)] },
+    { name: "", general: "", story: "", strength: 1000, zone: { min: { x: 0, y: 400 }, max: { x: 1000, y: 700 } }, plan: [order("foe", 200, 500, -UP)] },
   ],
 };
 const hand = new Hand(scenario, 1);
@@ -55,11 +55,29 @@ test("going back over the line rubs it out", () => {
   near(orders.c.path[0], v(700, 300));
 });
 
-test("an arrow grabbed in the middle is drawn anew from there", () => {
+test("an arrow pulled by its middle bends there and still ends where it did", () => {
   const sent = drag(fresh, tip(fresh, "c"), v(700, 600));
-  const bent = drag(sent, v(700, 350), v(850, 350));
-  near(bent.orders.c.path[0], v(700, 350));
-  near(bent.orders.c.path.at(-1)!, v(850, 350));
+  const bent = drag(sent, v(700, 350), v(850, 340), v(850, 350));
+  assert.equal(bent.orders.c.path.length, 2);
+  near(bent.orders.c.path[0], v(850, 350));
+  near(bent.orders.c.path[1], v(700, 600));
+  const again = drag(bent, v(845, 360), v(500, 350));
+  assert.equal(again.orders.c.path.length, 2, "the corner goes with the hand");
+});
+
+test("a unit that gives ground keeps its way back when it is placed elsewhere", () => {
+  const giving = drag(fresh, tip(fresh, "a"), v(200, 100));
+  const moved = drag({ ...giving, picked: [] }, v(200, 200), v(400, 250));
+  near(moved.orders.a.path[0], v(400, 150));
+});
+
+test("bringing arrows to an enemy is no attack", () => {
+  const camels = { ...scenario, units: scenario.units.map((u) => (u.id === "a" ? { ...u, kind: "camels" as const } : u)) };
+  const one = new Hand(camels, 1);
+  const grip = one.feel(fresh, v(200, 200));
+  const { orders } = one.drag(one.press(fresh, grip), grip, [v(200, 200), v(200, 500)]);
+  assert.equal(orders.a.target, undefined);
+  assert.equal(orders.a.path.length, 1);
 });
 
 test("pulling an end widens the line and leaves the other end where it was", () => {
@@ -226,4 +244,13 @@ test("a thin wall stops an arrow, and its gate lets one through", () => {
   assert.ok(end(v(700, 120), v(900, 120)).x < 800);
   assert.ok(end(v(700, 120), v(900, 500)).x < 800);
   near(end(v(700, 120), v(760, 205), v(900, 205)), v(900, 205));
+});
+
+test("an arrow counts as walked only up to whoever meets them first, unless they were sent against him", () => {
+  const sent = drag(fresh, tip(fresh, "c"), v(700, 600));
+  const piece = hand.pieces(sent.orders).find(({ units }) => units.includes("c"))!;
+  const move = { unit: 2, id: "c", side: 0 as const, until: 9, arrives: 9, track: [v(700, 100), v(700, 300)], foe: { id: "foe", shunned: false } };
+  assert.equal(hand.walked(piece, sent.orders.c, move), 200);
+  assert.equal(hand.walked(piece, { ...sent.orders.c, target: "foe" }, move), undefined);
+  assert.equal(hand.walked(piece, sent.orders.c, { ...move, foe: undefined }), undefined);
 });

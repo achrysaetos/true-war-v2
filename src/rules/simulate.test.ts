@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
-import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 import { RULES } from "./kinds.ts";
 import { simulate } from "./simulate.ts";
 import { atan2, cos, sin } from "./trig.ts";
@@ -20,9 +20,9 @@ function battle(areas: Area[], ...put: Put[]) {
   for (const { id, side, at, width = 40, facing = side ? -UP : UP, path = [], end, target } of put) {
     plans[side].push({ unit: id, start: { at, facing, width }, path, ...(end && { end }), ...(target && { target }) });
   }
-  const army = (side: Side, low: number) => ({ name: side ? "Red" : "Blue", general: "", strength: 1000, zone: { min: v(0, low), max: v(800, low + 250) }, plan: plans[side] });
+  const army = (side: Side, low: number) => ({ name: side ? "Red" : "Blue", general: "", story: "", strength: 1000, zone: { min: v(0, low), max: v(800, low + 250) }, plan: plans[side] });
   const scenario: Scenario = {
-    id: "field", title: "", date: "", story: "", scale: 1,
+    id: "field", title: "", date: "", scale: 1,
     ground: { width: 800, height: 600, areas }, armies: [army(0, 0), army(1, 350)], units,
   };
   const recording = simulate(scenario, plans);
@@ -297,4 +297,45 @@ test("however wild the plans, hardly a battle lasts until evening, nobody marche
     });
   }
   assert.ok(late <= 3, `${late} of 25 battles went on until evening`);
+});
+
+test("new orders change a battle only from their moment on, and nothing when they are none", () => {
+  const [mine, theirs] = plans();
+  const first = simulate(cannae, [mine, theirs]);
+  const frame = 150;
+  const time = frame * first.step;
+  const at = cannae.units.findIndex((u) => u.id.startsWith("hasdrubal"));
+  const { at: from, facing, width } = first.frames[frame][at];
+  const turned = simulate(cannae, [mine, theirs], [{ time, orders: [{ unit: cannae.units[at].id, start: { at: from, facing, width }, path: [v(from.x, 60)] }] }]);
+  assert.deepEqual(turned.frames.slice(0, frame + 1), first.frames.slice(0, frame + 1));
+  assert.notDeepEqual(turned.frames[frame + 1][at], first.frames[frame + 1][at]);
+  assert.deepEqual(simulate(cannae, [mine, theirs], [{ time, orders: [] }]), first);
+});
+
+const TURNS: [string, Omit<Order, "unit" | "start">, (from: UnitState, to: UnitState) => boolean][] = [
+  ["turns about and marches back at once", { path: [v(300, 60)] }, (_, to) => to.at.y < 70],
+  ["halts where it stands", { path: [] }, (from, to) => Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) < 3 && to.doing === "stand"],
+  ["turns and widens on the spot", { path: [], end: { facing: 0, width: 70 } }, (from, to) => Math.abs(to.facing) < 0.02 && Math.abs(to.width - 70) < 0.1 && Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) < 3],
+];
+for (const [what, order, holds] of TURNS)
+  test(`a unit on the march that gets new orders ${what}`, () => {
+    const { scenario } = field({ id: "a", side: 0, at: v(300, 100), path: [v(300, 240)] }, { id: "far", side: 1, at: v(700, 560), path: [v(780, 480), v(700, 400), v(780, 560)] });
+    const plans = scenario.armies.map((a) => a.plan) as [Plan, Plan];
+    const from = simulate(scenario, plans).frames[25][0];
+    const { frames } = simulate(scenario, plans, [{ time: 10, orders: [{ unit: "a", start: { at: from.at, facing: from.facing, width: from.width }, ...order }] }]);
+    assert.ok(holds(from, frames[100][0]), JSON.stringify(frames[100][0]));
+  });
+
+test("a unit in a fight that is called back gives ground at once, and a broken one hears nothing", () => {
+  const { scenario, recording } = field({ id: "a", side: 0, at: v(300, 200), men: 200 }, { id: "b", side: 1, at: v(300, 350), men: 600, path: [v(300, 100)] });
+  const plans = scenario.armies.map((a) => a.plan) as [Plan, Plan];
+  const back = (time: number) => {
+    const from = recording.frames[Math.round(time / recording.step)][0];
+    return simulate(scenario, plans, [{ time, orders: [{ unit: "a", start: { at: from.at, facing: from.facing, width: from.width }, path: [v(300, 60)] }] }]);
+  };
+  const met = recording.happenings.find((h) => h.kind === "contact")!.time;
+  const time = Math.ceil((met + 4) / recording.step) * recording.step;
+  assert.equal(back(time).frames[Math.round(time / recording.step) + 3][0].doing, "fallBack");
+  const broke = recording.happenings.find((h) => h.kind === "break")!.time;
+  assert.deepEqual(back(Math.ceil((broke + 1) / recording.step) * recording.step), recording);
 });
