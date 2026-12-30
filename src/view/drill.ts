@@ -9,6 +9,7 @@ import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
 import { Men, RATE, STEP } from "./men.ts";
 import { Nearby } from "./nearby.ts";
+import { trouble } from "./nerve.ts";
 import { FOOT, HORSE, type Manner } from "./people.ts";
 import { Ranks } from "./ranks.ts";
 import { Staff } from "./staff.ts";
@@ -34,6 +35,8 @@ const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 const OUT = 60;
 /** How many metres a second a company's front moves to meet the enemy. */
 const HEAVE = 2.2;
+/** The same as a share of the pace at which its men run, for those who ride; and seconds for which a charge that has struck home carries them on at full pace. */
+const CLOSES = 0.4, CARRIES = 6;
 /** Battle seconds in which a marching column becomes a line: as long as the rules hold it for ragged. Its companies set off one after another, at so many times their walk. */
 const FORMING = 6, AFTER = 0.5, BRISK = 1.6;
 /** Ranks that level their pikes, and metres within which they pick out an enemy. */
@@ -42,6 +45,8 @@ const LEVEL = 5, PICK = 13;
 const HEARS = 5, EXULTS = 10;
 /** Metres that they come out of their places, to each side and, if they stand in front, ahead; and seconds they take for it. */
 const LOOSENS = 1.6, STEPS_OUT = 7, SLACKENS = 12;
+/** Seconds for which a frightened man looks behind him, the share of such men who do when their unit is about to run, and metres a second above which they look where they go. */
+const GLANCE = 2.2, GLANCES = 0.5, WALKING = 1.2;
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 
 /**
@@ -69,6 +74,8 @@ export class Drill {
   private fates: number[] = [];
   /** Who cheers, and at which second. */
   private cheer: [number, number][] = [];
+  /** The same of whoever charges home. */
+  private charges: [number, number][] = [];
   /** Which side wins, and at which second. */
   private won: { side: number; at: number } | undefined;
   /** Seconds of one pace. */
@@ -102,6 +109,7 @@ export class Drill {
     this.ranks.take(course);
     this.won = course.outcome.winner === null ? undefined : { side: course.outcome.winner, at: course.outcome.time * this.scenario.scale };
     this.cheer = course.happenings.filter((h) => h.kind === "break" && h.foe >= 0).map((h) => [h.time * this.scenario.scale + 0.8, h.foe]);
+    this.charges = course.happenings.filter((h) => h.kind === "charge").map((h) => [h.time * this.scenario.scale, h.unit]);
   }
   /** Seconds the men have to act, a few after the end included. */
   get lasts(): number {
@@ -121,7 +129,7 @@ export class Drill {
       b.living = Array.from({ length: b.count }, (_, k) => b.first + k);
       b.front = [];
       b.broke = b.left = Infinity;
-      b.cheers = -1;
+      b.cheers = b.drives = -1;
       b.slotted = t;
       b.formed = -Infinity;
       b.settled = false;
@@ -141,7 +149,7 @@ export class Drill {
     });
     const now = this.bodies.map((_, u) => this.ranks.at(u, t));
     // a company goes half the way to one that comes to meet it, so a few looks bring both to rest
-    for (let k = 0; k < 4; k++) this.bodies.forEach((_, u) => this.ranks.dress(u, now, Infinity));
+    for (let k = 0; k < 4; k++) this.bodies.forEach((_, u) => this.ranks.dress(u, now, Infinity, false));
     this.bodies.forEach((b, u) => {
       this.ranks.seatAll(b, now[u]);
       if (only && !only.has(u)) return;
@@ -212,6 +220,7 @@ export class Drill {
   private pace(t: number): void {
     const now = this.bodies.map((_, u) => this.ranks.at(u, t)), before = this.bodies.map((_, u) => this.ranks.at(u, t - this.dt));
     for (const [at, u] of this.cheer) if (at <= t && at > t - this.dt && now[u].morale > 0.2) (this.bodies[u].cheers = t + 3.5), (this.bodies[u].settled = false);
+    for (const [at, u] of this.charges) if (at <= t && at > t - this.dt) this.bodies[u].drives = t + CARRIES;
     this.nearby.chart(now);
     const beaten = now.filter((s, u) => this.bodies[u].side !== this.won?.side && s.doing !== "gone");
     for (const b of this.bodies) b.fire = -1;
@@ -232,9 +241,9 @@ export class Drill {
       }
       if (b.broke < Infinity) return this.run(b, s, vx, vy, t);
       const wins = this.won?.side === b.side ? t - this.won.at - hash(b.first) * HEARS : -1;
-      const low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
-      this.ranks.dress(u, now, HEAVE * this.dt);
-      if (b.settled && same && wins < 0 && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
+      const troubled = trouble(s.morale) > 0, low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
+      this.ranks.dress(u, now, (b.drives > t || s.doing === "charge" ? b.manner.run : Math.max(HEAVE, b.manner.run * CLOSES)) * this.dt, b.drives > t);
+      if (b.settled && same && !troubled && wins < 0 && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
       b.low = low;
       // the rules have the whole column in line at once, and the men need time to get there
       if (b.unit.column && s.width > before[u].width * 1.2 && t > b.formed + FORMING * this.scenario.scale) b.formed = t;
@@ -254,7 +263,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. `wins` is for how many seconds they have known that the battle is won, and `beaten` where those run whom they watch leave. */
   private keep(b: Body, s: UnitState, ux: number, uy: number, t: number, out: number, wins: number, beaten: Vec | undefined): void {
-    const { manner: m } = b, won = wins > 0, slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t;
+    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     const brisk = (company: number): number => (forming ? (t < b.formed + company * AFTER ? 0 : m.walk * BRISK) : run), there = this.ranks.march(b, s, ux, uy, brisk, t, this.dt);
@@ -310,6 +319,8 @@ export class Drill {
         // most watch those who run, and the others turn to their friends
         face = beaten && hash(i * 17) < 0.7 ? Math.atan2(beaten.x - this.men.x[i], beaten.y - this.men.y[i]) : (face ?? 0) + (hash(i * 17 + Math.floor(t / 6 + hash(i))) - 0.5) * 3;
       } else if (cheers && foe === NOBODY && hash(i * 3 + Math.floor(t)) < 0.7) act = Action.Shout;
+      // men who may soon run look round for the way out, those at the back above all
+      else if (fears && foe === NOBODY && pace < WALKING && this.men.deep[i] > 1 && hash(i * 29 + Math.floor(t / GLANCE + hash(i * 29))) < GLANCES * fears) (face = Math.PI * 1.5 - b.companies[company].way + (hash(i * 29 + 1) - 0.5)), (act = Action.Stand);
       this.go(i, wx, wy, haste, m, off > 2.5 && pace < 0.5 ? null : face, act, t);
     }
     b.settled = there && !won && worst < 0.6 && atRest(this.men.action, b.living);

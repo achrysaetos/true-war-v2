@@ -125,3 +125,30 @@ test("winners who have no enemy left come out of their ranks and shout", () => {
   assert.ok(shouted.size > count / 2, `${shouted.size} of ${count}`);
   assert.ok(at().filter(([x, y], k) => Math.hypot(x - were[k][0], y - were[k][1]) > 0.5).length > count / 2);
 });
+
+test("a unit that falters crumbles from the back, one that is only uneasy keeps its shape, and a steady one does not stir", () => {
+  const unit = cannae.units.findIndex((u) => u.id === "centre-5"), start = recording.frames[0], { first, count } = roll[unit], men = new Drill(cannae), page = new Uint32Array(men.people * WORDS), at = new Float32Array(page.buffer);
+  /** Metres from the first man to the last, along the way they face. */
+  const depth = (morale: number): number => {
+    men.take({ step: 0.4, frames: Array.from({ length: 30 }, () => start.map((s, u) => (u === unit ? { ...s, morale } : s))), happenings: [], outcome: { winner: null, time: 12, why: "", lost: [0, 0] } });
+    men.raise(0);
+    while (men.tick / RATE < 20) men.step(STEP);
+    men.write(page);
+    const { facing } = start[unit], ahead = Array.from({ length: count }, (_, k) => at[(first + k) * WORDS] * Math.cos(facing) + at[(first + k) * WORDS + 1] * Math.sin(facing));
+    return Math.max(...ahead) - Math.min(...ahead);
+  };
+  const [steady, shaken, uneasy, falters] = [1, 0.65, 0.35, 0.25].map(depth);
+  assert.ok(Math.abs(shaken - steady) < 0.5, `${shaken} for ${steady}`);
+  assert.ok(uneasy < steady * 1.5, `${uneasy} for ${steady}`);
+  assert.ok(falters > steady * 1.5 && falters > uneasy + 5, `${falters} for ${steady} and ${uneasy}`);
+});
+
+test("riders whose charge strikes home are among the enemy at once", () => {
+  const [horse, foot] = ["hasdrubal-1", "triarii-3"].map((id) => cannae.units.findIndex((u) => u.id === id)), { time } = recording.happenings.find((h) => h.kind === "charge" && h.unit === horse && h.foe === foot)!;
+  drill.raise(time * cannae.scale - 10);
+  while (drill.tick / RATE < time * cannae.scale + 4) drill.step(STEP);
+  drill.write(words);
+  const at = (u: number) => Array.from({ length: roll[u].count }, (_, k) => (roll[u].first + k) * WORDS).filter((w) => ((words[w + 2] >>> 24) & 15) === 0).map((w) => [places[w], places[w + 1]]), foes = at(foot);
+  const among = at(horse).filter(([x, y]) => foes.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < 3)).length;
+  assert.ok(among > 40, `${among} riders`);
+});
