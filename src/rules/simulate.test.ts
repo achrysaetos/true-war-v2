@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { battles } from "../battles/all.ts";
 import { cannae } from "../battles/cannae.ts";
 import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 import { RULES } from "./kinds.ts";
@@ -553,4 +554,14 @@ test("a unit that waits says whether it had an arrow, and only the player is tol
   assert.equal(says(0), "You drew no arrow for it, so it holds its place.");
   assert.equal(says(1), "It has come to the end of its arrow and waits there.");
   assert.equal(says(2), "Holding its place, as ordered.");
+});
+
+test("in no battle does a unit that has gone for the next enemy ride back to the end of its arrow", () => {
+  for (const battle of battles) {
+    const { frames } = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
+    battle.units.forEach(({ id }, i) => {
+      const went = frames.findIndex((f) => f[i].because === "next");
+      assert.ok(went < 0 || frames.slice(went).every((f) => f[i].because !== "returns"), `${id} at ${battle.id}`);
+    });
+  }
 });
