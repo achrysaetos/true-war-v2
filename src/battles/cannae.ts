@@ -94,7 +94,8 @@ export const cannae: Scenario = {
   groups: {
     hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },
-    centre: { name: "Gauls and Iberians", leader: { name: "Hannibal", with: "centre-6" } },
+    // Beside the very middle, which breaks first, or his army would lose heart too soon.
+    centre: { name: "Gauls and Iberians", leader: { name: "Hannibal", with: "centre-4" } },
     "libyans-right": { name: "Right Libyans" },
     light: { name: "Slingers and spearmen" },
     numidians: { name: "Numidian horse", leader: { name: "Hanno", with: "numidians-1" } },
