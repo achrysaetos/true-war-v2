@@ -229,8 +229,9 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
       // where the way comes out from under the title or the footer, if it began there
       const start = way.find((p) => p.y > head - slide && p.y < foot - slide) ?? way[0];
       const [x, y] = [start.x, start.y + (down > 0 ? 24 : -14)];
-      const to = beside(label, 14);
-      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
+      // the farther places clear the name of the struck, should both be written one below the other
+      const to = beside(label, 14), far = beside(label, beside(struck, 14));
+      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to, far, -far].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
     }
     return slide;
   };
