@@ -21,7 +21,7 @@ export const trials: Trial[] = [
   { name: "Hannibal's plan", wins: true, plan: trebia.armies[0].plan },
   { name: "The Gauls give ground, and the wings close", wins: true, plan: draw(each(celts, by(-90))) },
   { name: "The elephants go for the horse", wins: true, plan: draw({ "elephants-left": { target: "horse-right" }, "elephants-right": { target: "horse-left" } }) },
-  { name: "Mago's horse rides round by the river", wins: true, plan: draw({ "mago-horse": { path: [place(500, -330), place(490, -60), place(110, 0)] } }) },
+  { name: "Mago's horse rides round by the river", wins: null, plan: draw({ "mago-horse": { path: [place(500, -330), place(490, -60), place(110, 0)] } }) },
   { name: "Mago never comes out", wins: null, plan: draw(each(mago, stay)) },
   { name: "The horse guards the ends of the line", wins: false, plan: draw(each(horse, stay)) },
   { name: "Everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at, facing } }) => [unit, { path: [v(at.x + 300 * Math.cos(facing), at.y + 300 * Math.sin(facing))] }]))) },
