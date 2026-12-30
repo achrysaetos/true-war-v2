@@ -257,6 +257,7 @@ export class Drill {
     this.horses = [];
     this.thrown.clear();
     this.yields.clear();
+    this.staff.rise();
     this.bodies.forEach((b, u) => {
       if (only && !only.has(u)) return;
       b.living = Array.from({ length: b.count }, (_, k) => b.first + k);
@@ -938,7 +939,7 @@ export class Drill {
         words[w + 5] = this.since[i];
       }
     });
-    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), this.fates, this.trunks);
+    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), (unit, visit) => this.bodies[unit].living.forEach((i) => visit(this.x[i], this.y[i])), this.fates, this.trunks);
   }
 }
 
