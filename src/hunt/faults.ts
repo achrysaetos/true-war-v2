@@ -162,8 +162,9 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       const net = apart(s(f).at, s(f + long).at);
       // Going out or stepping back once, and the walk home, is sense. Doing it again and again is not.
       const near = happenings.filter((h) => h.unit === i && h.kind === "reflex" && Math.abs(h.time - at(f)) < 2 * LIMIT.wander).map((h) => h.what);
-      const once = s(f).because === "returns"
-        ? frames.slice(f, f + 2 * long).filter((_, k) => s(f + k).because === "returns" && (k === 0 || s(f + k - 1).because !== "returns")).length < 2
+      const why = s(f).because;
+      const once = why === "returns" || why === "refills"
+        ? frames.slice(f, f + 2 * long).filter((_, k) => s(f + k).because === why && (k === 0 || s(f + k - 1).because !== why)).length < 2
         : new Set(near).size === near.length && happenings.some((h) => h.kind === "reflex");
       if (once) continue;
       // Missile troops walk up, shoot and step back: that is their trade.
