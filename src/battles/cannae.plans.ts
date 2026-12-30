@@ -12,7 +12,7 @@ const v = (x: number, y: number): Vec => ({ x, y });
 type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
 
 /** The starting line with some units placed or sent elsewhere. */
-function draw(changes: Record<string, Change>): Plan {
+export function draw(changes: Record<string, Change>): Plan {
   const plan = cannae.armies[0].plan;
   for (const id in changes) if (!plan.some((o) => o.unit === id)) throw new Error(`No unit ${id}`);
   return plan.map((o): Order => {

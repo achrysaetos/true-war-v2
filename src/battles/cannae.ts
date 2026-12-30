@@ -11,19 +11,19 @@ function put(side: Side, id: string, name: string, kind: Kind, people: string, m
 
 /** A plain line, everyone straight ahead. It loses: finding something better is the game. */
 const straightAhead: Plan = [
-  put(0, "hasdrubal-1", "Hasdrubal's horse, river side", "cavalry", "iberian", 270, v(165, 210), 60, v(165, 480)),
-  put(0, "hasdrubal-2", "Hasdrubal's horse, inner side", "cavalry", "gaul", 270, v(235, 210), 60, v(235, 480)),
-  put(0, "libyans-1", "Libyans, far left", "heavy", "libyan", 230, v(325, 210), 28, v(325, 480)),
-  put(0, "libyans-2", "Libyans, left", "heavy", "libyan", 230, v(358, 210), 28, v(358, 480)),
-  put(0, "gauls-1", "Gauls, left", "light", "gaul", 366, v(402, 210), 46, v(402, 480)),
-  put(0, "iberians-1", "Iberians, left", "light", "iberian", 366, v(451, 210), 46, v(451, 480)),
-  put(0, "gauls-2", "Gauls, centre", "light", "gaul", 366, v(500, 210), 46, v(500, 480)),
-  put(0, "iberians-2", "Iberians, right", "light", "iberian", 366, v(549, 210), 46, v(549, 480)),
-  put(0, "gauls-3", "Gauls, right", "light", "gaul", 366, v(598, 210), 46, v(598, 480)),
-  put(0, "libyans-3", "Libyans, right", "heavy", "libyan", 230, v(642, 210), 28, v(642, 480)),
-  put(0, "libyans-4", "Libyans, far right", "heavy", "libyan", 230, v(675, 210), 28, v(675, 480)),
-  put(0, "numidians-1", "Numidians, inner side", "lightCavalry", "numidian", 160, v(760, 210), 64, v(760, 480)),
-  put(0, "numidians-2", "Numidians, open side", "lightCavalry", "numidian", 160, v(840, 210), 64, v(840, 480)),
+  put(0, "hasdrubal-1", "Hasdrubal's river horse", "cavalry", "iberian", 270, v(165, 210), 60, v(165, 480)),
+  put(0, "hasdrubal-2", "Hasdrubal's inner horse", "cavalry", "gaul", 270, v(235, 210), 60, v(235, 480)),
+  put(0, "libyans-1", "First Libyans", "heavy", "libyan", 230, v(325, 210), 28, v(325, 480)),
+  put(0, "libyans-2", "Second Libyans", "heavy", "libyan", 230, v(358, 210), 28, v(358, 480)),
+  put(0, "gauls-1", "Left Gauls", "light", "gaul", 366, v(402, 210), 46, v(402, 480)),
+  put(0, "iberians-1", "Left Iberians", "light", "iberian", 366, v(451, 210), 46, v(451, 480)),
+  put(0, "gauls-2", "Centre Gauls", "light", "gaul", 366, v(500, 210), 46, v(500, 480)),
+  put(0, "iberians-2", "Right Iberians", "light", "iberian", 366, v(549, 210), 46, v(549, 480)),
+  put(0, "gauls-3", "Right Gauls", "light", "gaul", 366, v(598, 210), 46, v(598, 480)),
+  put(0, "libyans-3", "Third Libyans", "heavy", "libyan", 230, v(642, 210), 28, v(642, 480)),
+  put(0, "libyans-4", "Fourth Libyans", "heavy", "libyan", 230, v(675, 210), 28, v(675, 480)),
+  put(0, "numidians-1", "Inner Numidians", "lightCavalry", "numidian", 160, v(760, 210), 64, v(760, 480)),
+  put(0, "numidians-2", "Outer Numidians", "lightCavalry", "numidian", 160, v(840, 210), 64, v(840, 480)),
   put(0, "slingers", "Balearic slingers", "skirmisher", "balearic", 260, v(440, 270), 104, v(440, 330)),
   put(0, "javelins", "Libyan javelins", "skirmisher", "libyan", 260, v(560, 270), 104, v(560, 330)),
 ];
@@ -32,13 +32,13 @@ const straightAhead: Plan = [
 const varro: Plan = [
   put(1, "roman-horse", "Roman horse", "cavalry", "roman", 200, v(190, 500), 64, v(190, 330)),
   ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 1}`, `Legion ${i + 1}`, "heavy", "roman", 480, v(428 + i * 48, 500), 44, v(428 + i * 48, 120))),
-  ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 5}`, `Legion ${i + 5}, second line`, "heavy", "roman", 480, v(428 + i * 48, 540), 44, v(428 + i * 48, 160))),
-  put(1, "triarii-1", "Triarii, left", "heavy", "roman", 300, v(452, 580), 44, v(452, 200)),
-  put(1, "triarii-2", "Triarii, right", "heavy", "roman", 300, v(548, 580), 44, v(548, 200)),
-  put(1, "allied-horse-1", "Allied horse, inner side", "cavalry", "italian", 180, v(760, 500), 58, v(760, 330)),
-  put(1, "allied-horse-2", "Allied horse, open side", "cavalry", "italian", 180, v(835, 500), 58, v(835, 330)),
-  put(1, "velites-1", "Velites, left", "skirmisher", "roman", 300, v(445, 450), 104, v(445, 400)),
-  put(1, "velites-2", "Velites, right", "skirmisher", "roman", 300, v(555, 450), 104, v(555, 400)),
+  ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 5}`, `Legion ${i + 5}`, "heavy", "roman", 480, v(428 + i * 48, 540), 44, v(428 + i * 48, 160))),
+  put(1, "triarii-1", "Left triarii", "heavy", "roman", 300, v(452, 580), 44, v(452, 200)),
+  put(1, "triarii-2", "Right triarii", "heavy", "roman", 300, v(548, 580), 44, v(548, 200)),
+  put(1, "allied-horse-1", "Inner allied horse", "cavalry", "italian", 180, v(760, 500), 58, v(760, 330)),
+  put(1, "allied-horse-2", "Outer allied horse", "cavalry", "italian", 180, v(835, 500), 58, v(835, 330)),
+  put(1, "velites-1", "Left velites", "skirmisher", "roman", 300, v(445, 450), 104, v(445, 400)),
+  put(1, "velites-2", "Right velites", "skirmisher", "roman", 300, v(555, 450), 104, v(555, 400)),
 ];
 
 export const cannae: Scenario = {
