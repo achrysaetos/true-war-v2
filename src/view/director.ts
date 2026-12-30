@@ -82,6 +82,8 @@ const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== u
 const WHOLE = 0.95;
 /** From this weight on it does not wait until the men themselves have been seen for a while: the fall of a commander, or a surprise. Men who arrive where nobody expects them press too. */
 const PRESSES = 0.93;
+/** Battle seconds before such a moment in which the camera sets out for nothing less. */
+const NEXT = 45;
 /** Battle seconds for which the fall of a commander is looked at, though his army is about to give up. */
 const MOURNED = 8;
 /** When a whole army's fate is at stake: battle seconds that nothing less may call the camera away, battle seconds that the story stays with that army's foot, and metres from it at which something else becomes a side matter. */
@@ -390,6 +392,9 @@ export class Director {
     const missed = this.climax(seconds, GRIP) ? undefined : this.great.findLast((m) => m.weight >= DECISIVE && m.tick > before * this.tps && m.tick <= seconds * this.tps && m.tick !== this.spot.of && !this.holds(m));
     if (missed) (this.owed = missed), (this.owedAt = this.filmed);
     if (this.owed && (this.owed.tick <= this.kept || (seconds > this.owed.tick / this.tps + STALE && this.filmed > this.owedAt + SOUGHT))) this.owed = undefined;
+    // but not when something greater that comes only once would be missed for it
+    const rare = this.owed && this.appointment(seconds);
+    if (rare && this.once(rare) && press(rare) > press(this.owed!) && rare.tick / this.tps < seconds + NEXT) this.owed = undefined;
     if (this.owed && this.flown >= 1 && this.held >= 3 && this.filmed >= this.readTo) {
       this.queue = this.keep(this.owed);
       this.owed = undefined;
