@@ -23,20 +23,20 @@ const everyone: Changes = { "": hold };
 
 /** Through the Roman horse by the river, then behind the legions. */
 const round: Changes = {
-  "hasdrubal-1": () => ({ path: [v(218, 500), v(310, 560), v(420, 530)] }),
-  "hasdrubal-2": () => ({ path: [v(263, 470), v(330, 530), v(460, 520)] }),
+  "hasdrubal-1": () => ({ path: [v(223, 500), v(360, 545), v(410, 540)] }),
+  "hasdrubal-2": () => ({ path: [v(280, 510), v(340, 560), v(478, 491)] }),
 };
-/** The bowed centre gives ground when it is struck, over 80 m. */
-const yielding: Changes = { centre: (at) => ({ path: [v(at.x, at.y - 80)] }) };
-/** Forward to throw at the horse on the far side, without closing with it. */
-const numidians: Changes = { numidians: (at) => ({ path: [v(at.x + 40, 350)] }) };
+/** The bowed centre gives ground when it is struck, over 80 m in the middle and more at its ends. */
+const yielding: Changes = { centre: (at) => ({ path: [v(at.x, at.y - 80 - Math.abs(at.x - 480) / 5)] }) };
+/** They stay beside the foot, so that the horse on the far side must come to them. */
+const numidians: Changes = { numidians: (at) => ({ path: [v(at.x + 30, 260)] }) };
 
-/** The Libyans step forward, wait beside the way the legions will come, and face it. */
+/** The Libyans close in to the way the legions will come, and face it. */
 const jaws: Changes = {
-  "libyans-1": () => ({ path: [v(310, 240)] }),
-  "libyans-2": () => ({ path: [v(310, 215)] }),
-  "libyans-3": () => ({ path: [v(657, 240)] }),
-  "libyans-4": () => ({ path: [v(657, 215)] }),
+  "libyans-1": () => ({ path: [v(305, 249)] }),
+  "libyans-2": () => ({ path: [v(390, 210)] }),
+  "libyans-3": () => ({ path: [v(610, 250)] }),
+  "libyans-4": () => ({ path: [v(663, 197)] }),
 };
 
 export const hannibal = draw({ ...everyone, ...round, ...yielding, ...jaws, ...numidians });
