@@ -18,9 +18,9 @@ const division = (side: Side, group: string, x: number, y: number, { gap, back =
 const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 /** The elephants come at these places along the line. Version 1's twelve maniples close up between them, and what was a gap beside each becomes four wide lanes. */
-const HERDS = [-104, -31, 31, 104];
+const HERDS = [-110, -44, 44, 110];
 /** Blocks of maniples from Scipio's right, where the map has its left, by how many of version 1's each holds. */
-const BLOCKS = [[-135, 2], [-67, 3], [0, 2], [67, 3], [135, 2]] as const;
+const BLOCKS = [[-143, 2], [-77, 2], [0, 4], [77, 2], [143, 2]] as const;
 
 const armies: Division[] = [
   division(0, "velites", 0, 86, { of: ["veles"], abreast: 12, files: 20, ranks: 13, gap: 9.6, units: cut("velites", "Velites", 4, 4, 4) }),
@@ -50,14 +50,15 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Scipio's plan, with which the player starts: the lanes stand open until the elephants are through, then the legions go forward and close them. Both wings of horse ride at the horse before them, and come back behind Hannibal. */
 const scipio = plan(0, (id, here) => {
-  if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(110, -330), at(80, 40)] };
+  if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(160, -330), at(85, 70)] };
   if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-80, 40)] };
   if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-60, -330), at(0, 40)] };
-  if (id === "velites-rear-1") return { path: [at(200, 200)] };
-  if (id === "velites-rear-2") return { path: [at(-200, 230)] };
+  if (id.startsWith("velites")) return { path: [v(here.x, at(0, -160).y)] };
   if (id.startsWith("numidian-foot")) return { path: [v(here.x, at(0, 30).y), v(here.x + 60, at(0, 0).y)] };
-  if (id === "triarii-right") return { path: [at(-175, 200), at(-160, 95)] };
-  if (id === "triarii-left") return { path: [at(175, 200), at(160, 95)] };
+  if (id === "legions-1") return { path: [at(-165, 30)] };
+  if (id === "legions-5") return { path: [at(175, 30)] };
+  if (id === "triarii-right") return { path: [at(-175, 200), at(-130, 118)] };
+  if (id === "triarii-left") return { path: [at(175, 200), at(140, 118)] };
   return {};
 });
 
@@ -70,9 +71,7 @@ const hannibal = plan(1, (id, here) => {
   if (id === "veterans-4") return { path: [at(100, -100), at(125, 130)] };
   if (id.startsWith("veterans")) return { path: [v(here.x, at(0, 130).y)] };
   if (id.startsWith("light")) return { path: [v(here.x, at(0, 0).y)] };
-  if (id === "punic-horse") return { target: "laelius" };
-  if (id === "numidians-1") return { target: "masinissa-1" };
-  return { target: "masinissa-2" };
+  return { path: [v(here.x, at(0, -450).y)] };
 });
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
