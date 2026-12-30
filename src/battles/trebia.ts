@@ -23,7 +23,7 @@ const LINE = 290;
 const LEGION = { of: ["legionary" as const], abreast: 15, files: 10, ranks: 29, gap: 3.9, lines: 2, back: 96 };
 const HORSE = { files: 28, ranks: 17 };
 const armies: Division[] = [
-  division(0, "africans", -130, 112, { of: ["libyan-218"], abreast: 15, files: 10, ranks: 32, gap: 1.3, units: cut("africans", "Africans", 8, 7) }),
+  division(0, "africans", -130, 112, { of: ["libyan-218"], abreast: 15, files: 10, ranks: 32, gap: 1.3, units: cut("africans", "Libyans", 8, 7) }),
   division(0, "celts", -130, 0, { of: ["gaul"], abreast: 24, files: 19, ranks: 20, gap: 0.4, units: cut("celts", "Gauls", 6, 6, 6, 6) }),
   division(0, "iberians", -130, -133, { of: ["iberian"], abreast: 15, files: 19, ranks: 20, gap: 0.4, units: cut("iberians", "Iberians", 7, 8) }),
   division(0, "light", -65, 0, { of: ["spearman", "balearic", "spearman"], abreast: 18, files: 27, ranks: 17, gap: 5.3, units: cut("light", "Slingers and spearmen", 6, 6, 6) }),
@@ -102,7 +102,7 @@ export const trebia: Scenario = {
   ],
   units,
   groups: {
-    africans: { name: "Africans" },
+    africans: { name: "Libyans" },
     celts: { name: "Gauls", leader: { name: "Hannibal", with: "celts-2" } },
     iberians: { name: "Iberians" },
     light: { name: "Slingers and spearmen" },
