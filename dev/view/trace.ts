@@ -43,10 +43,10 @@ const { winner, time: ended } = course.outcome, { scale } = scenario, promised =
     return first ? [{ at: first.time * scale, unit: first.unit, what: `the ${kind} of ${scenario.armies[side].name}` }] : [];
   })),
 ], seen = promised.map(() => 0);
-/** Whether next to nobody is in the picture around what the camera looks at: men on the horizon do not count. */
+/** Whether next to nobody is in the picture around what the camera looks at: men on the horizon do not count, and beside a man, a beast or an engine that one is enough. */
 const bare = (at: number): boolean => {
-  const { x, y, distance } = camera.now, words = muster.around(at * 10)!.a.words, f = new Float32Array(words.buffer, words.byteOffset, words.length), reach = Math.max(60, distance * 1.5);
-  for (let i = 0, n = 0; i < words.length; i += WORDS) if (Math.hypot(f[i] - x, f[i + 1] - y) < reach && director.sees(f[i], f[i + 1]) && ++n > 12) return false;
+  const { x, y, distance } = camera.now, words = muster.around(at * 10)!.a.words, f = new Float32Array(words.buffer, words.byteOffset, words.length), beside = distance < 30, reach = beside ? 15 : Math.max(60, distance * 1.5);
+  for (let i = 0, n = 0; i < words.length; i += WORDS) if (Math.hypot(f[i] - x, f[i + 1] - y) < reach && director.sees(f[i], f[i + 1]) && ++n > (beside ? 0 : 12)) return false;
   return true;
 };
 const FPS = 15, end = told.units.length - 1, close = [0, 0, 0, 0];

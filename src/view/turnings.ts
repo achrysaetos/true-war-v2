@@ -88,10 +88,12 @@ export class Clashes {
       if (men < most * 1.25 || with_.every((o) => o.side === one.side)) continue;
       most = men;
       const mean = (of: "x" | "y"): number => with_.reduce((n, o) => n + o[of] * o.men, 0) / men;
+      // the blow nearest to their middle: between several fights the middle itself may be empty ground
+      const middle = { x: mean("x"), y: mean("y") }, off = (o: { x: number; y: number }): number => Math.hypot(o.x - middle.x, o.y - middle.y), { x, y } = with_.reduce((a, b) => (off(b) < off(a) ? b : a));
       const last = found.at(-1), same = last && one.at * tps - last.tick < 60 * tps;
       // lines that meet company by company are one clash, which begins with the first of them
       if (same) found.pop();
-      found.push({ tick: same ? last.tick : one.at * tps, x: mean("x"), y: mean("y"), side: one.side, weight: CLASH, clash: men, untold: true });
+      found.push({ tick: same ? last.tick : one.at * tps, x, y, side: one.side, weight: CLASH, clash: men, untold: true });
     }
     return found;
   }
