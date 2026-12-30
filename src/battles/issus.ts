@@ -100,9 +100,11 @@ export const issus: Scenario = {
   ground: { ...ground, areas: [...ground.areas, { kind: "bank", outline: BANK }] },
   armies: [
     { name: "Macedon", general: "Alexander", story: "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.", strength: men(0), zone: { min: v(60, 20), max: v(840, 270) }, plan: alexander },
-    { name: "Persia", general: "Darius", story: "You have come down behind Alexander and stand across his road home, with a river before your line and hills on one side. You are Darius. Hold the bank until evening, and use your horse by the sea, where the ground is open.", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
+    { name: "Persia", general: "Darius", story: "You have come down behind Alexander and stand across his road home, with a river before your line and hills on one side. You are Darius. He has to come over the water to you, so let him, and break him before evening. Your best horse stands by the sea and wants to charge at once.", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
   ],
   units,
+  // Whoever leads Darius has cut Alexander off, so he has to break him and not only stand.
+  other: { goal: { holds: 0, until: 330 } },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists-1" } },
