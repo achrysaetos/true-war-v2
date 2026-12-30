@@ -16,12 +16,17 @@ const WAYS_HOME = [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1, -1, 1.3, -1.3, 1.6, -1
 export function hurt(war: Battle) {
   trample(war);
   war.bodies.forEach((b, i) => {
-    if (b.fled >= 0) return;
-    b.health = Math.max(0, tidy(b.health - b.harm - war.frights[i]));
+    if (b.fled >= 0 || war.over >= 0) return;
+    // Fright makes a unit falter, but only blows make it run.
+    const bears = Math.max(0, b.health - b.owed - b.harm - b.fresh * RULES.falters.below);
+    b.owed = tidy(b.owed + b.harm + Math.min(bears, war.frights[i]));
+    const now = Math.min(b.owed, trim(b.fresh * RULES.tells * TICK));
+    b.owed = tidy(b.owed - now);
+    b.health = Math.max(0, tidy(b.health - now));
     war.frights[i] = 0;
     const morale = b.health / b.fresh;
     b.men = Math.min(b.men, b.unit.men * (1 - RULES.fallen * (1 - morale)));
-    if (!b.wavered && morale > 0 && morale < 0.3) {
+    if (!b.wavered && morale > 0 && morale < RULES.falters.below) {
       b.wavered = true;
       war.tell("waver", i, worst(war, i));
     }
@@ -117,8 +122,8 @@ export function flee(war: Battle, b: Body) {
   b.wx = x;
   b.wy = y;
   b.rate = 3;
-  b.vx = x * b.kind.speed * 1.2;
-  b.vy = y * b.kind.speed * 1.2;
+  b.vx = x * b.kind.speed * RULES.flight;
+  b.vy = y * b.kind.speed * RULES.flight;
   if (chased) b.men *= 1 - RULES.cutDown.share * TICK;
   b.fled += TICK;
   b.foe = -1;

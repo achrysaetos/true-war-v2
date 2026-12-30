@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { battles } from "../battles/all.ts";
 import { cannae } from "../battles/cannae.ts";
 import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
+import { Battle, TICK } from "./battle.ts";
 import { RULES } from "./kinds.ts";
+import { hurt, shatter } from "./rout.ts";
 import { simulate } from "./simulate.ts";
 import { atan2, cos, sin } from "./trig.ts";
 import { why } from "./why.ts";
@@ -407,13 +409,57 @@ test("a unit in a fight that is called back gives ground at once, and a broken o
   assert.deepEqual(back(Math.ceil((broke + 1) / recording.step) * recording.step), recording);
 });
 
+test("however hard a unit is struck, it falters for some seconds before it runs", () => {
+  const { recording, track, when } = field(
+    { id: "bows", side: 0, kind: "bowmen", men: 100, at: v(400, 200) },
+    { id: "front", side: 1, kind: "lancer", men: 600, at: v(400, 400), path: [v(400, 210)] },
+    { id: "rear", side: 1, kind: "lancer", men: 600, at: v(400, 40), facing: UP, path: [v(400, 40), v(400, 45), v(400, 190)] },
+    { id: "far", side: 0, at: v(60, 60), men: 2000 },
+  );
+  const steady = track("bows").findLastIndex((s) => s.morale > 0.9) * recording.step;
+  assert.ok(when("bows", "break") - steady > 15, `it ran ${when("bows", "break") - steady} s after it was steady`);
+  assert.ok(when("bows", "break") - when("bows", "waver") > 4);
+});
+
+test("in a beaten army the steady march off in good order, and nobody falls any more", () => {
+  const { recording, track, when } = field(
+    { id: "breaks", side: 0, at: v(100, 200), men: 600 }, { id: "steady", side: 0, at: v(500, 200), men: 200 },
+    { id: "foe", side: 1, at: v(100, 330), men: 1800, path: [v(100, 200)] }, { id: "behind", side: 1, at: v(100, 40), facing: UP, men: 900, path: [v(100, 40), v(100, 45), v(100, 200)] },
+  );
+  near(recording.outcome.time, when("breaks", "break"), 0.5, "the end");
+  const last = track("steady").at(-1)!;
+  assert.deepEqual([last.doing, last.because, last.men], ["march", "over", 200]);
+  assert.ok(last.at.y < 190);
+});
+
+test("fright alone makes a unit falter, but not run", () => {
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 200) }, { id: "b", side: 1, at: v(400, 500) });
+  const war = new Battle(scenario, [scenario.armies[0].plan, scenario.armies[1].plan]);
+  const [b] = war.bodies;
+  const suffer = (seconds: number) => {
+    for (let t = 0; t < seconds; t += TICK) hurt(war);
+    shatter(war);
+    return b.health / b.fresh;
+  };
+  for (let friends = 0; friends < 3; friends++) {
+    war.frights[0] = b.fresh / 2;
+    suffer(20);
+  }
+  near(b.health / b.fresh, RULES.falters.below, 0.001, "morale after the fright");
+  b.harm = b.fresh / 2;
+  assert.ok(suffer(TICK) > 0.2, "one blow takes some seconds to tell");
+  b.harm = b.fresh / 2;
+  suffer(20);
+  assert.equal(b.because, "broken");
+});
+
 test("pikes hold their front, and fall fast when their back is struck or their ground is broken", () => {
   const pikes: Put = { id: "pikes", side: 0, kind: "pikes", at: v(400, 200) };
   const foe: Put = { id: "foe", side: 1, at: v(400, 330), men: 800, path: [v(400, 200)] };
   const behind: Put = { id: "behind", side: 1, at: v(400, 40), facing: UP, path: [v(400, 40), v(400, 45), v(400, 200)] };
   const ford: Area = { kind: "ford", outline: [v(300, 150), v(500, 150), v(500, 250), v(300, 250)] };
   assert.equal(battle([], pikes, foe).when("pikes", "break"), Infinity);
-  assert.ok(battle([], pikes, foe, behind).when("pikes", "break") < 90);
+  assert.ok(battle([], pikes, foe, behind).when("pikes", "break") < 110);
   const crossing = battle([ford], pikes, foe);
   assert.ok(crossing.track("pikes").some((s) => s.ragged) && crossing.when("pikes", "break") < Infinity);
 });

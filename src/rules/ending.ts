@@ -9,11 +9,21 @@ import { length } from "./trig.ts";
 
 export function settle(war: Battle) {
   for (const step of [giveUp, callTime, sendHelp, soundHorn]) if (war.over < 0) step(war);
+  war.bodies.forEach((b, i) => {
+    if (b.fled < 0 && war.time >= b.yields && b.health < b.fresh * RULES.steady) rout(war, i, "over");
+  });
 }
 
 const name = (war: Battle, side: number) => war.scenario.armies[side].name;
 
-/** An army gives up once enough of its men have broken. */
+/** The share of each army's strength that still stands. */
+const strength = (war: Battle) => war.sides.map((side) => {
+  let [all, now] = [0, 0];
+  for (const i of side) if (!war.bodies[i].left) [all, now] = [all + war.bodies[i].fresh, now + war.bodies[i].health * (war.bodies[i].fled < 0 ? 1 : 0)];
+  return now / all;
+});
+
+/** An army gives up once enough of its men have broken and the enemy has clearly more fight left. */
 function giveUp(war: Battle) {
   const broken = war.sides.map((side) => {
     let [all, gone] = [0, 0];
@@ -28,13 +38,20 @@ function giveUp(war: Battle) {
   // An army whose general's own unit has broken gives up sooner, unless it has sworn to fight to the last.
   const fallen = war.sides.map((side, of) => !(war.scenario.goal?.last && of === war.scenario.goal.holds) && side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
   const bears = fallen.map((gone) => (gone ? RULES.leaderless : RULES.armyBreaks));
-  const beaten = broken.map((share, side) => share >= bears[side]);
+  // While it has about as much fight left as the enemy it does not give up.
+  const left = strength(war);
+  const beaten = broken.map((share, side) => share >= RULES.lost || (share >= bears[side] && left[1 - side] - left[side] >= RULES.ahead));
   if (!beaten[0] && !beaten[1]) return;
   if (beaten[0] && beaten[1] && Math.abs(broken[0] - broken[1]) < 0.02) return finish(war, null, "Both armies broke at once.");
   const loser = beaten[0] && (!beaten[1] || broken[0] > broken[1]) ? 0 : 1;
   const rest = fallen[loser] && broken[loser] < RULES.armyBreaks ? `${war.scenario.armies[loser].general} had fallen, and ${name(war, loser)}'s army lost heart.` : `Half of ${name(war, loser)}'s men had broken, and the rest gave up.`;
   finish(war, loser === 0 ? 1 : 0, rest);
-  for (const i of war.sides[loser]) if (war.bodies[i].fled < 0) rout(war, i, "over");
+  // Those nearest to the men who ran are the first to follow them.
+  const ran = war.sides[loser].map((i) => war.bodies[i]).filter((b) => b.fled >= 0 && b.doing !== "gone");
+  for (const i of war.sides[loser]) {
+    const b = war.bodies[i];
+    b.yields = war.time + Math.min(RULES.spreads.seconds, ...ran.map((f) => length(f.x - b.x, f.y - b.y) / RULES.spreads.metres));
+  }
 }
 
 /** Whether one side has done what it came for, or evening has come. */
@@ -49,11 +66,7 @@ function callTime(war: Battle) {
   if (goal?.past && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(war, 1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(war, goal.holds)} was still standing.`);
   if (war.time < RULES.evening) return;
-  const left = war.sides.map((side) => {
-    let [all, now] = [0, 0];
-    for (const i of side) if (!war.bodies[i].left) [all, now] = [all + war.bodies[i].fresh, now + war.bodies[i].health * (war.bodies[i].fled < 0 ? 1 : 0)];
-    return now / all;
-  });
+  const left = strength(war);
   if (Math.abs(left[0] - left[1]) < 0.02) return finish(war, null, "Evening came with neither army ahead.");
   const best = left[0] > left[1] ? 0 : 1;
   finish(war, best, `Evening came, and ${name(war, best)} had more of its army left.`);

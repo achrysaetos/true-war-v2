@@ -1,4 +1,4 @@
-import type { Cause } from "../shared/types.ts";
+import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Say } from "./battle.ts";
 import { type Body, gap, gapTo, normal, overlap, seenBy, underWay } from "./body.ts";
@@ -91,7 +91,7 @@ function choose(war: Battle, i: number, b: Body) {
     return true;
   };
   if (b.fled >= 0) return flee(war, b);
-  if (war.over >= 0) return say("stand", "over");
+  if (war.over >= 0) return end(war, b, say);
   if (b.kind.refill && b.missiles <= 0 && refill(war, i, b, say)) return;
   if (goHome(war, b, say)) return;
   if (b.hidden && b.unit.ambush && !war.loose[b.unit.side]) return say("stand", "lurks");
@@ -120,15 +120,25 @@ function choose(war: Battle, i: number, b: Body) {
   hold(war, i, b, shot, say);
 }
 
+/** The battle is decided. Whoever is steady in the beaten army marches off in good order, and the winners stay. */
+function end(war: Battle, b: Body, say: Say) {
+  if (war.time < b.yields || b.kind.speed === 0) return say("stand", "over");
+  return walkOff(war, b, say, "march", "over");
+}
+
+/** Takes a unit off the field by its way home. */
+function walkOff(war: Battle, b: Body, say: Say, doing: Doing, because: Cause) {
+  const exit = wayHome(war, b);
+  go(war, b, exit.x, exit.y, b.kind.speed);
+  if (length(exit.x - b.x, exit.y - b.y) > 20) return say(doing, because);
+  leave(b, because);
+  return true;
+}
+
 /** Whoever has nothing left to charge or throw with leaves the field. */
 function goHome(war: Battle, b: Body, say: Say) {
   if (!b.done && !(b.kind.shy && b.kind.missile && b.missiles <= 0)) return false;
-  const because = b.done ? "done" : "spent";
-  const exit = wayHome(war, b);
-  go(war, b, exit.x, exit.y, b.kind.speed);
-  if (length(exit.x - b.x, exit.y - b.y) > 20) return say("fallBack", because);
-  leave(b, because);
-  return true;
+  return walkOff(war, b, say, "fallBack", b.done ? "done" : "spent");
 }
 
 /** A column forms a line before an enemy, or halts behind friends who had to. */
