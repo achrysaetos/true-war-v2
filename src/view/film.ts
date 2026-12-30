@@ -1,7 +1,8 @@
 import { moment } from "../shared/moment.ts";
-import type { Happening, Recording, Scenario, UnitState } from "../shared/types.ts";
+import type { Happening, Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
 import { easyPitch, FOV, type Camera } from "./camera.ts";
 import { clamp, lerp, smooth, turn } from "./math.ts";
+import { meeting } from "./meeting.ts";
 
 /** A close look at something that happens, from a little before it until a little after. */
 interface Shot { from: number; to: number; units: [number, number]; at: { x: number; y: number }; heading: number; distance: number }
@@ -46,7 +47,7 @@ export class Film {
     const [a, b] = this.pair(h, h.time), along = b ? Math.atan2(b.at.x - a.at.x, b.at.y - a.at.y) : Math.PI / 2 - a.facing;
     // across the line between them, whichever way is nearer to looking up the map
     const sides = [along + Math.PI / 2, along - Math.PI / 2].map((s) => turn(0, s)), side = Math.abs(sides[0]) < Math.abs(sides[1]) ? sides[0] : sides[1];
-    return { from, to, units: [h.unit, h.foe], at: h.at, heading: clamp(side, -1.2, 1.2), distance: h.kind === "contact" || h.kind === "charge" ? 90 : 150 };
+    return { from, to, units: [h.unit, h.foe], at: b ? middle(a, b) : h.at, heading: clamp(side, -1.2, 1.2), distance: h.kind === "contact" || h.kind === "charge" ? 90 : 230 };
   }
   private pair(h: { unit: number; foe: number }, time: number): [UnitState, UnitState | null] {
     const now = moment(this.recording, time);
@@ -61,7 +62,7 @@ export class Film {
     camera.ease = jumped ? 0.5 : shot ? 1.1 : 1.5;
     if (shot) {
       const k = (time - shot.from) / (shot.to - shot.from), [a, b] = this.pair({ unit: shot.units[0], foe: shot.units[1] }, time);
-      const x = b ? (a.at.x + b.at.x) / 2 : a.at.x, y = b ? (a.at.y + b.at.y) / 2 : a.at.y, near = clamp(1 - Math.hypot(x - shot.at.x, y - shot.at.y) / 80), distance = shot.distance * lerp(1.1, 0.85, k);
+      const { x, y } = b ? middle(a, b) : a.at, near = clamp(1 - Math.hypot(x - shot.at.x, y - shot.at.y) / 80), distance = shot.distance * lerp(1.1, 0.85, k);
       Object.assign(camera.want, { x: (lerp(shot.at.x, x, near) - width / 2) * K, y: (lerp(shot.at.y, y, near) - height / 2) * K, distance, heading: shot.heading + 0.12 * (k - 0.5), pitch: easyPitch(distance) + 0.04, lift: 1 });
       return;
     }
@@ -78,4 +79,10 @@ export class Film {
     const distance = clamp((Math.max(tall, wide) * 1.04) / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(aspect, 0.4)), 260 * K, 2400 * K);
     Object.assign(camera.want, { x: ((x0 + x1) / 2 - width / 2) * K, y: ((y0 + y1) / 2 - height / 2) * K - distance * 0.02, distance, heading: 0.16 * Math.sin(this.clock * 0.05), pitch: lerp(pitch, 1.05, smooth(700 * K, 1500 * K, distance)), lift: 0 });
   }
+}
+
+/** The middle of where two bodies touch, or of the gap between them. */
+function middle(a: UnitState, b: UnitState): Vec {
+  const [p, q] = meeting(a, b);
+  return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
 }

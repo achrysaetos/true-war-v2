@@ -2,6 +2,7 @@ import { SPACING } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
 import { stands, type Doing, type Recording as Course, type Scenario, type UnitState } from "../shared/types.ts";
 import { clamp, hash, smooth, turn } from "./math.ts";
+import { meeting } from "./meeting.ts";
 import { mannerOf, type Manner } from "./people.ts";
 import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow } from "./recording.ts";
 
@@ -17,7 +18,10 @@ const COARSE = 4;
 /** Most metres from which a javelin or a stone is thrown. Those in front go this near. */
 const THROW = { javelin: 28, stone: 140 };
 /** Metres between two bodies up to which their men close, and from which they no longer do. */
-const CLOSE = [20, 32];
+const CLOSE = [36, 50];
+/** Metres a whole body is drawn off its place, and metres its front ranks go out before it to throw. */
+interface Closer { x: number; y: number; out: number }
+const STAY: Closer = { x: 0, y: 0, out: 0 };
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 
 interface Body {
@@ -181,7 +185,7 @@ export class Drill {
       this.array(b, s, b.living);
       const flies = b.broke < Infinity, since = flies ? t - b.broke : 0, spread = Math.max(s.width, s.depth) / 2 + 6 + since * 1.6;
       for (const i of b.living) {
-        const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / 12) : 0;
+        const [x, y] = this.post(b, s, i, STAY), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / 12) : 0;
         this.x[i] = x + (s.at.x + Math.cos(a) * r - x) * loose;
         this.y[i] = y + (s.at.y + Math.sin(a) * r - y) * loose;
         this.yaw[i] = Math.PI / 2 - s.facing;
@@ -234,15 +238,14 @@ export class Drill {
     return { ...a, at: { x: mix(a.at.x, b.at.x) * K - this.width / 2, y: mix(a.at.y, b.at.y) * K - this.height / 2 }, facing: a.facing + turn(a.facing, b.facing) * k, width: mix(a.width, b.width) * K, depth: mix(a.depth, b.depth) * K, men: mix(a.men, b.men), morale: mix(a.morale, b.morale) };
   }
 
-  /** A man's place in the ranks. `closer` is how far the front goes ahead of its place by the rules, to reach the enemy. */
-  private post(b: Body, s: UnitState, i: number, closer: number): [number, number] {
+  /** A man's place in the ranks. The last is what `closer` says. */
+  private post(b: Body, s: UnitState, i: number, { x, y, out }: Closer): [number, number] {
     // ranks waver and open as the heart goes out of them, from the back first
     const { manner: m } = b, deep = this.deep[i], fray = m.loose + 1.6 * clamp((0.45 - s.morale) / 0.45) * clamp(deep / 12, 0.15, 1);
     // those who throw send their front ranks out to do it, in open order
-    const out = s.doing === "shoot" && deep < 2 ? closer * (0.8 + 0.4 * this.strayX[i]) : s.doing === "shoot" ? 0 : closer;
-    const side = this.along[i] * s.width + this.strayX[i] * fray * b.file, ahead = out + s.depth / 2 - (deep + 0.5) * b.rank - this.strayY[i] * fray * b.rank;
+    const side = this.along[i] * s.width + this.strayX[i] * fray * b.file, ahead = (deep < 2 ? out * (0.8 + 0.4 * this.strayX[i]) : 0) + s.depth / 2 - (deep + 0.5) * b.rank - this.strayY[i] * fray * b.rank;
     const c = Math.cos(s.facing), n = Math.sin(s.facing);
-    return [s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side];
+    return [s.at.x + x + c * ahead + n * side, s.at.y + y + n * ahead - c * side];
   }
 
   /** Goes on to the next frame and says what happened on the way. */
@@ -282,15 +285,15 @@ export class Drill {
     });
   }
 
-  /** Metres the front of a unit has to go beyond its place by the rules, which keep bodies apart, to stand before its enemy. */
-  private closer(u: number, now: UnitState[]): number {
+  /** How a unit is drawn off its place by the rules, which keep fighting bodies apart, so that its men stand before their enemy. */
+  private closer(u: number, now: UnitState[]): Closer {
     const s = now[u], o = now[s.foe];
-    if (!o || o.doing === "gone" || !(fights(s.doing) || s.doing === "shoot")) return 0;
-    const c = Math.cos(s.facing), n = Math.sin(s.facing), dx = o.at.x - s.at.x, dy = o.at.y - s.at.y, a = o.facing - s.facing;
-    const across = (Math.abs(Math.cos(a)) * o.depth + Math.abs(Math.sin(a)) * o.width) / 2, gap = dx * c + dy * n - s.depth / 2 - across;
-    if (s.doing === "shoot") return Math.max(0, gap - (this.bodies[u].manner.throws === Means.Stone ? THROW.stone : THROW.javelin) * 0.8);
-    // two fronts meet in the middle, and whoever strikes a side or a back goes all the way
-    return Math.max(0, o.foe === u && fights(o.doing) ? gap / 2 : gap) * (1 - smooth(CLOSE[0], CLOSE[1], gap));
+    if (!o || o.doing === "gone" || !(fights(s.doing) || s.doing === "shoot")) return STAY;
+    const [p, q] = meeting(s, o), gap = Math.hypot(q.x - p.x, q.y - p.y);
+    if (s.doing === "shoot") return { x: 0, y: 0, out: Math.max(0, gap - (this.bodies[u].manner.throws === Means.Stone ? THROW.stone : THROW.javelin) * 0.8) };
+    // two who fight each other meet in the middle, and whoever strikes a third goes all the way
+    const share = (o.foe === u && fights(o.doing) ? 0.5 : 1) * (1 - smooth(CLOSE[0], CLOSE[1], gap));
+    return { x: (q.x - p.x) * share, y: (q.y - p.y) * share, out: 0 };
   }
 
   /** Finds those near an enemy's body, and lays out the ground on which they look for each other. */
@@ -355,7 +358,7 @@ export class Drill {
   }
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. */
-  private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, closer: number): void {
+  private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, closer: Closer): void {
     const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * 1.5), cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
@@ -388,7 +391,7 @@ export class Drill {
     }
     b.settled = worst < 0.6 && atRest(this.action, b.living);
     // a body that has turned about or changed its front gives every man the place nearest to him, instead of marching them through each other
-    if (astray / Math.max(1, b.living.length) > (m.mounted ? 7 : 4.5) + closer && t - b.slotted > 2) this.reform(b, s, t);
+    if (astray / Math.max(1, b.living.length) > (m.mounted ? 7 : 4.5) + Math.hypot(closer.x, closer.y) && t - b.slotted > 2) this.reform(b, s, t);
   }
 
   private reform(b: Body, s: UnitState, t: number): void {
@@ -451,7 +454,7 @@ export class Drill {
     this.blow({ tick: Math.round(lands * RATE), from: i, on: foe, x0: this.x[i], y0: this.y[i], x1: this.x[foe], y1: this.y[foe], flight: 4, means, result, part: 1 });
   }
   /** Skirmishers throw at the body before them, for as long as the rules let them. */
-  private shoot(b: Body, i: number, s: UnitState, closer: number, t: number): void {
+  private shoot(b: Body, i: number, s: UnitState, closer: Closer, t: number): void {
     const { throws } = b.manner;
     // only from where a man's arm reaches: those still on their way out hold on to theirs
     if (!throws || this.next[i] > t || Math.hypot(this.vx[i], this.vy[i]) > 2.5) return;
