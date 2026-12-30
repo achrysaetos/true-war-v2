@@ -44,9 +44,14 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
         muster.follow(recording);
         stage.forget();
       }
-      if (mode === "plan") camera.jump(map());
-      else {
-        muster.work(time * muster.roster.ticks_per_second);
+      if (mode === "watch" || time > 0) muster.work(time * muster.roster.ticks_per_second);
+      if (mode === "plan" && time === 0) camera.jump(map());
+      else if (mode === "plan") {
+        // the ending flies up to the map; planning needs it still from the first picture
+        camera.ease = 0.45;
+        Object.assign(camera.want, map());
+        camera.update(dt);
+      } else {
         film ??= new Film(scenario, recording);
         if (now - touched > RETURNS * 1000) film.guide(camera, time, dt, host.clientWidth / host.clientHeight);
         camera.update(dt);
