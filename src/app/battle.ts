@@ -1,8 +1,13 @@
 import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
+import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
-import { duration } from "../shared/moment.ts";
-import type { Plan, Planner, Recording, Scenario } from "../shared/types.ts";
+import { clock, duration } from "../shared/moment.ts";
+import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
+import { compare } from "../replay/compare.ts";
+import { newOrders, placed, standing, under } from "../replay/standing.ts";
+import { called, tries } from "../replay/tries.ts";
+import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
@@ -13,8 +18,16 @@ export interface Match {
   scenario: Scenario;
   /** The name its drawn plan is kept under. */
   keep: string;
-  /** Further ways on from the ending, each a button beside "Change the plan". */
+  /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
   onward?: (plan: Plan, recording: Recording) => Onward[];
+  /** Said at the ending about this plan. */
+  note?: (plan: Plan, recording: Recording) => string;
+  /** Other rules than those of this page, and the file they come from. */
+  rules?: { simulate: Simulate; plain: typeof plain; file?: string };
+  /** Shows the battle of the starting plan at once. */
+  begin?: "watch";
+  /** What the plan is for, when it is not to be fought here. The battle is then only a trial. */
+  seal?: { label: string; go(plan: Plan): void };
 }
 
 export interface Page {
@@ -25,85 +38,132 @@ export interface Page {
 }
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario, keep: name, onward }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+  const [ours, theirs] = given.armies;
+  const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const field = await createField(find("field"), scenario);
   const page = find("page");
   for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
 
-  /** The player's plan outlives a battle, so that trying again starts from what was drawn. */
-  let plan = kept() ?? scenario.armies[0].plan;
-  let recording = fight();
-  /** The plan that the recording shows. It lags behind while a line is dragged. */
-  let fought = plan;
+  const attempts = new Attempts(scenario, name);
+  /** What came of every attempt asked about since the battle was opened. */
+  const known = new Map<Attempt, Recording>();
+  const recordingOf = (attempt: Attempt) => {
+    if (!known.has(attempt)) known.set(attempt, fight(attempt));
+    return known.get(attempt)!;
+  };
+  const fight = ({ plan, turns }: Pick<Attempt, "plan" | "turns">) => rules.simulate(scenario, [plan, scenario.armies[1].plan], turns);
   const foresight = new Worker(new URL("./foresight.worker.ts", import.meta.url), { type: "module" });
-  foresight.postMessage({ scenario });
-  /** The plan being worked out beside the page. */
-  let asked: Plan | null = null;
+  foresight.postMessage({ scenario, file: rules.file });
+  /** How often it has been asked. */
+  let questions = 0;
   /** Takes the present screen's own marks away. */
   let clear: () => void = () => {};
   /** What runs on every picture until the next screen takes over. */
   let tick: (seconds: number) => void = () => {};
 
-  /** The drawn plan survives a reload, until the battle's own armies change. */
-  function keep() {
-    try {
-      localStorage.setItem(`plan-${name}`, JSON.stringify({ made: JSON.stringify(scenario), plan }));
-    } catch {
-      // A page without storage still plays.
-    }
-  }
-  function kept(): Plan | null {
-    try {
-      const { made, plan } = JSON.parse(localStorage.getItem(`plan-${name}`) ?? "{}");
-      return made === JSON.stringify(scenario) ? plan : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function fight() {
-    return simulate(scenario, [plan, scenario.armies[1].plan]);
+  /** Drawing over the field, from the start or from a moment of an attempt, with the battle that would follow. */
+  function drawing(on: Scenario, begin: Plan, orders: (drawn: Plan) => Pick<Attempt, "plan" | "turns">, shown: Recording, texts: HTMLElement, others: Node[], midway?: { time: number; states: UnitState[] }) {
+    clear();
+    field.look("plan");
+    let drawn = orders(begin);
+    let recording = shown;
+    /** The orders that the recording shows, which lag behind while a line is dragged, and those being worked out beside the page. */
+    let fought = drawn;
+    let asked: typeof drawn | null = null;
+    const planner: Planner = createPlanner(find("plan"), field, on, begin, (plan) => {
+      drawn = orders(plan);
+      texts.querySelector("p")?.classList.add("read");
+    }, midway);
+    let posted: ReturnType<typeof placed> | undefined;
+    planner.preview(recording);
+    foresight.onmessage = ({ data }: MessageEvent<{ asked: number; recording: Recording }>) => {
+      // An answer to the screen before this one may still have been on its way.
+      if (!asked || data.asked !== questions) return;
+      fought = asked;
+      asked = null;
+      recording = data.recording;
+      planner.preview(recording);
+    };
+    clear = () => planner.dispose();
+    const start = () => {
+      const attempt = attempts.fight(drawn.plan, drawn.turns);
+      if (fought === drawn && !asked) known.set(attempt, recording);
+      watching(attempt, midway?.time);
+    };
+    page.replaceChildren(texts, bar(...others, ...(seal && !midway
+      ? [element("button", { textContent: "Try it first", onclick: start }), element("button", { className: "main", textContent: seal.label, onclick: () => seal.go(drawn.plan) })]
+      : [element("button", { className: "main", textContent: "Fight", onclick: start })])));
+    tick = () => {
+      if (fought !== drawn && !asked) foresight.postMessage({ asked: ++questions, ...(asked = drawn) });
+      // From a moment on the men stay as they stood: only the marks over them change.
+      if (midway) field.show(shown, midway.time);
+      else field.show((posted = placed(scenario, drawn.plan, recording, posted)).recording, 0);
+    };
   }
 
   function planning() {
-    field.look("plan");
-    const planner: Planner = createPlanner(find("plan"), field, scenario, plan, (drawn) => {
-      plan = drawn;
-      page.querySelector("header p")?.classList.add("read");
-      keep();
-    });
-    planner.preview(recording);
-    foresight.onmessage = ({ data }: MessageEvent<Recording>) => {
-      if (asked) fought = asked;
-      asked = null;
-      recording = data;
-      planner.preview(recording);
+    const orders = (drawn: Plan) => {
+      const plan = drawn === attempts.draft ? drawn : rules.plain(drawn, scenario);
+      if (plan !== attempts.draft) {
+        attempts.draft = plan;
+        attempts.keep();
+      }
+      return { plan, turns: [] };
     };
-    clear = () => {
-      foresight.onmessage = () => (asked = null);
-      planner.dispose();
-    };
-    const start = () => {
-      clear();
-      if (fought !== plan) recording = fight();
-      fought = plan;
-      watching();
-    };
-    const go = element("button", { className: "main", textContent: "Fight", onclick: start });
-    page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story), bar(go));
-    tick = () => {
-      if (fought !== plan && !asked) foresight.postMessage({ plan: (asked = plan) });
-      field.show(recording, 0);
-    };
+    drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story), [unfold(null, 0)]);
   }
 
-  function watching(from = 0) {
+  /** New orders from a moment of a battle that has been fought. Where there are some already, they lie ready to be changed. */
+  function branching(attempt: Attempt, at: number) {
+    const shown = recordingOf(attempt);
+    const time = Math.min(Math.round(at / shown.step) * shown.step, shown.outcome.time - shown.step);
+    if (time <= 0) return back(attempt);
+    const now = standing(scenario, attempt, shown, time);
+    const earlier = attempt.turns.filter((t) => t.time < time);
+    const given = attempt.turns.find((t) => t.time === time);
+    const orders = (drawn: Plan) => {
+      const fresh = newOrders(now.armies[0].plan, drawn);
+      return { plan: attempt.plan, turns: fresh.length ? [...earlier, { time, orders: fresh }] : earlier };
+    };
+    const texts = heading(`${scenario.title}, ${clock(time)}`, "Give new orders from this moment. Everything before it stays as it was.");
+    const leave = element("button", { textContent: "Cancel", onclick: () => watching(attempt, time, true) });
+    drawing(now, given ? under(now.armies[0].plan, given) : now.armies[0].plan, orders, shown, texts, [leave], { time, states: shown.frames[Math.round(time / shown.step)] });
+  }
+
+  /** To the plan for the whole battle that this attempt was fought with. */
+  function back(attempt: Attempt) {
+    attempts.draft = attempt.plan;
+    attempts.keep();
+    planning();
+  }
+
+  /** Every attempt, to go to at the moment that is shown now. */
+  function unfold(current: Attempt | null, time: number | (() => number)) {
+    const now = () => (typeof time === "number" ? time : time());
+    return tries(scenario, attempts.all, current, {
+      recording: recordingOf,
+      open: (attempt) => watching(attempt, now(), true),
+      compare: (other) => current && comparing(current, other),
+    });
+  }
+
+  function watching(attempt: Attempt, from = 0, still = false) {
+    clear();
     clear = () => {};
     field.look("watch");
+    const recording = recordingOf(attempt);
     const end = duration(recording);
-    let time = from;
+    let time = Math.min(from, end - recording.step);
     let paused = false;
-    const line = element("input", { type: "range", min: "0", max: String(end), step: "0.1", value: "0", oninput: () => (time = Number(line.value)) });
+    let dragged = false;
+    const line = element("input", {
+      type: "range", min: "0", max: String(end), step: "0.1", value: "0",
+      oninput: () => (time = Number(line.value)),
+      onpointerdown: () => (dragged = true),
+      onpointerup: () => (dragged = false),
+      onpointercancel: () => (dragged = false),
+    });
     line.setAttribute("aria-label", "Time");
     const marks = recording.happenings.filter((h) => h.kind === "break").map((h) => {
       const { name, side } = scenario.units[h.unit];
@@ -112,32 +172,62 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
       mark.style.left = `${(h.time / end) * 100}%`;
       return mark;
     });
-    const pause = element("button", {
-      className: "pause",
-      onclick() {
-        paused = !paused;
-        pause.textContent = paused ? "Play" : "Pause";
-      },
-      textContent: "Pause",
-    });
-    const back = element("button", { textContent: "Change the plan", onclick: planning });
-    page.replaceChildren(heading(scenario.title, ""), bar(pause, element("div", { className: "line" }, ...marks, line), back));
+    const shows = element("span", { className: "clock" });
+    const pause = element("button", { className: "pause", onclick: () => stop(!paused) });
+    const stop = (on: boolean) => {
+      paused = on;
+      pause.textContent = on ? "Play" : "Pause";
+    };
+    stop(still);
+    const ways: HTMLElement[] = [element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
+    if (attempt.seen) ways.unshift(unfold(attempt, () => time), ...(rules.file ? [] : [element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) })]));
+    page.replaceChildren(heading(scenario.title, ""), bar(pause, shows, element("div", { className: "line" }, ...marks, line), ...ways));
     tick = (seconds) => {
-      if (!paused) time = Math.min(end, time + seconds * field.pace());
+      if (!paused && !dragged) time = Math.min(end, time + seconds * field.pace());
       line.value = String(time);
+      shows.textContent = clock(time);
       field.show(recording, time);
-      if (time >= end) ending();
+      if (time >= end && !dragged) ending(attempt);
     };
   }
 
-  function ending() {
+  function ending(attempt: Attempt) {
+    clear();
+    const recording = recordingOf(attempt);
+    if (!attempt.seen) {
+      attempt.seen = true;
+      attempts.keep();
+    }
+    const at = attempts.all.indexOf(attempt);
+    // The first try came from no other, so it is laid beside the newest.
+    const last = attempts.all[stem(attempts.all, at)?.from ?? attempts.all.findLastIndex((a) => a !== attempt)];
     page.replaceChildren();
-    const shown = createEnding(page, field, scenario, recording, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)), onward: onward?.(plan, recording) });
+    const shown = createEnding(page, field, scenario, recording, {
+      plan: () => back(attempt),
+      watch: (time) => watching(attempt, time),
+      // Rules of an older day may know nothing of new orders.
+      ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),
+      ...(last && { compare: () => comparing(attempt, last) }),
+      // They speak of a plan alone, and with new orders in the middle it was another battle.
+      ...(!attempt.turns.length && { onward: onward?.(attempt.plan, recording), note: note?.(attempt.plan, recording) }),
+    });
     clear = () => shown.dispose();
     tick = shown.tick;
   }
 
-  planning();
+  function comparing(one: Attempt, two: Attempt) {
+    clear();
+    page.replaceChildren();
+    const side = (attempt: Attempt) => ({ attempt, recording: recordingOf(attempt), name: called(scenario, attempts.all, attempts.all.indexOf(attempt)) });
+    const shown = compare(page, field, scenario, [side(one), side(two)], (attempt, time) => watching(attempt, time, true));
+    clear = () => shown.dispose();
+    tick = shown.tick;
+  }
+
+  if (begin) {
+    attempts.draft = scenario.armies[0].plan;
+    watching(attempts.fight(attempts.draft, []));
+  } else planning();
   return {
     tick: (seconds) => tick(seconds),
     sound: (on) => field.sound(on),
