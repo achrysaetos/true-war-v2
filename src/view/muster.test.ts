@@ -6,6 +6,8 @@ import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 
 test("a click on a body of men finds it, and a click on empty ground finds nobody", async () => {
+  // the men of a plan are placed without a worker, which this place has none of
+  Object.assign(globalThis, { Worker: class { postMessage(): void {} terminate(): void {} } });
   const { scenario, ground } = await scene(cannae), muster = new Muster(cannae, scenario, ground), start = simulate(cannae, [cannae.armies[0].plan, cannae.armies[1].plan]);
   muster.lineUp(start);
   // straight down, two metres to a pixel

@@ -282,7 +282,8 @@ export class Director {
     if (news.some((o) => o.weight >= 1)) return false;
     // where it happened, the men of the other army stand too, and nobody takes it for theirs
     const there = !elsewhere && news.some((o) => o.weight >= DECISIVE);
-    if (this.spot.of === tick && !elsewhere) return this.flown < 0.75;
+    // on the way there, unless the shot before showed them too: beside them first and then from above
+    if (this.spot.of === tick && !elsewhere) return this.flown < 0.75 && !news.every((o) => this.shows(o, this.from));
     if (there) return false;
     // nor is anything told over the men the camera is just leaving
     if (this.flown > 0 && this.flown < 0.6) return true;
