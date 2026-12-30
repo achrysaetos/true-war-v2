@@ -31,7 +31,8 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
 
   const marks = svg("svg", { class: "overlay", "aria-hidden": "true" });
   const results = pair.map((p) => result(p.recording));
-  const title = results[0] === results[1] ? `${results[0]} both times` : `${results[0]} here, ${results[1].toLowerCase()} there`;
+  const later = Math.round(pair[0].recording.outcome.time - pair[1].recording.outcome.time);
+  const title = results[0] === results[1] ? `${results[0]} both times${Math.abs(later) < 5 ? "" : `, ${Math.abs(later)} seconds ${later > 0 ? "later" : "sooner"} here`}` : `${results[0]} here, ${results[1].toLowerCase()} there`;
   const same = `${part.time ? `The same battle until ${clock(part.time)}. Then new orders for ` : "Different from the start: "}${names(scenario, part.units)}.`;
   const range = make("input", { type: "range", min: "0", max: String(end), step: "0.1", oninput: () => (time = Number(range.value)), onpointerdown: () => (dragged = true), onpointerup: () => (dragged = false), onpointercancel: () => (dragged = false) });
   range.setAttribute("aria-label", "Time");
@@ -48,7 +49,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
     const words = make("strong");
     const { what } = decided[i] ? tell(scenario, decided[i]!) : { what: [p.recording.outcome.why] };
     words.append(...what.map((w) => (typeof w === "string" ? w : make("span", { className: `side-${scenario.units[w].side}`, textContent: scenario.units[w].name }))));
-    return make("button", { className: "tab", onclick: () => turn(i as 0 | 1, true) }, make("span", { textContent: `${results[i]}. ${p.name}` }), words);
+    return make("button", { className: "tab", onclick: () => turn(i as 0 | 1, true) }, make("span", { textContent: `${results[i]} at ${clock(p.recording.outcome.time)}. ${p.name}` }), words);
   });
   const legend = make("p", { className: "legend" });
   const box = make("section", { className: "compare" },
@@ -58,7 +59,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
   function turn(to: 0 | 1, jump: boolean) {
     full = to;
     tabs.forEach((t, i) => t.setAttribute("aria-pressed", String(i === to)));
-    legend.textContent = `The men are those of the ${results[to].toLowerCase() === results[1 - to].toLowerCase() ? "marked try" : results[to].toLowerCase()}. Dashed is where the other try had them.`;
+    legend.textContent = `The men are those of the try on the ${to ? "right" : "left"}. Dashed is where the other one had them.`;
     if (jump && decided[to]) (time = decided[to]!.time), play(false);
   }
 
