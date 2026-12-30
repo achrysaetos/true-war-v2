@@ -16,7 +16,7 @@ const all = (...points: Place[]) => points.map(([x, y]) => at(x, y));
 const EAST = 0, WEST = Math.PI;
 
 /**
- * Both armies as version 1 drew them up for the last day. A division is played as blocks of its companies: `wide` says how
+ * Both armies as version 1 drew them up for the last day. Only the Immortals start 25 m farther down their path. A division is played as blocks of its companies: `wide` says how
  * many companies of a line each block takes, from its left to its right, and `deep` how many lines, from the front.
  */
 type Lines = Omit<Division, "side" | "group" | "units" | "at" | "lines"> & { name: string; at: Place; wide?: number[]; deep?: number[] };
@@ -44,22 +44,22 @@ const divisions: Division[] = [
   ...cut(1, "cissians", { name: "Cissians", of: ["cissian"], at: [-450, -52], abreast: 5, wide: [3, 2], deep: [2, 2], ...NATION }),
   ...cut(1, "persians", { name: "Persians", of: ["persian"], at: [-580, -95], abreast: 6, wide: [3, 3], deep: [2, 2], ...NATION }),
   ...cut(1, "sacae", { name: "Sacae", of: ["saka"], at: [-720, -130], abreast: 6, wide: [3, 3], deep: [2, 1], ...NATION }),
-  ...cut(1, "immortals", { name: "Immortals", of: ["immortal"], at: [820, -300], abreast: 5, wide: [3, 2], deep: [2, 3], ...NATION, facing: Math.PI / 2 }),
+  ...cut(1, "immortals", { name: "Immortals", of: ["immortal"], at: [815, -275], abreast: 5, wide: [3, 2], deep: [2, 3], ...NATION, facing: Math.PI / 2 }),
 ];
 const { units, plan } = deploy(divisions, SCALE, CORNER);
 
 /** Everyone where he stands, sent along the path his unit's name picks. */
 const march = (side: Side, way: (id: string, group: string) => Place[]) => plan(side, (id, _, group) => ({ path: all(...way(id, group)) }));
 
-/** Out in front of the wall with 1,400 men, and the allies sent home, as on the last day. It loses: finding something better is the game. */
-const leonidas = march(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[620, 208], [700, 220], [869, 330]] } as Record<string, Place[]>)[group] ?? []);
+/** Out in front of the wall with 1,400 men, the helots called to the wall and the allies sent home, as on the last day. It loses: finding something better is the game. */
+const leonidas = march(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], helots: [[150, 125], [110, 125]], allies: [[620, 208], [700, 220], [869, 330]] } as Record<string, Place[]>)[group] ?? []);
 
 /** Behind the wall, with the Spartans in its gate, as on the first two days. */
 export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = {
   spartans: { at: at(18, 12), facing: WEST, path: [] },
   "thespians-1": { at: at(45, 35), facing: WEST, path: [] },
   "thespians-2": { at: at(60, 85), facing: WEST, path: [] },
-  thebans: { at: at(75, 125) },
+  thebans: { at: at(45, 112) },
 };
 const gate = leonidas.map(({ start, path, ...o }): Order => {
   const { path: way = path, ...stands } = GATE[o.unit] ?? {};
@@ -85,25 +85,25 @@ export const thermopylae: Scenario = {
   title: "Thermopylae",
   date: "480 BC",
   scale: SCALE,
-  goal: { holds: 0, until: 360, past: true, last: true },
+  goal: { holds: 0, until: 420, past: true, last: true },
   ground: groundOf("thermopylae", SCALE, SIZE.x / SCALE, SIZE.y / SCALE),
   armies: [
     {
       name: "Greece", general: "Leonidas",
       story:
-        "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 6:00 from now.",
+        "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 7:00 from now.",
       strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas,
     },
     {
       name: "Persia", general: "Xerxes",
       story:
-        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 6:20 from now.",
+        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 7:00 from now.",
       strength: 10700, zone: { min: at(-790, -430), max: at(860, 0) }, plan: xerxes,
     },
   ],
   units,
   // Out in front of the wall Leonidas falls to any plan, so whoever leads Persia finds him in the gate.
-  other: { goal: { holds: 0, until: 380, past: true, last: true }, plan: gate },
+  other: { plan: gate },
   groups: {
     spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
     thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },
