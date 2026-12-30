@@ -114,7 +114,10 @@ export function settle(war: Battle) {
   });
   const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
   war.still = busy ? 0 : war.still + TICK;
-  if (war.still >= RULES.quiet) war.horn = true;
+  if (war.still < RULES.quiet) return;
+  // Whoever has to win and never came has let the day go by. No horn does his work for him.
+  if (goal && !war.harmBy.some((harm) => harm > 0)) return finish(war, goal.holds, `${name(1 - goal.holds)} never attacked, and by evening ${name(goal.holds)} was still standing.`);
+  war.horn = true;
 }
 
 export function rout(war: Battle, i: number, because: Cause) {
