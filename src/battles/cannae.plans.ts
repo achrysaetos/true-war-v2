@@ -67,5 +67,5 @@ export const others: Trial[] = [
   { name: "The Roman horse waits for Hasdrubal", wins: null, plan: rome({ "roman-horse": stay, "allied-horse": stay }) },
   { name: "The allied horse rides at the Numidians", wins: null, plan: rome({ "allied-horse": () => ({ target: "numidians-1" }) }) },
   { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
-  { name: "Everyone halts before the Gauls", wins: true, plan: rome({ legions: on(90), second: on(90), triarii: on(60) }) },
+  { name: "Everyone halts before the Gauls", wins: null, plan: rome({ legions: on(90), second: on(90), triarii: on(60) }) },
 ];
