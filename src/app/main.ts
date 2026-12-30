@@ -14,7 +14,9 @@ const marks = [find("page"), find("plan")];
 async function show() {
   const wanted = placeAt(location.hash);
   corner.hidden = true;
-  if (!wanted && open) {
+  const sheet = !wanted || "leaf" in wanted;
+  if (sheet) atlas.lay(wanted?.leaf((id) => atlas.turn(id)) ?? null);
+  if (sheet && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
     if (open.over) await atlas.rise(open.over);
@@ -22,7 +24,7 @@ async function show() {
   open?.dispose();
   open = null;
   for (const m of marks) m.hidden = false;
-  if (!wanted) return atlas.shown || atlas.show();
+  if (sheet) return atlas.shown || atlas.show();
   const opening = wanted.open().then((page) => (open = { ...page, over: wanted.over }).sound(sound));
   try {
     await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening) : opening);

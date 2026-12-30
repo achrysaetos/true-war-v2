@@ -1,13 +1,21 @@
-import type { Door } from "../atlas/atlas.ts";
+import type { Door, Leaf } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
 import { addressOf, led } from "../shared/led.ts";
 import { openBattle, type Page } from "./battle.ts";
+import { chooser } from "../own/chooser.ts";
+import { battleOwn, placeEnemy } from "../own/pages.ts";
+import { kept } from "../own/kept.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
-export const doors: Door[] = [];
+export const doors: Door[] = [{ label: "A battle of your own", address: "own" }];
 
-/** Where an address leads. */
-interface Place {
+/** Where an address leads: to something that lies on the atlas, or to a page of its own. */
+type Place = Sheet | Field;
+interface Sheet {
+  /** `turn` turns the atlas to a battle's country. */
+  leaf(turn: (id: string) => void): Leaf;
+}
+interface Field {
   /** The battle over whose field the atlas comes down, if it does. */
   over?: string;
   open(): Promise<Page>;
@@ -17,15 +25,20 @@ interface Place {
  * What stands first in an address, and where the rest of it leads: #cannae is the battle, #cannae/rome the same battle led
  * from the other side. A part of the game with an address of its own gets a line here. Null means there is no such place.
  */
-const ways: Record<string, (rest: string[]) => Place | null> = Object.fromEntries(
-  battles.map((battle) => [
+const ways: Record<string, (rest: string[]) => Place | null> = {
+  own: ([what]) => {
+    if (what === "battle") return { over: kept().ground, open: battleOwn };
+    if (what === "enemy") return { over: kept().ground, open: placeEnemy };
+    return { leaf: chooser };
+  },
+  ...Object.fromEntries(battles.map((battle) => [
     battle.id,
-    ([name]) => {
+    ([name]: string[]) => {
       const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
       return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: side ? `${battle.id}-${name}` : battle.id }) };
     },
-  ]),
-);
+  ])),
+};
 
 export function placeAt(address: string): Place | null {
   const [first, ...rest] = address.replace(/^#/, "").split("/").map(decodeURIComponent);
