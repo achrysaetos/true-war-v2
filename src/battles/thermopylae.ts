@@ -79,7 +79,7 @@ export const thermopylae: Scenario = {
   title: "Thermopylae",
   date: "480 BC",
   scale: SCALE,
-  goal: { holds: 0, until: 360, past: true },
+  goal: { holds: 0, until: 360, past: true, last: true },
   ground: groundOf("thermopylae", SCALE, SIZE.x / SCALE, SIZE.y / SCALE),
   armies: [
     {
@@ -97,7 +97,7 @@ export const thermopylae: Scenario = {
   ],
   units: placed.map((p) => p.unit),
   // Out in front of the wall Leonidas falls to any plan, so whoever leads Persia finds him in the gate.
-  other: { goal: { holds: 0, until: 360, past: true }, plan: gate },
+  other: { goal: { holds: 0, until: 360, past: true, last: true }, plan: gate },
   groups: {
     spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
     thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },

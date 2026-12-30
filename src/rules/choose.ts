@@ -133,7 +133,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     b.struck = true;
     if (follow(war, b, RULES.give, false)) return say("fallBack", "gives", shot);
   }
-  if (b.gives && b.next < b.route.length) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
+  if (b.gives && b.next < b.route.length && !war.calls(b)) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
   // Horse shoots as it rides.
   if (b.next < b.route.length && b.kind.shy && !b.kind.mounted && shot >= 0) {
     lookAt(war, b, war.bodies[shot]);
@@ -159,8 +159,8 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
       if (mark >= 0) return stalk(war, i, b, mark, shot, before, say);
     }
     const near = nextEnemy(war, i, b, before);
-    // Light horse looks for an enemy who is busy, and otherwise keeps to its missiles.
-    if (near >= 0 && (war.calls(b) || b.missiles <= 0 || before[near].pinned) && (war.calls(b) || !stops(war, b, near, before))) return attack(war, i, b, near, war.calls(b) ? "horn" : "next", before);
+    // Light horse looks for other horse or an enemy who is busy, and otherwise keeps to its missiles.
+    if (near >= 0 && (war.calls(b) || b.missiles <= 0 || (b.kind.mounted && war.bodies[near].kind.mounted) || before[near].pinned) && (war.calls(b) || !stops(war, b, near, before))) return attack(war, i, b, near, war.calls(b) ? "horn" : "next", before);
     b.prey = -1;
   }
   if (perches(b) && !b.hunts) {

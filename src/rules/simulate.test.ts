@@ -239,6 +239,7 @@ test("a unit that holds a wall lasts longer than one in the open", () => {
     { id: "holds", side: 0, at: v(400, 296) },
     { id: "comes", side: 1, at: v(400, 420), men: 500, path: [v(400, 300)] },
     { id: "rest", side: 0, at: v(20, 20), men: 1000 },
+    { id: "far", side: 1, at: v(780, 580), men: 20 },
   ];
   const wall = battle([box("wall", 0, 303, 800, 1.5)], ...put);
   assert.ok(wall.track("comes").some((s) => s.hit === "front"));
@@ -391,7 +392,7 @@ test("horse will not go near elephants", () => {
 });
 
 test("broken elephants trample the friends behind them", () => {
-  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 40, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 900 });
+  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 40, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 900 }, { id: "far", side: 1, at: v(780, 580), men: 20 });
   const broke = when("beast", "break");
   assert.ok(at(recording, track("friend"), broke + 1).morale - at(recording, track("friend"), broke + 25).morale > 0.03);
 });
@@ -408,13 +409,13 @@ test("engines never leave their place", () => {
   assert.ok(track("foe").some((s) => s.men < 400));
 });
 
-test("an army gives up sooner once its general has fallen, unless it only has to hold out", () => {
+test("an army gives up sooner once its general has fallen, unless it fights to the last", () => {
   const { scenario } = field({ id: "guard", side: 1, at: v(200, 300), men: 200 }, { id: "rest", side: 1, at: v(500, 550), men: 330 }, { id: "a", side: 0, at: v(200, 200), men: 900, path: [v(200, 330)] });
   const fight = (extra: Partial<Scenario>) => simulate({ ...scenario, ...extra, armies: [scenario.armies[0], { ...scenario.armies[1], general: "Darius" }], groups: { g: { name: "Guard", leader: { name: "Darius", with: "guard" } } } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
   const fell = fight({});
   assert.match(fell.outcome.why, /Darius had fallen/);
   assert.ok(fell.happenings.some((h) => h.kind === "general"));
-  assert.doesNotMatch(fight({ goal: { holds: 1, until: 300 } }).outcome.why, /Darius/);
+  assert.doesNotMatch(fight({ goal: { holds: 1, until: 300, last: true } }).outcome.why, /Darius/);
 });
 
 test("whoever only has to hold out keeps his place when the horn sounds", () => {

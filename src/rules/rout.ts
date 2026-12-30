@@ -75,8 +75,8 @@ export function settle(war: Battle) {
     return all ? gone / all : 1;
   });
   const name = (side: number) => war.scenario.armies[side].name;
-  // An army whose general's own unit has broken gives up sooner, unless it is there to hold out to the last.
-  const fallen = war.sides.map((side, of) => of !== war.scenario.goal?.holds && side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
+  // An army whose general's own unit has broken gives up sooner, unless it has sworn to fight to the last.
+  const fallen = war.sides.map((side, of) => !(war.scenario.goal?.last && of === war.scenario.goal.holds) && side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
   const bears = fallen.map((gone) => (gone ? RULES.leaderless : RULES.armyBreaks));
   const beaten = broken.map((share, side) => share >= bears[side]);
   if (beaten[0] || beaten[1]) {
