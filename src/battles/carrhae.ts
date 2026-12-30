@@ -90,14 +90,22 @@ export const carrhae: Scenario = {
   id: "carrhae",
   title: "Carrhae",
   date: "June, 53 BC",
-  story:
-    "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
   scale: SCALE,
   goal: { holds: 1, until: 300 },
   ground: groundOf("carrhae", SCALE, 1300, 1300),
   armies: [
-    { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: surena },
-    { name: "Rome", general: "Crassus", strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus },
+    {
+      name: "Parthia", general: "Surena",
+      story:
+        "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
+      strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: surena,
+    },
+    {
+      name: "Rome", general: "Crassus",
+      story:
+        "You are Crassus, in the open plain with seven legions in a hollow square. Surena's riders shoot from where your foot can't reach them, and camels bring them fresh arrows. Your son Publius has the only horse fast enough to go after them. Stand until evening, 5:00 from now.",
+      strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus,
+    },
   ],
   units,
   groups: {
