@@ -11,7 +11,7 @@ const DT = STEP / RATE / PACES;
 /** Frames kept unpacked. The crowd asks for four at a time. */
 const KEPT = 12;
 /** Metres along the side of a square in the map of who stands where. */
-const CELL = 4;
+const CELL = 5;
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 const ROLES = ["man", "officer", "standard", "trumpet"];
 
@@ -165,7 +165,7 @@ export class Muster implements Recording {
     const { manner: m } = b, spacing = SPACING[this.scenario.units[this.of[i]].kind];
     // ranks waver and open as the heart goes out of them, from the back first
     const fray = m.loose + 1.6 * clamp((0.45 - s.morale) / 0.45) * clamp(this.deep[i] / 5, 0.15, 1);
-    const side = this.along[i] * s.width + (hash(i * 5 + 1) - 0.5) * 2 * fray * spacing.file * 0.5, ahead = s.depth / 2 - (this.deep[i] + 0.5) * spacing.rank - (hash(i * 5 + 2) - 0.5) * 2 * fray * spacing.rank * 0.5;
+    const side = this.along[i] * s.width + (hash(i * 5 + 1) - 0.5) * 2 * fray * spacing.file * 0.5, ahead = (fights(s.doing) ? 1 : 0) + s.depth / 2 - (this.deep[i] + 0.5) * spacing.rank - (hash(i * 5 + 2) - 0.5) * 2 * fray * spacing.rank * 0.5;
     const c = Math.cos(s.facing), n = Math.sin(s.facing), { width, height } = this.scenario.ground;
     return [s.at.x - width / 2 + c * ahead + n * side, s.at.y - height / 2 + n * ahead - c * side];
   }
