@@ -779,7 +779,7 @@ export class Director {
       let [n, sx, sy, sxx, syy] = [0, 0, 0, 0, 0];
       // a battle that is over is seen in those who won it and those who leave, together
       // an army that is about to give up is seen together with whoever stands around it
-      const foot = this.lookout.foot(t, m.side), doomed = whole && m.weight >= 1 && t < at ? this.lookout.together([...foot, ...this.lookout.row(t).filter((u) => u.unit === decides && !u.broken && !foot.includes(u))], decides) : [], around = Math.min(AROUND, 60 + Math.max(0, ...doomed.map((u) => Math.hypot(u.x - doomed[0]!.x, u.y - doomed[0]!.y)))), beaten = doomed.length ? this.lookout.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < around)) : [];
+      const foot = this.lookout.foot(t, m.side), doomed = m.ringed ? foot : whole && m.weight >= 1 && t < at ? this.lookout.together([...foot, ...this.lookout.row(t).filter((u) => u.unit === decides && !u.broken && !foot.includes(u))], decides) : [], around = Math.min(AROUND, 60 + Math.max(0, ...doomed.map((u) => Math.hypot(u.x - doomed[0]!.x, u.y - doomed[0]!.y)))), beaten = doomed.length ? this.lookout.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < around)) : [];
       if (beaten.length) {
         const reach = (of: "x" | "y"): [number, number] => {
           const ends = beaten.flatMap((u) => [u[of] - Math.max(u.width, u.depth) / 2, u[of] + Math.max(u.width, u.depth) / 2]);
@@ -822,7 +822,7 @@ export class Director {
       pose: (t, held, dt) => {
         const k = ease(dt, 0.7), [bx, by, bw] = place(t, m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
         (x = lerp(x, bx, k)), (y = lerp(y, by, k)), (across = lerp(across, bw, k));
-        const distance = clamp((across + 80) * 1.2, m.weight >= 1 ? 420 : 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
+        const distance = clamp((across + 80) * 1.2, m.weight >= 1 ? 420 : 190, m.weight >= 1 || m.ringed ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
         return { x, y, lift: 0, distance, heading: heading + 0.008 * held, pitch: easyPitch(distance) };
       },
     };

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
 import { hydaspes } from "../battles/hydaspes.ts";
+import { pharsalus } from "../battles/pharsalus.ts";
+import { trebia } from "../battles/trebia.ts";
 import { zama } from "../battles/zama.ts";
 import { simulate } from "../rules/simulate.ts";
 import type { Scenario } from "../shared/types.ts";
@@ -29,4 +31,9 @@ test("beasts that strike nobody are told of as they run through the lanes left f
 
 test("a body of which some still stand is not said to have broken", async () => {
   assert.ok((await newsOf(cannae)).includes("Most of the triarii have broken"));
+});
+
+test("an army with the enemy all round it is said to be surrounded, and one struck only in the flank is not", async () => {
+  assert.ok((await newsOf(trebia)).includes("Rome's army is surrounded"));
+  assert.ok(!(await newsOf(pharsalus)).some((words) => words.includes("surrounded")));
 });
