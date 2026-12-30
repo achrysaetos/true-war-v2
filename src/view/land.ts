@@ -15,7 +15,7 @@ const STRIDE = 5;
 const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
 
 /** The last country surveyed. A branch of the same battle stands on the same ground, and need not wait for it again. */
-const groundOf = (rec: Recording): string => JSON.stringify([rec.roster.scenario.id.split("~")[0], rec.roster.scenario.ground]);
+const groundOf = (rec: Recording): string => JSON.stringify([rec.roster.scenario.id, rec.roster.scenario.ground]);
 let kept: { key: string; survey: Survey; stands: ReturnType<typeof furnish> } | undefined;
 function country(rec: Recording): NonNullable<typeof kept> {
   const key = groundOf(rec);
@@ -96,7 +96,7 @@ export class Land {
     this.smoothly = d.createSampler({ magFilter: "linear", minFilter: "linear" });
     this.tiled = d.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 });
     const wind = s.wind, place = new Float32Array([
-      ...P.paper, 0, ...P.earth, P.lush, ...P.plots[0], 0, ...P.plots[1], 0, ...P.straw, 0, ...P.green, P.faced ? 1 : 0,
+      ...P.paper, 0, ...P.earth, P.lush, ...P.plots[0], 0, ...P.plots[1], 0, ...P.straw, 0, ...P.green, 0,
       P.farmed, P.grassy, P.stony, P.sandy, ...this.field, FINEST, COUNTRY_CELL, ...wind, clamp(Math.hypot(...wind) / 7, 0.06, 0.6), rec.roster.scenario.ground.wet ?? 0,
     ]);
 
@@ -149,6 +149,11 @@ export class Land {
 
   height(x: number, y: number): number {
     return this.survey.height(x, y);
+  }
+
+  /** Takes farms and trees away from where units stand, and puts back what an earlier call took. */
+  clear(posts: At[]): void {
+    this.props.clear(posts);
   }
 
   /** Nothing trodden yet, for another course of the same battle. */

@@ -1,5 +1,5 @@
 import { clamp, hash, lerp, smooth } from "../math.ts";
-import type { Recording } from "../recording.ts";
+import type { Recording, Scenery } from "../recording.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
 
@@ -17,7 +17,6 @@ export function inside(edge: At[], x: number, y: number): boolean {
   });
   return within;
 }
-
 
 /** Measured heights come in whole decimetres, which would draw contours on a flat plain as stairs. Small steps are smoothed over; anything taller is left alone. */
 function eased(from: ArrayLike<number>, cols: number, rows: number, reach: number): Float32Array {
@@ -56,13 +55,15 @@ export class Survey {
   /** Four numbers a point: height above the sheet's edge, slope x, slope y, spare. */
   readonly country = new Float32Array(COUNTRY * COUNTRY * 4);
   readonly relief: number;
+  private readonly sea?: number;
+  private readonly lowest: number;
   private readonly raw: ArrayLike<number>;
   private readonly rawCols: number;
   private readonly rawRows: number;
 
   constructor(rec: Recording) {
     const g = rec.roster.ground, s = rec.roster.scenario;
-    this.place = placeOf(s.id);
+    this.place = placeOf(s.ground.land);
     const { wind } = s.ground;
     this.wind = wind ? [wind[0] * 0.4, wind[1] * 0.4] : this.place.wind;
     this.raw = eased(g.height, g.cols, g.rows, Math.round(70 / g.cell));
@@ -72,8 +73,10 @@ export class Survey {
     let lo = Infinity, hi = -Infinity;
     for (const v of Array.from(g.height)) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
     this.relief = hi - lo;
+    this.lowest = lo;
+    this.sea = s.ground.sea;
     const long = Math.max(...this.field) * (1 + 2 * MARGIN);
-    this.step = Math.max(2, long / 1600);
+    this.step = Math.max(2.5, long / 1600);
     this.cols = Math.round((this.field[0] * (1 + 2 * MARGIN)) / this.step) + 1;
     this.rows = Math.round((this.field[1] * (1 + 2 * MARGIN)) / this.step) + 1;
     this.sheet = [(this.cols - 1) * this.step, (this.rows - 1) * this.step];
@@ -81,10 +84,12 @@ export class Survey {
     this.heights = new Float32Array(n);
     this.shape = new Float32Array(n * 4);
     this.water = new Float32Array(n * 4);
+    for (let i = 0; i < n * 4; i += 4) (this.shape[i + 2] = FAR), (this.water[i] = -9);
     this.far();
     this.raise();
     this.weather();
-    this.dig(s.ground.rivers ?? []);
+    if (s.ground.river) this.dig(s.ground.river);
+    if (this.sea !== undefined) this.flood(this.sea);
     this.soak(s.ground.cover ?? []);
     this.measure();
   }
@@ -127,7 +132,7 @@ export class Survey {
 
   /** The recording's points without their hills and hollows narrower than about this many metres. A real shore keeps its shape. */
   private lie(across: number): Float32Array {
-    const C = this.rawCols, R = this.rawRows, reach = Math.max(1, Math.round(across / 2 / (this.field[0] / (C - 1))));
+    const C = this.rawCols, R = this.rawRows, reach = Math.max(1, Math.round(across / 2 / (this.field[0] / (C - 1)))), { sea } = this, lowest = this.lowest;
     const blur = (from: ArrayLike<number>): Float32Array => {
       const pass = (a: ArrayLike<number>, n: number, lines: number, step: number, line: number): Float32Array => {
         const out = new Float32Array(a.length);
@@ -137,12 +142,13 @@ export class Survey {
       return pass(pass(from, C, R, 1, C), R, C, C, 1);
     };
     const soft = blur(blur(this.raw));
-    return soft;
+    if (sea === undefined || lowest > sea - 1.6) return soft;
+    return soft.map((v, i) => lerp(this.raw[i]!, v, Math.max(smooth(sea + 5, sea + 30, this.raw[i]!), smooth(sea + 1, sea + 3, this.raw[i]!) * (1 - smooth(1.5, 5, Math.abs(this.raw[i]! - v))))));
   }
 
   /** Smooth heights through the recording's points, and small unevenness that no rule needs to know about. Beyond the last point the broad lie of the land runs on, and its hummocks are repeated as in a mirror and die away, so that no row of points is drawn out into stripes. */
   private raise(): void {
-    const C = this.rawCols, R = this.rawRows, broad = this.lie(150), vast = this.lie(800), small = broad.map((v, i) => this.raw[i]! - v), rough = 0.09 * this.place.stony ** 2;
+    const C = this.rawCols, R = this.rawRows, broad = this.lie(150), vast = this.lie(800), small = broad.map((v, i) => this.raw[i]! - v), { sea } = this, rough = 0.09 * this.place.stony ** 2;
     const curve = (a: number, b: number, c: number, d: number, t: number): number => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
     const surface = (raw: ArrayLike<number>, u: number, v: number): number => {
       const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, g = v - r, at = (c: number, r: number): number => raw[clamp(r, 0, R - 1) * C + clamp(c, 0, C - 1)]!;
@@ -161,6 +167,8 @@ export class Survey {
       for (let i = 0; i < this.cols; i++) {
         const x = i * this.step - this.sheet[0] / 2, u = (x / this.field[0] + 0.5) * (C - 1), U = clamp(u, 0, C - 1), out = Math.max(Math.abs(u - U) / (C - 1), Math.abs(v - V) / (R - 1)) / MARGIN;
         let h = out > 0 ? lerp(over(broad, u, v, U, V, slack), over(vast, u, v, U, V, slack), smooth(0.2, 1, out)) + lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, Math.max(Math.abs(x) - this.field[0] / 2, Math.abs(y) - this.field[1] / 2))) * (1 - smooth(0.5, 0.95, out)) : surface(this.raw, U, V);
+        // shallow pools end within the sheet; only a real sea goes on
+        if (out > 0 && sea !== undefined && h < sea + 0.4) h = lerp(h, sea + 0.4, smooth(0.45, 0.9, out + (cloud(x / 130, y / 130 + 3) - 0.5) * 0.7 * smooth(0, 0.3, out)) * smooth(sea - 1.6, sea - 0.8, h));
         this.heights[j * this.cols + i] = h + (cloud(x / 21, y / 21) - 0.5) * rough * 2 + (cloud(x / 7 + 40, y / 7) - 0.5) * rough;
       }
     }
@@ -178,40 +186,57 @@ export class Survey {
       }
   }
 
-  /** Cuts rivers into the plain, inside the outlines the rules know, and carries them on past the edge of the field. */
-  private dig(rivers: At[][]): void {
-    const { shape: S, water: W, cols } = this, fall = this.place.fall, reach = 130;
-    for (let i = 0; i < S.length; i += 4) (S[i + 2] = FAR), (W[i] = -9);
-    const beds = rivers.map((r) => bed(r, this.field));
-    if (!beds.length) return;
-    for (let i = 0; i < this.heights.length; i++) {
-      const x = (i % cols) * this.step - this.sheet[0] / 2, y = Math.floor(i / cols) * this.step - this.sheet[1] / 2;
-      // past the field the banks go on winding instead of running out straight
-      const out = smooth(0, 160, Math.abs(y) - this.field[1] / 2), X = x + out * 34 * Math.sin(y / 95 + 1), aside = smooth(0, 160, Math.abs(x) - this.field[0] / 2), Y = y + aside * 34 * Math.sin(x / 95 + 1);
-      let b = Infinity, flow: At = [0, -1];
-      for (const edge of beds) {
-        let near = Infinity, way: At = [0, -1];
-        for (let k = 0; k < edge.length; k++) {
-          const p = edge[k]!, q = edge[(k + 1) % edge.length]!, dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy || 1, t = clamp(((X - p[0]) * dx + (Y - p[1]) * dy) / l), d = Math.hypot(X - p[0] - dx * t, Y - p[1] - dy * t);
-          if (d < near) (near = d), (way = [dx / Math.sqrt(l), dy / Math.sqrt(l)]);
+  /** Cuts the river into the plain: a steep bank outside each bend, a gravel bar inside it. */
+  private dig({ course: P, width, depths }: NonNullable<Scenery["ground"]["river"]>): void {
+    const { shape: S, water: W, cols } = this, half = width / 2, fall = this.place.fall;
+    const reach = half + 130, near = new Float32Array(this.heights.length).fill(1e9), deep = new Float32Array(near.length), bend = new Float32Array(near.length);
+    for (let s = 1; s < P.length; s++) {
+      const a = P[s - 1]!, b = P[s]!, dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), before = P[Math.max(0, s - 4)]!, after = P[Math.min(P.length - 1, s + 3)]!;
+      const turning = ((a[0] - before[0]) * (after[1] - b[1]) - (a[1] - before[1]) * (after[0] - b[0])) / (Math.hypot(a[0] - before[0], a[1] - before[1]) * Math.hypot(after[0] - b[0], after[1] - b[1]) + 1);
+      const [c0, c1] = [a, b].map((p) => (p[0] + this.sheet[0] / 2) / this.step).sort((p, q) => p - q) as At, [r0, r1] = [a, b].map((p) => (p[1] + this.sheet[1] / 2) / this.step).sort((p, q) => p - q) as At, m = reach / this.step;
+      for (let r = Math.max(0, Math.floor(r0 - m)); r <= Math.min(this.rows - 1, r1 + m); r++)
+        for (let c = Math.max(0, Math.floor(c0 - m)); c <= Math.min(cols - 1, c1 + m); c++) {
+          const x = c * this.step - this.sheet[0] / 2 - a[0], y = r * this.step - this.sheet[1] / 2 - a[1], t = clamp((x * dx + y * dy) / (len * len)), d = Math.hypot(x - dx * t, y - dy * t), i = r * cols + c;
+          if (d >= near[i]!) continue;
+          near[i] = d;
+          deep[i] = lerp(depths[s - 1]!, depths[s]!, t);
+          bend[i] = turning * Math.sign(dx * y - dy * x) * smooth(0, half, d);
+          W[i * 4 + 1] = dx / len;
+          W[i * 4 + 2] = dy / len;
         }
-        const own = inside(edge, X, Y) ? -near : near;
-        if (own < b) (b = own), (flow = way[1] > 0 ? [-way[0], -way[1]] : way);
-      }
-      if (b > reach) continue;
-      b += (cloud(x / 17, y / 17) - 0.5) * 3;
-      const wide = 7 * (0.7 + 0.6 * cloud(x / 40 + 9, y / 40)), rise = smooth(-0.1, 1, b / wide), under = smooth(0, 14, -b), level = this.heights[i]! - fall;
-      this.heights[i]! += -fall * (1 - rise) + (b < 0 ? -1.4 * under - 0.1 * smooth(0, 1.5, -b) : 0.04 * (1 - rise));
+    }
+    for (let i = 0; i < near.length; i++) {
+      if (near[i]! > reach) continue;
+      const x = (i % cols) * this.step, y = Math.floor(i / cols) * this.step, inside = smooth(0.02, 0.28, bend[i]!);
+      const edge = half * (0.72 + 0.5 * cloud(x / 90, y / 90) + 0.12 * cloud(x / 17, y / 17)) * (1 - 0.35 * inside), b = near[i]! - edge;
+      const wide = lerp(5, 30, inside) * (0.7 + 0.6 * cloud(x / 40 + 9, y / 40)), rise = smooth(-0.1, 1, b / wide), under = smooth(0, half * 0.7, -b);
+      const level = this.heights[i]! - fall;
+      this.heights[i]! += -fall * (1 - rise) + (b < 0 ? -deep[i]! * under - 0.1 * smooth(0, 1.5, -b) : 0.04 * (1 - rise));
       S[i * 4 + 2] = b;
       W[i * 4] = level - this.heights[i]!;
-      W[i * 4 + 1] = flow[0];
-      W[i * 4 + 2] = flow[1];
-      W[i * 4 + 3] = (1 - smooth(0.55, 0.95, b / wide)) * 0.45 * (b > 0 ? 1 : 1 - under);
+      W[i * 4 + 3] = (1 - smooth(0.55, 0.95, b / wide)) * (0.35 + 0.65 * inside) * (b > 0 ? 1 : 1 - under);
+    }
+  }
+
+  /** Everywhere lower than the sea is sea. */
+  private flood(sea: number): void {
+    const { heights: h, cols } = this;
+    for (let i = 0; i < h.length; i++) {
+      const up = h[i]! - sea, c = i % cols, slope = Math.max(0.012, Math.abs((h[c < cols - 1 ? i + 1 : i]! - h[c ? i - 1 : i]!) / (2 * this.step)) + Math.abs(((h[i + cols] ?? h[i]!) - (h[i - cols] ?? h[i]!)) / (2 * this.step))), b = up / slope;
+      // a river loses its current in the sea
+      if (up < 0) for (const k of [1, 2]) this.water[i * 4 + k]! *= 1 - smooth(0, 1.2, -up);
+      if (b < this.shape[i * 4 + 2]!) {
+        this.shape[i * 4 + 2] = Math.max(b, -FAR);
+        this.water[i * 4] = -up;
+        this.water[i * 4 + 3] = Math.max(this.water[i * 4 + 3]!, (1 - smooth(3, 22, b)) * smooth(-8, 0, b));
+      }
     }
   }
 
   /** Black pools among the reeds: a hand deep, so that men wade there, and wet ground all round them. */
   private soak(covers: { kind: string; edge: At[] }[]): void {
+    // where the rules know a water level, the pools lie where they say
+    if (this.sea !== undefined) return;
     const bogs = covers.filter((c) => c.kind === "reeds");
     if (!bogs.length) return;
     const { heights: h, shape: S, water: W, cols, step } = this;
@@ -227,10 +252,10 @@ export class Survey {
     }
   }
 
-  private measure(c0 = 0, r0 = 0, c1 = this.cols - 1, r1 = this.rows - 1): void {
+  private measure(): void {
     const { heights: h, shape: S, cols, rows } = this, wide = Math.max(1, Math.round(9 / this.step));
-    for (let r = r0; r <= r1; r++)
-      for (let c = c0; c <= c1; c++) {
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
         const at = (dc: number, dr: number): number => h[clamp(r + dr, 0, rows - 1) * cols + clamp(c + dc, 0, cols - 1)]!, i = r * cols + c;
         S[i * 4] = (at(1, 0) - at(-1, 0)) / (2 * this.step);
         S[i * 4 + 1] = (at(0, 1) - at(0, -1)) / (2 * this.step);
@@ -243,18 +268,4 @@ export class Survey {
 export function cloud(x: number, y: number): number {
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, F = f * f * (3 - 2 * f), G = g * g * (3 - 2 * g), at = (a: number, b: number): number => hash(a * 7349 + b * 91387);
   return lerp(lerp(at(i, j), at(i + 1, j), F), lerp(at(i, j + 1), at(i + 1, j + 1), F), G);
-}
-
-/** A river's outline with its corners rounded, reaching out of the field: far on where the river crosses the edge, a little way where it runs along it. */
-export function bed(outline: At[], field: At, beside = 34): At[] {
-  const at = (k: 0 | 1, s: number, p: At): boolean => Math.abs(p[k] - (s * field[k]) / 2) < 1, out = outline.map((p) => [...p] as At);
-  for (const k of [0, 1] as const)
-    for (const s of [-1, 1]) {
-      const along = outline.reduce((n, p, i) => { const q = outline[(i + 1) % outline.length]!; return at(k, s, p) && at(k, s, q) ? n + Math.abs(q[1 - k]! - p[1 - k]!) : n; }, 0);
-      outline.forEach((p, i) => at(k, s, p) && (out[i]![k] += s * (along > field[1 - k]! / 2 ? beside : 3000)));
-    }
-  let line = out;
-  for (let round = 0; round < 2; round++)
-    line = line.flatMap((p, i) => { const q = line[(i + 1) % line.length]!, k = Math.min(0.25, 22 / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1)); return [[lerp(p[0], q[0], k), lerp(p[1], q[1], k)], [lerp(p[0], q[0], 1 - k), lerp(p[1], q[1], 1 - k)]] as At[]; });
-  return line;
 }

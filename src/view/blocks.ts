@@ -36,7 +36,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
       canvas.width = host.clientWidth * sharp;
       canvas.height = host.clientHeight * sharp;
       ink.scale(sharp, sharp);
-      for (const area of areas) fill(area.outline, area.kind === "river" ? "#c3d3d6" : "#e4dcc8");
+      for (const area of areas) fill(area.outline, ["river", "ford", "sea"].includes(area.kind) ? "#c3d3d6" : "#e4dcc8");
       moment(recording, time).forEach((u, i) => {
         if (u.doing === "gone") return;
         ink.globalAlpha = u.doing === "rout" ? 0.35 : 1;

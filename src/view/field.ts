@@ -43,6 +43,13 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   const speed = speedometer(host, () => stage.pace);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
 
+  /** Places along the front of every unit at the start, in real metres from the middle of the field. */
+  const posts = ({ frames }: Recording): [number, number][] =>
+    frames[0].flatMap((s) => Array.from({ length: Math.ceil((s.width * K) / 80) }, (_, i, n = Math.ceil((s.width * K) / 80)): [number, number] => {
+      const along = ((i + 0.5) / n - 0.5) * s.width;
+      return [(s.at.x + along * Math.sin(s.facing)) * K - width / 2, (s.at.y - along * Math.cos(s.facing)) * K - height / 2];
+    }));
+
   /** The marks over the picture, which know only the metres of the rules. */
   const ink = (recording: Recording, time: number): void => {
     const sight = stage.sight();
@@ -61,6 +68,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       if (mode === "plan" && time === 0) {
         const moved = lined === recording ? [] : muster.lineUp(recording);
         lined = recording;
+        if (moved?.length !== 0) stage.clear(posts(recording));
         if (moved) stage.replace(moved);
         else stage.forget();
       } else {

@@ -34,14 +34,10 @@ export interface Place {
   level: [Plant, number][];
   /** Which trees make up a wood at a place in metres, with their shares. Where each stands is for the rules to say. */
   woods: (x: number, y: number) => [Plant, number][];
-  /** Whether banks have a steep front of turf, laid in courses. */
-  faced: boolean;
   farms: At[];
   /** A small town: its middle, its houses, and whether it lies in ruins. */
   town?: { at: At; houses: number; ruined: boolean };
   camps: { at: At; side: number; toward: At; across: number }[];
-  /** Ships drawn up side by side with their sterns to the shore, from one end of the row to the other, and which way the sea lies. For the eye alone. */
-  ships?: { row: [At, At]; sea: At; count: number };
   roads: At[][];
   /** Hot springs, which steam. */
   springs: At[];
@@ -75,7 +71,6 @@ export const PLAIN: Place = {
   slopes: [["scrub", 14]],
   level: [["oak", 0.05], ["scrub", 0.2]],
   woods: () => [["highOak", 1]],
-  faced: false,
   farms: [],
   camps: [],
   roads: [],

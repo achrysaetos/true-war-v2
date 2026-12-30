@@ -1,3 +1,5 @@
+import type { LandName } from "../ground/lands.ts";
+
 /**
  * What the parts of the game say to each other. Positions are metres on the field, x to the right and y up the map,
  * from its lower left corner. Angles are radians, 0 to the right and growing anticlockwise. Time is seconds as watched.
@@ -76,6 +78,8 @@ export interface Area {
 export interface Ground {
   width: number;
   height: number;
+  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
+  land?: LandName;
   areas: Area[];
 }
 
