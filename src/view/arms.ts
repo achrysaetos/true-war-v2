@@ -8,6 +8,8 @@ import { POINTS, type Ranks } from "./ranks.ts";
 
 /** Seconds a man staggers, his horse rears, and he falls. */
 const REELS = 0.9, REARS = 1.6, FALLS = 1;
+/** Of those whom a charge on horseback, or on foot, reaches as it strikes home, the share who are thrown down or back. */
+const RIDDEN = 0.6, REELED = 0.3;
 /** Most wounds a living man carries, and shafts that stay in one shield. */
 const WOUNDS = 4, SHAFTS = 5;
 /** Metres from the middle of an elephant or a chariot to its edge. */
@@ -64,6 +66,12 @@ export class Arms {
     if (b.manner.drives && !o.manner.drives && up && roll < 0.6) {
       this.blow({ tick, from: i, on: foe, x0: this.men.x[i], y0: this.men.y[i], x1: this.men.x[foe], y1: this.men.y[foe], flight: 6, means, result: Result.Knocked, part });
       return this.jolt(foe, rides ? Action.Rear : Action.Fall, tick, rides ? REARS : FALLS);
+    }
+    // a charge that has just struck home rides men down, throws horses back, and makes ranks reel even where it comes on foot
+    if (b.drives > t && up && !o.manner.drives && roll < (b.manner.mounted ? RIDDEN : REELED)) {
+      const down = !rides && b.manner.mounted && !o.manner.pike;
+      this.blow({ tick, from: i, on: foe, x0: this.men.x[i], y0: this.men.y[i], x1: this.men.x[foe], y1: this.men.y[foe], flight: 4, means, result: down ? Result.Knocked : Result.Shield, part });
+      return this.jolt(foe, rides ? Action.Rear : down ? Action.Fall : Action.Stagger, tick, rides ? REARS : down ? FALLS : REELS);
     }
     const result = roll < 0.56 ? Result.Shield : roll < 0.7 ? Result.Parried : roll < 0.8 ? Result.LeanedBack : roll < 0.89 ? Result.Armour : roll < 0.965 ? Result.Missed : roll < 0.98 ? Result.Wound : up && !rides ? Result.Knocked : Result.Shield;
     this.blow({ tick, from: i, on: foe, x0: this.men.x[i], y0: this.men.y[i], x1: this.men.x[foe], y1: this.men.y[foe], flight: 4, means, result, part });

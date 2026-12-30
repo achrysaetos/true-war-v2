@@ -2,9 +2,10 @@ import { layout } from "../shared/formation.ts";
 import type { Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
 import { leads, roomOf, type Body, type Company } from "./bodies.ts";
 import { cornerOf } from "./corner.ts";
-import { clamp, turn } from "./math.ts";
+import { clamp, hash, turn } from "./math.ts";
 import { CLOSE, fights } from "./meeting.ts";
 import type { Men } from "./men.ts";
+import { trouble } from "./nerve.ts";
 import { Steady } from "./steady.ts";
 import type { Trunks } from "./trunks.ts";
 
@@ -20,6 +21,10 @@ const INTO = 5, FRONT = 2.5;
 const SWEPT = 0.5;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
 const STRAY = [0.1, 0.12];
+/** How many times farther they stand from them when their unit is about to run, and the metres to each side besides, for the last. */
+const FRAYS = 5, STRAYS = 3;
+/** Metres that the last then hang back at the most, and what that gains for each metre of depth, so that a deep body crumbles as plainly as a thin one. */
+const HANGS = [12, 0.8];
 
 /** Metres that the companies of a unit are away from their places, one with another, before they look for nearer ones, and the share of the way that is left with those at the most. */
 const PARTED = 10, WORTH = 0.9;
@@ -214,9 +219,9 @@ export class Ranks {
   /**
    * Moves the front of each company toward where it belongs, by at most so many metres. A line runs on smoothly from unit to
    * unit, bowed or hollow, and a company with an enemy before it goes up to him or gives way until the two just meet. One that
-   * has come up into friends stands back behind them, as a second line does.
+   * has come up into friends stands back behind them, as a second line does. Riders whose charge strikes `home` burst in.
    */
-  dress(u: number, now: UnitState[], most: number): void {
+  dress(u: number, now: UnitState[], most: number, home: boolean): void {
     const b = this.bodies[u], s = now[u];
     if (b.broke < Infinity || b.left < Infinity) return;
     const c = Math.cos(s.facing), n = Math.sin(s.facing), half = s.width / 2;
@@ -245,7 +250,7 @@ export class Ranks {
         // an enemy whose middle is behind this front is not before it
         if (gap < -thick * 0.6 || gap >= least) continue;
         least = gap;
-        want = m.ahead + (gap - (b.manner.drives || drives ? -INTO : b.manner.pike || pike ? POINTS : MEET)) * (meets ? 0.5 : 1);
+        want = m.ahead + (gap - (b.manner.drives || drives || (home && b.manner.mounted && !pike) ? -INTO : b.manner.pike || pike ? POINTS : MEET)) * (meets ? 0.5 : 1);
       }
       const lines = b.companies.filter((o) => o.column === m.column && o.living).length;
       for (const { right, ahead, thick, reach } of friends) {
@@ -289,10 +294,10 @@ export class Ranks {
 
   /** A man's place in the ranks. `out` is how far those who throw go ahead of it to do so. */
   post(b: Body, s: UnitState, i: number, out: number): [number, number] {
-    // ranks waver and open as the heart goes out of them, from the back first
-    const m = b.companies[this.men.in[i]], deep = this.men.deep[i], fray = 1 + 4 * clamp((0.45 - s.morale) / 0.45) * clamp(deep / 12, 0.15, 1);
+    // ranks waver and open as the heart goes out of them, and the last hang back, each as far as he dares
+    const m = b.companies[this.men.in[i]], deep = this.men.deep[i], fears = trouble(s.morale), rear = clamp(deep / Math.max(1, b.plan.ranks - 1)), fray = 1 + FRAYS * fears * Math.max(0.15, rear), hangs = b.manner.drives ? 0 : fears * (HANGS[0] + HANGS[1] * thickOf(b)) * rear ** 1.5 * hash(i * 23);
     const goes = m.line === 0 && deep < 2 ? out * (0.9 + 0.1 * this.men.strayX[i]) : 0;
-    const side = this.men.along[i] + this.men.strayX[i] * STRAY[0] * fray * b.file, ahead = goes + thickOf(b) / 2 - deep * b.rank - Math.min(b.rank / 2, FRONT) + this.men.strayY[i] * STRAY[1] * fray * b.rank;
+    const side = this.men.along[i] + this.men.strayX[i] * (STRAY[0] * fray * b.file + STRAYS * fears * rear), ahead = goes - hangs + thickOf(b) / 2 - deep * b.rank - Math.min(b.rank / 2, FRONT) + this.men.strayY[i] * STRAY[1] * fray * b.rank;
     const c = Math.cos(m.way), n = Math.sin(m.way);
     return this.trunks.beside(m.x + c * ahead + n * side, m.y + n * ahead - c * side, roomOf(b.manner));
   }
