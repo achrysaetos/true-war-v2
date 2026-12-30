@@ -1,5 +1,5 @@
 import type { Unit } from "../shared/types.ts";
-import { CUTTER, DRESS, LANCE, SLING, SPEAR } from "./dress.ts";
+import { CUTTER, DRESS, LANCE, PIKE, SLING, SPEAR } from "./dress.ts";
 import { Means } from "./footage.ts";
 
 /** How a kind of soldier moves and fights, as far as it can be seen. */
@@ -28,7 +28,7 @@ export const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turn
 export function mannerOf(u: Pick<Unit, "kind" | "people">): Manner {
   const { horse, weapon, bow, missile, figures: [figure] } = DRESS[dressFor(u)], open = u.kind === "skirmisher" || u.kind === "lightCavalry" || u.kind === "horseArcher";
   const throws = !missile ? undefined : bow || figure === "horse_archer" ? Means.Arrow : weapon === SLING ? Means.Stone : Means.Javelin;
-  const own: Partial<Manner> = weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
+  const own: Partial<Manner> = weapon === PIKE ? { reach: 4.6, strikes: [Means.Spear, Means.Spear] } : weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
   if (horse !== undefined) return { ...HORSE, ...own, throws, ...(open && { loose: 0.9, room: 1.8 }) };
   return { ...FOOT, ...own, throws, ...(open ? { run: 6, loose: 0.9, room: 1 } : { volley: throws === Means.Javelin }) };
 }
