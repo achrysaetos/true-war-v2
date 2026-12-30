@@ -120,7 +120,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
-    const track = course.frames.map((f) => f[d.first]), end = track.findIndex((u) => u.doing !== "march" && u.doing !== "stand" && u.doing !== "charge"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
+    const track = course.frames.map((f) => f[d.first]), end = track.findIndex((u) => u.because !== "path" && u.because !== "hold"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
     if (loose(d.first) || !last || wentHome(track.at(-1)!) || way * K < ROUNDABOUT[0] * apart || way < ROUNDABOUT[1] * Math.hypot(last.x - going[0].x, last.y - going[0].y)) return;
     let so = 0;
     const s = gone.findIndex((step) => (so += step) > way / 3) * course.step * K;

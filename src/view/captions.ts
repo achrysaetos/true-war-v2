@@ -44,7 +44,7 @@ export class Captions {
     this.inks = inks;
     const halo = `0 0 3px ${PAPER}, 0 0 3px ${PAPER}, 0 0 8px ${PAPER}`;
     this.line.setAttribute("role", "status");
-    this.line.style.cssText = `position:absolute;left:0;right:0;top:9%;margin:0;padding:0 20px;text-align:center;font:italic 400 clamp(20px,2.4vw,28px)/1.2 ${SERIF};color:${INK};text-shadow:${halo};opacity:0;transition:opacity .9s;pointer-events:none`;
+    this.line.style.cssText = `position:absolute;left:50%;top:8%;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;transform:translateX(-50%);margin:0;padding:10px 56px;background:radial-gradient(closest-side,${PAPER}e6 35%,${PAPER}00);text-align:center;font:italic 400 clamp(20px,2.4vw,28px)/1.2 ${SERIF};color:${INK};text-shadow:${halo};opacity:0;transition:opacity .9s;pointer-events:none`;
     this.labels.setAttribute("aria-hidden", "true");
     this.labels.style.cssText = `position:absolute;inset:0;overflow:hidden;pointer-events:none;font:italic 400 15px ${SERIF};text-shadow:${halo}`;
     host.append(this.labels, this.line);
