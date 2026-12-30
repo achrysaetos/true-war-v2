@@ -2,6 +2,7 @@ import { corners } from "../shared/formation.ts";
 import { moment } from "../shared/moment.ts";
 import type { CreateField, Vec } from "../shared/types.ts";
 import { Closer, whole } from "./closer.ts";
+import { inksOf } from "./inks.ts";
 import { createSound } from "./sound/index.ts";
 
 /** What a browser without WebGPU gets: the field from straight above, with a block for each unit. */
@@ -10,7 +11,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
   const sound = createSound(scenario);
   let mode: "plan" | "watch" = "plan";
   const ink = canvas.getContext("2d")!;
-  const { width, height, areas } = scenario.ground;
+  const { width, height, areas } = scenario.ground, inks = inksOf(scenario);
   const page = () => ({ x: host.clientWidth, y: host.clientHeight });
   const closer = new Closer(page);
   const toScreen = (p: Vec) => {
@@ -50,7 +51,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
       moment(recording, time).forEach((u, i) => {
         if (u.doing === "gone") return;
         ink.globalAlpha = u.doing === "rout" ? 0.35 : 1;
-        fill(corners(u, u.depth), scenario.units[i].side === 0 ? "#2c4f93" : "#b23a2e");
+        fill(corners(u, u.depth), inks[scenario.units[i].side]);
         ink.globalAlpha = 1;
       });
       sound.update({ recording, time, mode, ear: { x: width / 2, y: height / 2, height, right: 0 } });
