@@ -33,14 +33,14 @@ const plan = (side: Side, ways: Record<string, Place[]>, posts: Record<string, P
   placed.flatMap(({ unit, at: place, facing, width }): Order[] =>
     unit.side === side ? [{ unit: unit.id, start: { at: unit.id in posts ? at(...posts[unit.id]) : place, facing, width }, path: ways[unit.id].map((p) => at(...p)) }] : []);
 
-/** All the weight on the left, against the king himself. The horse drives off his horse and comes back to guard that flank, the Sacred Band follows close behind it, and the right draws back before the longer line. */
+/** All the weight on the left, against the king himself. The horse waits before that flank for his horse, the Sacred Band comes behind the column's left shoulder, and the right hangs back from the longer line. */
 const epaminondas = plan(0, {
-  horse: [[250, -20], [430, 60]],
+  horse: [],
   thebans: [[250, -190]],
   band: [[308, -190]],
-  near: [[200, 480]],
-  far: [[88, 480]],
-}, { band: [388, 175], near: [205, 330], far: [88, 365] });
+  near: [],
+  far: [],
+}, { horse: [420, 60], band: [390, 177], near: [205, 335], far: [88, 365] });
 /** The horse first, then the whole line, with the first regiment reaching round the Theban flank. */
 const cleombrotus = plan(1, {
   "laconian-horse": [[250, 60]],
