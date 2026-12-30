@@ -28,7 +28,7 @@ export const others: Trial[] = [
   { name: "Cleombrotus's plan", wins: false, plan: sparta({}) },
   { name: "The king stands and the allies come round", wins: null, plan: sparta({ king: stay, morai: stay, "first-mora": stay, "allies-right-2": to([75, 60], [200, 130]), "allies-right-1": to([-50, 130], [150, 230]) }) },
   { name: "The king's wing gives ground before the column", wins: true, plan: sparta({ king: to([254, -400]), "first-mora": to([308, -400]), morai: to([181, -400]), "allies-right-1": to([-50, 150]), "allies-right-2": to([75, 150]), "allies-left-1": to([-302, 250], [-50, 350]), "allies-left-2": to([-176, 200], [50, 330]) }) },
-  { name: "The king goes over to the middle", wins: null, plan: sparta({ king: () => ({ at: at(-80, -260), ...stays }) }) },
+  { name: "The king goes over to the middle", wins: true, plan: sparta({ king: () => ({ at: at(-80, -260), ...stays }) }) },
   { name: "The allies attack the hanging right", wins: null, plan: sparta({ "allies-right-1": to([-50, 260]), "allies-right-2": to([75, 200]), "allies-left-1": to([-300, 260], [-60, 330]), "allies-left-2": to([-175, 240], [0, 330]) }) },
   { name: "The first regiment goes straight in", wins: null, plan: sparta({ "first-mora": to([320, 130]) }) },
   { name: "Nobody moves", wins: false, plan: sparta({ "": stay }) },

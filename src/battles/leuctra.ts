@@ -40,28 +40,28 @@ const epaminondas = march(0, {
   near: [],
   far: [],
 }, { band: [338, 134], near: [188, 230], far: [18, 368] });
-/** For a player who leads Sparta: the horse first beats the king's horse, which stands in front of his line, and then waits beside the column. Left alone, that horse stood in the column's way or rode out as a metre more or less decided, and an army that only stood often won. The Sacred Band goes wide round the king's flank, and the nearer Boeotians stand forward beside the column. */
+/** For a player who leads Sparta: the horse first beats the king's horse, which stands in front of his line, and then waits beside the column. Left alone, that horse stood in the column's way or rode out as a metre more or less decided, and an army that only stood often won. The Sacred Band and the nearer Boeotians guard the two sides of the column. */
 const together = march(0, {
-  horse: [[264, -83], [384, 75]],
-  thebans: [[252, -65]],
-  band: [[464, -65]],
-  near: [[175, 151]],
+  horse: [[291, -135], [435, 35]],
+  thebans: [[250, -79]],
+  band: [[399, 68]],
+  near: [[182, 169]],
   far: [],
-}, { band: [337, 192], near: [171, 215], far: [18, 255] });
+}, { band: [356, 167], near: [245, 227], far: [21, 251] });
 
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = march(1, {
   "laconian-horse": [],
-  "first-mora": [[391, -60], [397, 107], [310, 130]],
-  king: [[255, 112]],
-  morai: [[239, 78]],
-  "allies-right-1": [[-50, 70]],
-  "allies-right-2": [[75, 90]],
-  "allies-left-1": [[-302, 70]],
-  "allies-left-2": [[-176, 70]],
-  "allied-horse": [[-420, 200], [-200, 380], [30, 330]],
-  hired: [[-470, 200]],
-  phocians: [[-500, 130]],
+  "first-mora": [[355, 69], [379, 58], [366, 156]],
+  king: [[290, 132]],
+  morai: [[239, 177]],
+  "allies-right-1": [[-9, 90]],
+  "allies-right-2": [[14, 170]],
+  "allies-left-1": [[-233, 76]],
+  "allies-left-2": [[-141, 88]],
+  "allied-horse": [[-397, 165], [-200, 294], [-61, 321]],
+  hired: [[-465, 144]],
+  phocians: [[-540, 113]],
 });
 
 export const leuctra: Scenario = {
