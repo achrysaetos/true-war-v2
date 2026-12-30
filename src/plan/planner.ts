@@ -1,9 +1,10 @@
 import "./planner.css";
 import { element } from "../app/dom.ts";
-import { stands, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
+import { stands, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
+import { KIND } from "../shared/called.ts";
 import { clock } from "../shared/moment.ts";
 import { drawnUp } from "../view/closer.ts";
 import { inksOf } from "../view/inks.ts";
@@ -14,12 +15,6 @@ const REST = 1.6;
 
 /** Some of the men, as the line at the foot of the map names them. */
 type Name = { side: Side; name: string; about?: string };
-
-/** What a player calls each kind. Those left out are plain from their names. */
-const KIND: Partial<Record<Kind, string>> = {
-  heavy: "heavy foot", light: "light foot", spears: "spearmen", skirmisher: "skirmishers", cavalry: "horse", lightCavalry: "light horse",
-  horseArcher: "horse archers", lancer: "lancers", bowmen: "archers", pikes: "pikemen",
-};
 
 export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
   host.classList.add("planner");

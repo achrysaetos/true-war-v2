@@ -1,5 +1,6 @@
 .own h3 { font: 400 17px/1.3 var(--caslon); color: var(--madder); margin: 0 0 4px; }
-.own h2 { margin-bottom: 6px; }
+.own header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 20px; margin-bottom: 6px; }
+.own .across { padding: 0; min-height: 36px; text-decoration: underline; text-decoration-color: #2e262240; text-underline-offset: 4px; }
 .own .fields { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 10px 0 14px; }
 .own .fields button { font: 400 20px var(--caslon); padding: 0; min-height: 40px; }
 .own .fields [aria-pressed="true"] { color: var(--madder); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
@@ -14,7 +15,9 @@
 .own li button { padding: 0; min-height: 36px; font-size: 22px; line-height: 1; }
 .own :disabled { opacity: 0.3; cursor: default; }
 .own p.sum { font-size: 16px; color: var(--soft); }
-.own .ways .main { max-width: 340px; }
+/* However long the armies grow, the way on stays in sight. */
+.own .ways { position: sticky; bottom: calc(-1 * clamp(16px, 4vh, 40px)); margin-top: 0; padding: 4px 0 12px; background: var(--paper); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; }
+.own .ways .sum { flex: 1 0 100%; }
 .own .aside { display: flex; flex-wrap: wrap; gap: 0 26px; }
 @media (max-height: 860px) and (hover: hover) {
   .own li, .own li button { min-height: 32px; }
@@ -22,6 +25,7 @@
 }
 @media (max-width: 760px) {
   .own .hosts { grid-template-columns: 1fr; }
+  .own .ways { position: static; }
   .own li { min-height: 44px; grid-template-columns: 1fr 44px 24px 44px; }
   .own li button { min-height: 44px; }
 }

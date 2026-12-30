@@ -56,7 +56,13 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
 };
 
 export function placeAt(address: string): Place | null {
-  const [first, ...rest] = address.replace(/^#/, "").split("/").map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = address.replace(/^#/, "").split("/").map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const [first, ...rest] = parts;
   // What a friend sent is an address by itself.
   return ways[first]?.(rest) ?? (/^[1-4]/.test(first) ? { open: () => came(first) } : null);
 }

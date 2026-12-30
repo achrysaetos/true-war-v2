@@ -32,6 +32,15 @@ words.follow(told, news);
 /** What is hit and hurt in five seconds within some metres of a place. */
 const heat = (at: number, x: number, y: number, reach: number): number => told.fights.slice(Math.max(0, Math.floor(at) - 2), Math.floor(at) + 3).flatMap((s) => s ?? []).reduce((n, c) => n + (Math.min(Math.hypot(c.x - x, c.y - y), Math.hypot(c.source[0] - x, c.source[1] - y)) < reach ? c.blows + 0.25 * c.struck + 1.5 * c.hurt : 0), 0);
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
+/** What a viewer must have seen: who breaks last on the beaten side while it still has most of its men, a general's fall, and the first charge of each body of beasts and chariots. */
+const { winner, time: ended } = course.outcome, { scale } = scenario, promised = [
+  ...course.happenings.filter((h) => h.kind === "break" && scenario.units[h.unit].side === 1 - (winner ?? 0) && h.time <= ended).sort((a, b) => b.time - a.time).slice(0, 1).map((h) => ({ at: h.time * scale, unit: h.unit, what: `the last break, of ${scenario.units[h.unit].id},` })),
+  ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, unit: f.unit, what: `the fall of ${f.name}` })),
+  ...["elephants", "chariots"].flatMap((kind) => [0, 1].flatMap((side) => {
+    const first = course.happenings.find((h) => (h.kind === "contact" || h.kind === "charge") && h.foe >= 0 && scenario.units[h.unit].kind === kind && scenario.units[h.unit].side === side);
+    return first ? [{ at: first.time * scale, unit: first.unit, what: `the ${kind} of ${scenario.armies[side].name}` }] : [];
+  })),
+], seen = promised.map(() => 0);
 const FPS = 15, end = told.units.length - 1, close = [0, 0, 0, 0];
 let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0;
 for (; second < end; film += 1 / FPS) {
@@ -47,16 +56,22 @@ for (; second < end; film += 1 / FPS) {
   const said = line.textContent;
   words.draw(second, 1 / FPS, blind, director);
   if (line.textContent !== said) {
-    const n = news.find((o) => o.title === line.textContent && !spoken.has(o.title))!;
+    const n = news.find((o) => o.title === line.textContent)!;
     spoken.add(n.title);
     console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  > ${n.title}${n.spare || director.holds(n) || n.weight >= 1 ? "" : "  ELSEWHERE"}`);
   }
   if (distance < 400 && heat(second, x, y, Math.max(30, distance * 0.6)) < 3 && heat(second, x, y, 1e5) > 60) (idle += 1 / FPS), (idled += 1 / FPS);
   if (director.about !== last && idle > 3) console.log(`                    idle for ${idle.toFixed(0)} s`);
   if (director.about !== last) idle = 0;
+  promised.forEach(({ at, unit }, i) => {
+    const u = told.units[Math.min(end, Math.floor(second))][unit];
+    // near enough to tell that something happens to them
+    if (Math.abs(second - at) < 12 && distance < 1500 && [-0.4, -0.2, 0, 0.2, 0.4].some((k) => director.sees(u.x + Math.cos(u.facing) * u.width * k, u.y - Math.sin(u.facing) * u.width * k))) seen[i] += 1 / FPS;
+  });
   // a picture that wanders off with the men it follows is said once more
   if (director.about !== last || Math.hypot(x - put.x, y - put.y) > Math.max(100, put.distance)) put = { x, y, distance }, console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  ${speed.toFixed(1)}x  ${distance.toFixed(0)} m at ${x.toFixed(0)},${y.toFixed(0)}  ${(last = director.about)}`);
 }
 for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`NEVER ${n.title}`);
+promised.forEach(({ at, what }, i) => console.log(`${seen[i] < 2 ? "UNSEEN" : "seen"} ${what} at ${at.toFixed(0)} s, ${seen[i].toFixed(0)} s in the picture`));
 console.log(`idle for ${idled.toFixed(0)} s; the film takes ${(film / 60).toFixed(1)} min; under 40 m, 200 m, 900 m and above: ${close.map((n) => `${Math.round((n / film / FPS) * 100)}%`).join(", ")}; slowest look ${most.toFixed(0)} ms`);
 process.exit();
