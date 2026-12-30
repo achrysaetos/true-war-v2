@@ -85,7 +85,7 @@ export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot"
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
   | "hold" | "path" | "target"
-  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "horn" | "broken" | "over";
+  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */
 export interface UnitState extends Formation {

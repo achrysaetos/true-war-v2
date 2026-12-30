@@ -12,7 +12,7 @@ const v = (x: number, y: number): Vec => ({ x, y });
 type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
 
 /** The starting line with some units placed or sent elsewhere. */
-function draw(changes: Record<string, Change>): Plan {
+export function draw(changes: Record<string, Change>): Plan {
   const plan = cannae.armies[0].plan;
   for (const id in changes) if (!plan.some((o) => o.unit === id)) throw new Error(`No unit ${id}`);
   return plan.map((o): Order => {
@@ -34,28 +34,31 @@ const round = {
   "hasdrubal-1": { path: [v(165, 560), v(330, 640), v(470, 560)] },
   "hasdrubal-2": { path: [v(235, 520), v(360, 610), v(530, 560)] },
 };
-/** The centre bows toward the enemy behind its skirmishers and gives ground over 90 m. */
+/** The centre bows toward the enemy behind its skirmishers and gives ground over 40 m. */
 const bow = {
   ...each(line, (i) => {
-    const [x, y] = [402 + i * 49, 300 - Math.abs(i - 2) * 22];
-    return { at: v(x, y), path: [v(x, y - 90)] };
+    const [x, y] = [402 + i * 49, 240 - Math.abs(i - 2) * 22];
+    return { at: v(x, y), path: [v(x, y - 40)] };
   }),
-  slingers: { at: v(440, 325), path: [v(440, 360)] },
-  javelins: { at: v(560, 325), path: [v(560, 360)] },
+  ...each(light, (i) => ({ at: v(440 + i * 120, 325), path: [] })),
 };
 /** The Libyans wait beside the way the legions will come, facing it. */
 const jaws = {
-  "libyans-1": { at: v(355, 170), facing: E, path: [] },
-  "libyans-2": { at: v(355, 205), facing: E, path: [] },
-  "libyans-3": { at: v(645, 205), facing: W, path: [] },
-  "libyans-4": { at: v(645, 170), facing: W, path: [] },
+  "libyans-1": { at: v(372, 191), facing: E, path: [] },
+  "libyans-2": { at: v(372, 226), facing: E, path: [] },
+  "libyans-3": { at: v(628, 226), facing: W, path: [] },
+  "libyans-4": { at: v(628, 191), facing: W, path: [] },
 };
-const numidians = {
-  "numidians-1": { path: [v(760, 420)] },
-  "numidians-2": { path: [v(840, 420)] },
-};
+/** Holding, they throw javelins and slip away from heavier horse. */
+const numidians = hold(["numidians-1", "numidians-2"]);
 
-export const hannibal = draw({ ...round, ...bow, ...jaws, ...numidians });
+export const hannibal = draw({
+  "hasdrubal-1": { path: [v(165, 560), v(330, 640)], target: "triarii-1" },
+  "hasdrubal-2": { path: [v(235, 520), v(360, 610)], target: "triarii-2" },
+  ...bow,
+  ...jaws,
+  ...numidians,
+});
 
 export const trials: Trial[] = [
   { name: "Hannibal's trap", wins: true, plan: hannibal },
@@ -65,8 +68,8 @@ export const trials: Trial[] = [
     plan: draw({
       ...each(foot, (i, id) => ({ at: v(cannae.armies[0].plan.find((o) => o.unit === id)!.start.at.x, 90), path: [] })),
       ...round,
-      "numidians-1": { at: v(165, 150), path: [v(165, 520), v(330, 640), v(440, 600)] },
-      "numidians-2": { at: v(235, 150), path: [v(235, 520), v(330, 620), v(560, 600)] },
+      "numidians-1": { at: v(165, 150), path: [v(165, 520), v(330, 640), v(440, 600)], target: "legion-6" },
+      "numidians-2": { at: v(235, 150), path: [v(235, 520), v(330, 620), v(560, 600)], target: "legion-7" },
     }),
   },
   {
@@ -81,6 +84,8 @@ export const trials: Trial[] = [
       "libyans-4": { at: v(358, 170), path: [v(358, 280), v(420, 330)] },
     }),
   },
+  { name: "Everyone stands, Hasdrubal goes round", wins: true, plan: draw({ ...hold(cannae.armies[0].plan.map((o) => o.unit)), ...round }) },
+  { name: "Straight ahead, but Hasdrubal goes round", wins: false, plan: draw(round) },
   { name: "Everyone straight ahead", wins: false, plan: cannae.armies[0].plan },
   { name: "Nobody moves", wins: false, plan: draw(hold(cannae.armies[0].plan.map((o) => o.unit))) },
   {
