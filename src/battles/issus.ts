@@ -1,8 +1,6 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import type { Order, Plan, Scenario, Vec } from "../shared/types.ts";
+import { byItsNumbers, cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /**
  * Version 1 fought Issus with a seventh of the men. Here everything is √7 as long, so that all of them stand on the field, and
@@ -11,10 +9,7 @@ const v = (x: number, y: number): Vec => ({ x, y });
 const SCALE = Math.sqrt(7), WIDTH = 1000, HEIGHT = 700, CORNER = v((-WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
 
 /** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
-const division = (side: Side, group: string, x: number, y: number, heading: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
-  side, group, at: v(x * SCALE, y * SCALE), facing: ((90 - heading) * Math.PI) / 180, gap: gap * SCALE, back: back * SCALE, ...rest,
-});
-const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
+const division = byItsNumbers(SCALE);
 
 const PIKES = { of: ["phalangite" as const], abreast: 6, files: 44, ranks: 24, gap: 1 };
 const PERSIANS = { of: ["persian-horse-333" as const], files: 32, ranks: 13 };
@@ -51,18 +46,15 @@ const armies: Division[] = [
   division(1, "levies", -70, 115, 180, { of: ["levy-333"], abreast: 6, files: 64, ranks: 37, gap: 5, lines: 2, back: 24, units: cut("levies", "Levies of many peoples", 2, 2, 2) }),
   division(1, "mountain", 392, -128, 250, { of: ["levy-333"], abreast: 6, files: 48, ranks: 13, gap: 6, units: cut("mountain", "Men on the mountain", 6) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
-
-const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+const { units, plan, men } = deploy(armies, SCALE, CORNER);
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(703, 220), v(589, 370), v(597, 537)], target: "darius" },
-  "companions-2": { path: [v(669, 269), v(630, 461), v(574, 419)], target: "darius" },
+  "companions-1": { path: [v(703, 220), v(554, 352), v(590, 551)], target: "darius" },
+  "companions-2": { path: [v(695, 281), v(630, 461), v(574, 419)], target: "darius" },
   lancers: { path: [v(710, 207)], target: "left-horse" },
   "reserve-1": { path: [v(228, 215)], target: "nabarzanes-rear-1" },
   "reserve-3": { path: [v(650, 277)], target: "cardaces-rear-1" },
@@ -73,6 +65,7 @@ const orders: Record<string, Partial<Order>> = {
   "phalanx-right-2": { target: "greeks-1" },
   "phalanx-left-1": { target: "cardaces-right" },
   "phalanx-left-2": { target: "greeks-3" },
+  "reserve-2": { target: "greeks-2" },
   "thessalians-1": { path: [v(354, 25), v(230, 70), v(195, 91)], target: "nabarzanes-rear-1" },
   "allied-horse": { target: "nabarzanes-1" },
   "thessalians-2": { path: [v(375, 40), v(185, 36), v(20, 198)] },
@@ -87,8 +80,6 @@ const sallies: Record<string, Partial<Order>> = {
   "nabarzanes-rear-2": { target: "thracians-rear" },
 };
 const darius = plan(1, (id) => sallies[id] ?? {});
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 const ground = groundOf("issus", SCALE, WIDTH, HEIGHT);
 

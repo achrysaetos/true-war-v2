@@ -1,15 +1,12 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import type { Scenario, Side, Vec } from "../shared/types.ts";
+import { cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Real metres to a metre of the field, and where its lower left corner lies on version 1's map of the place. */
 const SCALE = 3.6, CORNER = v(-1800, -1260);
 
 /** Both armies as version 1 drew them up at full size. */
 const line = (side: Side, group: string, x: number, y: number, rest: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({ side, group, at: v(x, y), facing: side === 0 ? Math.PI / 2 : -Math.PI / 2, ...rest });
-const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
 const LEGIONS = { of: ["legionary" as const], files: 10, ranks: 29, gap: 4.75 };
@@ -31,11 +28,7 @@ const armies: Division[] = [
   line(1, "velites", -60, 160, { of: ["veles"], abreast: 28, files: 20, ranks: 12, gap: 4, lines: 3, back: 45, units: cut("velites", "Velites", 7, 7, 7, 7) }),
   line(1, "allied-horse", 845, 300, { of: ["allied-horse"], abreast: 18, files: 20, ranks: 10, gap: 8, units: cut("allied-horse", "Allied cavalry", 9, 9) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
-
-/** Everyone where he stands, sent along the path his unit's id picks. */
-const plan = (side: Side, path: (id: string, at: Vec) => Vec[]): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: path(unit.id, at) }] : []));
+const { units, plan } = deploy(armies, SCALE, CORNER);
 
 /**
  * Hannibal's own plan. The light troops go back behind the line. The middle of the bowed centre gives ground when it is struck
@@ -44,29 +37,29 @@ const plan = (side: Side, path: (id: string, at: Vec) => Vec[]): Plan => placed.
  * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(223, 500), v(360, 545), v(410, 525)],
+  "hasdrubal-1": [v(223, 500), v(360, 545), v(399, 503)],
   "hasdrubal-2": [v(280, 510), v(340, 560), v(478, 491)],
-  "libyans-1": [v(305, 249)],
-  "libyans-2": [v(424, 210)],
+  "libyans-1": [v(296, 249)],
+  "libyans-2": [v(424, 195)],
   "libyans-3": [v(677, 249)],
-  "libyans-4": [v(696, 242)],
-  "numidians-1": [v(827, 370)],
-  "numidians-2": [v(907, 370)],
+  "libyans-4": [v(696, 229)],
+  "numidians-1": [v(809, 385)],
+  "numidians-2": [v(907, 383)],
 };
 const hannibal = plan(0, (id, at) => {
   if (id.startsWith("centre")) {
-    const back = 90 - Math.abs(at.x - 487) * 0.58;
-    return back < 5 ? [] : [v(at.x, at.y - back)];
+    const back = 79 - Math.abs(at.x - 487) * 0.58;
+    return { path: back < 5 ? [] : [v(at.x, at.y - back)] };
   }
-  if (id.startsWith("light")) return [v(at.x, 160)];
-  return trap[id] ?? [];
+  if (id.startsWith("light")) return { path: [v(at.x, 160)] };
+  return { path: trap[id] ?? [] };
 });
 
 /** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
 const varro = plan(1, (id, at) => {
-  if (id.startsWith("velites")) return [v(at.x + (at.x < 480 ? -120 : 120), at.y + 20)];
-  if (id.startsWith("allied-horse")) return [v(at.x, at.y - 25)];
-  return [v(at.x, id.startsWith("roman-horse") ? 330 : at.y - 330)];
+  if (id.startsWith("velites")) return { path: [v(at.x + (at.x < 480 ? -120 : 120), at.y + 20)] };
+  if (id.startsWith("allied-horse")) return { path: [v(at.x, at.y - 25)] };
+  return { path: [v(at.x, id.startsWith("roman-horse") ? 330 : at.y - 330)] };
 });
 
 export const cannae: Scenario = {
@@ -85,13 +78,13 @@ export const cannae: Scenario = {
     {
       name: "Rome", general: "Varro",
       story:
-        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 5:00 from now, and before his riders come round behind you.",
+        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 3:30 from now, and before his riders come round behind you.",
       strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro,
     },
   ],
   units,
   // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
-  other: { goal: { holds: 0, until: 300 } },
+  other: { goal: { holds: 0, until: 210 } },
   groups: {
     hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },

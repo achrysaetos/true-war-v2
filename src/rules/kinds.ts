@@ -81,6 +81,8 @@ export const RULES = {
   narrow: 4,
   /** How many metres before a gap it begins to narrow. */
   foresees: 15,
+  /** Whoever fights does not press on where the ground leaves room for less than this part of its front. */
+  gate: 0.6,
   /** Metres between two bodies that fight. */
   reach: 3,
   /** How far a wider front laps round the end of a narrower one, in metres. */

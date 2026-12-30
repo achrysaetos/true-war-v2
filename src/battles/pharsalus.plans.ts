@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { caesar, drawnUp, pharsalus } from "./pharsalus.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const plan = drawer(pharsalus, caesar);
 const all = (change: (at: Vec, id: string) => Change, from = drawnUp) => drawer(pharsalus, from)(Object.fromEntries(from.map((o) => [o.unit, change(o.start.at, o.unit)])));
 

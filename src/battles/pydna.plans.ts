@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { drawnUp, paullus, pydna } from "./pydna.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const plan = drawer(pydna, paullus), fresh = drawer(pydna, drawnUp);
 /** Everybody whose name fits goes `by` metres up the map, or down it. */
 const all = (who: RegExp, by: number) => Object.fromEntries(drawnUp.filter((o) => who.test(o.unit)).map(({ unit, start: { at } }): [string, Change] => [unit, { path: by ? [v(at.x, at.y + by)] : [] }]));

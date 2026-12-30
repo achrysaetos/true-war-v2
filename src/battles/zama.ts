@@ -1,8 +1,6 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import type { Scenario, Side } from "../shared/types.ts";
+import { cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought Zama with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
 const SCALE = Math.sqrt(5), WIDTH = 1000, HEIGHT = 800;
@@ -15,7 +13,6 @@ export const at = (x: number, y: number) => v(x - LOW.x, y - LOW.y);
 const division = (side: Side, group: string, x: number, y: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
   side, group, at: v(x * SCALE, y * SCALE), facing: side === 0 ? -Math.PI / 2 : Math.PI / 2, gap: gap * SCALE, back: back * SCALE, ...rest,
 });
-const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 /** The elephants come at these places along the line. Version 1's twelve maniples close up between them, and what was a gap beside each becomes four wide lanes. */
 const HERDS = [-110, -44, 44, 110];
@@ -40,10 +37,7 @@ const armies: Division[] = [
   division(1, "numidians", -330, -235, { of: ["numidian"], abreast: 3, files: 22, ranks: 13, gap: 5, units: cut("numidians-2", "Tychaeus's second line", 3) }),
   division(1, "punic-horse", 250, -190, { of: ["punic-citizen-horse"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("punic-horse", "Carthaginian horse", 3) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
-
-const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+const { units, plan, men } = deploy(armies, SCALE, CORNER);
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -54,7 +48,7 @@ const scipio = plan(0, (id, here) => {
   if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-80, 40)] };
   if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-85, -330), at(-35, 50)] };
   if (id === "velites-rear-1") return { path: [at(200, 60), at(200, -60)] };
-  if (id === "velites-rear-2") return { path: [at(-60, 200), at(-60, -160)] };
+  if (id === "velites-rear-2") return { path: [at(-60, -160)] };
   if (id.startsWith("velites")) return { path: [v(here.x, at(0, -160).y)] };
   if (id === "numidian-foot-1") return { path: [v(here.x, at(0, 90).y), at(-225, 40)] };
   if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-205, -75)] };
@@ -76,8 +70,6 @@ const hannibal = plan(1, (id, here) => {
   if (id.startsWith("light")) return { path: [v(here.x, at(0, 0).y)] };
   return { path: [v(here.x, at(0, -450).y)] };
 });
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 export const zama: Scenario = {
   id: "zama",

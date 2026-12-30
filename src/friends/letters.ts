@@ -1,3 +1,4 @@
+import { DIGITS } from "./envelope.ts";
 import { battles } from "../battles/all.ts";
 import type { Plan, Scenario, Side } from "../shared/types.ts";
 import { below, type Pen, Reader, Writer } from "./bits.ts";
@@ -44,7 +45,6 @@ export type Kind = Letter["kind"];
 export const SEAL = 20;
 export const KEY = 11;
 const NAME = 24;
-const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 function passName(pen: Pen, name = "") {
   const bytes = new TextEncoder().encode(name);

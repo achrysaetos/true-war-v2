@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { at as place, drawnUp, trasimene } from "./trasimene.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(trasimene), fresh = drawer(trasimene, drawnUp);
 const each = (ids: string[], change: (id: string) => Change) => Object.fromEntries(ids.map((id) => [id, change(id)]));
 const stay = (): Change => ({ path: [] });
@@ -29,6 +29,8 @@ export const trials: Trial[] = [
 ];
 
 const rome = redrawn(trasimene);
+/** An arrow into the place where a hidden unit may lie. The plan names the place and not the unit, which nobody has seen yet. */
+const search = (id: string) => (): Change => ({ path: [drawnUp.find((o) => o.unit === id)!.start.at] });
 const road = ["van", "allies-right", "first-legion", "first-triarii", "second-legion", "second-triarii", "allies-left", "roman-horse", "allied-horse"];
 /** Off the road and into the hills, this far up the map from where a unit stands. */
 const uphill = (dx: number, dy: number) => (p: Vec) => ({ path: [v(p.x + dx, p.y + dy)] });
@@ -37,14 +39,14 @@ const uphill = (dx: number, dy: number) => (p: Vec) => ({ path: [v(p.x + dx, p.y
 export const others: Trial[] = [
   { name: "Flaminius's march", wins: false, plan: rome({}) },
   { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
-  { name: "Everyone turns to the hills", wins: null, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-150, 240)]))) },
+  { name: "Everyone turns to the hills", wins: true, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-150, 240)]))) },
   { name: "The tail looks into the hills, the head marches on", wins: false, plan: rome({ "allies-left": uphill(-150, 240), "roman-horse": uphill(-60, 200), "allied-horse": uphill(-20, 200), "second-legion": uphill(-150, 240) }) },
-  { name: "The horse rides ahead into the hills", wins: null, plan: rome({ "roman-horse": () => ({ target: "heavy-front" }), "allied-horse": () => ({ target: "heavy-front" }) }) },
+  { name: "The horse rides ahead into the hills", wins: null, plan: rome({ "roman-horse": search("heavy-front"), "allied-horse": search("heavy-front") }) },
   { name: "Everyone keeps to the shore", wins: false, plan: rome(Object.fromEntries(road.map((id) => [id, () => ({ path: [place(100, -430), place(420, -300)] })]))) },
-  { name: "The horse and the tail turn on the hidden horse", wins: null, plan: rome({ "roman-horse": () => ({ target: "heavy-front" }), "allied-horse": () => ({ target: "heavy-front" }), "allies-left": () => ({ target: "heavy-rear" }), "second-triarii": () => ({ target: "heavy-rear" }) }) },
-  { name: "The legions turn on the Gauls, the rest on the horse", wins: true, plan: rome({ "first-legion": () => ({ target: "gauls-north-1" }), "first-triarii": () => ({ target: "gauls-north-2" }), "second-legion": () => ({ target: "gauls-south-1" }), "second-triarii": () => ({ target: "gauls-south-2" }), "allies-left": () => ({ target: "heavy-front" }), "roman-horse": () => ({ target: "heavy-rear" }), "allied-horse": () => ({ target: "heavy-rear" }) }) },
+  { name: "The horse and the tail turn on the hidden horse", wins: null, plan: rome({ "roman-horse": search("heavy-front"), "allied-horse": search("heavy-front"), "allies-left": search("heavy-rear"), "second-triarii": search("heavy-rear") }) },
+  { name: "The legions turn on the Gauls, the rest on the horse", wins: true, plan: rome({ "first-legion": search("gauls-north-1"), "first-triarii": search("gauls-north-2"), "second-legion": search("gauls-south-1"), "second-triarii": search("gauls-south-2"), "allies-left": search("heavy-front"), "roman-horse": search("heavy-rear"), "allied-horse": search("heavy-rear") }) },
   { name: "Everyone goes far up into the hills", wins: true, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-220, 300)]))) },
-  { name: "Everyone turns north, off the road", wins: null, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-60, 260)]))) },
-  { name: "Everyone turns to the hills, the triarii go for the Numidians", wins: true, plan: rome({ ...Object.fromEntries(road.map((id) => [id, uphill(-150, 240)])), "first-triarii": () => ({ target: "numidians-1" }), "second-triarii": () => ({ target: "numidians-2" }) }) },
+  { name: "Everyone turns north, off the road", wins: true, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-60, 260)]))) },
+  { name: "Everyone turns to the hills, the triarii go for the Numidians", wins: null, plan: rome({ ...Object.fromEntries(road.map((id) => [id, uphill(-150, 240)])), "first-triarii": search("numidians-1"), "second-triarii": search("numidians-2") }) },
   { name: "The column stops short of the hill", wins: false, plan: rome(Object.fromEntries(road.map((id) => [id, (p: Vec) => ({ path: [place(80, -255), place(180, -130)].filter((q) => q.x > p.x + 10) })]))) },
 ];

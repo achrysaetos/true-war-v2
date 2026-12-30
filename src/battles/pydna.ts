@@ -1,8 +1,6 @@
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import type { Order, Plan, Scenario, Side } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
-import { type Division, drawUp, type Soldier } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import { deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
 /** Version 1 fought Pydna with a fifth of the men. Here everything is √5 as long, so a metre of the rules is a metre of version 1's map. */
 const SCALE = Math.sqrt(5), WIDTH = 900, HEIGHT = 760;
@@ -51,10 +49,7 @@ const armies: Division[] = [
   division(1, "kings-horse", -390, 250, "macedonian-horse-168", HORSE, 6, ["kings-horse-1", "The King's horse", 4]),
   division(1, "kings-horse", -390, 284, "macedonian-horse-168", HORSE, 6, ["kings-horse-2", "The King's horse, second line", 3]),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
-
-const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+const { units, plan, men } = deploy(armies, SCALE, CORNER);
 
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -83,8 +78,6 @@ const perseus = plan(1, (id, at) => {
   const far = { guard: 280, bronze: 300, white: 400, thracians: 240, paeonians: 230, gauls: 330, cretans: 330 }[id.split("-")[0]];
   return far ? { path: [v(at.x, at.y - far)], ...(/gauls|cretans/.test(id) && { target: "allies-left-front" }) } : {};
 });
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 export const pydna: Scenario = {
   id: "pydna",

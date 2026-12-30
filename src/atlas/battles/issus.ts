@@ -5,6 +5,7 @@ export default {
   ...spot(36.18, 36.78),
   id: "issus",
   where: "The river Pinarus, where the mountains almost reach the sea",
+  lure: "Darius waits behind a river, in a plain too narrow for his army.",
   sheets: ["issus", "issus-near"],
   look: spot(34.62, 36.68),
   span: 3.3,

@@ -39,6 +39,23 @@ function closed(war: Battle, b: Body, f: Body, aside: number, stays: boolean) {
   return (aside > 0 ? right : left) - f.halfWidth < b.full * (stays ? 1 : 0.75);
 }
 
+/** The friend who fights the same enemy on the same ground, where water, cliffs or walls leave no room for both. The narrower and weaker gives way. */
+export function crowdedBy(war: Battle, i: number, b: Body, before: Claim[]): number {
+  if (!b.ways) return -1;
+  const list = war.beside[i];
+  const worth = (u: Body) => u.full * u.health;
+  for (let at = 1; at <= list[0]; at++) {
+    const j = list[at];
+    const f = war.bodies[j];
+    if (f.unit.side !== b.unit.side || f.fled >= 0 || f.kind.shy || !before[j].pinned || before[j].doing !== "fight" || f.frontFoe !== b.frontFoe || f.fx * b.fx + f.fy * b.fy < 0.9) continue;
+    if (worth(f) < worth(b) || (worth(f) === worth(b) && f.unit.id > b.unit.id)) continue;
+    const [dx, dy] = [f.x - b.x, f.y - b.y];
+    const aside = dy * f.fx - dx * f.fy;
+    if (Math.abs(dx * f.fx + dy * f.fy) < b.halfDepth + f.halfDepth && b.halfWidth + f.halfWidth - Math.abs(aside) > Math.min(b.halfWidth, f.halfWidth) && closed(war, b, f, aside, false)) return j;
+  }
+  return -1;
+}
+
 export function backUp(war: Battle, i: number, b: Body, j: number) {
   const f = war.bodies[j];
   if (war.before[j].doing === "support") return trail(war, i, b, j);

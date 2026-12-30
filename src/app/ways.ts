@@ -13,7 +13,7 @@ import { kept } from "../own/kept.ts";
 import { GROUNDS } from "../own/stock.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
-export const doors: Door[] = [...(hannibal.chapters.every(({ battle }) => battles.includes(battle)) ? [{ label: hannibal.title, address: hannibal.id }] : []), { label: "A battle of your own", address: "own" }, { label: "Play against a friend", address: "friend" }];
+export const doors: Door[] = [...(hannibal.chapters.every(({ battle }) => battles.some(({ id }) => id === battle.id)) ? [{ label: hannibal.title, address: hannibal.id }] : []), { label: "Your own battle", address: "own" }, { label: "Play a friend", address: "friend" }];
 
 /** Where an address leads: to something that lies on the atlas, or to a page of its own. */
 type Place = Sheet | Field;
@@ -56,7 +56,13 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
 };
 
 export function placeAt(address: string): Place | null {
-  const [first, ...rest] = address.replace(/^#/, "").split("/").map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = address.replace(/^#/, "").split("/").map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const [first, ...rest] = parts;
   // What a friend sent is an address by itself.
   return ways[first]?.(rest) ?? (/^[1-4]/.test(first) ? { open: () => came(first) } : null);
 }
