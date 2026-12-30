@@ -16,11 +16,11 @@ export function wind(r: Rng) {
 }
 
 export function river(r: Rng) {
-  const over = 2, bed = noise(r, 11 + over);
+  const over = 2, bed = noise(r, 9 + over);
   filter(filter(bed, "low", 900, 0.5), "high", 180, 0.5);
   const out = seamless(bed, over);
   for (let i = 0; i < out.length; i++) out[i] *= 0.4;
-  for (let k = 0; k < 900; k++) {
+  for (let k = 0; k < 740; k++) {
     const d = between(r, 0.02, 0.09), g = seconds(d), f = 320 * Math.pow(6, r());
     let ph = 0;
     for (let i = 0; i < g.length; i++) {
@@ -28,7 +28,7 @@ export function river(r: Rng) {
       ph += (f * (1 + 0.35 * p)) / RATE;
       g[i] = Math.sin(2 * Math.PI * ph) * Math.exp(-4 * p) * Math.min(1, i / 40);
     }
-    mix(out, g, r() * 11, 0.16 * r() * r(), 1, true);
+    mix(out, g, r() * 9, 0.16 * r() * r(), 1, true);
   }
   return out;
 }

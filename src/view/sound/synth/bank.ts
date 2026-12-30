@@ -138,7 +138,7 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     snort: shot(4, 0.6, v.snort),
 
     clashNear: loop(0.13, (r, blades, wood, boss, helmet, mail, grunt, shout) => scatter(r, 9, 30, [[blades, 26], [wood, 42], [boss, 14], [helmet, 4], [mail, 5], [grunt, 14], [shout, 3]], { uneven: 0.8, swell: 0.25 }), ["blades", "shieldWood", "shieldBoss", "helmet", "mail", "grunt", "shout"]),
-    clashFar: loop(0.13, (r, blades, wood, boss, helmet, flesh) => filterLoop(filterLoop(scatter(r, 11, 190, [[blades, 26], [wood, 44], [boss, 20], [helmet, 6], [flesh, 6]], { uneven: 0.9, swell: 0.5 }), "high", 170), "low", 6500), ["blades", "shieldWood", "shieldBoss", "helmet", "flesh"]),
+    clashFar: loop(0.13, (r, blades, wood, boss, helmet, flesh) => filterLoop(filterLoop(scatter(r, 9, 190, [[blades, 26], [wood, 44], [boss, 20], [helmet, 6], [flesh, 6]], { uneven: 0.9, swell: 0.5 }), "high", 170), "low", 6500), ["blades", "shieldWood", "shieldBoss", "helmet", "flesh"]),
     roarMine: roar(armies[0], 1.02, 1.32, (b) => filterLoop(filterLoop(b, "high", 800), "high", 500)),
     roarTheirs: roar(armies[1], 0.56, 0.74, (b) => filterLoop(filterLoop(b, "low", 620), "low", 900)),
     alarm: loop(0.13, (r, hurt, shout, wail, pant) => scatter(r, 9, 30, [[hurt, 45], [shout, 25], [wail, 25], [pant, 10]], { uneven: 0.7, swell: 0.35, low: 0.98, high: 1.28 }), ["hurt", "shout", "wail", "pant"]),
@@ -150,13 +150,13 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     }, ["footLight", "footGeared", "pant", "hurt", "body"]),
     hoovesNear: loop(0.13, (r, hoof) => gallop(r, hoof, 7, 9), ["hoof"]),
     hoovesFar: loop(0.13, (r, hoof) => filterLoop(gallop(r, hoof, 9, 46), "high", 90), ["hoof"]),
-    murmur: loop(0.1, (r, mutter, mail, snort) => scatter(r, 11, 15, [[mutter, 86], [mail, 4], [snort, 1]], { low: 0.85 }), ["mutter", "mail", "snort"]),
+    murmur: loop(0.1, (r, mutter, mail, snort) => scatter(r, 8, 15, [[mutter, 86], [mail, 4], [snort, 1]], { low: 0.85 }), ["mutter", "mail", "snort"]),
 
     "tramp.tight": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.022), ["footGeared"]),
     "tramp.loose": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.07), ["footLight"]),
     // Few hard ticks and nearly all wood: dense sharp sounds read as gunfire.
-    "crash.foot": shot(4, 0.95, (r, wood, boss, foot, grunt, shout) => crash(r, 0.6, [burst(r, 1.5, 60, 0.15, [[wood, 50], [boss, 5], [foot, 12]], 0.75, 1.05), burst(r, 1.5, 26, 0.2, [[grunt, 18], [shout, 9]])]), ["shieldWood", "shieldBoss", "footGeared", "grunt", "shout"]),
-    "crash.horse": shot(4, 0.95, (r, hoof, wood, body, grunt, shout, whinny) => crash(r, 0.8, [burst(r, 1.5, 54, 0.18, [[hoof, 30], [wood, 16], [body, 10]], 0.75, 1), burst(r, 1.6, 19, 0.24, [[grunt, 9], [shout, 8], [whinny, 4]])]), ["hoof", "shieldWood", "body", "grunt", "shout", "whinny"]),
+    "crash.foot": shot(3, 0.95, (r, wood, boss, foot, grunt, shout) => crash(r, 0.6, [burst(r, 1.5, 60, 0.15, [[wood, 50], [boss, 5], [foot, 12]], 0.75, 1.05), burst(r, 1.5, 26, 0.2, [[grunt, 18], [shout, 9]])]), ["shieldWood", "shieldBoss", "footGeared", "grunt", "shout"]),
+    "crash.horse": shot(3, 0.95, (r, hoof, wood, body, grunt, shout, whinny) => crash(r, 0.8, [burst(r, 1.5, 54, 0.18, [[hoof, 30], [wood, 16], [body, 10]], 0.75, 1), burst(r, 1.6, 19, 0.24, [[grunt, 9], [shout, 8], [whinny, 4]])]), ["hoof", "shieldWood", "body", "grunt", "shout", "whinny"]),
     "volley.javelin": shot(3, 0.6, (r, pass, grunt) => burst(r, 1.2, 34, 0.17, [[pass, 24], [grunt, 7]], 0.8, 1.15), ["passJavelin", "grunt"]),
     "volley.sling": shot(3, 0.6, (r, pass) => burst(r, 1.1, 34, 0.2, [[pass, 1]], 0.85, 1.2), ["passSling"]),
     "patter.javelin": shot(4, 0.8, (r, stuck, wood, grunt) => burst(r, 1.4, 26, 0.24, [[stuck, 15], [wood, 8], [grunt, 5]], 0.8, 1.05), ["javelinShield", "shieldWood", "grunt"]),
