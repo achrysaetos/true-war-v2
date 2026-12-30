@@ -44,8 +44,8 @@ export class Shots {
       if (s < 0) continue;
       const stone = b.means === Means.Stone, stuck = s >= 1;
       if (stuck && (stone || t - land > STUCK || (b.result !== Result.Missed && t - land > 0.15))) continue;
-      const len = stone ? 0.28 : b.means === Means.Arrow ? 0.8 : b.means === Means.Bolt ? 0.7 : 1.35, q = Math.min(s, 1), dist = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
-      const z0 = this.land.height(b.x0, b.y0) + (b.means === Means.Bolt ? 1.3 : 1.85), z1 = this.land.height(b.x1, b.y1) + (b.result === 0 ? 0.0 : 1.15), rise = 1.226 * air * air * 4;
+      const len = stone ? 0.28 : b.means === Means.Arrow ? 0.8 : 1.35, q = Math.min(s, 1), dist = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
+      const z0 = this.land.height(b.x0, b.y0) + 1.85, z1 = this.land.height(b.x1, b.y1) + (b.result === 0 ? 0.0 : 1.15), rise = 1.226 * air * air * 4;
       const x = b.x0 + (b.x1 - b.x0) * q, y = b.y0 + (b.y1 - b.y0) * q, z = z0 + (z1 - z0) * q + rise * q * (1 - q);
       if (Math.hypot(x - eye[0], y - eye[1]) > 900) continue;
       if (!stuck) aloft++;

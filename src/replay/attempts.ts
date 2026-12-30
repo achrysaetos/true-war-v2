@@ -94,8 +94,8 @@ export class Attempts {
 
   /** A plan still fits after its battle's men have changed. What came of it does not. */
   private drawnOn = () => {
-    const { ground, armies, units } = this.scenario;
-    return JSON.stringify([ground, armies.map((a) => [a.zone, a.plan]), units.map((u) => u.id)]);
+    const { ground, armies, units, groups = {} } = this.scenario, zones = Object.values(groups).flatMap(({ zone }) => zone ?? []);
+    return JSON.stringify([ground, armies.map((a) => [a.zone, a.plan]), units.map((u) => u.id), ...zones]);
   };
   /** All that the rules read of the battle. New words in it take no try away. */
   private foughtBy = () => {

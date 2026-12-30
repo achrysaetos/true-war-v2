@@ -19,6 +19,14 @@ function eased(from: ArrayLike<number>, cols: number, rows: number, reach: numbe
   return soft.map((v, i) => lerp(v, from[i]!, smooth(0.1, 0.35, Math.abs(v - from[i]!))));
 }
 
+/** Metres from a place to the nearest side of an outline. */
+function toEdge(edge: At[], x: number, y: number): number {
+  return Math.min(...edge.map((b, k) => {
+    const a = edge.at(k - 1)!, dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1));
+    return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+  }));
+}
+
 /** The ground as it is drawn: the recording's heights made finer, with a real riverbed, and the country all around. */
 export class Survey {
   readonly place: Place;
@@ -139,14 +147,13 @@ export class Survey {
   private raise(): void {
     const C = this.rawCols, R = this.rawRows, sea = this.sea === undefined ? undefined : this.sea / this.grown, rough = 0.09 * this.place.stony ** 2;
     const curve = (a: number, b: number, c: number, d: number, t: number): number => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    // millions of points are asked for, so each set of heights has a rim round it, where it runs on as it was going, and no neighbour needs a check
+    // millions of points are asked for, so each set of heights has one more point round it, where it runs on as it was going, and no neighbour needs a check
     const W = C + 2, edged = (from: ArrayLike<number>): Float32Array => {
-      const known = (c: number, r: number): number => from[r * C + c]!;
-      const across = (c: number, r: number): number => (c < 0 ? 2 * known(0, r) - known(1, r) : c >= C ? 2 * known(C - 1, r) - known(C - 2, r) : known(c, r));
-      return Float32Array.from({ length: W * (R + 2) }, (_, i) => {
-        const c = (i % W) - 1, r = Math.floor(i / W) - 1;
-        return r < 0 ? 2 * across(c, 0) - across(c, 1) : r >= R ? 2 * across(c, R - 1) - across(c, R - 2) : across(c, r);
-      });
+      const out = new Float32Array(W * (R + 2)), past = (i: number, step: number): number => 2 * out[i + step]! - out[i + 2 * step]!;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) out[(r + 1) * W + c + 1] = from[r * C + c]!;
+      for (let r = 1; r <= R; r++) (out[r * W] = past(r * W, 1)), (out[r * W + W - 1] = past(r * W + W - 1, -1));
+      for (let c = 0; c < W; c++) (out[c] = past(c, W)), (out[(R + 1) * W + c] = past((R + 1) * W + c, -W));
+      return out;
     };
     const surface = (from: Float32Array, u: number, v: number): number => {
       const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, i = r * W + c, j = i + W, k = j + W, l = k + W;
@@ -249,13 +256,16 @@ export class Survey {
     const { heights: h, shape: S, water: W, cols, step } = this;
     for (let i = 0; i < h.length; i++) {
       const x = (i % cols) * step - this.sheet[0] / 2, y = Math.floor(i / cols) * step - this.sheet[1] / 2;
-      if (!bogs.some((b) => inside(b.edge, x, y))) continue;
-      const b = (0.60 - cloud(x / 46 + 3, y / 27) * 0.75 - cloud(x / 13, y / 11 + 8) * 0.25) * 60;
-      if (b >= S[i * 4 + 2]!) continue;
-      const deep = 0.28 * smooth(0, 7, -b);
+      const bog = bogs.find((b) => inside(b.edge, x, y));
+      if (!bog) continue;
+      // it dries out toward its edges, sooner in one place than in another
+      const drier = 1 - smooth(0, 15 + 45 * cloud(x / 38 + 17, y / 38), toEdge(bog.edge, x, y));
+      const b = (0.60 - cloud(x / 46 + 3, y / 27) * 0.75 - cloud(x / 13, y / 11 + 8) * 0.25) * 60 + 110 * drier, room = S[i * 4 + 2]! - b;
+      if (room <= 0) continue;
+      const deep = 0.28 * smooth(0, 7, -b), level = b < 0 ? deep : -0.12 * smooth(0, 5, b) - 0.5 * smooth(5, 50, b) - 0.01;
       h[i]! -= deep + 0.12 * (1 - smooth(-1, 4, b));
       S[i * 4 + 2] = b;
-      W[i * 4] = b < 0 ? deep : -0.12 * smooth(0, 5, b) - 0.01;
+      W[i * 4] = lerp(W[i * 4]!, level, smooth(0, 12, room));
     }
   }
 

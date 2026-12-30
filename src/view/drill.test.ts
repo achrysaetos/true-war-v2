@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
+import { thermopylae } from "../battles/thermopylae.ts";
 import { simulate } from "../rules/simulate.ts";
 import { moment } from "../shared/moment.ts";
 import { Drill, musterRoll, STEP } from "./drill.ts";
-import { WORDS } from "./footage.ts";
+import { Action, WORDS } from "./footage.ts";
 
 const recording = simulate(cannae, [cannae.armies[0].plan, cannae.armies[1].plan]);
 const roll = musterRoll(cannae), drill = new Drill(cannae), words = new Uint32Array(drill.people * WORDS), places = new Float32Array(words.buffer);
@@ -30,4 +31,15 @@ test("a battle taken up anywhere has everyone in place and as many fallen as the
     const want = byTheRules(drill.tick / 10), have = standing();
     moment(recording, drill.tick / 10 / cannae.scale).forEach((s, u) => s.doing === "gone" || assert.ok(Math.abs(have[u] - want[u]) <= 2, `${cannae.units[u].id} at ${time} s: ${have[u]} for ${want[u]}`));
   }
+});
+
+test("those whose arrow leads them off the field march away and do not flee", () => {
+  const course = simulate(thermopylae, [thermopylae.armies[0].plan, thermopylae.armies[1].plan]);
+  const unit = thermopylae.units.findIndex((u, i) => u.group === "allies" && course.frames.at(-1)![i].doing === "gone"), left = course.frames.findIndex((f) => f[unit].doing === "gone");
+  const men = new Drill(thermopylae), page = new Uint32Array(men.people * WORDS), { first, count } = musterRoll(thermopylae)[unit];
+  men.take(course);
+  men.raise(left * course.step * thermopylae.scale - 3);
+  for (let k = 0; k * STEP < 100; k++) men.step(STEP);
+  men.write(page);
+  for (let i = first; i < first + count; i++) assert.notEqual((page[i * WORDS + 2] >>> 8) & 255, Action.Flee);
 });
