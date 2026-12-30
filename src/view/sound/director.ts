@@ -271,7 +271,7 @@ export class Director {
   private land(near: Hearing, ear: Ear): Score["land"] {
     let bank = Infinity, pan = 0;
     for (const { kind, outline } of this.scenario.ground.areas) {
-      if (kind !== "river") continue;
+      if (kind !== "river" && kind !== "ford") continue;
       outline.forEach((b, i) => {
         const a = outline.at(i - 1)!, vx = b.x - a.x, vy = b.y - a.y;
         const p = clamp(((ear.x - a.x) * vx + (ear.y - a.y) * vy) / (vx * vx + vy * vy || 1), 0, 1);

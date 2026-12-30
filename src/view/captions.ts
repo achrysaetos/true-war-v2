@@ -1,0 +1,128 @@
+import type { Chronicle } from "./chronicle.ts";
+import type { Director } from "./director.ts";
+import { clamp } from "./math.ts";
+import type { UnitMoment } from "./recording.ts";
+import type { BattleStage } from "./stage.ts";
+import type { Tiding } from "./tidings.ts";
+
+/** Names show when at least this many metres of field are in view, and fully at the second; and metres of field that half a name covers. */
+const FROM = 260, FULL = 420, NAME = 30;
+/** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
+const SPOKEN = 0.8, STANDS = 5.5, NEXT = 3.5, WAITING = 2;
+/** News of this weight does not wait until lesser words have had their time. */
+const URGENT = 0.93;
+
+const PAPER = "#f7f3ea", INK = "#2e2622", SIDES = ["#2c4f93", "#a5352b"];
+const SERIF = `"Libre Caslon Text", Georgia, serif`;
+
+/** The line of news at the top, and the names of the wings lettered on the field as on a map. */
+export class Captions {
+  private readonly line = document.createElement("p");
+  private readonly labels = document.createElement("div");
+  private names: HTMLElement[] = [];
+  /** Wings whose name stands before them, because others stand close behind. */
+  private readonly ahead = new Set<number>();
+  private rec?: Chronicle;
+  private news: readonly Tiding[] = [];
+  private waiting: Tiding[] = [];
+  private was = 0;
+  /** Seconds of film, and when the present line came up. */
+  private clock = 0;
+  private heard = -Infinity;
+
+  constructor(host: HTMLElement) {
+    const halo = `0 0 3px ${PAPER}, 0 0 3px ${PAPER}, 0 0 8px ${PAPER}`;
+    this.line.setAttribute("role", "status");
+    this.line.style.cssText = `position:absolute;left:0;right:0;top:9%;margin:0;padding:0 20px;text-align:center;font:italic 400 clamp(20px,2.4vw,28px)/1.2 ${SERIF};color:${INK};text-shadow:${halo};opacity:0;transition:opacity .9s;pointer-events:none`;
+    this.labels.setAttribute("aria-hidden", "true");
+    this.labels.style.cssText = `position:absolute;inset:0;overflow:hidden;pointer-events:none;font:italic 400 15px ${SERIF};text-shadow:${halo}`;
+    host.append(this.labels, this.line);
+  }
+
+  follow(rec: Chronicle, news: readonly Tiding[]): void {
+    this.rec = rec;
+    this.news = news.filter((n) => n.weight >= SPOKEN);
+    this.waiting = [];
+    this.was = 0;
+    this.ahead.clear();
+    this.names = rec.roster.divisions.map((d) => Object.assign(document.createElement("span"), { textContent: d.name }));
+    this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${SIDES[rec.roster.divisions[i].side]}`));
+    this.labels.replaceChildren(...this.names);
+    this.quiet();
+  }
+  /** Takes the words away, as when the battle is over or the map lies open for planning. */
+  clear(): void {
+    this.quiet();
+    this.labels.style.opacity = "0";
+  }
+  private quiet(): void {
+    this.line.style.opacity = "0";
+    this.heard = -Infinity;
+  }
+
+  /** `director` holds words back until their picture is there. Without one, everything is told when it happens. */
+  draw(second: number, dt: number, stage: BattleStage, director: Director | null): void {
+    const { rec } = this;
+    if (!rec) return;
+    this.clock += dt;
+    const tps = rec.roster.ticks_per_second;
+    if (Math.abs(second - this.was) > 40 || second < this.was) (this.waiting = []), (this.was = second), this.quiet();
+    this.waiting.push(...this.news.filter((n) => n.tick > this.was * tps && n.tick <= second * tps));
+    this.was = second;
+    this.speak(director);
+    this.letter(rec, second, stage);
+  }
+
+  private speak(director: Director | null): void {
+    if (this.clock > this.heard + STANDS) this.line.style.opacity = "0";
+    const held = (n: Tiding): boolean => !!director?.coming(n.tick), urgent = this.waiting.some((n) => n.weight >= URGENT && !held(n));
+    if (this.clock < this.heard + (urgent ? 2 : NEXT)) return;
+    this.waiting = this.waiting.filter((n, i) => !director?.stale(n.tick) && !this.waiting.some((o, k) => k > i && n.about !== undefined && o.about === n.about && n.weight <= o.weight && !n.presents));
+    while (this.waiting.length > WAITING) this.waiting.splice(this.waiting.reduce((low, n, i) => (n.weight < this.waiting[low].weight ? i : low), 0), 1);
+    const at = this.waiting.findIndex((n) => !held(n) && (!urgent || n.weight >= URGENT));
+    if (at < 0) return;
+    this.line.textContent = this.waiting.splice(at, 1)[0].title;
+    this.line.style.opacity = "1";
+    this.heard = this.clock;
+  }
+
+  private letter(rec: Chronicle, second: number, stage: BattleStage): void {
+    const strength = clamp((stage.across() - FROM) / (FULL - FROM)), now = rec.units[Math.floor(second)], next = rec.units[Math.floor(second) + 1] ?? now;
+    this.labels.style.opacity = String(strength);
+    if (!strength || !now) return;
+    const mix = second % 1, sight = stage.sight(), { divisions, units } = rec.roster;
+    const places = divisions.flatMap((d, i) => {
+      const away = d.side === 0 ? -1 : 1, mine = now.slice(d.first, d.first + d.units).filter((u) => !u.broken && u.standing), men = mine.reduce((n, u) => n + u.standing, 0);
+      // a name belongs to a body of men, and goes when there no longer is one
+      if (men < 0.3 * units.slice(d.first, d.first + d.units).reduce((n, u) => n + u.count, 0)) return [];
+      const mean = (of: "x" | "y"): number => mine.reduce((n, u) => n + (u[of] + (next[u.unit][of] - u[of]) * mix) * u.standing, 0) / men, x = mean("x");
+      const near = mine.filter((u) => Math.abs(u.x - x) < u.width / 2 + NAME), around = near.length ? near : mine;
+      const back = Math.max(...around.map((u) => away * u.y + tall(u))), front = Math.min(...around.map((u) => away * u.y - tall(u))), behind = away * (back + 14), before = away * (front - 14);
+      const others = (at: number): boolean => now.some((u) => (u.unit < d.first || u.unit >= d.first + d.units) && u.standing && Math.abs(u.x - x) < u.width / 2 + 30 && Math.abs(u.y - at) < tall(u) + 11);
+      // it stays on its side until that is covered and the other is clear, so that it never flickers between the two
+      const turned = this.ahead.has(i);
+      if (others(turned ? before : behind) && !others(turned ? behind : before)) turned ? this.ahead.delete(i) : this.ahead.add(i);
+      const seen = sight(x, this.ahead.has(i) ? before : behind);
+      return seen ? [{ i, men, seen }] : [];
+    });
+    const words = Number(this.line.style.opacity) ? this.line : null, top = words ? words.offsetTop : 0, half = words ? Math.min(words.offsetWidth, words.textContent!.length * 13) / 2 + 10 : 0, middle = stage.canvas.clientWidth / 2;
+    const taken: [number, number, number][] = [], shown = new Set<number>();
+    for (const { i, seen: [x, y] } of places.sort((a, b) => b.men - a.men)) {
+      const wide = divisions[i].name.length * 4 + 6;
+      if (words && y > top - 12 && y < top + words.offsetHeight + 14 && Math.abs(x - middle) < half + wide) continue;
+      if (taken.some(([tx, ty, tw]) => Math.abs(tx - x) < tw + wide && Math.abs(ty - y) < 20)) continue;
+      taken.push([x, y, wide]);
+      shown.add(i);
+      this.names[i].style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    }
+    this.names.forEach((n, i) => (n.style.opacity = shown.has(i) ? "1" : "0"));
+  }
+
+  dispose(): void {
+    this.line.remove();
+    this.labels.remove();
+  }
+}
+
+/** Half of what a unit covers from north to south, whichever way it faces. */
+const tall = (u: UnitMoment): number => (u.depth * Math.abs(Math.cos(u.facing)) + u.width * Math.abs(Math.sin(u.facing))) / 2;

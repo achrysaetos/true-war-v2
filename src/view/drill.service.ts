@@ -36,8 +36,7 @@ export function serve(answer: (a: Answer) => void): (ask: Ask) => void {
     else {
       if (ask.course) drill.take(ask.course);
       run = ask.run;
-      drill.raise(ask.from / RATE);
-      send({ tick: drill.tick, blows: [], shots: [], done: false });
+      send(drill.raise(ask.from / RATE));
     }
     work();
   };

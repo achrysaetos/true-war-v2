@@ -1,3 +1,4 @@
+import { groundOf } from "../ground/land.ts";
 import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
@@ -48,17 +49,10 @@ export const cannae: Scenario = {
   story:
     "Rome has brought the largest army it ever raised, and it will come straight at your centre. You are Hannibal. You have fewer foot, better horse, and Libyan veterans to place where they hurt most.",
   scale: SCALE,
-  ground: {
-    width: 1000,
-    height: 700,
-    areas: [
-      { kind: "river", outline: [v(0, 0), v(90, 0), v(70, 180), v(115, 380), v(80, 560), v(100, 700), v(0, 700)] },
-      { kind: "hill", outline: [v(1000, 60), v(945, 130), v(925, 270), v(950, 400), v(930, 540), v(1000, 640)] },
-    ],
-  },
+  ground: groundOf("cannae", SCALE, 1000, 700),
   armies: [
-    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(120, 40), max: v(920, 340) }, plan: straightAhead },
-    { name: "Rome", general: "Varro", strength: 75_160, zone: { min: v(120, 385), max: v(920, 680) }, plan: varro },
+    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: straightAhead },
+    { name: "Rome", general: "Varro", strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro },
   ],
   units,
   groups: {

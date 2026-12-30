@@ -10,6 +10,7 @@
     "try": "node --experimental-strip-types --no-warnings src/battles/try.ts",
     "tell": "node --experimental-strip-types --no-warnings src/battles/tell.ts",
     "unused": "knip",
+    "carry": "node --experimental-strip-types --no-warnings dev/ground/carry.ts",
     "test": "node --experimental-strip-types --no-warnings --test 'src/**/*.test.ts'"
   },
   "devDependencies": {
