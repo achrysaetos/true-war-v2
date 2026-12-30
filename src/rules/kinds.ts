@@ -125,6 +125,8 @@ export const RULES = {
   spots: 25,
   /** The first blow of men who lay hidden lands like a charge this hard, within so many seconds after they were seen. */
   surprise: { charge: 0.8, lasts: 20 },
+  /** A column on the march forms a line when an enemy is this near, in metres. */
+  column: 50,
   /** One charge takes at most this share of a unit's strength. */
   blow: 0.35,
   /** A wedge charges and strikes this many times as hard. */

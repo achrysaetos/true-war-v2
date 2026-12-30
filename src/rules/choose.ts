@@ -2,6 +2,7 @@ import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
 import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
+import { formUp } from "./column.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
@@ -48,7 +49,7 @@ export function decide(war: Battle) {
 function reflex(war: Battle, i: number, b: Body) {
   const what: Partial<Record<Cause, string>> = {
     faces: "turns to face", strikes: "strikes from its place", returns: "goes back to its place", next: "goes for the next enemy",
-    supports: "backs up a friend", gives: "gives ground", evades: "steps back", spent: "goes home, out of missiles", done: "goes home after its charge", shies: "shies away", refills: "rides for more arrows", horn: "answers the horn",
+    supports: "backs up a friend", gives: "gives ground", evades: "steps back", spent: "goes home, out of missiles", done: "goes home after its charge", forms: "forms a line out of its column", shies: "shies away", refills: "rides for more arrows", horn: "answers the horn",
   };
   if (!what[b.because]) return;
   const key = `${i} ${b.because}`;
@@ -74,6 +75,11 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     return;
   }
   if (b.hidden && b.unit.ambush && !war.loose[b.unit.side]) return say("stand", "lurks");
+  if (b.unit.column && !b.formed) {
+    if (formUp(war, b, say)) return;
+    // Nobody marches on through friends who had to halt and fight.
+    if (war.halted[b.unit.side] && !b.hunts && !war.calls(b)) return say("stand", "halts");
+  }
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
   if ((b.missiles > 0 || b.kind.carries) && (!war.calls(b) || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
     aim(war, i, b);
@@ -143,7 +149,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   if (b.next < b.route.length) {
     const ahead = b.kind.shy ? -1 : friendAhead(war, i, b, before);
     if (ahead >= 0) return backUp(war, i, b, ahead);
-    if (follow(war, b, b.kind.speed, true)) return b.left ? undefined : say(gait(war, i, b), "path", shot);
+    if (follow(war, b, b.unit.column && !b.formed ? war.march[b.unit.side] : b.kind.speed, true)) return b.left ? undefined : say(gait(war, i, b), "path", shot);
   }
   if (reshape(war, b)) return say("march", "path", shot);
 
