@@ -5,6 +5,8 @@ import { RATE } from "./synth/dsp.ts";
 export type Buffers = Map<SoundName, AudioBuffer[]>;
 
 const MOST_VOICES = 40;
+/** The compressors give back more than they take, and the limiter lets the first milliseconds through. */
+const HEADROOM = 0.8;
 
 export function toBuffers(variants: readonly Float32Array[]) {
   return variants.map((data) => {
@@ -108,7 +110,7 @@ export function createPlayer(context: BaseAudioContext, buffers: Buffers): Playe
       surf.gain.setTargetAtTime(score.duck, now, score.duck < 1 ? 0.1 : 0.4);
       for (const shot of score.shots) strike(shot);
     },
-    volume: (to) => output.gain.setTargetAtTime(to, context.currentTime, 0.08),
+    volume: (to) => output.gain.setTargetAtTime(to * HEADROOM, context.currentTime, 0.08),
     stop() {
       for (const p of live) hush(p, 0.01);
       for (const name of BED_NAMES) for (const l of beds[name]) l.stop();
