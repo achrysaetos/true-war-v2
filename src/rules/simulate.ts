@@ -370,7 +370,7 @@ class Battle {
       [b.frontFoe, b.held] = [b.lastFoe, true];
     }
     const mate = b.mate >= 0 && this.time < b.stays ? this.bodies[b.mate] : null;
-    if (mate && mate.fled < 0 && before[b.mate].pinned && (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return this.support(b, b.mate);
+    if (mate && mate.fled < 0 && (before[b.mate].pinned || before[b.mate].doing === "support") && (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return this.support(b, b.mate);
     if (b.held && !b.gives) {
       const ahead = this.friendAhead(i, b, before);
       if (ahead >= 0 && this.bodies[ahead].frontFoe === b.frontFoe) return this.support(b, ahead);
@@ -665,7 +665,8 @@ class Battle {
     // It keeps to the middle as far as its front needs.
     const half = width / 2 + 1;
     const aside = left < half ? Math.max(0, Math.min(half - left, right - half)) : right < half ? -Math.max(0, Math.min(half - right, left - half)) : 0;
-    if (Math.abs(aside) < 0.01) return;
+    // Close to the side of an enemy it goes for, it has picked its place already.
+    if (Math.abs(aside) < 0.01 || (b.prey >= 0 && b.nears && b.doing === "march")) return;
     const step = clamp(aside, -RULES.shuffle * TICK, RULES.shuffle * TICK);
     this.shift(b, b.fy * step, -b.fx * step);
     if (b.next >= b.route.length && b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];

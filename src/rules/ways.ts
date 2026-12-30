@@ -106,7 +106,10 @@ function survey(ground: Ground): Ways | null {
     },
     beside(at, fx, fy, behind, ahead, most) {
       let [left, right] = [most, most];
+      const reach = most + Math.max(behind, ahead);
+      const [west, east, south, north] = [at.x - reach, at.x + reach, at.y - reach, at.y + reach];
       for (const e of edges) {
+        if ((e.ax < west && e.bx < west) || (e.ax > east && e.bx > east) || (e.ay < south && e.by < south) || (e.ay > north && e.by > north)) continue;
         let [u, v] = [(e.ax - at.x) * fx + (e.ay - at.y) * fy, (e.ay - at.y) * fx - (e.ax - at.x) * fy];
         let [s, t] = [(e.bx - at.x) * fx + (e.by - at.y) * fy, (e.by - at.y) * fx - (e.bx - at.x) * fy];
         if ((u < -behind && s < -behind) || (u > ahead && s > ahead)) continue;
