@@ -20,13 +20,13 @@ const GUARDS = { files: 63, ranks: 9 }, COHORT = { files: 38, ranks: 19 }, HORSE
 const wave = (id: string, name: string, y: number) => [
   division(1, id, 0, y, 180, "gaul-52", GAULS, 8, `${id}-front`, name, 2, 2, 2, 2),
   division(1, id, 0, y + 22, 180, "gaul-52", GAULS, 8, `${id}-second`, `${name}, second line`, 2, 2, 2),
-  division(1, id, 0, y + 38, 180, "gaul-archer-52", BOWS, 8, `${id}-bows`, `${name}, archers`, 6),
+  division(1, id, 0, y + 38, 180, "gaul-archer-52", BOWS, 8, `${id}-bows`, `${name}, archers`, 2, 2, 2),
 ];
 const armies: Division[] = [
   division(0, "reginus", 5.8, 59.7, 0, "legionary-52", GUARDS, 4.7, "reginus", "Reginus's legion", 2, 2, 2, 2),
   division(0, "caninius", -9.4, -147.7, 180, "legionary-52", GUARDS, 4.7, "caninius", "Caninius's legion", 2, 2, 2, 2),
-  division(0, "reginus", 5.8, 48, 0, "scorpion", ENGINES, 20, "scorpions-outer", "Scorpions on the outer line", 7),
-  division(0, "caninius", -9.4, -136, 180, "scorpion", ENGINES, 20, "scorpions-inner", "Scorpions on the inner line", 7),
+  division(0, "scorpions", 5.8, 48, 0, "scorpion", ENGINES, 20, "scorpions-outer", "Scorpions on the outer line", 7),
+  division(0, "scorpions", -9.4, -136, 180, "scorpion", ENGINES, 20, "scorpions-inner", "Scorpions on the inner line", 7),
   division(0, "labienus", 0, 10, 0, "legionary-52", COHORT, 4, "labienus", "Labienus's cohorts", 3, 3),
   division(0, "brutus", -170, -60, 180, "legionary-52", COHORT, 4, "brutus", "Brutus's cohorts", 3, 3),
   division(0, "fabius", 130, -60, 180, "legionary-52", COHORT, 4, "fabius", "Fabius's cohorts", 4, 3),
@@ -38,7 +38,7 @@ const armies: Division[] = [
   division(1, "besieged", -9, -330, 0, "gaul-town-52", GAULS, 8, "besieged-front", "Men of Alesia", 2, 2, 2, 2),
   division(1, "besieged", -9, -352, 0, "gaul-town-52", GAULS, 8, "besieged-second", "Men of Alesia, second line", 2, 2, 2, 2),
   division(1, "besieged", -9, -374, 0, "gaul-town-52", GAULS, 8, "besieged-third", "Men of Alesia, third line", 2, 2, 2),
-  division(1, "besieged", -9, -390, 0, "gaul-archer-52", BOWS, 8, "besieged-bows", "Archers of Alesia", 6),
+  division(1, "besieged", -9, -390, 0, "gaul-archer-52", BOWS, 8, "besieged-bows", "Archers of Alesia", 2, 2, 2),
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
 const units = placed.map((p) => p.unit);
@@ -51,8 +51,8 @@ export const drawnUp = plan(0, () => ({}));
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
 export const caesar: Plan = plan(0, (id, at) => {
   if (id.startsWith("labienus")) return { path: [v(at.x, at.y + 20)] };
-  if (id.startsWith("brutus")) return { path: [v(at.x + 70, at.y - 55)] };
-  if (id.startsWith("fabius")) return { path: [v(at.x - 40, at.y - 55)] };
+  if (id.startsWith("brutus")) return { path: [v(at.x + 70, at.y - 12), v(at.x + 70, at.y - 58)] };
+  if (id.startsWith("fabius")) return { path: [v(at.x - 40, at.y - 12), v(at.x - 40, at.y - 58)] };
   if (id === "horse-1") return { path: [v(250, 860), v(500, 870)], target: "third-second-2" };
   if (id === "horse-2") return { path: [v(250, 800)], target: "third-front-4" };
   return {};
@@ -71,18 +71,18 @@ export const alesia: Scenario = {
   date: "September, 52 BC",
   scale: SCALE,
   ground: groundOf("alesia", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 0, until: 300 },
+  goal: { holds: 0, until: 420 },
   armies: [
     {
-      name: "Caesar", general: "Caesar",
+      name: "Rome", general: "Caesar",
       story:
-        "You are Caesar, between two enemies. Your lines shut Vercingetorix up in Alesia, and a second line keeps out the army that has come to save him. Now both attack at the same place. The guards are few. Send your cohorts where the line gives way, and your horse round behind. Hold until evening, 5:00 from now.",
-      strength: men(0), zone: { min: v(10, 285), max: v(1190, 480) }, plan: caesar,
+        "You are Caesar, between two enemies. Your lines shut Vercingetorix up in Alesia, and a second line keeps out the army that has come to save him. Now both attack at the same place. The guards are few. Send your cohorts where the line gives way, and your horse round behind. Hold until evening, 7:00 from now.",
+      strength: men(0), zone: { min: v(0, 280), max: v(1190, 800) }, plan: caesar,
     },
     {
-      name: "The Gauls", general: "Vercingetorix",
+      name: "Gaul", general: "Vercingetorix",
       story:
-        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 5:00 from now.",
+        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 7:00 from now.",
       strength: men(1), zone: { min: v(10, 10), max: v(1190, 890) }, plan: vercingetorix,
     },
   ],
@@ -90,6 +90,7 @@ export const alesia: Scenario = {
   groups: {
     reginus: { name: "Reginus on the outer line", leader: { name: "Reginus", with: "reginus-2" } },
     caninius: { name: "Caninius on the inner line", leader: { name: "Caninius", with: "caninius-2" } },
+    scorpions: { name: "Scorpions" },
     labienus: { name: "Labienus's six cohorts", leader: { name: "Labienus", with: "labienus-1" } },
     brutus: { name: "Brutus's six cohorts", leader: { name: "Brutus", with: "brutus-1" } },
     fabius: { name: "Fabius's seven cohorts", leader: { name: "Fabius", with: "fabius-1" } },
