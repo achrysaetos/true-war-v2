@@ -38,7 +38,7 @@ const MEN = {
   "italian-horse-202": { kind: "cavalry", spacing: [1.7, 3.4] },
   "numidian-foot": { kind: "skirmisher", spacing: [2.6, 3] },
   "numidian-ally": { kind: "lightCavalry", spacing: [2.8, 4.4] },
-  "war-elephant": { kind: "elephants", spacing: [14, 8] },
+  "war-elephant": { kind: "elephants", spacing: [12, 14] },
   moor: { kind: "skirmisher", spacing: [2.6, 3] },
   ligurian: { kind: "light", spacing: [0.98, 1.4] },
   "punic-citizen": { kind: "heavy", spacing: [0.95, 1.3], quality: 0.8 },

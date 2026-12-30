@@ -5,9 +5,11 @@ import { type Division, drawUp } from "./drawn-up.ts";
 const v = (x: number, y: number): Vec => ({ x, y });
 
 /** Version 1 fought Zama with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
-const SCALE = Math.sqrt(5), WIDTH = 1080, HEIGHT = 980, CORNER = v((-WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
-/** A place on version 1's map, whose middle is the field's. */
-const at = (x: number, y: number) => v(x + WIDTH / 2, y + HEIGHT / 2);
+const SCALE = Math.sqrt(5), WIDTH = 1000, HEIGHT = 800;
+/** The field's middle on version 1's map. */
+const MIDDLE = v(-50, -100), LOW = v(MIDDLE.x - WIDTH / 2, MIDDLE.y - HEIGHT / 2), CORNER = v(LOW.x * SCALE, LOW.y * SCALE);
+/** A place on version 1's map. */
+export const at = (x: number, y: number) => v(x - LOW.x, y - LOW.y);
 
 /** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres. */
 const division = (side: Side, group: string, x: number, y: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
@@ -16,9 +18,9 @@ const division = (side: Side, group: string, x: number, y: number, { gap, back =
 const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 /** The elephants come at these places along the line. Version 1's twelve maniples close up between them, and what was a gap beside each becomes four wide lanes. */
-const HERDS = [-84, -28, 28, 84];
+const HERDS = [-87, -25, 25, 87];
 /** Blocks of maniples from Scipio's right, where the map has its left, by how many of version 1's each holds. */
-const BLOCKS = [[-105, 2], [-56, 3], [0, 2], [56, 3], [105, 2]] as const;
+const BLOCKS = [[-112, 2], [-56, 3], [0, 2], [56, 3], [112, 2]] as const;
 const maniples = (group: string, name: string, y: number, of: Omit<Division, "side" | "group" | "at" | "facing" | "units" | "abreast" | "files" | "gap">) =>
   BLOCKS.map(([x, wide], i) => division(0, group, x, y, { ...of, abreast: wide * 2, files: 11, gap: 0.9, units: cut(`${group}-${i + 1}`, name, wide * 2) }));
 
@@ -31,7 +33,7 @@ const armies: Division[] = [
   division(0, "numidian-foot", -218, 130, { of: ["numidian-foot"], abreast: 4, files: 34, ranks: 22, gap: 4, lines: 2, back: 36, units: cut("numidian-foot", "Numidian foot", 2, 2) }),
   division(0, "masinissa", -400, 135, { of: ["numidian-ally"], abreast: 5, files: 22, ranks: 13, gap: 5, units: cut("masinissa-1", "Masinissa's Numidians", 5) }),
   division(0, "masinissa", -400, 180, { of: ["numidian-ally"], abreast: 4, files: 22, ranks: 13, gap: 5, lines: 2, back: 45, units: cut("masinissa-2", "Masinissa's second line", 4) }),
-  ...HERDS.map((x, i) => division(1, "elephants", x, -130, { of: ["war-elephant"], abreast: 1, files: 3, ranks: 7, gap: 0, units: cut(`elephants-${i + 1}`, "Elephants", 1) })),
+  ...HERDS.map((x, i) => division(1, "elephants", x, -130, { of: ["war-elephant"], abreast: 1, files: 4, ranks: 5, gap: 0, units: cut(`elephants-${i + 1}`, "Elephants", 1) })),
   division(1, "light", 0, -165, { of: ["moor", "balearic", "moor"], abreast: 6, files: 29, ranks: 18, gap: 6, units: cut("light", "Moors and slingers", 2, 2, 2) }),
   division(1, "hirelings", 0, -200, { of: ["ligurian", "gaul"], abreast: 12, files: 34, ranks: 22, gap: 0.8, units: cut("hirelings", "Ligurians and Gauls", 3, 3, 3, 3) }),
   division(1, "citizens", 0, -245, { of: ["punic-citizen", "libyan-levy"], abreast: 12, files: 34, ranks: 27, gap: 1, units: cut("citizens", "Citizens and Libyans", 3, 3, 3, 3) }),
@@ -81,19 +83,19 @@ export const zama: Scenario = {
   title: "Zama",
   date: "October, 202 BC",
   scale: SCALE,
-  ground: groundOf("zama", SCALE, WIDTH, HEIGHT),
+  ground: groundOf("zama", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   armies: [
     {
       name: "Rome", general: "Scipio",
       story:
         "You are Scipio, and Hannibal has come home to stop you. Eighty elephants will run straight at your foot, so leave them open lanes. Your horse is the better on both wings, and his best men wait far behind the rest.",
-      strength: men(0), zone: { min: at(-520, 70), max: at(520, 470) }, plan: scipio,
+      strength: men(0), zone: { min: at(-540, 70), max: at(440, 290) }, plan: scipio,
     },
     {
       name: "Carthage", general: "Hannibal",
       story:
         "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings.",
-      strength: men(1), zone: { min: at(-520, -480), max: at(520, -90) }, plan: hannibal,
+      strength: men(1), zone: { min: at(-540, -490), max: at(440, -90) }, plan: hannibal,
     },
   ],
   units,
