@@ -9,7 +9,7 @@ interface Shot { from: number; to: number; units: [number, number]; at: { x: num
 /** How much each kind of news is worth going down to see. What is left out is never visited. */
 const WORTH: Partial<Record<Happening["kind"], number>> = { rear: 5, flank: 4, break: 3.5, general: 4.5, contact: 1.5, charge: 1.5 };
 /** Seconds a look begins before its news and lasts after it, and seconds of the whole field between two looks. */
-const BEFORE = 4, AFTER = 6, BETWEEN = 13;
+const BEFORE = 3.5, AFTER = 5, BETWEEN = 18;
 
 /** Films a battle that is known from beginning to end: the whole field most of the time, and close by whenever something decides it. */
 export class Film {

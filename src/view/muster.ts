@@ -12,6 +12,8 @@ const DT = STEP / RATE / PACES;
 const KEPT = 12;
 /** Metres along the side of a square in the map of who stands where. */
 const CELL = 5;
+/** Metres a second of men who leave the field unbeaten. */
+const HOMEWARD = 4;
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 const ROLES = ["man", "officer", "standard", "trumpet"];
 
@@ -204,10 +206,16 @@ export class Muster implements Recording {
       const s = now[u];
       if (s.doing === "rout" && b.broke === Infinity) b.broke = t;
       if (s.doing === "gone" && b.left === Infinity) b.left = t;
-      if (b.left < Infinity && b.broke === Infinity) b.broke = b.left;
+      const spent = s.because === "spent";
+      if (b.left < Infinity && b.broke === Infinity && !spent) b.broke = b.left;
       this.bury(b, s, t);
-      const vx = (s.at.x - before[u].at.x) / DT, vy = (s.at.y - before[u].at.y) / DT;
-      if (b.broke === Infinity) this.keep(b, u, s, vx, vy, t);
+      let vx = (s.at.x - before[u].at.x) / DT, vy = (s.at.y - before[u].at.y) / DT;
+      if (b.left < Infinity && spent) {
+        // out of missiles and off home, they march on past the place where the rules let them go
+        [vx, vy] = [Math.cos(s.facing) * HOMEWARD, Math.sin(s.facing) * HOMEWARD];
+        now[u] = { ...s, at: { x: s.at.x + vx * (t - b.left), y: s.at.y + vy * (t - b.left) } };
+      }
+      if (b.broke === Infinity) this.keep(b, u, now[u], vx, vy, t);
       else this.run(b, s, vx, vy, t);
     });
   }
@@ -408,7 +416,7 @@ export class Muster implements Recording {
       const b = this.bodies[this.of[i]], s = u[this.of[i]], out = this.alive[i] && b.left + 25 < t, life = !this.alive[i] ? LIFE.Dead : out || Math.abs(this.x[i]) > width * 0.75 || Math.abs(this.y[i]) > height * 0.75 ? LIFE.Gone : LIFE.Able;
       if (life === LIFE.Dead && this.action[i] === Action.Fall && this.tick > this.since[i] + 12) (this.action[i] = Action.Lie), (this.since[i] += 12);
       const flees = b.broke < t, shield = flees && hash(i * 41) < clamp((t - b.broke) / 6) * 0.7 ? 0 : 3;
-      state[i] = (Math.round((this.yaw[i] / (2 * Math.PI)) * 256) & 255) | (this.action[i] << 8) | (Math.floor(hash(i * 43) * 255) << 16) | (life << 24);
+      state[i] = (Math.round(((this.yaw[i] + (this.action[i] < 2 ? 0.55 : 0.3) * (hash(i * 47) - 0.5)) / (2 * Math.PI)) * 256) & 255) | (this.action[i] << 8) | (Math.floor(hash(i * 43) * 255) << 16) | (life << 24);
       mood[i] = (Math.round(255 * (0.95 - 0.4 * clamp(t / 240))) | (Math.round(255 * clamp(flees ? 0.9 : 0.75 - s.morale)) << 8) | ((this.gap[i] < 3 ? 120 : 30) << 16) | (1 << 28) | (shield << 30)) >>> 0;
     }
     this.kept.push({ x: this.x.slice(), y: this.y.slice(), state, mood, on: Uint32Array.from(this.foe, (o, i) => (this.action[i] === Action.Guard ? o : NOBODY)), since: this.since.slice() });

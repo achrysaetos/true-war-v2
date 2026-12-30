@@ -178,7 +178,7 @@ export class Signs {
     if (w < 700) return;
     ink.font = `15px "Alegreya Sans", "Gill Sans", sans-serif`;
     for (const side of [0, 1] as const) {
-      const broken = now.reduce((n, u, i) => n + (scenario.units[i].side === side && (u.doing === "rout" || u.doing === "gone") ? scenario.units[i].men : 0), 0);
+      const broken = now.reduce((n, u, i) => n + (scenario.units[i].side === side && (u.doing === "rout" || (u.doing === "gone" && u.because !== "spent")) ? scenario.units[i].men : 0), 0);
       const holds = clamp(1 - broken / this.strength[side] / LOST), way = side ? 1 : -1, x = w / 2 + way * 7;
       ink.lineCap = "butt";
       for (const [share, color, wide] of [[1, `rgba(${INK}, 0.25)`, 1], [holds, `rgb(${SIDES[side]})`, 5]] as const) {

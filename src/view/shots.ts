@@ -1,7 +1,7 @@
 import type { Gpu } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
-import { hash, smooth, type V3 } from "./math.ts";
+import { hash, lerp, smooth, type V3 } from "./math.ts";
 import { isMissile, Means, Result, type Recording } from "./recording.ts";
 import { SHOT } from "./wgsl/shot.ts";
 
@@ -32,9 +32,11 @@ export class Shots {
   update(t: number, eye: V3): void {
     const tps = this.rec.roster.ticks_per_second, tick = t * tps;
     const weight = smooth(15, 150, this.aloft);
+    // from high up a share of them tells as much, and leaves the men to be seen
+    const share = lerp(1, 0.4, smooth(200, 700, eye[2]));
     let n = 0, aloft = 0;
     for (const b of this.rec.blows(Math.floor(tick - 15 * tps), Math.floor(tick + 5 * tps))) {
-      if (!isMissile(b.means) || b.flight === 0 || n >= SHOTS) continue;
+      if (!isMissile(b.means) || b.flight === 0 || n >= SHOTS || hash(b.from + b.tick) > share) continue;
       const land = b.tick / tps, air = b.flight / tps, gone = land - air, s = (t - gone) / air;
       if (s < 0) continue;
       const stone = b.means === Means.Stone, stuck = s >= 1;
