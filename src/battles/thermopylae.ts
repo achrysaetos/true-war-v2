@@ -70,9 +70,13 @@ const gate = leonidas.map(({ start, path, ...o }): Order => {
 /** Up the pass nation after nation, two blocks side by side as long as the shore is wide, then down the coast after whoever is left. */
 const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [720, 262], [869, 330]];
 const lanes = (north: number): Place[] => [[-300, -42 + north], [-200, -14 + north], ...PASS];
-/** The Immortals come down behind the wall meanwhile. */
-const MOUNTAIN: Place[] = [[790, -190], [720, -40], [640, 2], [606, 20], [598, 60], [598, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
-const xerxes = plan(1, (id, group) => (group === "immortals" ? MOUNTAIN : lanes(Number(id.at(-1)) % 2 ? 18 : -18)));
+/** The Immortals come down behind the wall meanwhile, one after the other through the gap in the rocks, then two side by side along the coast. */
+const DOWN: Place[] = [[790, -190], [720, -40], [640, 2], [606, 20], [598, 60], [598, 120]];
+const round = (north: boolean): Place[] => [...DOWN, ...(north ? [[600, 190], [300, 150], [160, 135], [90, 105], [70, 60]] : [[600, 180], [300, 120], [160, 95], [70, 40]]) as Place[], [20, 9], [-30, 9], [-300, -30]];
+const xerxes = plan(1, (id, group) => {
+  const north = Number(id.at(-1)) % 2 === 1;
+  return group === "immortals" ? round(north) : lanes(north ? 18 : -18);
+});
 
 export const thermopylae: Scenario = {
   id: "thermopylae",
