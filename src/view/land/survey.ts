@@ -40,9 +40,11 @@ export class Survey {
   readonly step: number;
   readonly heights: Float32Array;
   /** Four numbers a point: slope x, slope y, metres to the water (negative in it), hollowness. */
-  readonly shape: Float32Array;
+  shape: Float32Array;
   /** Four numbers a point: water above the ground, flow x, flow y, gravel. */
-  readonly water: Float32Array;
+  water: Float32Array;
+  /** 1 for each point in water or within four metres of it. */
+  private readonly damp: Uint8Array;
   /** Four numbers a point: height above the sheet's edge, slope x, slope y, spare. */
   readonly country = new Float32Array(COUNTRY * COUNTRY * 4);
   /** Metres between those points. */
@@ -97,6 +99,16 @@ export class Survey {
     this.well(s.ground.springs);
     if (digs) dug(this.heights, this.cols, this.step, [-this.sheet[0] / 2, -this.sheet[1] / 2], this.works);
     this.measure();
+    this.damp = Uint8Array.from({ length: n }, (_, i) => (this.shape[i * 4 + 2]! < 4 ? 1 : 0));
+  }
+
+  /** Lets go of `shape` and `water`, a hundred megabytes that nobody needs once the graphics chip has them. */
+  shed(): void {
+    this.shape = this.water = new Float32Array();
+  }
+  /** Whether a place lies in water or so near that no dust rises there. */
+  wet(x: number, y: number): boolean {
+    return this.damp[this.point(x, y)] === 1;
   }
 
   /** Height of the drawn ground, anywhere. */
@@ -108,8 +120,10 @@ export class Survey {
   }
   /** One of the four numbers of `shape` or `water` at a place. */
   read(from: Float32Array, k: number, x: number, y: number): number {
-    const c = Math.round(clamp(x / this.sheet[0] + 0.5) * (this.cols - 1)), r = Math.round(clamp(y / this.sheet[1] + 0.5) * (this.rows - 1));
-    return from[(r * this.cols + c) * 4 + k]!;
+    return from[this.point(x, y) * 4 + k]!;
+  }
+  private point(x: number, y: number): number {
+    return Math.round(clamp(y / this.sheet[1] + 0.5) * (this.rows - 1)) * this.cols + Math.round(clamp(x / this.sheet[0] + 0.5) * (this.cols - 1));
   }
   at(p: At): At {
     return [(p[0] * this.field[0]) / 2, (p[1] * this.field[1]) / 2];

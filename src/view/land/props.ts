@@ -234,9 +234,42 @@ export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint
   return { things, paint, fires, springs };
 }
 
+/** The paper models that the things on a field need, laid end to end. */
+export interface Models {
+  mesh: Uint8Array<ArrayBuffer>;
+  /** First corner and corner count of every shape in every cut. */
+  parts: [number, number][];
+  /** For each thing the first of its cuts among the parts. */
+  slot: Uint16Array<ArrayBuffer>;
+}
+export function modelled(things: Thing[]): Models {
+  const packs: Uint8Array[] = [], first = new Map<Model, number>(), parts: Models["parts"] = [];
+  let corner = 0;
+  for (const m of new Set(things.map((t) => t.model))) {
+    first.set(m, parts.length / CUTS);
+    for (let shape = 0; shape < FORMS[m].shapes; shape++)
+      for (let cut = 0; cut < CUTS; cut++) {
+        if (cut > roughest(m)) {
+          parts.push(parts.at(-1)!);
+          continue;
+        }
+        const f = MODELS[m](shape + 1, cut as Cut);
+        parts.push([corner, f.count]);
+        corner += f.count;
+        packs.push(f.pack());
+      }
+  }
+  const mesh = new Uint8Array(Math.max(CORNER, corner * CORNER));
+  let at = 0;
+  for (const p of packs) (mesh.set(p, at), (at += p.length));
+  return { mesh, parts, slot: Uint16Array.from(things, (t) => (first.get(t.model)! + t.shape) * CUTS) };
+}
+
 /** Where the picture is taken from. `half` is the angle from its middle to its corner, `height` the eye's above the ground. */
 export interface View { eye: V3; target: V3; forward: V3; pixel: number; half: number; height: number }
 
+/** The number of a square of ground as wide as men are given room. */
+const squareOf = (x: number, y: number): number => Math.floor(x / HIDES) * 8192 + Math.floor(y / HIDES);
 /** Square metres inside an outline. */
 const roomIn = (edge: At[]): number => Math.abs(edge.reduce((sum, [x, y], k) => sum + x * edge.at(k - 1)![1] - edge.at(k - 1)![0] * y, 0)) / 2;
 function pickFrom(list: [Plant, number][], chance: number): Plant {
@@ -251,9 +284,8 @@ export class Props {
   private readonly mesh: GPUBuffer;
   private readonly instances: GPUBuffer;
   private readonly cascades: GPUBindGroup[];
-  /** First corner and corner count of every shape in every cut. */
-  private readonly parts: [number, number][] = [];
-  private readonly slot: Uint16Array;
+  private readonly parts: Models["parts"];
+  private readonly slot: Models["slot"];
   private readonly tall: Float32Array;
   /** Pixels of height below which the map cut will do. Leaves are no larger on a tall tree, so it may be simpler for longer. */
   private readonly near: Float32Array;
@@ -261,6 +293,8 @@ export class Props {
   private readonly data: Float32Array<ArrayBuffer>;
   private readonly bin: Uint32Array;
   private readonly hidden: Uint8Array;
+  /** Whatever may be taken away, by the square of ground it stands in. */
+  private readonly loose = new Map<number, number[]>();
   /** The trees of the forest, how far each crown is thinned, and whether men stand under it. */
   private readonly woods: number[];
   private readonly open: Float32Array;
@@ -275,31 +309,13 @@ export class Props {
   private readonly things: Thing[];
   private readonly group: GPUBindGroup;
 
-  constructor(gpu: Gpu, things: Thing[], group: GPUBindGroup, layout: GPUBindGroupLayout) {
+  constructor(gpu: Gpu, things: Thing[], models: Models, group: GPUBindGroup, layout: GPUBindGroupLayout) {
     this.gpu = gpu;
     this.things = things;
     this.group = group;
-    const used = [...new Set(things.map((t) => t.model))], packs: Uint8Array[] = [], first = new Map<Model, number>();
-    let corner = 0;
-    for (const m of used) {
-      first.set(m, this.parts.length / CUTS);
-      for (let shape = 0; shape < FORMS[m].shapes; shape++)
-        for (let cut = 0; cut < CUTS; cut++) {
-          if (cut > roughest(m)) {
-            this.parts.push(this.parts.at(-1)!);
-            continue;
-          }
-          const f = MODELS[m](shape + 1, cut as Cut), p = f.pack();
-          this.parts.push([corner, f.count]);
-          corner += f.count;
-          packs.push(p);
-        }
-    }
-    const all = new Uint8Array(Math.max(CORNER, corner * CORNER));
-    let at = 0;
-    for (const p of packs) (all.set(p, at), (at += p.length));
-    this.mesh = gpu.filled("paper models", all, GPUBufferUsage.VERTEX);
-    this.slot = Uint16Array.from(things, (t) => (first.get(t.model)! + t.shape) * CUTS);
+    this.parts = models.parts;
+    this.slot = models.slot;
+    this.mesh = gpu.filled("paper models", models.mesh, GPUBufferUsage.VERTEX);
     this.tall = Float32Array.from(things, (t) => FORMS[t.model].tall * t.size * Math.max(1, t.model === "masonry" ? 1 : t.up));
     this.near = Float32Array.from(things, (t) => 34 * Math.max(1, FORMS[t.model].tall / 7.5));
     this.rows = new Float32Array(things.length * NUMBERS);
@@ -307,6 +323,12 @@ export class Props {
     this.data = new Float32Array(Math.max(1, things.length) * NUMBERS);
     this.bin = new Uint32Array(things.length);
     this.hidden = new Uint8Array(things.length);
+    things.forEach((t, i) => {
+      if (t.fixed) return;
+      const square = squareOf(t.x, t.y), there = this.loose.get(square);
+      if (there) there.push(i);
+      else this.loose.set(square, [i]);
+    });
     this.woods = things.flatMap((t, i) => (t.fixed === "tree" ? [i] : []));
     this.open = new Float32Array(this.woods.length);
     this.over = new Uint8Array(this.woods.length);
@@ -324,7 +346,10 @@ export class Props {
 
   /** Takes away whatever stands near these posts, and puts back what an earlier call took. Walls and the trees of a wood stay, because the rules know them. */
   clear(posts: At[]): void {
-    this.things.forEach((t, i) => (this.hidden[i] = !t.fixed && posts.some(([x, y]) => Math.hypot(t.x - x, t.y - y) < HIDES) ? 1 : 0));
+    this.hidden.fill(0);
+    for (const [x, y] of posts)
+      for (const c of [-1, 0, 1]) for (const r of [-1, 0, 1])
+        for (const i of this.loose.get(squareOf(x + c * HIDES, y + r * HIDES)) ?? []) if (Math.hypot(this.things[i]!.x - x, this.things[i]!.y - y) < HIDES) this.hidden[i] = 1;
   }
   /** Marks where men stand, so that the forest can open above them. */
   reveal(frame: Frame, field: At): void {

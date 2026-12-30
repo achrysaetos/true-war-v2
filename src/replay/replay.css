@@ -42,9 +42,32 @@
 
 @media (max-width: 700px) {
   .tries .sheet { position: fixed; right: 16px; bottom: 120px; }
+  .tries li, .tries li button { height: auto; min-height: 44px; }
   .tries .lines { display: none; }
   .tries .try { padding-left: 8px; gap: 8px; }
   .tries .try span { white-space: normal; font-size: 15px; }
   .compare .tabs { gap: 16px; }
   .compare .tab strong { font-size: 16px; }
+}
+/* A phone, upright and sideways. */
+@media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
+  .compare { padding: 12px 14px; }
+  .compare header, .compare footer { margin: -12px -14px; padding: 12px 14px; }
+  .compare header { padding-bottom: 14px; }
+  .compare footer { padding: 24px 14px 6px; }
+  .compare .tabs { gap: 14px; margin: 0; }
+  .compare .tab { padding: 6px 0; }
+  .compare .tab span { font-size: 14px; line-height: 1.2; }
+  .compare .tab strong { font-size: 15px; }
+  #page .compare .bar:has(.line) { padding: 0; margin: 0; background: none; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .tries .sheet { position: fixed; right: 14px; bottom: 64px; width: min(560px, calc(100vw - 28px)); max-height: 60vh; }
+  .tries .lines { display: none; }
+  .tries .try { padding-left: 8px; }
+  .tries li, .tries li button { height: auto; min-height: 44px; }
+  .compare header { position: absolute; left: 14px; top: 12px; width: 34%; background: linear-gradient(90deg, var(--paper) 85%, transparent); }
+  #page .compare header h1 { padding-right: 0; }
+  .compare footer { margin-top: auto; }
+  .compare .tab strong { display: none; }
 }

@@ -10,7 +10,7 @@ const gauls = ["gauls-north-1", "gauls-north-2", "gauls-south-1", "gauls-south-2
 
 export const groups: [string, RegExp][] = [
   ["all", /./],
-  ["Africans", /africans/],
+  ["Libyans", /africans/],
   ["Gauls", /gauls/],
   ["horse", /heavy|numidians/],
 ];
@@ -23,7 +23,7 @@ export const trials: Trial[] = [
   { name: "The Iberians strike the head of the column", wins: true, plan: draw({ "iberians-1": { target: "van" }, "iberians-2": { target: "allies-right" } }) },
   { name: "The Gauls stay in the hills", wins: false, plan: draw(each(gauls, stay)) },
   { name: "The horse stays in the hills", wins: false, plan: draw(each([...heavy, ...numidians], stay)) },
-  { name: "The Africans go to meet the column", wins: null, plan: draw(each(africans, () => ({ path: [place(150, -120)] }))) },
+  { name: "The Libyans go to meet the column", wins: null, plan: draw(each(africans, () => ({ path: [place(150, -120)] }))) },
   { name: "Everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at, facing } }) => [unit, { path: [v(at.x + 300 * Math.cos(facing), at.y + 300 * Math.sin(facing))] }]))) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];

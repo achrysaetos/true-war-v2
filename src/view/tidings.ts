@@ -2,7 +2,7 @@ import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
-import type { Turning } from "./director.ts";
+import type { Turning } from "./turnings.ts";
 import type { UnitMoment } from "./footage.ts";
 
 /** A turning point, and the line in which the viewer is told of it. */

@@ -230,16 +230,23 @@ export interface Recording {
 /** The seam between the rules and everything else. It is pure: the same plans and turns always give the same recording, and up to a turn it is the one without it. */
 export type Simulate = (scenario: Scenario, plans: [Plan, Plan], turns?: Turn[]) => Recording;
 
+/** A part of the page, in pixels from its upper left corner. */
+export interface Part { left: number; top: number; right: number; bottom: number }
+
 /** The picture of the battlefield. The planning screen draws over it, so both always agree on where things are. */
 export interface FieldView {
+  /** Why each unit is a block and not its men: this browser can't draw them, or it stopped while it did. */
+  readonly flat?: "cannot" | "stopped";
   /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. */
   show(recording: Recording, time: number): void;
   /** Waits until the last picture is really on the page. The first one takes longest, and may be covered until then. */
   shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
   look(how: "plan" | "watch"): void;
-  /** While planning, draws both armies clear of words that fill the page from its upper left corner to this place, until the next `look`. */
-  clearOf(words: Vec): void;
+  /** While planning, draws everyone clear of words that fill the page from its upper left corner to this place, and on a phone as large as fits, until the next `look`. `men` are places in metres from the middle of the field. */
+  clearOf(words: Vec, men: Vec[]): void;
+  /** While looking straight down, draws these places of the ground as large as fits into this part of the page, until the next `look`. */
+  frame(places: Vec[], part: Part): void;
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
@@ -259,6 +266,8 @@ export interface Planner {
   preview(recording: Recording): void;
   /** Keeps both armies and their names clear of words that fill the page from its upper left corner to this place. */
   clearOf(words: Vec): void;
+  /** The words are gone but for those down to this place, so names may stand there. Nothing else moves. */
+  uncover(words: Vec): void;
   dispose(): void;
 }
 export type CreatePlanner = (

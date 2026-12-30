@@ -158,7 +158,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     lookAt(war, b, foe);
     b.rate = RULES.wheel;
     // It closes with him as it turns, or he would slip out of reach and it would turn back.
-    if (!b.gives && !overlap(b, foe, RULES.reach - 1) && !barred(b)) {
+    if (!b.gives && !overlap(b, foe, RULES.reach - 1) && !barred(b) && !screened(war, i, b, facing, before)) {
       const pace = b.fx * b.wx + b.fy * b.wy > 0.9 ? b.kind.speed : RULES.press;
       [b.vx, b.vy] = [b.wx * pace, b.wy * pace];
     }
@@ -236,6 +236,8 @@ function pressed(war: Battle, i: number, b: Body, before: Claim[]) {
 
 /** What a unit does in the place where its order left it. */
 function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], say: Say) {
+  // Whoever has gone for other enemies since has no place to go back to, and waits for his chance where he is.
+  if (b.hunts && b.because === "next") b.post = { x: b.x, y: b.y, fx: b.fx, fy: b.fy };
   const { post } = b;
   const away = length(post.x - b.x, post.y - b.y);
   const list = war.foes[i];
