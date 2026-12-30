@@ -99,3 +99,28 @@ test("only an arrow that starts backwards gives ground", () => {
   assert.equal(givesGround({ ...c, path: [v(800, 100)] }), false);
   assert.equal(givesGround(c), false);
 });
+
+test("an arrow drawn into or across a river stays on its own bank", () => {
+  const river = [v(850, 0), v(900, 0), v(880, 350), v(900, 700), v(850, 700), v(830, 350)];
+  const wide = new Hand({ ...scenario, ground: { ...scenario.ground, areas: [{ kind: "river", outline: river }] } }, 1);
+  const sheet: Sheet = { orders: fresh.orders, picked: ["a", "c"] };
+  const pull = (...way: Vec[]) => wide.drag(sheet, { on: "arrow", unit: "c", kept: [fresh.orders.c.start.at] }, way).orders;
+  const dry = (path: Vec[]) => {
+    for (let i = 1; i < path.length; i++) for (let k = 0; k <= 50; k++) {
+      const p = v(path[i - 1].x + ((path[i].x - path[i - 1].x) * k) / 50, path[i - 1].y + ((path[i].y - path[i - 1].y) * k) / 50);
+      assert.ok(!wide.wet(p), `${JSON.stringify(p)} is in the river`);
+    }
+  };
+  for (const end of [v(865, 350), v(980, 350), v(990, 650)]) {
+    const { c } = pull(v(700, 130), v(700, 300), end);
+    dry([c.start.at, ...c.path]);
+    assert.ok(c.path.at(-1)!.x < 850);
+  }
+  const along = pull(v(700, 130), v(860, 200), v(860, 600)).c.path;
+  assert.ok(along.at(-1)!.y > 590, "slides along the bank with the hand");
+  const home = pull(v(700, 130), v(980, 300), v(720, 300)).c.path;
+  near(home.at(-1)!, v(720, 300));
+  const { a, c } = pull(v(700, 130), v(360, 300), v(360, 500));
+  dry([a.start.at, ...a.path]);
+  dry([c.start.at, ...c.path]);
+});

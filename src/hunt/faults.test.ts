@@ -38,6 +38,8 @@ const odd: [FaultKind, number, (t: number, s: UnitState) => Partial<UnitState>, 
   ["leaves", 10, (t) => ({ at: { x: 300, y: 100 - 15 * t }, doing: "march" })],
   ["nonsense", 10, (t) => ({ ...march(t), men: 400 + t })],
   ["lull", 70, march],
+  ["lull", 70, (t) => (t < 40 ? march(t) : { at: { x: 300, y: 300 }, doing: "fallBack" })],
+  ["wanders", 90, (t) => ({ at: { x: 300 + 25 * Math.sin(t / 4), y: 150 }, doing: "march" })],
 ];
 odd.forEach(([kind, seconds, blue, red], n) => {
   test(`finds planted fault ${n + 1}: ${kind}`, () => assert.ok(kinds(base(), film(base(), seconds, blue, red)).includes(kind), kinds(base(), film(base(), seconds, blue, red)).join()));

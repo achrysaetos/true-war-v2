@@ -38,17 +38,17 @@ const round = {
 /** The centre bows toward the enemy behind its skirmishers and gives ground over 70 m. */
 const bow = {
   ...each(line, (i) => {
-    const [x, y] = [402 + i * 49, 240 - Math.abs(i - 2) * 22];
+    const [x, y] = [402 + i * 49, 255 - Math.abs(i - 2) * 22];
     return { at: v(x, y), path: [v(x, y - 70)] };
   }),
   ...each(light, (i) => ({ at: v(440 + i * 120, 325), path: [] })),
 };
 /** The Libyans wait beside the way the legions will come, facing it. */
 const jaws = {
-  "libyans-1": { at: v(372, 126), facing: E, path: [] },
-  "libyans-2": { at: v(372, 161), facing: E, path: [] },
-  "libyans-3": { at: v(628, 161), facing: W, path: [] },
-  "libyans-4": { at: v(628, 126), facing: W, path: [] },
+  "libyans-1": { at: v(372, 185), facing: E, path: [] },
+  "libyans-2": { at: v(372, 220), facing: E, path: [] },
+  "libyans-3": { at: v(628, 220), facing: W, path: [] },
+  "libyans-4": { at: v(628, 185), facing: W, path: [] },
 };
 /** Out against the horse that comes for the right. */
 const numidians = {
@@ -57,8 +57,8 @@ const numidians = {
 };
 
 export const hannibal = draw({
-  "hasdrubal-1": { path: [v(165, 560), v(330, 640)], target: "triarii-1" },
-  "hasdrubal-2": { path: [v(235, 520), v(360, 610)], target: "triarii-2" },
+  "hasdrubal-1": { path: [v(165, 560), v(330, 640)] },
+  "hasdrubal-2": { path: [v(235, 520), v(360, 610)] },
   ...bow,
   ...jaws,
   ...numidians,

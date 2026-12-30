@@ -2,7 +2,7 @@ import { KINDS } from "../rules/kinds.ts";
 import { ranks, widths } from "../shared/formation.ts";
 import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
 import {
-  add, angleOf, apart, dot, heading, inside, minus, nearestOn, parting, point, rightOf, steady, trace, turn, wrap,
+  add, angleOf, apart, ashore, dot, heading, inside, minus, nearestOn, parting, point, rightOf, steady, trace, turn, wrap,
   type Block,
 } from "./geometry.ts";
 
@@ -30,12 +30,14 @@ export class Hand {
   private readonly field: Area;
   readonly ours: Area;
   readonly enemy: Orders;
+  private readonly rivers: Vec[][];
   constructor(scenario: Scenario, metres: number, reach = 14) {
     this.metres = metres;
     this.reach = reach;
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.ours = scenario.armies[0].zone;
+    this.rivers = scenario.ground.areas.filter((a) => a.kind === "river").map((a) => a.outline);
     this.enemy = byUnit(scenario.armies[1].plan);
   }
 
@@ -48,6 +50,12 @@ export class Hand {
   ring(order: Order): number {
     const { ring, missile } = KINDS[this.units.get(order.unit)!.kind];
     return ring || (missile?.range ?? 0);
+  }
+
+  /** Nobody crosses a river. The margin leaves room for the line to be straightened a little. */
+  private readonly land = (p: Vec) => ashore(p, this.rivers, 2 + 5 * this.metres);
+  wet(p: Vec) {
+    return this.rivers.length > 0 && apart(p, ashore(p, this.rivers, 0)) > 1e-6;
   }
 
   private limits(id: string) {
@@ -175,7 +183,7 @@ export class Hand {
     const moved = (by: Vec) => picked.map((id) => stand(orders[id], add(orders[id].start.at, by)));
     const keep = (by: Vec) => picked.reduce((all, id) => {
       const to = add(orders[id].start.at, all);
-      return add(all, minus(held(to, ours), to));
+      return add(all, minus(this.land(held(to, ours)), to));
     }, by);
     let by = keep(wanted);
     for (let tries = 0; tries < 12; tries++) {
@@ -232,14 +240,15 @@ export class Hand {
   private send({ orders, picked }: Sheet, unit: string, kept: Vec[], hand: Vec[]): Orders {
     const led = orders[unit];
     const home = this.block(led);
-    const drawn = steady(trace(kept, hand, 6 * this.metres), 4 * this.metres).slice(1);
+    const draw = (from: Vec[], way: Vec[]) => steady(trace(from, way, 6 * this.metres, this.land), 4 * this.metres).slice(1);
+    const drawn = draw(kept, hand);
     const back = !drawn.length || inside(drawn.at(-1)!, home, 8 * this.metres);
     const next: Record<string, Order> = { ...orders };
     for (const id of picked.includes(unit) ? picked : [unit]) {
       const { unit: name, start } = orders[id];
       const order: Order = { unit: name, start, path: [] };
       const shift = minus(start.at, led.start.at);
-      const path = back ? [] : drawn.map((p) => held(add(p, shift), this.field));
+      const path = back ? [] : id === unit ? drawn : draw([start.at], drawn.map((p) => held(add(p, shift), this.field)));
       const target = path.length ? this.enemyAt(path.at(-1)!) : undefined;
       next[id] = target ? { ...order, path, target } : { ...order, path };
     }

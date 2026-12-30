@@ -152,11 +152,17 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     if (worst > LIMIT.stray) say("strays", i, when, worst, `${worst.toFixed(0)} m from its path before meeting anyone`);
 
     const long = Math.round(LIMIT.wander / step);
-    for (let f = Math.min(arrived, frames.length), w = 0; f + long < frames.length; f += span) {
-      if (!fit(s(f + long)) || s(f).foe >= 0) continue;
+    for (let f = 0, w = 0; f + long < frames.length; f += span) {
+      // A path may turn back on itself. Only a stretch that gets no further along it is wandering.
+      if (!fit(s(f + long)) || s(f).foe >= 0 || passed[f + long] > passed[f]) continue;
       for (let k = (w = 0); k < long; k += span) w += apart(s(f + k).at, s(Math.min(f + k + span, f + long)).at);
       const net = apart(s(f).at, s(f + long).at);
-      if (w > 60 && net < w / 4) {
+      // Going out or stepping back once, and the walk home, is sense. Doing it again and again is not.
+      const near = happenings.filter((h) => h.unit === i && h.kind === "reflex" && Math.abs(h.time - at(f)) < 2 * LIMIT.wander).map((h) => h.what);
+      if (s(f).because !== "returns" && new Set(near).size === near.length && happenings.some((h) => h.kind === "reflex")) continue;
+      // Missile troops on their arrow walk up, shoot and step back: that is their trade.
+      const shooting = goal && s(f).because === "path" && frames.slice(f, f + long).some((_, k) => s(f + k).doing === "shoot");
+      if (w > 60 && net < w / 4 && !shooting) {
         say("wanders", i, f, w - net, `walks ${w.toFixed(0)} m in ${LIMIT.wander} s and ends ${net.toFixed(0)} m from where it was`);
         break;
       }
@@ -217,14 +223,15 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         stretches(LIMIT.ghost, (f) => both(f) && s(f).foe !== j && frames[f][j].foe !== i && sunk(f) > 4, (f, t) => say("ghost", i, f, t, `inside ${units[j].id} for ${t.toFixed(0)} s, and neither fights the other`));
       } else {
         const small = (f: number) => Math.min(s(f).depth, frames[f][j].depth, s(f).width, frames[f][j].width);
-        if (sunk(0) <= 0) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
+        // Skirmishers may stand among friends.
+        if (sunk(0) <= 0 && u.kind !== "skirmisher" && units[j].kind !== "skirmisher") stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
       }
     }
   });
 
   const attacked = plans.some((p) => p.some((o) => o.path.length));
   if (attacked) {
-    stretches(LIMIT.lull, (f) => frames[f].every((s, i) => !fit(s) || ((s.doing === "stand" || s.doing === "march") && (f === 0 || apart(s.at, frames[Math.max(0, f - span)][i].at) < 0.3))), (f, t) => say("lull", -1, f, t, `nothing moves for ${t.toFixed(0)} s`));
+    stretches(LIMIT.lull, (f) => frames[f].every((s, i) => !fit(s) || (s.doing !== "fight" && s.doing !== "shoot" && (f === 0 || apart(s.at, frames[Math.max(0, f - span)][i].at) < 0.3))), (f, t) => say("lull", -1, f, t, `nothing moves for ${t.toFixed(0)} s`));
     if (outcome.winner === null && frames.at(-1)!.some(fit) && recording.frames.at(-1)!.some(fit)) say("endless", -1, frames.length - 1, outcome.time, outcome.why);
   }
   return faults;
@@ -298,6 +305,7 @@ const COMPARED: ReadonlySet<FaultKind> = new Set(["flips", "unfair", "order", "m
 
 /** The smallest battle that still shows the fault: fewer units, fewer points, rounder numbers. */
 export function shrink(simulate: Simulate, c: Case, { kind, about }: Fault): Case {
+  if (kind === "foolish") return c;
   const shown = (f: Fault) => f.kind === kind && f.about === about;
   const shows = (t: Case) => (COMPARED.has(kind) ? examine(simulate, t).faults : watch(t.scenario, t.plans, simulate(t.scenario, t.plans))).some(shown);
   const each = (t: Case, change: (p: Plan) => Plan): Case => ({ ...t, plans: [change(t.plans[0]), change(t.plans[1])], ...(t.other && { other: [change(t.other[0]), change(t.other[1])] as [Plan, Plan] }) });

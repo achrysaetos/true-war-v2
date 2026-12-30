@@ -1,5 +1,5 @@
 import type { Cause, Doing, Happening, Recording, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
-import { type Body, type Face, gap, gapTo, muster, near, overlap, resize } from "./body.ts";
+import { type Body, type Face, gap, gapTo, muster, near, overlap, resize, tidy, trim } from "./body.ts";
 import { PACE, RULES } from "./kinds.ts";
 import { atan2, cos, length, sin } from "./trig.ts";
 
@@ -13,8 +13,6 @@ const HARM = HIT.map((h) => RULES.hit[h]);
 /** Causes that go on once the fight in front begins. After any other, the unit fights because an enemy stood in its way. */
 const KEEPS = new Set<Cause>(["faces", "strikes", "next", "horn", "target"]);
 
-/** Rounds alike above and below zero, so that a mirrored battle stays mirrored. */
-const tidy = (n: number) => (n < 0 ? -Math.round(-n * 4096) : Math.round(n * 4096)) / 4096;
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 
 /**
@@ -54,7 +52,7 @@ class Battle {
       if (!order) throw new Error(`No order for ${unit.id}`);
       return muster(unit, order);
     });
-    this.bodies.forEach((b) => (b.prey = b.order.target ? scenario.units.findIndex((u) => u.id === b.order.target) : -1));
+    this.bodies.forEach((b) => (b.prey = b.quarry = b.order.target ? scenario.units.findIndex((u) => u.id === b.order.target) : -1));
     const n = this.bodies.length;
     this.lastHit = new Float64Array(n * n * 3).fill(-Infinity);
     this.harmBy = new Float64Array(n * n);
@@ -64,7 +62,7 @@ class Battle {
     this.pushY = new Float64Array(n);
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
-    this.home = homeward(scenario);
+    this.home = homeward(scenario, this.bodies);
     this.slow = scenario.ground.areas.map(({ kind, outline }) => {
       const [xs, ys] = [outline.map((p) => p.x), outline.map((p) => p.y)];
       return { ...PACE[kind], outline, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
@@ -284,7 +282,7 @@ class Battle {
       [b.frontFoe, b.held] = [b.lastFoe, true];
     }
     const mate = b.mate >= 0 && this.time < b.stays ? this.bodies[b.mate] : null;
-    if (mate && mate.fled < 0 && before[b.mate].pinned && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, RULES.reach * 3) < Infinity) return this.support(b, b.mate);
+    if (mate && mate.fled < 0 && before[b.mate].pinned && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return this.support(b, b.mate);
     if (b.held && !b.gives) {
       const ahead = this.friendAhead(i, b, before);
       if (ahead >= 0 && this.bodies[ahead].frontFoe === b.frontFoe) return this.support(b, ahead);
@@ -314,7 +312,7 @@ class Battle {
       if (!b.gives && !overlap(b, this.bodies[facing], 1)) [b.vx, b.vy] = [b.wx * RULES.press, b.wy * RULES.press];
       return say("fight", "faces", facing);
     }
-    if (b.because === "faces") b.prey = b.order.target ? this.scenario.units.findIndex((u) => u.id === b.order.target) : -1;
+    if (b.because === "faces") b.prey = b.quarry;
 
     const shot = this.aim(i, b);
     if (b.gives && b.next < b.route.length) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
@@ -329,8 +327,9 @@ class Battle {
     }
     if (this.reshape(b)) return say("march", "path", shot);
 
-    if (b.order.target && !b.hunts) {
-      if (this.bodies[b.prey].fled < 0) return this.attack(i, b, b.prey, "target", before);
+    if (b.quarry >= 0) {
+      if (this.bodies[b.quarry].fled < 0) return this.attack(i, b, b.quarry, "target", before);
+      b.quarry = -1;
       b.hunts = true;
     }
     if (this.horn || b.hunts) {
@@ -361,7 +360,9 @@ class Battle {
       // Whoever is busy with a friend will not come.
       const from = b.because === "evades" && j === b.foe;
       if (foe.fled >= 0 || foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) continue;
-      const room = this.room(foe) * (b.because === "evades" ? 2 : 1);
+      // One who stands his ground may be shot at from nearer than one who comes.
+      const calm = before[j].doing === "stand" && !from;
+      const room = calm ? RULES.evade.calm : this.room(foe) * (from ? 2 : 1);
       const g = this.clear(b, foe);
       const much = from ? g * 0.6 : g;
       if (g < room && much < closest) [closest, close] = [much, j];
@@ -408,7 +409,7 @@ class Battle {
       const foe = this.bodies[b.prey];
       if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return this.attack(i, b, b.prey, "strikes", before);
     }
-    if (close >= 0 && closest <= b.kind.ring && !this.bodies[close].kind.shy && !this.comesAt(b, close, before) && this.freeFace(i, b, close, before) >= 0) {
+    if (close >= 0 && closest <= b.kind.ring && (b.missiles <= 0 || before[close].pinned) && !this.bodies[close].kind.shy && !this.comesAt(b, close, before) && this.freeFace(i, b, close, before) >= 0) {
       return this.attack(i, b, close, "strikes", before);
     }
     b.prey = -1;
@@ -529,7 +530,7 @@ class Battle {
       const room = his - b.halfDepth - f.halfDepth;
       const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
       const stays = b.because === "supports";
-      if (room < (stays ? 10 : 4) && beside > (stays ? 0.3 : 0.6) * Math.min(b.halfWidth, f.halfWidth) && (best < 0 || this.nearer(b, j, best))) best = j;
+      if (room < (stays ? 10 : 4) && beside > (stays ? 0.3 : 0.6) * Math.min(b.halfWidth, f.halfWidth) && (best < 0 || (best !== b.mate && (j === b.mate || this.nearer(b, j, best))))) best = j;
     }
     return best;
   }
@@ -607,12 +608,14 @@ class Battle {
     const face: Face = free === -1 ? b.face : free;
     if (ahead >= 0 && (free < 0 || (before[ahead].foe === j && this.toFace(b, foe, face) < (b.because === "supports" ? 30 : 15)))) return this.support(b, ahead);
     if (b.prey !== j || b.face !== face) b.since = this.time;
+    if (b.prey !== j) b.nears = false;
+    b.nears = length(foe.x - b.x, foe.y - b.y) - foe.round - b.round < RULES.round * (b.nears ? 2 : 1);
     b.prey = j;
     b.face = face;
     b.foe = j;
     b.because = because;
-    if (!before[j].pinned) {
-      // He is free to turn and meet it, so there is no side to go round to.
+    if (!before[j].pinned || !b.nears) {
+      // He is free to turn and meet it, or still far off, so there is no side to go round to yet.
       this.go(b, foe.x, foe.y, b.kind.speed);
       b.doing = this.pace(b)[0];
       return;
@@ -624,7 +627,9 @@ class Battle {
     const beyond = dx * nx + dy * ny;
     const aside = dy * nx - dx * ny;
     const clear = (deep ? foe.halfWidth : foe.halfDepth) + b.halfWidth + 8;
-    if (beyond > out - 4) {
+    // Going round, it must be well past the corner before it turns in.
+    b.rounds = beyond < out - (b.rounds ? 0 : 8);
+    if (!b.rounds) {
       this.go(b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), b.kind.speed);
       if (beyond < out + 30) {
         // Close in, it faces the side it goes for and slides into place.
@@ -639,7 +644,8 @@ class Battle {
       // The side lies round the corner: out past the end first, then along.
       const hand = aside < 0 ? -1 : 1;
       const wide = Math.max(clear, Math.abs(aside));
-      const along = Math.abs(aside) < clear - 6 ? beyond : out + 5;
+      // The two run into each other, or an enemy who turns a little would send it back to the first.
+      const along = beyond + (out + 5 - beyond) * clamp((Math.abs(aside) - clear + 16) / 12, 0, 1);
       this.go(b, foe.x + nx * along - ny * hand * wide, foe.y + ny * along + nx * hand * wide, b.kind.speed);
     }
     b.doing = this.pace(b)[0];
@@ -650,12 +656,12 @@ class Battle {
     const { missile } = b.kind;
     if (!missile || b.missiles <= 0) return -1;
     let best = -1;
-    let least = missile.range * (b.doing === "shoot" ? 1.15 : 1);
+    let least = missile.range;
     for (const j of this.sides[1 - b.unit.side]) {
       const foe = this.bodies[j];
       if (foe.fled >= 0) continue;
       // From its middle, so that turning never brings an enemy into range or out of it.
-      const g = gapTo(foe, b.x, b.y);
+      const g = gapTo(foe, b.x, b.y) * (b.doing === "shoot" && j === b.foe ? 0.8 : 1);
       if (g < least) [best, least] = [j, g];
     }
     if (best < 0) return -1;
@@ -738,15 +744,14 @@ class Battle {
         const [c, s] = [cos(turn), sin(turn)];
         const [x, y] = [b.fx * c - b.fy * s, b.fy * c + b.fx * s];
         const size = length(x, y);
-        b.fx = x / size;
-        b.fy = y / size;
+        b.fx = trim(x / size);
+        b.fy = trim(y / size);
       }
       const wish = length(b.vx, b.vy) * TICK;
       if (!wish) continue;
       const pace = b.fled >= 0 ? 1 : this.footing(b, b.x, b.y) || 1;
-      const [x, y] = [b.x + b.vx * TICK * pace, b.y + b.vy * TICK * pace];
       const [ox, oy] = [b.x, b.y];
-      this.place(b, x, y);
+      this.shift(b, b.vx * TICK * pace, b.vy * TICK * pace);
       const moved = length(b.x - ox, b.y - oy);
       b.run += moved;
       if (b.doing === "march" && moved < wish * 0.05) b.stuck += TICK;
@@ -778,7 +783,7 @@ class Battle {
     }
     this.bodies.forEach((b, i) => {
       if (b.fled >= 0 || (!pushX[i] && !pushY[i])) return;
-      this.place(b, b.x + pushX[i], b.y + pushY[i]);
+      this.shift(b, pushX[i], pushY[i]);
       // Making room for a friend moves its place too, or it would walk straight back into him.
       if (b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
     });
@@ -794,8 +799,10 @@ class Battle {
     return [x + kept * b.fx, y + kept * b.fy];
   }
 
-  /** Puts a unit there, or as near as the river and the edge of the field allow. */
-  place(b: Body, x: number, y: number) {
+  /** Moves a unit, as far as the river and the edge of the field allow. */
+  shift(b: Body, dx: number, dy: number) {
+    // The step is rounded and not the place, which would round differently in a mirror.
+    let [x, y] = [b.x + tidy(dx), b.y + tidy(dy)];
     if (b.fled < 0) {
       const { width, height } = this.scenario.ground;
       x = clamp(x, 0, width);
@@ -806,8 +813,8 @@ class Battle {
         else return;
       }
     }
-    b.x = tidy(x);
-    b.y = tidy(y);
+    b.x = x;
+    b.y = y;
   }
 
   hurt() {
@@ -878,7 +885,7 @@ class Battle {
       const best = left[0] > left[1] ? 0 : 1;
       return this.end(best, `Evening came, and ${name(best)} had more of its army left.`);
     }
-    const busy = this.bodies.some((b) => b.fled < 0 && b.doing !== "gone" && (b.fighting || !(b.doing === "stand")));
+    const busy = this.bodies.some((b) => b.fled < 0 && b.doing !== "gone" && (b.fighting || !(b.doing === "stand" || b.because === "spent")));
     this.still = busy ? 0 : this.still + TICK;
     if (this.still >= RULES.quiet) this.horn = true;
   }
@@ -921,9 +928,21 @@ function normal(b: Body, face: Face): [number, number] {
 }
 
 /** The way home for side 0; the other side's is the opposite. */
-function homeward({ armies }: Scenario) {
-  const middle = (side: Side) => ({ x: (armies[side].zone.min.x + armies[side].zone.max.x) / 2, y: (armies[side].zone.min.y + armies[side].zone.max.y) / 2 });
-  const [own, other] = [middle(0), middle(1)];
-  const far = length(own.x - other.x, own.y - other.y) || 1;
-  return { x: (own.x - other.x) / far, y: (own.y - other.y) / far };
+function homeward({ armies }: Scenario, bodies: Body[]) {
+  const zone = (side: Side) => {
+    const { min, max } = armies[side].zone;
+    return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
+  };
+  const starts = (side: Side) => {
+    const ours = bodies.filter((b) => b.unit.side === side);
+    const sum = ours.reduce((at, b) => ({ x: at.x + b.x, y: at.y + b.y }), { x: 0, y: 0 });
+    return { x: sum.x / ours.length, y: sum.y / ours.length };
+  };
+  // Armies that may both start anywhere have their homes behind them.
+  for (const middle of [zone, starts]) {
+    const [own, other] = [middle(0), middle(1)];
+    const far = length(own.x - other.x, own.y - other.y);
+    if (far > 1) return { x: (own.x - other.x) / far, y: (own.y - other.y) / far };
+  }
+  return { x: 0, y: -1 };
 }
