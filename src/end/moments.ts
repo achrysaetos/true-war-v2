@@ -213,7 +213,7 @@ export function tell(scenario: Scenario, moment: Moment): { what: Words; then: W
   };
   if (!strikers.length) return { what: [...names(struck), " came close to breaking."], then: [] };
   const wings = new Set(struck.map((u) => nameOf(scenario, u))).size, beaten = scenario.armies[scenario.units[struck[0]].side].name;
-  const them: Words = wings < 3 ? names(struck) : around(blow) ? [`${beaten}'s army`] : [struck[0], ` and ${wings - 1} others`];
+  const them: Words = wings < 3 ? names(struck) : around(blow) ? [`${beaten}'s army`] : [struck[0], " and others"];
   const what = [...names(strikers), done[blow][0], ...them, done[blow][1]];
   if (!broken.length || (blow === "unseen" && broken.length === 1)) return { what, then: [] };
 
