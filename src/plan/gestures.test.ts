@@ -208,3 +208,13 @@ test("a line pulled narrow keeps its order and its second line clear of the firs
   const xs = rank.map((i) => orders[`front-${i}`].start.at.x);
   assert.deepEqual(xs, [...xs].sort((a, b) => a - b));
 });
+
+test("a small unit can be grabbed from 14 pixels off, or 22 by touch, and the nearest one wins", () => {
+  const far = new Hand(scenario, 10);
+  const grab = (p: Vec) => far.feel(fresh, p);
+  assert.deepEqual(grab(v(700 + 135, 100)), { on: "body", unit: "c" });
+  assert.deepEqual(grab(v(700 + 210, 100)), { on: "ground" });
+  far.touch = true;
+  assert.deepEqual(grab(v(700 + 210, 100)), { on: "body", unit: "c" });
+  assert.deepEqual([grab(v(245, 200)), grab(v(255, 200))].map((g) => "unit" in g && g.unit), ["a", "b"]);
+});

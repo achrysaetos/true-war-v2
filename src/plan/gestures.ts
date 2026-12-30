@@ -2,7 +2,7 @@ import { KINDS } from "../rules/kinds.ts";
 import { layout, widths } from "../shared/formation.ts";
 import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
 import {
-  add, angleOf, apart, ashore, dot, heading, inside, minus, nearestOn, parting, point, rightOf, steady, trace, turn, wrap,
+  add, angleOf, apart, ashore, dot, heading, inside, minus, nearestOn, outside, parting, point, rightOf, steady, trace, turn, wrap,
   type Block,
 } from "./geometry.ts";
 
@@ -28,15 +28,15 @@ const STRAIGHT = Math.PI / 45;
 export class Hand {
   /** How many metres a screen pixel covers. */
   metres: number;
-  reach: number;
+  /** A finger needs more room than a mouse. */
+  touch = false;
   private readonly units: Map<string, Unit>;
   private readonly field: Area;
   readonly ours: Area;
   private readonly enemy: Orders;
   private readonly rivers: Vec[][];
-  constructor(scenario: Scenario, metres: number, reach = 14) {
+  constructor(scenario: Scenario, metres: number) {
     this.metres = metres;
-    this.reach = reach;
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.ours = scenario.armies[0].zone;
@@ -152,7 +152,7 @@ export class Hand {
 
   /** What lies under the hand, smallest things first. */
   feel(sheet: Sheet, p: Vec): Grip {
-    const near = this.reach * this.metres;
+    const near = (this.touch ? 26 : 14) * this.metres;
     const handles = this.handles(sheet);
     const pieces = this.pieces(sheet.orders);
     const spots: { grip: Grip; off: number }[] = [];
@@ -164,11 +164,16 @@ export class Hand {
     for (const piece of pieces)
       spots.push({ grip: { on: "arrow", unit: piece.units[0], kept: [piece.frame.at, ...piece.path] }, off: apart(p, this.tip(piece)) });
     const spot = spots.sort((a, b) => a.off - b.off)[0];
-    if (spot && spot.off <= near) return spot.grip;
-
-    const bodies = Object.entries(sheet.orders).filter(([, o]) => inside(p, this.block(o), 5 * this.metres));
-    bodies.sort((a, b) => apart(p, a[1].start.at) - apart(p, b[1].start.at));
-    if (bodies[0]) return { on: "body", unit: bodies[0][0] };
+    // Small units can be grabbed a little outside, up to a mark of 28 pixels, or 44 for a finger. The nearest one wins.
+    const room = (this.touch ? 22 : 14) * this.metres;
+    const body = Object.values(sheet.orders).map((order) => {
+      const block = this.block(order);
+      const grown = { ...block, width: Math.max(block.width + 10 * this.metres, room * 2), depth: Math.max(block.depth + 10 * this.metres, room * 2) };
+      return { unit: order.unit, off: outside(p, block), centre: apart(p, block.at), near: inside(p, grown) };
+    }).filter((u) => u.near).sort((a, b) => a.off - b.off || a.centre - b.centre)[0];
+    // On the unit itself a handle must be right under the hand to come before it.
+    if (spot && spot.off <= (body?.off === 0 ? Math.min(near, 8 * this.metres) : near)) return spot.grip;
+    if (body) return { on: "body", unit: body.unit };
 
     let best: Grip = { on: "ground" };
     let least = near * 0.7;

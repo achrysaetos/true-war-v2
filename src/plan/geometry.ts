@@ -21,6 +21,12 @@ export const inside = (p: Vec, b: Block, margin = 0) => {
     && Math.abs(dot(from, rightOf(b.facing))) <= b.width / 2 + margin;
 };
 
+/** How far a place is from a body, 0 on it. */
+export const outside = (p: Vec, b: Block) => {
+  const from = minus(p, b.at);
+  return Math.hypot(Math.max(0, Math.abs(dot(from, heading(b.facing))) - b.depth / 2), Math.max(0, Math.abs(dot(from, rightOf(b.facing))) - b.width / 2));
+};
+
 /** The shortest step that takes `a` off `b`, or nothing if they stand clear. */
 export const parting = (a: Block, b: Block): Vec | undefined => {
   const from = minus(a.at, b.at);

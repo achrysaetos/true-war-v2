@@ -77,14 +77,54 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     undo.disabled = !past.length;
     over.disabled = same(sheet.orders, first);
   };
-  const at = (e: PointerEvent) => {
+  const onPage = (e: MouseEvent): Vec => {
     const box = canvas.getBoundingClientRect();
-    return field.toGround({ x: e.clientX - box.left, y: e.clientY - box.top });
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  };
+  const at = (e: MouseEvent) => field.toGround(onPage(e));
+  const measure = () => {
+    const [a, b] = [0, 100].map((x) => field.toGround({ x: canvas.clientWidth / 2 + x - 50, y: canvas.clientHeight / 2 }));
+    hand.metres = Math.hypot(a.x - b.x, a.y - b.y) / 100;
+  };
+  const zoom = (place: Vec, factor: number) => {
+    field.zoom(place, factor);
+    measure();
+  };
+  const wheel = (e: WheelEvent) => {
+    e.preventDefault();
+    // A pinch on a trackpad arrives as a small wheel turn with Control held.
+    const turned = e.deltaY * (e.deltaMode === 1 ? 16 : 1) * (e.ctrlKey ? 0.01 : 0.002);
+    zoom(onPage(e), Math.exp(-Math.max(-0.5, Math.min(0.5, turned))));
+    if (!grab) hover = hand.feel(sheet, at(e));
+    tell();
+  };
+  /** Fingers on the map. A second one turns a drag into a pinch, which lasts until all are lifted. */
+  const fingers = new Map<number, Vec>();
+  let pinching = false;
+  const pinch = (e: PointerEvent) => {
+    const span = () => {
+      const [a, b] = [...fingers.values()];
+      return { wide: Math.hypot(a.x - b.x, a.y - b.y), middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    };
+    if (!fingers.has(e.pointerId)) return;
+    const before = fingers.size === 2 ? span() : undefined;
+    fingers.set(e.pointerId, onPage(e));
+    if (!before) return;
+    const after = span();
+    zoom(after.middle, after.wide / Math.max(1, before.wide));
   };
 
   const down = (e: PointerEvent) => {
+    if (e.pointerType === "touch") {
+      fingers.set(e.pointerId, onPage(e));
+      if (fingers.size > 1) {
+        pinching = true;
+        letGo();
+      }
+    }
+    if (pinching) return canvas.setPointerCapture(e.pointerId);
     if (grab || e.button !== 0) return;
-    hand.reach = e.pointerType === "mouse" ? 14 : 26;
+    hand.touch = e.pointerType === "touch";
     const p = at(e);
     const grip = hand.feel(sheet, p);
     const before = sheet;
@@ -95,6 +135,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     tell();
   };
   const move = (e: PointerEvent) => {
+    if (pinching) return pinch(e);
     const p = at(e);
     if (!grab) {
       hover = hand.feel(sheet, p);
@@ -108,7 +149,12 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     sheet = hand.drag(grab.from, grab.grip, grab.way);
     tell();
   };
+  const lift = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (!fingers.size) pinching = false;
+  };
   const up = (e: PointerEvent) => {
+    lift(e);
     if (!grab || e.pointerId !== grab.pointer) return;
     if (grab.way.length === 1) {
       if (grab.grip.on === "body" && !e.shiftKey) sheet = hand.click(grab.before, grab.grip.unit);
@@ -123,7 +169,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   };
   const letGo = () => {
     if (!grab) return;
-    sheet = grab.from;
+    sheet = grab.before;
     grab = undefined;
     tell();
   };
@@ -158,8 +204,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     if (!recording) return;
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.round(n * devicePixelRatio));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
-    const [a, b] = [0, 100].map((x) => field.toGround({ x: canvas.clientWidth / 2 + x - 50, y: canvas.clientHeight / 2 }));
-    hand.metres = Math.hypot(a.x - b.x, a.y - b.y) / 100;
+    measure();
     ink.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pencil.draw({
@@ -174,7 +219,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   canvas.addEventListener("pointerdown", down, { signal });
   canvas.addEventListener("pointermove", move, { signal });
   canvas.addEventListener("pointerup", up, { signal });
-  canvas.addEventListener("pointercancel", letGo, { signal });
+  canvas.addEventListener("pointercancel", (e) => (lift(e), letGo()), { signal });
+  canvas.addEventListener("wheel", wheel, { signal, passive: false });
   addEventListener("keydown", key, { signal });
   tell();
   let frame = requestAnimationFrame(show);

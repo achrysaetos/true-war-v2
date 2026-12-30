@@ -1,6 +1,7 @@
 import type { CreateField, FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
 import { createBlocks } from "./blocks.ts";
 import { DOWN, FOV } from "./camera.ts";
+import { Closer } from "./closer.ts";
 import { Film } from "./film.ts";
 import { hands } from "./hands.ts";
 import { lerp, smooth } from "./math.ts";
@@ -35,10 +36,12 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, film: Film | null = null, last = performance.now(), touched = -Infinity;
   /** The recording whose first moment the men stand in, and whether the ground is being worn by the one on show. */
   let lined: Recording | null = null, worn = false;
-  /** Straight down and still, the whole field between the title and the buttons. */
+  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
+  /** Straight down and still, the whole field between the title and the buttons, or closer when the player looks closer. */
   const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
     const w = host.clientWidth, h = host.clientHeight, scale = Math.min((w - SIDE * 2) / width, (h - TITLE - BAR) / height), tall = h / scale;
-    return { x: 0, y: (TITLE - BAR) / 2 / scale, distance: tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)), pitch: DOWN, heading: 0, lift: 0 };
+    const middle = closer.back({ x: w / 2, y: h / 2 }), distance = tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)) / closer.times;
+    return { x: (middle.x - w / 2) / scale, y: (TITLE - BAR) / 2 / scale - (middle.y - h / 2) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
   };
   const speed = speedometer(host, () => stage.pace);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
@@ -88,6 +91,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     pace: () => (mode === "plan" ? 1 : lerp(1 / K, 1, smooth(Math.log(LIFELIKE), Math.log(FAST), Math.log(camera.now.distance)))),
     look(how) {
       mode = how;
+      closer.whole();
       touched = -Infinity;
     },
     sound: (on) => sound.on(on),
@@ -98,6 +102,11 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     toGround(p: Vec) {
       const at = stage.ground(p.x, p.y);
       return at ? { x: (at[0] + width / 2) / K, y: (at[1] + height / 2) / K } : { x: -1e4, y: -1e4 };
+    },
+    zoom(at, factor) {
+      if (mode !== "plan") return;
+      closer.zoom(at, factor);
+      camera.jump(map());
     },
     dispose() {
       letGo();
