@@ -3,7 +3,7 @@ import { groundOf } from "../ground/land.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
 /** Real metres to a metre of the field, the field's size in real metres, and where its lower left corner lies on version 1's map. Up is northeast, and the sea is on the right. */
-const SCALE = 4, SIZE = { x: 2600, y: 2360 }, CORNER: Vec = { x: -1300, y: -1800 };
+const SCALE = 4, SIZE = { x: 2500, y: 2120 }, CORNER: Vec = { x: -1200, y: -1800 };
 type Place = [x: number, y: number];
 export const at = (x: number, y: number): Vec => ({ x: (x - CORNER.x) / SCALE, y: (y - CORNER.y) / SCALE });
 
@@ -53,13 +53,19 @@ export const marathon: Scenario = {
   id: "marathon",
   title: "Marathon",
   date: "490 BC",
-  story:
-    "You are Miltiades. The Great King's army stands before its ships with thousands of bows, on a line so long that your middle had to be made thin to match it. A mile of open plain lies between you. Break them before they break you.",
   scale: SCALE,
   ground: groundOf("marathon", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
-    { name: "Athens", general: "Miltiades", strength: 9984, zone: { min: at(-1000, -1790), max: at(950, -1000) }, plan: miltiades },
-    { name: "Persia", general: "Datis", strength: 13600, zone: { min: at(-1000, -700), max: at(950, 500) }, plan: datis },
+    {
+      name: "Athens", general: "Miltiades",
+      story:
+        "You are Miltiades. The Great King's army stands before its ships with thousands of bows, in a line so long that you had to thin your middle to match it. A mile of open plain lies between you, and the Spartans are not coming. Break them.",
+      strength: 9984, zone: { min: at(-1000, -1790), max: at(950, -1000) }, plan: miltiades },
+    {
+      name: "Persia", general: "Datis",
+      story:
+        "You are Datis, and you have burned every town on your way across the sea. Now ten thousand men without archers or horse are running at you across a mile of open plain. Their wings are deep and their middle is thin.",
+      strength: 13600, zone: { min: at(-1000, -700), max: at(950, 300) }, plan: datis },
   ],
   units: placed.map((p) => p.unit),
   groups: {
