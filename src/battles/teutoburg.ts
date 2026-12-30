@@ -69,8 +69,13 @@ export const teutoburg: Scenario = {
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 300 },
-  // Against a player, half the Chatti and the Bructeri wait among the trees until they see how it goes.
-  other: { plan: arminius.map((o) => (/(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] } : o)) },
+  // Against a player, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
+  other: {
+    plan: arminius.map((o) =>
+      /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
+      : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 25) } }
+      : o),
+  },
   armies: [
     {
       name: "Germania", general: "Arminius",
