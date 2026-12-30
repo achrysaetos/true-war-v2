@@ -7,14 +7,21 @@ import { after, field, marchOn, muster, type Progress, type Roll, rollBefore } f
 
 const chapter = hannibal.chapters.at(-1)!;
 const fight = (s: Scenario) => simulate(s, [s.armies[0].plan, s.armies[1].plan]);
-const own = (s: Scenario, ids: string[]) => s.units.filter((u) => ids.includes(u.id));
+/** The units in which a body stands. */
+const unitsOf = (id: string) => chapter.units[id].map((u) => (typeof u === "string" ? u : u[0]));
+const own = (s: Scenario, id: string) => s.units.filter((u) => unitsOf(id).includes(u.id));
 const standing = (strength: number, marks = 0) => ({ strength, marks, deeds: [] });
 
 for (const { battle, units } of hannibal.chapters)
-  test(`every unit at ${battle.title} belongs to one lasting body`, () => {
+  test(`the lasting bodies at ${battle.title} are its units, each whole`, () => {
     const side = battle.armies.findIndex((a) => a.name === hannibal.army);
-    assert.deepEqual(Object.values(units).flat().sort(), battle.units.filter((u) => u.side === side).map((u) => u.id).sort());
-    for (const id in units) assert.ok(hannibal.bodies[id], `${id} has no name`);
+    const held = new Map<string, number>();
+    for (const [unit, share] of Object.values(units).flat().map((u): [string, number] => (typeof u === "string" ? [u, 1] : u))) held.set(unit, (held.get(unit) ?? 0) + share);
+    for (const [unit, share] of held) {
+      assert.equal(battle.units.find((u) => u.id === unit)?.side, side, unit);
+      assert.equal(share, 1, unit);
+    }
+    assert.deepEqual(Object.keys(units).sort(), Object.keys(hannibal.bodies).sort());
   });
 
 test("a whole army without marks fights the battle as it is", () => {
@@ -24,7 +31,7 @@ test("a whole army without marks fights the battle as it is", () => {
 
 test("a worn body stands as wide and thinner, and its marks make it stronger", () => {
   const { rows } = muster(hannibal, chapter, { horse: standing(0.5, 2) }, []);
-  const [was, now] = [chapter.battle, field(hannibal, chapter, rows)].map((s) => own(s, chapter.units.horse));
+  const [was, now] = [chapter.battle, field(hannibal, chapter, rows)].map((s) => own(s, "horse"));
   now.forEach((u, i) => {
     assert.equal(u.men, was[i].men / 2);
     assert.equal(u.companies!.files, was[i].companies!.files);
@@ -35,14 +42,14 @@ test("a worn body stands as wide and thinner, and its marks make it stronger", (
 });
 
 test("new men go to the bodies in the order they were chosen, until there are none, and cost a mark", () => {
-  const roll: Roll = { gauls: standing(0.8, 2), horse: standing(0.5, 1), "libyans-left": standing(0.5) };
-  const { rows, left } = muster(hannibal, { ...chapter, joined: { men: 5000, who: "" } }, roll, ["horse", "gauls", "libyans-left"]);
-  const [horse, gauls, libyans] = ["horse", "gauls", "libyans-left"].map((id) => rows.find((r) => r.id === id)!);
+  const roll: Roll = { boii: standing(0.5, 2), horse: standing(0.5, 1), "libyans-1": standing(0.5) };
+  const { rows, left } = muster(hannibal, { ...chapter, joined: { men: 5000, who: "" } }, roll, ["horse", "boii", "libyans-1"]);
+  const [horse, boii, libyans] = ["horse", "boii", "libyans-1"].map((id) => rows.find((r) => r.id === id)!);
   assert.equal(left, 0);
   assert.equal(horse.old + horse.fresh, horse.places);
-  assert.equal(gauls.fresh, 5000 - horse.fresh);
+  assert.equal(boii.fresh, 5000 - horse.fresh);
   assert.equal(libyans.fresh, 0);
-  assert.deepEqual([horse.marks, gauls.marks, libyans.marks], [0, 1, 0]);
+  assert.deepEqual([horse.marks, boii.marks, libyans.marks], [0, 1, 0]);
 });
 
 test("after a battle a body has the men it was seen to have left, and a mark unless it broke or stood by", () => {
@@ -50,19 +57,22 @@ test("after a battle a body has the men it was seen to have left, and a mark unl
   const scenario = field(hannibal, chapter, rows);
   const recording = fight(scenario);
   const roll = after({}, chapter, rows, scenario, recording);
-  for (const [id, ids] of Object.entries(chapter.units)) {
-    const units = scenario.units.flatMap((u, i) => (ids.includes(u.id) ? [{ u, end: recording.frames.at(-1)![i], i }] : []));
+  for (const row of rows.filter((r) => chapter.units[r.id].every((u) => typeof u === "string"))) {
+    const units = scenario.units.flatMap((u, i) => (unitsOf(row.id).includes(u.id) ? [{ u, end: recording.frames.at(-1)![i], i }] : []));
     const men = units.reduce((n, { u, end }) => n + (heads(scenario, u) * end.men) / u.men, 0);
-    assert.ok(Math.abs(roll[id].strength * rows.find((r) => r.id === id)!.places - men) < 1, id);
-    if (units.every(({ i }) => recording.happenings.some((h) => h.kind === "break" && h.unit === i))) assert.equal(roll[id].marks, 0, `${id} broke`);
-    if (units.every(({ i }) => recording.frames.every((f) => f[i].doing === "stand"))) assert.equal(roll[id].marks, 0, `${id} stood by`);
-    assert.equal(roll[id].deeds.length, 1);
+    const { strength, marks, deeds } = roll[row.id];
+    assert.ok(Math.abs(strength * row.places - men) < 1, row.name);
+    if (units.every(({ i }) => recording.happenings.some((h) => h.kind === "break" && h.unit === i))) assert.equal(marks, 0, `${row.name} broke`);
+    if (units.every(({ i }) => recording.frames.every((f) => f[i].doing === "stand"))) assert.equal(marks, 0, `${row.name} stood by`);
+    assert.equal(deeds.length, 1);
   }
+  const gone = (id: string) => 1 - roll[id].strength;
+  assert.ok(gone("iberians") > Math.min(gone("boii"), gone("insubres")) && gone("iberians") < Math.max(gone("boii"), gone("insubres")), "those who stand mixed with others share their losses");
 });
 
 test("fighting an earlier battle again forgets what came after it", () => {
   const roll: Roll = { horse: standing(0.9) };
-  const progress: Progress = { rolls: [{ horse: standing(0.5) }, { horse: standing(0.4) }], filled: [[], ["horse"], ["gauls"]] };
+  const progress: Progress = { rolls: [{ horse: standing(0.5) }, { horse: standing(0.4) }], filled: [[], ["horse"], ["boii"]] };
   const next = marchOn(progress, 0, roll);
   assert.deepEqual(next, { rolls: [roll], filled: [[]] });
   assert.equal(rollBefore(next, 1), roll);

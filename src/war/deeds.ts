@@ -24,6 +24,6 @@ export function deed(scenario: Scenario, recording: Recording, own: number[]): {
     return men(beaten.filter((u) => units[u].name === name));
   }
   const did = round ? `Struck ${called(units[round.foe].name)} ${round.kind === "rear" ? "from behind" : "in the flank"}` : names.length ? `Broke ${names.slice(0, 2).map(called).join(" and ")}` : "";
-  const what = did ? (ran ? `${did}, then broke` : did) : ran ? "Broke and ran" : fought ? "Fought and stood" : "Stood by";
+  const what = did ? (ran ? `${did}, then broke` : did) : ran ? "Broke and ran" : fought ? "Held its ground" : "Stood by";
   return { what, earns: fought && !ran };
 }

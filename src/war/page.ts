@@ -62,12 +62,13 @@ export function matchOf(war: War, at: number): Match {
 export function openArmy(war: War, at: number): Page {
   const progress = kept(war);
   const chapter: Chapter | undefined = war.chapters[at];
-  const el = h("main", { class: "army" });
+  const el = h("main", { class: chapter ? "army" : "army over" });
   const reached = progress.rolls.length;
 
   const nav = h(
     "nav",
     { "aria-label": "Battles of the war" },
+    h("small", {}, war.title),
     ...war.chapters.map((c, i) => h("button", { disabled: i > reached, "aria-current": i === at ? "true" : undefined, onclick: go(address(war, i)) }, c.battle.title)),
   );
 
@@ -83,21 +84,24 @@ export function openArmy(war: War, at: number): Page {
       el.querySelector<HTMLButtonElement>(`[data-body="${id}"] button`)?.focus();
     };
     el.replaceChildren(
-      h("header", {}, h("small", {}, war.title), h("h1", {}, chapter ? chapter.battle.title : "The war is won"), h("p", { class: "date" }, chapter ? chapter.battle.date : ""), h("p", {}, chapter ? chapter.story : war.end)),
+      h("header", {}, nav, h("h1", {}, chapter ? chapter.battle.title : "The war is won", chapter && h("span", {}, chapter.battle.date)), h("p", {}, chapter ? chapter.story : war.end)),
+      ...(chapter && at ? [h("p", { class: "since" }, `What they did at ${inside(war.chapters[at - 1].battle.title)}, and who is left`)] : []),
       h("ol", { class: "roll" }, ...rows.map((row) => line(row, !chapter, !!joined, left, filled.includes(row.id), fill(row.id)))),
       h(
         "footer",
         {},
         h("p", {}, ...(joined ? advice(joined, left, rows) : [chapter ? MARKS : `They have ${count(rows.reduce((n, r) => n + r.old, 0))} men left.`])),
-        chapter ? h("button", { class: "main", onclick: go(address(war, at, "battle")) }, `Lead them to ${chapter.battle.title}`) : null,
+        chapter ? h("button", { class: "main", onclick: go(address(war, at, "battle")) }, `Lead them to ${inside(chapter.battle.title)}`) : null,
       ),
-      nav,
     );
   }
   draw();
   document.body.append(el);
   return { tick() {}, sound() {}, dispose: () => el.remove() };
 }
+
+/** A name as it stands inside a sentence. */
+const inside = (title: string) => title.replace(/^The /, "the ");
 
 /** Said until there is something else to decide. */
 const MARKS = "A body earns a mark in every battle it fights without breaking. Each makes it a tenth stronger. The fallen do not come back.";
@@ -107,7 +111,7 @@ const advice = ({ men, who }: NonNullable<Chapter["joined"]>, left: number, rows
     ? [`All ${count(men)} new men have their places.`]
     : rows.every((r) => r.old + r.fresh === r.places)
       ? [`Every place is filled.`]
-      : [`${count(men)} ${who} have joined you${left < men ? `, and ${count(left)} still wait for a place` : ""}. They fill the empty places of a body, which then loses a mark, a tenth of its strength.`];
+      : [`${count(men)} ${who} have joined you${left < men ? `, and ${count(left)} still wait for a place` : ""}. A body that takes them in loses a mark, a tenth of its strength.`];
 
 /** One body: its name and marks, its ranks with the empty places, and the last thing it did, or all of them once the war is over. */
 function line(row: Row, over: boolean, open: boolean, left: number, filled: boolean, fill: () => void) {
@@ -121,7 +125,7 @@ function line(row: Row, over: boolean, open: boolean, left: number, filled: bool
       "div",
       { class: "who" },
       h("h2", {}, name, sprigs(marks)),
-      over ? h("ol", { class: "history" }, ...deeds.map((d) => h("li", {}, h("i", {}, d.battle), d.what))) : last && h("p", { title: deeds.map((d) => `${d.battle}: ${d.what}`).join("\n") }, `${last.what} at ${last.battle}`),
+      over ? h("ol", { class: "history" }, ...deeds.map((d) => h("li", {}, h("i", {}, d.battle), d.what))) : last && h("p", { title: deeds.map((d) => `${d.battle}: ${d.what}`).join("\n") }, last.what),
     ),
     ranks(row),
     h("p", { class: "count" }, h("b", {}, count(old + fresh)), old + fresh < places ? ` of ${count(places)} men` : " men"),

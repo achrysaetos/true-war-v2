@@ -19,8 +19,8 @@ export interface Chapter {
   battle: Scenario;
   /** What has happened since the battle before. */
   story: string;
-  /** Which units of the battle each body fights as. One that is left out is not there. */
-  units: Record<string, string[]>;
+  /** Which units of the battle each body fights as, or its share of a unit in which bodies stand mixed. Units that no body fights as are there for this battle only. */
+  units: Record<string, (string | [unit: string, share: number])[]>;
   /** The men who have joined since the battle before, and who they are. */
   joined?: { men: number; who: string };
 }
@@ -53,6 +53,9 @@ export interface Row {
   deeds: Standing["deeds"];
 }
 
+/** Every unit a body fights as, with the share of its men that are the body's. */
+const parts = (units: Chapter["units"], id: string) => units[id].map((u): [string, number] => (typeof u === "string" ? [u, 1] : u));
+
 const side = (war: War, battle: Scenario) => {
   const at = battle.armies.findIndex((a) => a.name === war.army);
   if (at < 0) throw new Error(`${war.army} is not at ${battle.title}`);
@@ -62,9 +65,9 @@ const side = (war: War, battle: Scenario) => {
 /** The army before a battle, and the new men still without a place. The bodies in `filled` take new men, the first of them first. */
 export function muster(war: War, chapter: Chapter, roll: Roll, filled: string[]): { rows: Row[]; left: number } {
   let left = chapter.joined?.men ?? 0;
-  const rows = Object.entries(chapter.units).map(([id, units]): Row => {
+  const rows = Object.keys(chapter.units).map((id): Row => {
     const { strength, marks, deeds } = roll[id] ?? FRESH;
-    const places = units.reduce((n, u) => n + heads(chapter.battle, unitOf(chapter.battle, u)), 0);
+    const places = Math.round(parts(chapter.units, id).reduce((n, [u, share]) => n + share * heads(chapter.battle, unitOf(chapter.battle, u)), 0));
     return { id, name: war.bodies[id], places, old: Math.round(places * strength), fresh: 0, marks, deeds };
   });
   for (const id of filled) {
@@ -80,27 +83,32 @@ export function muster(war: War, chapter: Chapter, roll: Roll, filled: string[])
 /** The battle as this army comes to it. A worn unit stands as wide as ever and fewer ranks deep. */
 export function field(war: War, { battle, units }: Chapter, rows: Row[]): Scenario {
   const scenario = led(battle, side(war, battle));
-  const bodyOf = (unit: Unit) => (unit.side === 0 ? rows.find((r) => units[r.id].includes(unit.id)) : undefined);
+  const bodies = new Map(scenario.units.map((u) => [u.id, rows.flatMap((row) => parts(units, row.id).flatMap(([id, share]) => (id === u.id ? [{ row, share }] : [])))]));
+  /** The only body in a unit, if there is just one. */
+  const alone = (u: Unit) => (bodies.get(u.id)!.length === 1 ? bodies.get(u.id)![0].row : undefined);
   const groups = { ...scenario.groups };
   const own = scenario.units.map((u): Unit => {
-    const row = bodyOf(u);
-    if (!row) return u;
-    const share = (row.old + row.fresh) / row.places;
-    // A line in which two bodies stand becomes two, so that each is moved by itself.
-    const line = scenario.units.filter((o) => o.group === u.group), alone = line.every((o) => bodyOf(o) === row);
-    const group = u.group && (alone ? u.group : `${u.group} ${row.id}`);
-    if (group && (!alone || line.length === units[row.id].length)) {
+    const mixed = bodies.get(u.id)!;
+    if (!mixed.length) return u;
+    const mean = (of: (row: Row) => number) => mixed.reduce((n, { row, share }) => n + share * of(row), 0);
+    const share = mean((row) => (row.old + row.fresh) / row.places);
+    const one = alone(u);
+    const line = scenario.units.filter((o) => o.group === u.group);
+    // A line in which bodies stand side by side becomes two, so that each is moved by itself.
+    const parted = line.every(alone) && line.some((o) => alone(o) !== one);
+    const group = u.group && (parted ? `${u.group} ${one!.id}` : u.group);
+    if (group && one && (parted || line.length === units[one.id].length)) {
       const { leader } = scenario.groups?.[u.group!] ?? {};
-      groups[group] = { name: row.name, ...(leader && units[row.id].includes(leader.with) && { leader }) };
+      groups[group] = { name: one.name, ...(leader && units[one.id].includes(leader.with) && { leader }) };
     }
     return {
       ...u,
-      name: row.name,
+      name: one?.name ?? u.name,
       men: u.men * share,
-      quality: (u.quality ?? 1) * (1 + row.marks * MARK),
+      quality: (u.quality ?? 1) * (1 + mean((row) => row.marks) * MARK),
       ...(group && { group }),
       ...(u.companies && { companies: { ...u.companies, ranks: Math.max(1, Math.round(u.companies.ranks * share)) } }),
-      worth: worth(row),
+      worth: one ? worth(one) : mixed.map(({ row }) => `${row.name} with ${spelled(row.marks)}`).join(", "),
     };
   });
   const [ours, theirs] = scenario.armies;
@@ -118,9 +126,9 @@ export function after(roll: Roll, { battle, units }: Chapter, rows: Row[], scena
   const last = recording.frames.at(-1)!;
   const next = { ...roll };
   for (const { id, old, fresh, places, marks, deeds } of rows) {
-    const own = scenario.units.flatMap((u, i) => (units[id].includes(u.id) ? [i] : []));
-    const [came, stands] = [own.reduce((n, i) => n + scenario.units[i].men, 0), own.reduce((n, i) => n + last[i].men, 0)];
-    const { what, earns } = deed(scenario, recording, own);
+    const own = parts(units, id).map(([unit, share]) => ({ i: scenario.units.findIndex((u) => u.id === unit), share }));
+    const [came, stands] = [own.reduce((n, { i, share }) => n + scenario.units[i].men * share, 0), own.reduce((n, { i, share }) => n + last[i].men * share, 0)];
+    const { what, earns } = deed(scenario, recording, own.map(({ i }) => i));
     next[id] = {
       strength: (((old + fresh) / places) * stands) / came,
       marks: Math.min(MOST_MARKS, marks + (earns ? 1 : 0)),

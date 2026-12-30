@@ -60,7 +60,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const next = alone ? "Drag to move them together. Click to take out one unit."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
     const { worth } = scenario.units.find((u) => u.id === grip.unit)!;
-    return `${nameOf(grip.unit)}${worth ? `, ${worth}` : ""}. ${next}`;
+    return `${nameOf(grip.unit)}${worth ? `. ${worth}` : ""}. ${next}`;
   };
   const marching = () => {
     const grip = grab!.grip;
