@@ -1,6 +1,6 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
+import type { Scenario, Side, Vec } from "../shared/types.ts";
+import { deploy, type Division } from "./drawn-up.ts";
 
 /** Real metres to a metre of the field, the field's size in real metres, and where its lower left corner lies on version 1's map. Up is north: Thebes above, Sparta below. */
 const SCALE = 2.5, SIZE = { x: 1600, y: 1000 }, CORNER: Vec = { x: -850, y: -500 };
@@ -26,15 +26,14 @@ const armies: Division[] = [
   line(1, "javelins", -541.2, -195, { of: ["hired-peltast-371"], abreast: 4, files: 16, ranks: 8, gap: 4, units: cut("hired", ["Hieron's hired men"], 4) }),
   line(1, "javelins", -541.2, -235, { of: ["peltast-371"], abreast: 4, files: 16, ranks: 8, gap: 4, units: cut("phocians", ["Phocian javelin men"], 4) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const { units, plan } = deploy(armies, SCALE, CORNER);
 
 /** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
-const plan = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}): Plan =>
-  placed.flatMap(({ unit, at: place, facing, width }): Order[] =>
-    unit.side === side ? [{ unit: unit.id, start: { at: unit.id in posts ? at(...posts[unit.id]) : place, facing, width }, path: ways[unit.id].map((p) => at(...p)) }] : []);
+const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}) =>
+  plan(side, (id) => ({ path: ways[id].map((p) => at(...p)), ...(id in posts && { at: at(...posts[id]) }) }));
 
 /** All the weight on the left, against the king himself, with the Sacred Band beside it. The horse opens the battle and comes back to the column's open flank. The right hangs back in steps, each part farther than the last. */
-const epaminondas = plan(0, {
+const epaminondas = march(0, {
   horse: [[250, -20], [430, 60]],
   thebans: [[228, -190]],
   band: [[300, -190]],
@@ -42,16 +41,16 @@ const epaminondas = plan(0, {
   far: [],
 }, { band: [338, 134], near: [188, 230], far: [18, 368] });
 /** For a player who leads Sparta: the Boeotians beside the column come on with it, so that whoever only stands is beaten along his whole right. */
-const together = plan(0, {
+const together = march(0, {
   horse: [[250, -20], [430, 60]],
-  thebans: [[307, -190]],
-  band: [[334, -190]],
-  near: [[177, -40]],
+  thebans: [[275, -190]],
+  band: [[331, -190]],
+  near: [[201, -115]],
   far: [],
-}, { band: [338, 134], near: [171, 167], far: [18, 207] });
+}, { band: [338, 134], near: [171, 185], far: [18, 225] });
 
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
-const cleombrotus = plan(1, {
+const cleombrotus = march(1, {
   "laconian-horse": [],
   "first-mora": [[391, -60], [397, 107], [310, 130]],
   king: [[255, 112]],
@@ -86,7 +85,7 @@ export const leuctra: Scenario = {
       strength: 10472, zone: { min: at(-750, -490), max: at(740, -40) }, plan: cleombrotus,
     },
   ],
-  units: placed.map((p) => p.unit),
+  units,
   groups: {
     thebans: { name: "Thebans", leader: { name: "Epaminondas", with: "thebans" } },
     band: { name: "Sacred Band", leader: { name: "Pelopidas", with: "band" } },

@@ -10,7 +10,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 |---|---|---|
 | `src/shared` | What the parts say to each other: `types.ts`, body shapes, reading a recording between frames | Build the first playable battle |
 | `src/app` | The page, the loop from plan to battle and back, the common style | Build the first playable battle |
-| `src/atlas` | `Atlas`: the map a battle is chosen from, and the way down to its field and back. A battle needs `battles/ID.ts` here and its two sheets, both ready for sixteen battles in version 1 | Bring back the atlas |
+| `src/atlas` | `Atlas`: the map a battle is chosen from, and the way down to its field and back. A battle needs `battles/ID.ts` here and its two sheets; all sixteen have them | Bring back the atlas |
 | `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
 | `src/ground` | The country each of the sixteen battles was fought in, from version 1 in real metres: heights, water, walls, field works, woods, springs and fog, and the areas the rules read. `groundOf` cuts a battle's field from it, round any place. Files in `lands` and `heights` are written by `npm run carry`, and a land's heights are fetched only when its battle opens; how a land looks is in `src/view/land/places` | Bring back the original battlefields |
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
@@ -22,7 +22,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/own` | Battles of the player's own: the armies and soldiers of every battle in `all.ts`, raised to equal worth, and a general who fights out the plans he knows and picks one. A new battle's soldiers need a line in `soldiers.ts` (the type check asks for it). An open battlefield can be lent to others by a line in `fields.ts` | Let players build battles |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
 | `src/war` | One army led through several battles: what its bodies keep, the screen between two battles, and `hannibal.ts`, which names the units each body fights as | Lead one army through a war |
-| `src/battles` | One file per battle: ground, armies, both plans. `all.ts` lists the ones that can be played; the address opens one by its id, as in `#cannae` | Make Cannae a battle worth winning |
+| `src/battles` | One file per battle: ground, armies, both plans. `deploy` in `drawn-up.ts` places both armies and writes plans for them. `all.ts` lists the battles on offer and those `coming`, which only their address opens, as in `#zama` | Make Cannae a battle worth winning |
 
 - The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
   metres to a metre and real seconds to a second, and every one of `Army.strength` men. Only `src/view/field.ts` and
@@ -37,7 +37,8 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 - The same rules hold for both sides. A battle never gets a rule of its own.
 - `Math.sin`, `cos`, `atan2`, `exp` and `pow` may differ between browsers, so `src/rules` brings its own.
 - `src/rules/simulate.ts` runs the steps of a tick. Each step has a file of its own, and `battle.ts` holds what they share.
-- `dev` holds tools run by hand, each explained at its top: stills of the field and the ending, and a camera's whole film in words.
+- `dev` holds tools run by hand, each explained at its top. They open their browser with `dev/browser.mjs`.
+- Pages are built with `element` and `svg` in `src/app/dom.ts`. Places on the plane are added, turned and measured in `src/plan/geometry.ts`.
 - Tests sit beside the code as `NAME.test.ts`.
 
 ## What comes over from version 1

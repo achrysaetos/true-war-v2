@@ -27,6 +27,8 @@ export interface March {
 export interface BattlePlace extends Spot {
   id: string;
   where: string;
+  /** Why it is worth playing, in one line, to whoever leads the first army. */
+  lure: string;
   marches: March[];
   /** Pictures of the land in sheets/, widest first. */
   sheets: string[];

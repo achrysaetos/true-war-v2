@@ -1,6 +1,6 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
+import type { Scenario, Side, Vec } from "../shared/types.ts";
+import { deploy, type Division } from "./drawn-up.ts";
 
 /**
  * Version 1 drew Plataea at half the real distances and a quarter of the men. Here both are whole: a company has twice the files and
@@ -36,30 +36,28 @@ const armies: Division[] = [
   line(1, "northerners", -430, 110, 210, { ...SPEARS, of: ["thessalian-479"], abreast: 8, units: [{ id: "northerners", name: "Thessalians and Locrians", abreast: 8 }] }),
   line(1, "theban-horse", -660, 40, 210, { files: 10, ranks: 5, gap: 5, of: ["theban-horse-479"], abreast: 7, units: [{ id: "theban-horse", name: "Horse of Thebes", abreast: 7 }] }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF }));
+const { units, plan } = deploy(armies, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF });
 
 /** Everyone where he stands, sent along the path of his unit. */
-const plan = (side: Side, ways: Record<string, Place[]>): Plan =>
-  placed.flatMap(({ unit, at: place, facing, width }): Order[] =>
-    unit.side === side ? [{ unit: unit.id, start: { at: place, facing, width }, path: ways[unit.id].map((p) => at(...p)) }] : []);
+const march = (side: Side, ways: Record<string, Place[]>) => plan(side, (id) => ({ path: ways[id].map((p) => at(...p)) }));
 
 /** The Spartans stand under the arrows until the Persians are close, and the other half of the army marches to join them. */
-const pausanias = plan(0, {
+const pausanias = march(0, {
   tegeans: [],
   perioikoi: [],
   spartans: [],
-  amompharetus: [[814, -1120]],
+  amompharetus: [[837, -1138]],
   "helots-west": [],
   "helots-east": [],
-  "athenians-left": [[300, -1080]],
-  "athenians-right": [[380, -1080]],
+  "athenians-left": [[338, -1066]],
+  "athenians-right": [[418, -1066]],
   archers: [[340, -1140]],
   "corinthians-left": [[100, -1190], [360, -1000]],
   "corinthians-right": [[200, -1190], [450, -1000]],
   megarians: [[-420, -760], [-300, -500]],
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
-const mardonius = plan(1, {
+const mardonius = march(1, {
   "persians-west": [[487, -1010]],
   picked: [[628, -840]],
   "persians-east": [[769, -1010]],
@@ -96,7 +94,7 @@ export const plataea: Scenario = {
       zone: { min: at(-1340, -640), max: at(1040, 590) }, plan: mardonius,
     },
   ],
-  units: placed.map((p) => p.unit),
+  units,
   groups: {
     tegeans: { name: "Tegeans" },
     spartans: { name: "Lacedaemonians", leader: { name: "Pausanias", with: "spartans" } },

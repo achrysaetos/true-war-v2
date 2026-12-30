@@ -532,3 +532,16 @@ test("a battle does not depend on the order in which the units are listed", () =
     assert.equal(one.when(id, "break"), other.when(id, "break"));
   }
 });
+
+test("whoever fights before a gate does not press his whole front through the wall, and gets through the gate once his enemy draws off", () => {
+  const walls = [box("wall", 0, 300, 394, 3), box("wall", 406, 300, 394, 3)];
+  const { track } = battle(walls,
+    { id: "guards", side: 0, at: v(400, 325), men: 400, width: 10, facing: UP, path: [v(400, 230)] },
+    { id: "comes", side: 1, at: v(400, 420), men: 500, width: 30, path: [v(400, 150)] },
+    far, { id: "rest", side: 0, at: v(20, 20), men: 400 });
+  // Only while the guards draw off: later they push him back.
+  const comes = track("comes").slice(0, track("guards").findLastIndex((s) => s.doing === "fallBack"));
+  // Wherever it lies across the wall, it has given up most of what does not fit through the gate of 12 m, and a few metres still go as it narrows.
+  for (const [k, s] of comes.entries()) if (s.doing !== "rout" && s.at.y - s.depth / 2 < 299 && s.at.y + s.depth / 2 > 304) assert.ok(s.width <= 12 / RULES.gate + 3, `${s.width} m wide in the wall, at frame ${k}`);
+  assert.ok(comes.some((s) => s.doing === "fight") && comes.at(-1)!.at.y < 290);
+});

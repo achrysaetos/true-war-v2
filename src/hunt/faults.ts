@@ -1,3 +1,4 @@
+import { apart } from "../plan/geometry.ts";
 import { corners, forward } from "../shared/formation.ts";
 import { KINDS } from "../rules/kinds.ts";
 import type { Army, Cause, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec, Zone } from "../shared/types.ts";
@@ -59,7 +60,6 @@ const fit = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone" && s.men 
 const BUSY: ReadonlySet<Cause> = new Set<Cause>(["refills", "done", "lurks", "halts", "forms"]);
 /** Doing nothing. One that only stands and looks at an enemy does nothing either. */
 const idle = (s: UnitState) => !BUSY.has(s.because) && (s.doing === "stand" || s.doing === "march") && s.hit === null && (s.foe < 0 || (s.doing === "stand" && s.because === "hold"));
-const apart = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const turned = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 function fromLine(p: Vec, line: Vec[]): number {

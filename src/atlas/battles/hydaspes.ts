@@ -5,6 +5,7 @@ export default {
   ...spot(73.74, 32.88),
   id: "hydaspes",
   where: "The river Hydaspes, now the Jhelum, in the Punjab",
+  lure: "Horses will not face his elephants. Find a way round them.",
   sheets: ["hydaspes", "hydaspes-near"],
   look: spot(72.1, 33.0),
   span: 5.4,
