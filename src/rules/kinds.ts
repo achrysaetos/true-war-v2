@@ -121,6 +121,8 @@ export const RULES = {
   dread: 30,
   /** Harm a second by every metre of a beast that runs wild, to whoever is in its way. */
   tramples: 0.35,
+  /** One charge takes at most this share of a unit's strength. */
+  blow: 0.35,
   /** A wedge charges and strikes this many times as hard. */
   wedge: 1.5,
   /** Share of a unit's men down when its morale is gone. */
@@ -138,6 +140,8 @@ export const RULES = {
   leaderless: 0.35,
   /** Ground on which foot keeps no more than this share of its pace breaks close order: woods, fords and marsh, not a hill. */
   rough: 0.7,
+  /** Once all enemies have fought for this many seconds, whoever is free goes for them. */
+  helps: 10,
   /** After this many seconds without a fight or a march, the horn sends forward everyone who has to win. */
   quiet: 5,
   /** Evening, in seconds. */

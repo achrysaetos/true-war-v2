@@ -114,9 +114,9 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   b.rounds = beyond < out - (b.rounds ? 0 : 8);
   if (!b.rounds) {
     go(war, b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), b.kind.speed);
-    if (beyond < out + 30) {
+    const far = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) || 1;
+    if (far < (b.fx * nx + b.fy * ny < -0.9 ? 25 : 12)) {
       // Close in, it faces the side it goes for and slides into place.
-      const far = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) || 1;
       const pace = Math.min(b.kind.speed, far / TICK) * (Math.abs(aside) > beyond - out + 5 ? 0.6 : 1);
       b.vx = ((foe.x + nx * out - b.x) / far) * pace;
       b.vy = ((foe.y + ny * out - b.y) / far) * pace;

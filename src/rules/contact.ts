@@ -136,7 +136,8 @@ function strike(war: Battle, i: number, j: number) {
   if (!a.fighting && a.run >= RULES.run && a.kind.charge > 0) {
     const stopped = face === 0 && barred;
     if (!stopped) {
-      done += harm * a.kind.charge;
+      // However hard the blow, nobody breaks from it alone.
+      done += b.kind.counts ? Math.min(harm * a.kind.charge, b.fresh * RULES.blow) : harm * a.kind.charge;
       a.landed = true;
       war.tell("charge", i, j);
     }

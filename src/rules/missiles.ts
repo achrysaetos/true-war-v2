@@ -230,10 +230,12 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
 /** Horse steps back before elephants, and waits until they are well away. False when none is near. */
 export function shy(war: Battle, b: Body, say: Say): boolean {
   const from = b.because === "shies";
-  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe) => (foe.kind.beast ? groundTo(war, b, foe) : Infinity), RULES.dread * (from ? 2 : 1));
+  const goes = from && b.doing === "fallBack";
+  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe) => (foe.kind.beast ? groundTo(war, b, foe) : Infinity), RULES.dread * (from ? 2.5 : 1));
   if (close < 0) return false;
   const foe = war.bodies[close];
-  if (metres >= RULES.dread) {
+  // Once it goes it puts some way behind it, or it would stop and start with every step they take.
+  if (metres >= RULES.dread * (goes ? 2 : 1)) {
     lookAt(war, b, foe);
     say("stand", "shies", close);
     return true;
