@@ -19,7 +19,7 @@ const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "
 const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
-muster.watch(course, 0, false);
+muster.watch(course, 0);
 const started = performance.now(), told = new Chronicle(scenario, course, muster), news = tidings(scenario, course, told), director = new Director(told, camera), made = performance.now() - started;
 director.know(news);
 // the page of a laptop, over flat ground
@@ -55,7 +55,7 @@ const bare = (at: number): boolean => {
 const FPS = 60, LOOK = 20, end = told.units.length - 1, close = [0, 0, 0, 0];
 let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0, stare = 0;
 for (; second < end; film += 1 / FPS) {
-  if (!quick) muster.watch(course, second * 10, false);
+  if (!quick) muster.watch(course, second * 10);
   while (!quick && !muster.around(second * 10)) await new Promise((r) => (waits++, setTimeout(r, 1)));
   const began = performance.now();
   director.update(1 / FPS, second);

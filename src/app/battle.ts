@@ -3,13 +3,14 @@ import { createPlanner } from "../plan/planner.ts";
 import { measure } from "../end/measure.ts";
 import { nameOf } from "../end/moments.ts";
 import { plain } from "../friends/plans.ts";
+import { RULES } from "../rules/kinds.ts";
 import { simulate } from "../rules/simulate.ts";
 import { handheld } from "../shared/handheld.ts";
 import { clock, duration, moment } from "../shared/moment.ts";
 import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
 import { compare } from "../replay/compare.ts";
 import { newOrders, placed, standing, under } from "../replay/standing.ts";
-import { called, tries } from "../replay/tries.ts";
+import { begun, called, tries } from "../replay/tries.ts";
 import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
@@ -57,6 +58,9 @@ const BLOCKS = {
   stopped: "The browser stopped while it drew the soldiers, so each unit is a block for now. Open the battle again to see them.",
 };
 
+/** How many times faster a battle runs when the player is in a hurry. */
+const HURRY = 3;
+
 const isPhone = () => handheld({ x: innerWidth, y: innerHeight });
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
@@ -100,6 +104,8 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     if (!known.has(attempt)) known.set(attempt, fight(attempt));
     return known.get(attempt)!;
   };
+  /** The player is in a hurry, until he says otherwise. */
+  let hurried = false;
   const { plan: owned, general } = scenario.armies[0];
   /** The plan the player starts from, fought to the end. It is there for the player to beat. */
   let own: Recording | undefined;
@@ -230,12 +236,12 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     return tries(scenario, attempts.all, current, {
       opening,
       recording: recordingOf,
-      open: (attempt) => watching(attempt, now(), true),
+      open: (attempt) => watching(attempt, attempt.seen ? now() : begun(attempt), true),
       compare: (other) => current && comparing(current, other),
     });
   }
 
-  function watching(attempt: Attempt, from = 0, still = false) {
+  function watching(attempt: Attempt, from = 0, still = false, fast = hurried) {
     clear();
     const light = keepAwake();
     field.look("watch");
@@ -244,18 +250,20 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     const asking = createAsking(page, field, scenario, (side, at) => (side === 0 ? attempt.turns.filter((t) => t.time <= at).reduce(under, attempt.plan) : scenario.armies[1].plan));
     clear = () => (light.release(), asking.dispose());
     const end = duration(recording);
+    // Until it has been seen, a battle's line runs to the evening, or its length would tell how soon it is over.
+    const { seen } = attempt, whole = seen ? end : Math.max(end, scenario.goal?.until ?? RULES.evening);
     let time = Math.min(from, end - recording.step);
     let paused = false;
     let dragged = false;
     const line = element("input", {
-      type: "range", min: "0", max: String(end), step: "0.1", value: "0",
-      oninput: () => (time = Number(line.value)),
+      type: "range", min: "0", max: String(whole), step: "0.1", value: "0",
+      oninput: () => (time = Math.min(end, Number(line.value))),
       onpointerdown: () => (dragged = true),
       onpointerup: () => (dragged = false),
       onpointercancel: () => (dragged = false),
     });
     line.setAttribute("aria-label", "Time");
-    const marks = recording.happenings.filter((h) => h.kind === "break").map((h) => {
+    const marks = recording.happenings.filter((h) => seen && h.kind === "break").map((h) => {
       const { side } = scenario.units[h.unit], name = nameOf(scenario, h.unit);
       const mark = element("button", { className: `mark side-${side}`, title: `Some of ${name} broke`, onclick: () => (time = Math.max(0, h.time - 4)) });
       mark.setAttribute("aria-label", `See ${name} break`);
@@ -270,15 +278,25 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       pause.textContent = on ? "Play" : "Pause";
     };
     stop(still);
-    const ways: HTMLElement[] = [element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
-    if (attempt.seen) ways.unshift(unfold(attempt, () => time), ...(rules.file ? [] : [element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) })]));
-    page.replaceChildren(heading(scenario.title, ""), bar(pause, shows, element("div", { className: "line" }, ...marks, line), ...ways));
+    const speed = element("button", { onclick: () => hurry((hurried = !fast)) });
+    const hurry = (on: boolean) => {
+      fast = on;
+      speed.className = on ? "slower" : "faster";
+      speed.textContent = on ? "Slower" : "Faster";
+      speed.title = `Key ${on ? 1 : 2}`;
+    };
+    hurry(fast);
+    pause.title = "Space";
+    const result = element("button", { className: "result", title: "Enter", onclick: () => ending(attempt) }, element("span", { textContent: "See the " }), new Text("result"));
+    const ways: HTMLElement[] = [result, element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
+    if (seen) ways.unshift(unfold(attempt, () => time), ...(rules.file ? [] : [element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) })]));
+    page.replaceChildren(heading(scenario.title, ""), bar(pause, speed, shows, element("div", { className: "line" }, ...marks, line), ...ways));
     page.lastElementChild!.before(asking.words);
     tick = (seconds) => {
-      if (!paused && !dragged) time = Math.min(end, time + seconds * field.pace());
+      if (!paused && !dragged) time = Math.min(end, time + seconds * field.pace() * (fast ? HURRY : 1));
       line.value = String(time);
       shows.textContent = clock(time);
-      field.show(recording, time);
+      field.show(recording, time, fast ? HURRY : 1);
       asking.show(moment(recording, time), time, paused);
       if (time >= end && !dragged) ending(attempt);
     };
@@ -294,11 +312,13 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     if (recording.outcome.winner === 0) win(name, !attempt.turns.length && isOwn(attempt.plan) ? "given" : "drawn");
     const at = attempts.all.indexOf(attempt);
     // The first try came from no other, so it is laid beside the newest.
-    const last = attempts.all[stem(attempts.all, at)?.from ?? attempts.all.findLastIndex((a) => a !== attempt)];
+    const from = attempts.all[stem(attempts.all, at)?.from ?? -1];
+    const last = from?.seen ? from : attempts.all.findLast((a) => a !== attempt && a.seen);
     page.replaceChildren();
     const shown = createEnding(page, field, scenario, recording, {
       plan: () => back(attempt),
-      watch: (time) => watching(attempt, time),
+      // a moment is looked at closely, whatever the hurry was
+      watch: (time) => watching(attempt, time, false, false),
       slide: (y) => (find("field").style.transform = y ? `translateY(${y}px)` : ""),
       // Rules of an older day may know nothing of new orders.
       ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),

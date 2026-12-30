@@ -31,6 +31,10 @@ button.main { background: var(--ink); color: var(--paper); padding: 0 24px; bord
 #page button, #page input { pointer-events: auto; }
 #page header, #page .bar button:not(.main), .corner { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 10px var(--paper), 0 0 18px var(--paper); }
 #page .bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+/* Their words change, and the line of time stays where it is. */
+#page :is(.pause, .faster, .slower) { text-align: left; }
+#page .pause { min-width: 68px; }
+#page :is(.faster, .slower) { min-width: 74px; }
 #page .line { flex: 1; position: relative; display: flex; }
 #page .line input { flex: 1; margin: 0; accent-color: var(--ink); }
 /* Over a crowd of men the time line and its buttons need paper of their own. */
@@ -68,6 +72,8 @@ i.asked::after { content: ""; position: absolute; left: -9px; bottom: 26px; bord
   #page > header { min-height: 0; }
   #page > .bar { flex: none; gap: 4px; }
   #page .bar button { padding: 0 8px; }
+  #page .result span { display: none; }
+  #page .result::first-letter { text-transform: uppercase; }
   #page .bar button.main { padding: 0 18px; }
   #page header h1 { font-size: 23px; padding-top: 5px; }
   #page header p { font-size: 15px; line-height: 1.3; }
@@ -76,6 +82,8 @@ i.asked::after { content: ""; position: absolute; left: -9px; bottom: 26px; bord
   .corner { top: 4px; right: 2px; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
+  /* The two ways out of a first viewing share the last row. */
+  #page .clock:has(+ .line + .result) { flex-basis: calc(100% - 170px); }
   #page header h1 span { display: none; }
   #page header p { max-width: none; }
 }
