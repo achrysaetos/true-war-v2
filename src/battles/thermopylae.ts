@@ -20,14 +20,15 @@ const EAST = 0, WEST = Math.PI;
  * many companies of a line each block takes, from its left to its right, and `deep` how many lines, from the front.
  */
 type Lines = Omit<Division, "side" | "group" | "units" | "at" | "lines"> & { name: string; at: Place; wide?: number[]; deep?: number[] };
-const HANDS = ["left", "right"], RANKS = ["", "second ", "third ", "fourth ", "fifth ", "sixth "];
+const HANDS = ["left", "right"], ORDER = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"];
 function cut(side: Side, group: string, { name, at: [x, y], wide = [], deep = [1], back = 0, ...rest }: Lines): Division[] {
   const blocks = wide.length ? wide : [rest.abreast];
   return deep.map((lines, i): Division => {
     const behind = deep.slice(0, i).reduce((n, l) => n + l, 0) * back;
     const units = blocks.map((abreast, k) => {
-      const which = `${RANKS[i]}${blocks.length > 1 ? HANDS[k] : i ? "line" : deep.length > 1 ? "first line" : ""}`;
-      return { id: blocks.length * deep.length > 1 ? `${group}-${i * blocks.length + k + 1}` : group, name: which ? `${name}, ${which}` : name, abreast };
+      const line = deep.length > 2 ? ORDER[i] : deep.length > 1 ? ["Front", "Rear"][i] : "";
+      const called = [line, blocks.length > 1 ? HANDS[k] : "", name].filter(Boolean).join(" ");
+      return { id: blocks.length * deep.length > 1 ? `${group}-${i * blocks.length + k + 1}` : group, name: called, abreast };
     });
     return { ...rest, side, group, back, lines, units, at: { x: x - Math.cos(rest.facing) * behind, y: y - Math.sin(rest.facing) * behind } };
   });
