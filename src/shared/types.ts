@@ -94,7 +94,7 @@ export interface Ground {
   height: number;
   /** The country the field is part of, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
-  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land\'s own middle. */
   middle?: Vec;
   areas: Area[];
 }

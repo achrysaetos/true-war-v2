@@ -6,7 +6,7 @@ import type { BattleStage } from "./stage.ts";
 import type { Tiding } from "./tidings.ts";
 
 /** Names show when at least this many metres of field are in view, and fully at the second. */
-const FROM = 260, FULL = 420;
+const FROM = 120, FULL = 200;
 /** Pixels that half a letter and half a line take, and lines a name may stand farther from its men where others stand close behind and before them. */
 const LETTER = 4, LINE = 10, LINES = 3;
 /** Metres from the middle of a wing to its nearest men from which it counts as parted. */

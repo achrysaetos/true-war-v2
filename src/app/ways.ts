@@ -1,5 +1,5 @@
 import type { Door, Leaf } from "../atlas/atlas.ts";
-import { battles } from "../battles/all.ts";
+import { every } from "../battles/all.ts";
 import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
 import { TODAY } from "../friends/post.ts";
 import { addressOf, led } from "../shared/led.ts";
@@ -39,7 +39,7 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
     if (what === "enemy") return { over, part, open: placeEnemy };
     return { leaf: chooser };
   },
-  ...Object.fromEntries(battles.map((battle) => [
+  ...Object.fromEntries(every.map((battle) => [
     battle.id,
     ([name]: string[]) => {
       const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
