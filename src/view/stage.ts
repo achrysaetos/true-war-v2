@@ -17,20 +17,26 @@ const SHADOW = 2048, FRAME = 480;
 
 /** Draws one battle on one canvas: the men a `Muster` makes, on their ground, from wherever the camera stands. */
 export class BattleStage {
-  /** Null when this browser has no WebGPU. */
+  /** Null when this browser has no WebGPU, or too little memory for it. */
   static async create(canvas: HTMLCanvasElement, rec: Footage): Promise<BattleStage | null> {
     // the slowest part starts before anything else is waited for
     const country = surveyed(rec.roster), wardrobe = new Wardrobe(), dressed = wardrobe.fetch(rec.roster);
     dressed.catch(() => {});
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
-    if (!adapter) return null;
-    const device = await adapter.requestDevice({
+    const device = await adapter?.requestDevice({
       requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize },
-    });
+    }).catch(console.warn);
+    if (!adapter || !device) return null;
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
     await dressed;
     const { vendor, architecture, description } = adapter.info;
-    const stage = new BattleStage(canvas, device, rec, wardrobe, await country, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    const land = await country;
+    device.pushErrorScope("out-of-memory");
+    const stage = new BattleStage(canvas, device, rec, wardrobe, land, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    if (await device.popErrorScope()) {
+      stage.destroy();
+      return null;
+    }
     await stage.gpu.ready();
     return stage;
   }
@@ -125,8 +131,11 @@ export class BattleStage {
     this.crowd.replace(units);
   }
 
+  /** The canvas's size on the page. It is read once a picture, because reading it makes the browser lay the page out. */
+  private pane = { w: 0, h: 0 };
   resize(): void {
-    const dpr = Math.min(devicePixelRatio || 1, 2) * this.scale, w = Math.max(8, Math.round(this.canvas.clientWidth * dpr)), h = Math.max(8, Math.round(this.canvas.clientHeight * dpr));
+    this.pane = { w: this.canvas.clientWidth, h: this.canvas.clientHeight };
+    const dpr = Math.min(devicePixelRatio || 1, 2) * this.scale, w = Math.max(8, Math.round(this.pane.w * dpr)), h = Math.max(8, Math.round(this.pane.h * dpr));
     if (this.color && this.color.width === w && this.color.height === h && this.printGroup) return;
     this.canvas.width = w;
     this.canvas.height = h;
@@ -148,11 +157,11 @@ export class BattleStage {
   }
   /** `project` as the view stands now, for whoever has thousands of places to ask about: the page's size and the camera are read once. */
   sight(): (x: number, y: number, up?: number) => [number, number] | null {
-    return this.camera.sight(this.canvas.clientWidth, this.canvas.clientHeight);
+    return this.camera.sight(this.pane.w, this.pane.h);
   }
   /** Metres of field from the left of the view to the right, at its middle. */
   across(): number {
-    return 2 * this.camera.now.distance * Math.tan(FOV / 2) * (this.canvas.clientWidth / this.canvas.clientHeight);
+    return 2 * this.camera.now.distance * Math.tan(FOV / 2) * (this.pane.w / this.pane.h);
   }
   /** Takes farms and trees away from where units stand. */
   clear(posts: [number, number][]): void {
@@ -164,7 +173,7 @@ export class BattleStage {
   }
   /** Ground point under a place on the canvas, in metres. */
   ground(px: number, py: number): [number, number] | null {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, e = this.camera.eye(w / h), u = ((px / w) * 2 - 1) * (w / h) / e.focal, v = (1 - (py / h) * 2) / e.focal;
+    const { w, h } = this.pane, e = this.camera.eye(w / h), u = ((px / w) * 2 - 1) * (w / h) / e.focal, v = (1 - (py / h) * 2) / e.focal;
     const d = norm(add(add(e.forward, mul(e.right, u)), mul(e.up, v)));
     if (d[2] > -0.002) return null;
     let k = (e.eye[2] - e.target[2]) / -d[2];

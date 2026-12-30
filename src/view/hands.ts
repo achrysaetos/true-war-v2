@@ -1,13 +1,22 @@
 import type { Camera } from "./camera.ts";
-import { clamp } from "./math.ts";
+import { clamp, turn } from "./math.ts";
+
+/** Radians that two fingers must turn before they mean it: a plain pinch turns a little too. */
+const MEANT = 0.15;
 
 /** Lets the player drag, turn and zoom the view while `may` says so. Answers with a way to stop. */
 export function hands(camera: Camera, host: HTMLElement, may: () => boolean, moved: () => void): () => void {
   const stop = new AbortController(), down = new Map<number, [number, number]>();
-  let gap = 0;
+  /** How two fingers lay when one of them last moved, and how far they have turned in all. */
+  let pair: { span: number; turned: number; sum: number } | null = null;
   // other layers lie over the picture, so the whole page is listened to, apart from what can be pressed
   const mine = (e: Event): boolean => may() && !(e.target instanceof Element && e.target.closest("button, input, a"));
   const on = <K extends "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "wheel" | "contextmenu">(name: K, act: (e: WindowEventMap[K]) => void): void => window.addEventListener(name, act, { signal: stop.signal, passive: false });
+  /** A place on the page as the camera counts it: from the middle, in half heights. */
+  const offset = (x: number, y: number): [number, number] => {
+    const h = host.clientHeight, r = host.getBoundingClientRect();
+    return [((x - r.left - host.clientWidth / 2) / h) * 2, (-(y - r.top - h / 2) / h) * 2];
+  };
   const taken = (): void => {
     camera.ease = 0.12;
     moved();
@@ -16,7 +25,7 @@ export function hands(camera: Camera, host: HTMLElement, may: () => boolean, mov
   on("pointerdown", (e) => {
     if (!mine(e)) return;
     down.set(e.pointerId, [e.clientX, e.clientY]);
-    gap = 0;
+    pair = null;
   });
   const up = (e: PointerEvent): void => void down.delete(e.pointerId);
   on("pointerup", up);
@@ -28,10 +37,15 @@ export function hands(camera: Camera, host: HTMLElement, may: () => boolean, mov
     if (dx === 0 && dy === 0) return;
     down.set(e.pointerId, [e.clientX, e.clientY]);
     taken();
-    if (down.size > 1) {
-      const [a, b] = [...down.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (gap) camera.zoom(gap / g, 0, 0);
-      gap = g;
+    if (down.size === 2) {
+      const [a, b] = [...down.values()], span = Math.hypot(a[0] - b[0], a[1] - b[1]), turned = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const [ox, oy] = offset((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      if (pair) {
+        camera.zoom(pair.span / Math.max(1, span), ox, oy);
+        const by = turn(pair.turned, turned);
+        if (Math.abs((pair.sum += by)) > MEANT) camera.want.heading -= by;
+        Object.assign(pair, { span, turned });
+      } else pair = { span, turned, sum: 0 };
       camera.drag(dx / 2, dy / 2, tall);
     } else if (e.buttons & 2 || e.shiftKey || e.ctrlKey) camera.orbit(dx, dy);
     else camera.drag(dx, dy, tall);
@@ -40,8 +54,7 @@ export function hands(camera: Camera, host: HTMLElement, may: () => boolean, mov
     if (!mine(e)) return;
     e.preventDefault();
     taken();
-    const h = host.clientHeight, r = host.getBoundingClientRect();
-    camera.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 20 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022)), ((e.clientX - r.left - host.clientWidth / 2) / h) * 2, (-(e.clientY - r.top - h / 2) / h) * 2);
+    camera.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 20 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022)), ...offset(e.clientX, e.clientY));
   });
   return () => stop.abort();
 }

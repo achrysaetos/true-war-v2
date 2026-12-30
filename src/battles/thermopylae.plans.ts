@@ -3,7 +3,8 @@ import { at, GATE, thermopylae } from "./thermopylae.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
 
 const draw = drawer(thermopylae);
-const EAST = 0, WEST = Math.PI;
+/** `UP` faces the wall along the road behind it, which runs aslant there. */
+const EAST = 0, WEST = Math.PI, UP = Math.atan2(-45, -90);
 type Place = [x: number, y: number];
 
 /** Units one behind the other, the first at `x, y`, `back` real metres apart. */
@@ -44,8 +45,8 @@ export const trials: Trial[] = [
   { name: "Give ground slowly to the gate and beyond", wins: true, plan: draw({ ...stay, ...Object.fromEntries(["spartans", ...thespians, "thebans"].map((id) => [id, { path: back }])) }) },
   { name: "In the narrows, the allies sent home", wins: false, plan: draw(narrows) },
   { name: "In the gate, the allies sent home", wins: false, plan: draw(GATE) },
-  { name: "Everybody charges", wins: false, plan: draw({ ...column(allies, [100, 60], WEST, 18, { path: way([20, 9], [-30, 9], [-240, -20], [-500, -80]) }), spartans: { path: way([-240, -10], [-500, -80]) }, "thespians-1": { path: way([-240, -30], [-500, -100]) }, "thespians-2": { path: way([-240, -30], [-500, -100]) }, thebans: { path: way([-240, -20], [-500, -80]) } }) },
-  { name: "The Spartans in front, all the allies queued behind them", wins: null, plan: draw(column(allies, [100, 60], WEST, 18, { path: way([20, 9], [-30, 9], [-240, -20]) })) },
+  { name: "Everybody charges", wins: false, plan: draw({ ...column(allies, [84, 81], UP, 17, { path: way([20, 9], [-30, 9], [-240, -20], [-500, -80]) }), spartans: { path: way([-240, -10], [-500, -80]) }, "thespians-1": { path: way([-240, -30], [-500, -100]) }, "thespians-2": { path: way([-240, -30], [-500, -100]) }, thebans: { path: way([-240, -20], [-500, -80]) } }) },
+  { name: "The Spartans in front, all the allies queued behind them", wins: null, plan: draw(column(allies, [84, 81], UP, 17, { path: way([20, 9], [-30, 9], [-240, -20]) })) },
   { name: "Out in front, the allies stay where they are", wins: true, plan: draw(stay) },
   { name: "Everyone goes home", wins: false, plan: draw(Object.fromEntries(["spartans", ...thespians, "thebans", "helots"].map((id) => [id, { path: [...back, ...home] }]))) },
 ];

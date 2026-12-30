@@ -23,7 +23,8 @@ export class Dry {
     this.low = corner.y - BEYOND * scale;
     this.cols = Math.ceil(((ground.width + BEYOND * 2) * scale) / CELL);
     this.rows = Math.ceil(((ground.height + BEYOND * 2) * scale) / CELL);
-    this.nearest = Int32Array.from({ length: this.cols * this.rows }, (_, k) => k);
+    this.nearest = new Int32Array(this.cols * this.rows);
+    for (let k = 0; k < this.nearest.length; k++) this.nearest[k] = k;
     if (ground.areas.some(({ kind }) => kind === "rampart")) this.steep = new Uint8Array(this.nearest.length);
     for (const { kind, outline } of ground.areas) {
       const squares = outline.map((p): [number, number] => [((p.x + BEYOND) * scale) / CELL, ((p.y + BEYOND) * scale) / CELL]);
@@ -44,11 +45,12 @@ export class Dry {
   }
   /** Tells every barred square its way out, from the edges inward. */
   private spread(): void {
-    const { nearest, cols } = this, queue: number[] = [];
-    nearest.forEach((n, k) => n >= 0 && queue.push(k));
+    const { nearest, cols } = this, queue: number[] = [], end = nearest.length;
+    // the way out starts at a square that has a barred one beside it, and most have none
+    for (let k = 0; k < end; k++) if (nearest[k] >= 0 && (nearest[k - 1] < 0 || nearest[k + 1] < 0 || nearest[k - cols] < 0 || nearest[k + cols] < 0)) queue.push(k);
     for (let q = 0; q < queue.length; q++) {
       const k = queue[q], c = k % cols;
-      for (const [to, ok] of [[k - 1, c > 0], [k + 1, c < cols - 1], [k - cols, k >= cols], [k + cols, k + cols < nearest.length]] as const)
+      for (const [to, ok] of [[k - 1, c > 0], [k + 1, c < cols - 1], [k - cols, k >= cols], [k + cols, k + cols < end]] as const)
         if (ok && nearest[to] < 0) (nearest[to] = nearest[k]), queue.push(to);
     }
   }
