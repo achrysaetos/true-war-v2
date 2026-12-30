@@ -42,12 +42,12 @@ const epaminondas = march(0, {
 }, { band: [339, 121], near: [188, 230], far: [18, 368] });
 /** For a player who leads Sparta: the horse first beats the king's horse, which stands in front of his line, and then waits beside the column. Left alone, that horse stood in the column's way or rode out as a metre more or less decided, and an army that only stood often won. The Sacred Band and the nearer Boeotians guard the two sides of the column. */
 const together = march(0, {
-  horse: [[291, -135], [435, 35]],
-  thebans: [[250, -79]],
-  band: [[399, 68]],
-  near: [[182, 169]],
+  horse: [[485, 248], [452, -79]],
+  thebans: [],
+  band: [],
+  near: [],
   far: [],
-}, { band: [356, 167], near: [245, 227], far: [21, 251] });
+}, { thebans: [211, 175], band: [449, 226], near: [228, 270], far: [20, 387], horse: [297, 116] });
 
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = march(1, {
@@ -69,7 +69,7 @@ export const leuctra: Scenario = {
   title: "Leuctra",
   date: "371 BC",
   scale: SCALE,
-  other: { plan: together },
+  other: { goal: { holds: 0, until: 330 }, plan: together },
   ground: groundOf("leuctra", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
     {
