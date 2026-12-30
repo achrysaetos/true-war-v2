@@ -5,9 +5,9 @@ import { WORDS, type Frame } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
 import type { Site } from "./country.ts";
 import { growing } from "./forest.ts";
-import { spread } from "./spread.ts";
 import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, HIGH, MODELS, roughest, type Cut, type Model } from "./shapes.ts";
+import { spread } from "./spread.ts";
 import type { Survey } from "./survey.ts";
 import { beside, fenceOf, reachOf, THICK, towersOf } from "./works.ts";
 
@@ -100,7 +100,8 @@ export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint
     for (let y = c.box[2]!; y < c.box[3]!; y += cell)
       for (let x = c.box[0]!; x < c.box[1]!; x += cell) {
         const px = x + r() * cell, py = y + r() * cell;
-        if (r() > clumps(px, py) || runsOn(px, py) !== n) continue;
+        // reeds stand along the water and not out in the middle of it
+        if (r() > clumps(px, py) || runsOn(px, py) !== n || s.read(s.shape, 2, px, py) < -4) continue;
         put(c.kind === "wood" && r() < 0.25 ? "scrub" : low, px, py, { size: r(0.75, 1.2) * (c.kind === "wood" ? 1 : clamp(c.height / full, 0.4, 1.6)) });
       }
   }

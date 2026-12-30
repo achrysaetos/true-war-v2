@@ -225,6 +225,8 @@ export interface FieldView {
   shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
   look(how: "plan" | "watch"): void;
+  /** While planning, draws both armies clear of words that fill the page from its upper left corner to this place, until the next `look`. */
+  clearOf(words: Vec): void;
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
@@ -242,6 +244,8 @@ export type CreateField = (host: HTMLElement, scenario: Scenario) => Promise<Fie
 export interface Planner {
   /** What would happen under the plan as it is now. */
   preview(recording: Recording): void;
+  /** Keeps both armies and their names clear of words that fill the page from its upper left corner to this place. */
+  clearOf(words: Vec): void;
   dispose(): void;
 }
 export type CreatePlanner = (

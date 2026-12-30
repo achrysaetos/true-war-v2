@@ -159,7 +159,7 @@ function blind(rules: Rules, battle: Battle, side: Side, whose: string, label: s
   const scenario = between(rules, battle, side);
   const [own, foe] = scenario.armies;
   const story = `${whose} leads ${foe.name}, and you can't see that plan. The map shows ${battle.recipe ? "a plain advance" : `what ${foe.general} did in history`}, which may be nothing like it.`;
-  return { scenario: { ...scenario, armies: [{ ...own, story }, foe] }, rules, keep: `friend-${battle.id}-${side}`, seal: { label, go } };
+  return { scenario: { ...scenario, armies: [{ ...own, story }, foe] }, rules, keep: `friend-${battle.id}-${side}`, ...(battle.recipe && { opening: "the plain advance" }), seal: { label, go } };
 }
 
 function plan(stage: Stage, battle: Battle, side: Side) {

@@ -1,3 +1,4 @@
+import { wentHome } from "../shared/moment.ts";
 import type { Recording, Scenario, UnitState } from "../shared/types.ts";
 import { clamp, turn } from "./math.ts";
 import { dressFor, mannerOf } from "./people.ts";
@@ -45,7 +46,7 @@ export class Staff {
       const broke = mounted || armies[side].general !== name ? -1 : frames.findIndex((f) => f[unit].doing === "rout" && f[unit].because === "broken");
       if (broke >= 0) return broke * step * scale;
       const gone = frames.findIndex((f) => f[unit].doing === "gone"), last = frames[gone];
-      return last && last[unit].because !== "spent" && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;
+      return last && !wentHome(last[unit]) && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;
     });
   }
 

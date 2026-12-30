@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../../../battles/cannae.ts";
+import { countryOf } from "../country.ts";
 import { soundsFor } from "../cues.ts";
 import { type SoundName, renderBank } from "./bank.ts";
 import { peak, rms } from "./dsp.ts";
 
-const wanted = soundsFor(cannae);
+const wanted = soundsFor(cannae, countryOf(cannae.ground));
 const bank = new Map<SoundName, Float32Array[]>();
 for (const made of renderBank(wanted)) if (made) bank.set(...made);
 const looped = ["wind", "river", "pencil", "clashNear", "clashFar", "roarMine", "roarTheirs", "alarm", "march", "rout", "hoovesNear", "hoovesFar", "murmur"] as const;

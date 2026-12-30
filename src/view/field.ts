@@ -3,7 +3,7 @@ import { createBlocks } from "./blocks.ts";
 import { DOWN, FASTEST, FOV, speedAt } from "./camera.ts";
 import { Captions } from "./captions.ts";
 import { Chronicle } from "./chronicle.ts";
-import { Closer, whole } from "./closer.ts";
+import { Closer } from "./closer.ts";
 import { cornerOf } from "./corner.ts";
 import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
@@ -11,6 +11,7 @@ import { inksOf } from "./inks.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
+import { placeOf } from "./land/places.ts";
 import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
 import { tidings } from "./tidings.ts";
@@ -36,7 +37,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   // the flight down from the atlas gets a picture in between, before the page goes on to fight the battle
   await new Promise((r) => setTimeout(r));
   host.append(canvas);
-  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario);
+  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario, placeOf(scenario.ground.land).rain);
 
   const { camera } = stage;
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = -Infinity, touched = -Infinity, began = 0;
@@ -44,14 +45,14 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   let lined: Recording | null = null, worn = false;
   /** When the plan was last drawn and from where, and whether the men of the asked moment are still being worked out. */
   let drawn = { at: -Infinity, view: "" }, waits = false;
-  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
+  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }), scenario);
   /** Straight down and still, the whole field between the title and the buttons, or closer when the player looks closer. */
   const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
-    const w = host.clientWidth, h = host.clientHeight, { scale, middle: at } = whole({ x: w, y: h }, { x: width, y: height }), tall = h / scale;
+    const w = host.clientWidth, h = host.clientHeight, { scale: drawn, middle: at } = closer.fit, scale = drawn / K, tall = h / scale;
     const middle = closer.back({ x: w / 2, y: h / 2 }), distance = tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)) / closer.times;
     // looking back while a battle is watched may end nearer than this
     camera.limits.far = Math.max(camera.limits.far, distance);
-    return { x: corner.x + width / 2 + (middle.x - w / 2) / scale, y: corner.y + height / 2 + (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
+    return { x: corner.x + width / 2 + (middle.x - at.x) / scale, y: corner.y + height / 2 + (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
   };
   const speed = speedometer(host, () => stage.pace, () => `${stage.machine}, ${canvas.width} by ${canvas.height}, ${navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)?.[0] ?? "unknown browser"}`);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
@@ -130,8 +131,10 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       if (how === "watch") began = performance.now();
       mode = how;
       closer.whole();
+      closer.clearOf({ x: 0, y: 0 });
       touched = -Infinity;
     },
+    clearOf: (words) => closer.clearOf(words),
     sound: (on) => sound.on(on),
     toScreen(p: Vec) {
       const at = stage.project(p.x * K + corner.x, p.y * K + corner.y);
