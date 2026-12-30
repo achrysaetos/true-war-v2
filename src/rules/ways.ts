@@ -1,4 +1,5 @@
 import type { Ground, Vec } from "../shared/types.ts";
+import { footingOf } from "./footing.ts";
 import { PACE } from "./kinds.ts";
 import { length } from "./trig.ts";
 
@@ -26,6 +27,30 @@ export interface Ways {
 
 interface Edge { ax: number; ay: number; bx: number; by: number; wall: boolean }
 
+/** Metres of a side of the squares that edges are sorted into. */
+const CELL = 32;
+
+/** Finds the edges near a box quickly. */
+function sorted(edges: Edge[], { width, height }: Ground) {
+  const [across, down] = [Math.ceil(width / CELL), Math.ceil(height / CELL)];
+  const cell = (n: number, most: number) => Math.max(0, Math.min(most - 1, Math.floor(n / CELL)));
+  const cells: Edge[][] = Array.from({ length: across * down }, () => []);
+  for (const e of edges) {
+    const [west, east] = [cell(Math.min(e.ax, e.bx), across), cell(Math.max(e.ax, e.bx), across)];
+    const [south, north] = [cell(Math.min(e.ay, e.by), down), cell(Math.max(e.ay, e.by), down)];
+    for (let y = south; y <= north; y++) for (let x = west; x <= east; x++) cells[y * across + x].push(e);
+  }
+  /** Whether `test` says yes to an edge whose box meets this one. An edge may come up more than once. */
+  return (west: number, east: number, south: number, north: number, test: (e: Edge) => boolean) => {
+    const [low, high, left, right] = [cell(south, down), cell(north, down), cell(west, across), cell(east, across)];
+    for (let y = low; y <= high; y++) for (let x = left; x <= right; x++) for (const e of cells[y * across + x]) {
+      if ((e.ax < west && e.bx < west) || (e.ax > east && e.bx > east) || (e.ay < south && e.by < south) || (e.ay > north && e.by > north)) continue;
+      if (test(e)) return true;
+    }
+    return false;
+  };
+}
+
 const known = new WeakMap<Ground, Ways | null>();
 
 /** Null on ground without anything to go round. Worked out once for each battlefield. */
@@ -42,15 +67,10 @@ function survey(ground: Ground): Ways | null {
     const q = outline[(i + 1) % outline.length];
     return { ax: p.x, ay: p.y, bx: q.x, by: q.y, wall: kind === "wall" };
   }));
-  const inside = (p: Vec) => areas.some(({ outline }) => {
-    let within = false;
-    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-      const [a, b] = [outline[i], outline[j]];
-      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) within = !within;
-    }
-    return within;
-  });
-  const free = (p: Vec) => p.x > 0 && p.y > 0 && p.x < ground.width && p.y < ground.height && !inside(p);
+  const footing = footingOf(ground);
+  const free = (p: Vec) => p.x > 0 && p.y > 0 && p.x < ground.width && p.y < ground.height && footing(p.x, p.y, false) > 0;
+
+  const some = sorted(edges, ground);
 
   /** Share of the way from a to b at which an edge cuts it, or Infinity. */
   const cut = (e: Edge, ax: number, ay: number, dx: number, dy: number) => {
@@ -63,13 +83,8 @@ function survey(ground: Ground): Ways | null {
     return along >= 0 && along <= 1 && on >= 0 && on <= 1 ? along : Infinity;
   };
   const crosses = (a: Vec, b: Vec, walls: boolean) => {
-    const [west, east, south, north] = [Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y)];
-    for (const e of edges) {
-      if (walls && !e.wall) continue;
-      if ((e.ax < west && e.bx < west) || (e.ax > east && e.bx > east) || (e.ay < south && e.by < south) || (e.ay > north && e.by > north)) continue;
-      if (cut(e, a.x, a.y, b.x - a.x, b.y - a.y) < Infinity) return true;
-    }
-    return false;
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    return some(Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y), (e) => (!walls || e.wall) && cut(e, a.x, a.y, dx, dy) < Infinity);
   };
   const open = (a: Vec, b: Vec) => !crosses(a, b, false);
 
@@ -98,29 +113,30 @@ function survey(ground: Ground): Ways | null {
     walled: (a, b) => crosses(a, b, true),
     room(from, x, y, most) {
       let least = 1;
-      for (const e of edges) {
-        const at = cut(e, from.x, from.y, x * most, y * most);
-        if (at < least) least = at;
-      }
+      const [dx, dy] = [x * most, y * most];
+      some(from.x + Math.min(0, dx), from.x + Math.max(0, dx), from.y + Math.min(0, dy), from.y + Math.max(0, dy), (e) => {
+        least = Math.min(least, cut(e, from.x, from.y, dx, dy));
+        return false;
+      });
       return least * most;
     },
     beside(at, fx, fy, behind, ahead, most) {
       let [left, right] = [most, most];
-      const reach = most + Math.max(behind, ahead);
-      const [west, east, south, north] = [at.x - reach, at.x + reach, at.y - reach, at.y + reach];
-      for (const e of edges) {
-        if ((e.ax < west && e.bx < west) || (e.ax > east && e.bx > east) || (e.ay < south && e.by < south) || (e.ay > north && e.by > north)) continue;
+      const [backX, backY, onX, onY] = [at.x - fx * behind, at.y - fy * behind, at.x + fx * ahead, at.y + fy * ahead];
+      const [wide, high] = [Math.abs(fy) * most, Math.abs(fx) * most];
+      some(Math.min(backX, onX) - wide, Math.max(backX, onX) + wide, Math.min(backY, onY) - high, Math.max(backY, onY) + high, (e) => {
         let [u, v] = [(e.ax - at.x) * fx + (e.ay - at.y) * fy, (e.ay - at.y) * fx - (e.ax - at.x) * fy];
         let [s, t] = [(e.bx - at.x) * fx + (e.by - at.y) * fy, (e.by - at.y) * fx - (e.bx - at.x) * fy];
-        if ((u < -behind && s < -behind) || (u > ahead && s > ahead)) continue;
-        if ((v > left && t > left) || (v < -right && t < -right)) continue;
+        if ((u < -behind && s < -behind) || (u > ahead && s > ahead)) return false;
+        if ((v > left && t > left) || (v < -right && t < -right)) return false;
         // Only the part of the edge that lies beside the strip.
         const slope = (t - v) / (s - u || 1e-9);
         const [from, to] = [clamp(u, -behind, ahead), clamp(s, -behind, ahead)];
         [v, t] = [v + (from - u) * slope, t + (to - s) * slope];
         if (v > 0 && t > 0) left = Math.min(left, v, t);
         else if (v < 0 && t < 0) right = Math.min(right, -v, -t);
-      }
+        return false;
+      });
       return [left, right];
     },
     way(a, b) {

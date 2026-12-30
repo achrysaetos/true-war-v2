@@ -9,7 +9,7 @@ export const CULL = /* wgsl */ `
 ${COMMON}
 ${MEN}
 struct Sample { x: f32, y: f32, state: u32, mood: u32, on: u32, since: u32 };      // the recording's own six words
-struct Slots { at: vec4u, bin: u32, per: f32, share: f32, gap: u32, reach: vec4f, first: array<vec4u, ${FIGURES}> };   // first: per figure, start of its list, horse figure, count, 2 for riders of elephants
+struct Slots { at: vec4u, bin: u32, per: f32, share: f32, gap: u32, reach: vec4f, first: array<vec4u, ${FIGURES}> };   // first: per figure, start of its list, horse figure, count
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<uniform> S: Slots;
 @group(0) @binding(2) var<storage, read> men: array<Man>;
@@ -56,7 +56,7 @@ fn act(state: u32) -> vec4f {
   var w = vec4f(0.0);
   if ((a >= 3u && a <= 10u) || (a >= 18u && a <= 20u) || a == 22u || a == 25u) { w.x = 1.0; }
   if (a == 12u) { w = vec4f(0.6, 1.0, 0.0, 0.0); }
-  if (a == 11u || a == 32u) { w.z = 1.0; }
+  if (a == 11u) { w.z = 1.0; }
   if (a == 15u || a == 16u) { w.w = 1.0; }
   if (a == 17u) { w.w = 0.5; }
   return w;
@@ -104,7 +104,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   P.on = select(b.on, a.on, t < 0.5 || b.on == 0xffffffffu); 
   let action = (a.state >> 8u) & 255u; let life = (a.state >> 24u) & 15u; let throws = action == 8u || action == 9u;
   if (a.mood >> 30u == 0u) { P.flags |= 2u; } P.flags |= (a.mood >> 30u) << 5u;                                        // no shield
-  if (throws || (F.time < M.drawn && M.arms > 0u && S.first[M.figure].w != 2u)) { P.flags |= 4u; }                // javelin still in hand
+  if (throws || (F.time < M.drawn && M.arms > 0u)) { P.flags |= 4u; }                // javelin still in hand
   P.fallen = max(F.time - M.fell, -1.0); P.spare = f32(M.fate & 255u) * 0.02454369;
   let lately = select(b.state, a.state, b.since > a.since && F.time * S.per < f32(b.since)); let since = select(b.since, a.since, b.since > a.since && F.time * S.per < f32(b.since));
   // a man thrown down who will rise again lies there as the fallen do
@@ -113,45 +113,37 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if (doing == 13u) { P.fallen = min(along * 1.4, 1.0); } if (doing == 24u) { P.fallen = min(along, 1.0); } if (doing == 14u) { P.fallen = 1.3; }
     if (P.fallen >= 0.0) { P.flags |= 8u; P.spare = f32((lately >> 16u) & 255u) * 0.02454369; }
   }
-  P.flags |= ((a.mood >> 29u) & 1u) * select(0u, 1u, S.first[M.figure].w == 1u);
+  let horse = S.first[M.figure].y != 0xffffffffu;
+  P.flags |= ((a.mood >> 29u) & 1u) * select(0u, 1u, horse);
   P.flags |= lately & 0xffff00u; P.mood.w = along;
   P.pos = vec3f(at, groundHeight(at));
   P.dirt = clamp(F.time / 14000.0 + 0.15 * seed(M.look, 21u), 0.0, 1.0);
-  let horse = S.first[M.figure].y != 0xffffffffu; let beast = S.first[M.figure].w == 2u;
   // the crowd parts between the camera and its subject: each man is there or not, and takes a moment to change
   let was = f32(placed[i].flags >> 24u) / 255.0; var parted = false; var haste = 1.0;
   // a man struck down right before the lens stays out of sight until he lies on the ground
   if (S.reach.z > 0.0 && P.fallen < 1.6) {
     let v = P.pos + vec3f(0.0, 0.0, 1.2) - F.eye; let d = dot(v, F.forward); let side = length(v - F.forward * d);
-    let slack = select(select(0.0, 1.0, horse && (P.flags & 1u) == 0u), 1.7, beast) + select(0.0, 0.35, was > 0.5);
+    let slack = select(0.0, 1.0, horse && (P.flags & 1u) == 0u) + select(0.0, 0.35, was > 0.5);
     // right before the lens a head or a shoulder would fill the picture, so there the whole view is kept free; farther on, only the way to the subject
     let opening = mix(0.62, 0.13, smoothstep(0.5, 0.9, d / S.reach.z));
     // the marked man is never hidden where the camera looks at him, only where he passes before others
-    parted = (i != F.witness || d < 0.85 * S.reach.z) && d < S.reach.z + select(slack, 0.0, beast) && side < 0.6 + slack + select(min(-d, 9.0) * 0.62, d * opening, d > 0.0);
+    parted = (i != F.witness || d < 0.85 * S.reach.z) && d < S.reach.z + slack && side < 0.6 + slack + select(min(-d, 9.0) * 0.62, d * opening, d > 0.0);
     // those behind the lens make way unseen before it backs through them, and whoever still stands right in front of it goes at once
     haste = select(1.0, 4.0, d < 4.5);
   }
   let thin = clamp(was + select(-S.reach.y, S.reach.y * haste, parted), 0.0, 1.0);
   P.flags |= u32(thin * 255.0 + 0.5) << 24u;
   placed[i] = P;
-  var H = P; if (S.first[M.figure].w == 1u) { H = steed(i, P, M, F.time); if (H.fallen > 0.5) { H.flags &= 0x00ffffffu; } } if (horse) { placed[F.count + i] = H; }
+  var H = P; if (horse) { H = steed(i, P, M, F.time); if (H.fallen > 0.5) { H.flags &= 0x00ffffffu; } placed[F.count + i] = H; }
   let hidden = thin > 0.996 && P.fallen < 1.6;
   if (life == 3u || (hidden && !(horse && H.fallen > 0.5))) { return; }     // has left the field, or stands in the way
-  // a driver who has fallen from his elephant stays behind, seen or unseen by himself
-  if (beast && F.time > M.drawn) {
-    let at = unseated(M) + vec3f(0.0, 0.0, 1.0); var seen = true; for (var k = 0u; k < 5u; k++) { seen = seen && dot(F.planes[k].xyz, at) + F.planes[k].w > -7.6; }
-    if (seen) {
-      var l = nearness(F.focal * 1.8 / max(distance(at, F.eye), 0.1) * S.reach.x); if (l > 0u && l < 3u) { l++; }
-      var s = 0xffffffffu; if (l < 4u) { s = claim(i, 0u); if (s == 0xffffffffu) { l = 4u; } } emit(M.figure, l, i, s);
-    }
-  }
-  let r = select(select(7.6, 8.6, horse), 11.0, beast);
-  if (!hidden && (!beast || F.time <= M.drawn) && inView(P.pos, r)) {
+  let r = select(7.6, 8.6, horse);
+  if (!hidden && inView(P.pos, r)) {
     let lod = worth(P); if (lod == 4u && seed(M.look, 31u) > S.share) { return; } var slot = 0xffffffffu; var l = lod; if (l < 4u) { slot = claim(i, 0u); if (slot == 0xffffffffu) { l = 4u; } }
     emit(M.figure, l, i, slot);
   }
   if (horse && H.fallen > -1.5 && inView(H.pos, r)) {
-    var l = worth(H); if (l == 4u && seed(M.look, 31u) > S.share) { return; } if (beast) { l = nearness(tall(H.pos) * 1.6); } var slot = 0xffffffffu; if (l < 4u) { slot = claim(i, 1u); if (slot == 0xffffffffu) { l = 4u; } }
+    var l = worth(H); if (l == 4u && seed(M.look, 31u) > S.share) { return; } var slot = 0xffffffffu; if (l < 4u) { slot = claim(i, 1u); if (slot == 0xffffffffu) { l = 4u; } }
     emit(S.first[M.figure].y, l, i | MOUNT, slot);
   }
 }
@@ -160,7 +152,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 const PAINT = /* wgsl */ `
 const SKIN = 0u; const CLOTH = 1u; const CLOTH2 = 2u; const LEATHER = 3u; const BRONZE = 4u; const IRON = 5u; const MAIL = 6u; const HAIR = 7u; const WOOD = 8u;
 const SHIELD = 9u; const BOARD = 10u; const RIM = 11u; const FEATHER = 12u; const FUR = 13u; const EYE = 14u; const COAT = 15u; const MANE = 16u; const HOOF = 17u; const SADDLE = 18u; const LINEN = 19u; const SCALE = 20u;
-struct Look { cloth: vec4f, cloth2: vec4f, shield: vec4f, mark: vec4f, skin: vec4f, hair: vec4f, plume: vec4f, people: vec4f, code: vec4u };  // people: their color from above, and 1 for a mount; code: emblem family, hem, checks, 1 woven 2 camel 3 elephant or its driver
+struct Look { cloth: vec4f, cloth2: vec4f, shield: vec4f, mark: vec4f, skin: vec4f, hair: vec4f, plume: vec4f, people: vec4f, code: vec4u };  // people: their color from above, and 1 for a mount; code: emblem family, hem, checks, 1 woven 2 camel
 fn toLinear(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
 `;
 
@@ -309,11 +301,6 @@ fn painted(o: Out) -> vec4f {
       c *= 1.0 - 0.42 * sweat * wet; gloss = max(gloss, 0.35 * sweat * wet);
       let rub = smoothstep(0.10, 0.0, abs(q.y - 0.52 + 0.25 * (q.z - 1.2))) * smoothstep(0.85, 1.05, q.z); c = mix(c, vec3f(0.90, 0.88, 0.83), sweat * rub * smoothstep(0.42, 0.62, noise2(q.yz * 90.0)) * 0.55 * near);
       if (L.code.w == 2u) { c = mix(vec3f(0.74, 0.58, 0.39), vec3f(0.56, 0.41, 0.27), h) * (0.88 + 0.24 * noise2(q.yz * 40.0)); c *= 1.0 - 0.25 * smoothstep(1.35, 1.65, q.z); }      // a camel
-      if (L.code.w == 3u) {                                // an elephant: grey hide under red dust, crazed like dry mud, paler and freckled where it is thin
-        c = mix(vec3f(0.40, 0.37, 0.35), vec3f(0.31, 0.285, 0.275), h) * (0.86 + 0.28 * noise2(q.yz * 5.0 + s0 * 20.0));
-        let u = vec2f(q.y + 0.35 * q.x, q.z + 0.25 * q.x); let crack = min(abs(noise2(u * 21.0) - 0.5), abs(noise2(u.yx * 33.0 + 7.0) - 0.5)); c *= mix(1.0, 0.80 + 0.20 * smoothstep(0.0, 0.07, crack), near);
-        let thin = max(smoothstep(0.42, 0.75, abs(q.x)) * step(0.7, q.y), smoothstep(1.72, 1.90, q.y)) * smoothstep(0.52, 0.72, noise2(q.xz * 26.0 + s1 * 9.0)); c = mix(c, vec3f(0.66, 0.50, 0.44), thin * 0.45);
-        c = mix(c, vec3f(0.55, 0.42, 0.31), (0.16 + 0.34 * P.dirt) * smoothstep(-0.2, 0.9, n.z) + 0.30 * (1.0 - smoothstep(0.3, 1.1, q.z))); }
       sheen = 0.22; wash = 0.8; gloss = 0.08; }
     case MANE: { let h = hash1(M.look ^ 99u); c = select(vec3f(0.12, 0.09, 0.08), vec3f(0.62, 0.58, 0.52), h > 0.86); if (h > 0.55 && h < 0.74) { c = vec3f(0.60, 0.44, 0.27); } c *= 1.0 + 0.7 * brush; sheen = 0.2; }
     case SCALE: {                                          // rows of small plates, each lapping the one below
@@ -321,7 +308,7 @@ fn painted(o: Out) -> vec4f {
       let round_ = max(length(q.xy), 0.09); let row = q.z * 44.0; let g = vec2f(atan2(q.y, q.x) * round(round_ * 40.0) + 0.5 * f32(i32(floor(row)) & 1), row); let f = fract(g) - vec2f(0.5, 0.0);
       let lap = smoothstep(0.10, 0.42, f.y - 0.55 * (1.0 - sqrt(max(0.0, 1.0 - 3.6 * f.x * f.x)))); c *= mix(1.0, 0.50 + 0.62 * lap, near); gloss = 0.7; edge = 0.8; }
     case LINEN: { c = mix(vec3f(0.90, 0.86, 0.77), vec3f(0.78, 0.71, 0.59), s1 * 0.8); let tie = step(0.94, fract(q.z * 7.0 + 0.2)); c = mix(c, L.shield.rgb * 0.8, tie * near * step(1.0, q.z) * 0.7); wash = 0.9; }
-    case HOOF: { c = vec3f(0.24, 0.20, 0.17); if (L.code.w == 3u) { c = mix(vec3f(0.55, 0.48, 0.40), mix(vec3f(0.86, 0.79, 0.64), vec3f(0.70, 0.58, 0.42), smoothstep(1.35, 1.75, q.z)), step(0.5, q.z)); gloss = 0.35; } }
+    case HOOF: { c = vec3f(0.24, 0.20, 0.17); }
     default: { c = L.shield.rgb * mix(0.72, 1.0, s1); let b = min(abs(q.y - 0.24), abs(q.y + 0.28)); c = mix(c, L.mark.rgb, (1.0 - smoothstep(0.012, 0.018, b)) * 0.9); }
   }
   // wounds, as many as he has had, on the parts that were struck; the blood runs down and dries brown
@@ -341,7 +328,7 @@ fn painted(o: Out) -> vec4f {
   }
   c = toLinear(c);
   // from afar a man settles into the pigment of his people, as the marks beyond him do
-  let far = max(smoothstep(45.0, 240.0, dist) * 0.42, veiled(P.pos) * 0.9); if (far > 0.0 && mat < COAT) { c = mix(c, toLinear(L.people.rgb) * mix(0.85, 1.2, s1), far); }
+  let far = smoothstep(45.0, 240.0, dist) * 0.42; if (far > 0.0 && mat < COAT) { c = mix(c, toLinear(L.people.rgb) * mix(0.85, 1.2, s1), far); }
   // brush, wash and edge, as on a painted model
   c *= 1.0 + 0.16 * brush * near;
   c *= 1.0 - clamp(-curv, 0.0, 1.0) * wash * 0.62 * vec3f(0.85, 1.0, 1.05);
@@ -363,7 +350,7 @@ fn painted(o: Out) -> vec4f {
     lit = mix(lit, c * env * 1.25 * ao, 0.42 * gloss) + c * F.sunColor * shade * gloss * (pow(nh, 38.0) * 2.6 + pow(nh, 9.0) * 0.35);
   }
   lit += (c + 0.05) * rim * F.skyColor * (0.18 + sheen) * ao;
-  lit = aerialAt(lit, o.world, kept(o.world));
+  lit = aerial(lit, o.world);
   return vec4f(pow(clamp(lit, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
 }
 @fragment fn fs(o: Out) -> @location(0) vec4f { return painted(o); }
@@ -437,21 +424,10 @@ fn frameOf(i: u32) -> mat3x3f { let P = placed[i]; let c = cos(P.yaw); let s = s
   let own = mix(L.shield.rgb, L.people.rgb, smoothstep(40.0, 120.0, d)); var color = own;
   if (part == 1u) { color = mix(L.cloth.rgb, own, 0.30); } if (part == 2u) { color = mix(L.skin.rgb, L.hair.rgb, 0.45); if (L.plume.a > 0.0) { color = mix(vec3f(0.74, 0.57, 0.32), L.plume.rgb, 0.35); } }
   if (part == 3u) { color = mix(vec3f(0.36, 0.23, 0.15), vec3f(0.62, 0.55, 0.47), step(0.86, hash1(M.look ^ 99u))); }
-  let beast = L.code.w == 3u; let thrown = beast && part != 3u && (F.time > M.drawn || P.fallen > 0.8);
-  if (beast && part == 3u) { color = vec3f(0.37, 0.34, 0.325); }
-  if (beast) { q = p.xyz * mix(1.0, 1.12, high); if (part != 3u && !thrown) { q += vec3f(0.0, 1.16, 1.52); } }
   if ((P.flags & 2u) != 0u && part == 0u) { q *= vec3f(0.3, 0.3, 0.5); color = L.skin.rgb; }
   // far off, every man settles into the pigment of his people
-  let far = smoothstep(130.0, 520.0, d); color = toLinear(color * (1.0 + 0.16 * (s0 - 0.5) * (1.0 - far))); color = mix(color, toLinear(L.people.rgb) * select(1.0, 1.12, part == 2u) * (0.94 + 0.16 * s0), max(far, veiled(P.pos)) * 0.90); if (staff) { color *= mix(1.0, 0.30, high); }
-  
-  if (thrown) {
-    let at = select(P.pos + R * vec3f(select(-2.7, 2.7, seed(M.look, 11u) > 0.5), 1.2, 0.0), unseated(M), F.time > M.drawn);
-    o.world = at + vec3f(q.x, q.z - 0.9, 0.12 + 0.5 * q.y); m = vec3f(n.x, n.z, n.y);
-  } else if (beast && P.fallen >= 0.0) {
-    let k = ramp(1.0, 2.9, P.fallen) * select(-1.55, 1.55, seed(M.look, 11u) > 0.5); let z = q.z - 1.55;
-    o.world = P.pos + R * vec3f(cos(k) * q.x + sin(k) * z + 0.55 * k, q.y, cos(k) * z - sin(k) * q.x + mix(1.55, 0.62, abs(k) / 1.55)); m = R * vec3f(cos(k) * n.x + sin(k) * n.z, n.y, cos(k) * n.z - sin(k) * n.x);
-    let g = dot(color, vec3f(0.3, 0.55, 0.15)); color = mix(color, mix(vec3f(g), vec3f(0.60, 0.54, 0.46), 0.5), 0.40 * smoothstep(4.0, 90.0, coldness(M, P, F.time)));
-  } else if (P.fallen >= 0.0) {
+  let far = smoothstep(130.0, 520.0, d); color = toLinear(color * (1.0 + 0.16 * (s0 - 0.5) * (1.0 - far))); color = mix(color, toLinear(L.people.rgb) * select(1.0, 1.12, part == 2u) * (0.94 + 0.16 * s0), far * 0.90); if (staff) { color *= mix(1.0, 0.30, high); }
+  if (P.fallen >= 0.0) {
     let breath = alive(M, P, F.time); let k = smooth01(P.fallen / 0.9) * (1.0 - 0.25 * breath); let a = P.spare; let back = vec3f(sin(a), cos(a), 0.0); let side = vec3f(back.y, -back.x, 0.0);
     let up = mix(vec3f(0, 0, 1), back, k); let out = mix(R[1], vec3f(0, 0, 1), k); let h = q.z - 0.9 * k;
     o.world = P.pos + up * h + out * (q.y * mix(1.0, 0.5, k) + 0.10 * k) + side * q.x * 0.9; m = normalize(side * n.x + out * n.y + up * n.z);
@@ -463,15 +439,15 @@ fn frameOf(i: u32) -> mat3x3f { let P = placed[i]; let c = cos(P.yaw); let s = s
 @fragment fn fs(o: Out) -> @location(0) vec4f {
   let n = normalize(o.n); let shade = sunlight(o.world, n) * cloudShade(o.world.xy); let wrap = clamp((dot(n, F.sun) + 0.3) / 1.3, 0.0, 1.0);
   var c = o.color * (F.sunColor * mix(wrap, 0.86, o.far * 0.75) * mix(shade, 1.0, o.far * 0.5) + mix(vec3f(0.34, 0.30, 0.25), F.skyColor, n.z * 0.5 + 0.5) * 0.92);
-  c = aerialAt(c, o.world, kept(o.world)); return vec4f(pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
+  c = aerial(c, o.world); return vec4f(pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
 }
 struct Shade { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) k: f32 };
 /** His shadow on the paper, laid flat along the sun. */
 @vertex fn vsShade(@builtin(vertex_index) vi: u32, @location(5) who: vec2u) -> Shade {
-  let P = placed[place(who.x)]; var o: Shade; let u = vec2f(f32(vi & 1u), f32(vi >> 1u)); let beast = looks[men[manOf(who.x)].figure].code.w == 3u; let tall = select(1.75, 0.35, P.fallen > 0.5) * select(1.0, 1.7, beast);
-  let away = -normalize(F.sun.xy + vec2f(1e-4)); let side = vec2f(-away.y, away.x); let len = min(tall * length(F.sun.xy) / max(F.sun.z, 0.08), 9.0); let w = select(0.34, 0.5, P.fallen > 0.5) * select(1.0, 2.4, beast);
+  let P = placed[place(who.x)]; var o: Shade; let u = vec2f(f32(vi & 1u), f32(vi >> 1u)); let tall = select(1.75, 0.35, P.fallen > 0.5);
+  let away = -normalize(F.sun.xy + vec2f(1e-4)); let side = vec2f(-away.y, away.x); let len = min(tall * length(F.sun.xy) / max(F.sun.z, 0.08), 9.0); let w = select(0.34, 0.5, P.fallen > 0.5);
   let at = P.pos + vec3f(side * (u.x - 0.5) * 2.0 * w + away * (u.y * (len + 0.3) - 0.2), 0.03 + 0.0006 * distance(P.pos, F.eye));
-  let far = distance(P.pos, F.eye); o.uv = u; o.k = (1.0 - smoothstep(2600.0, 5200.0, far)) * straightSun(P.pos) * throughFog(P.pos, far); o.at = F.viewProj * vec4f(at, 1.0); return o;
+  let far = distance(P.pos, F.eye); o.uv = u; o.k = (1.0 - smoothstep(2600.0, 5200.0, far)); o.at = F.viewProj * vec4f(at, 1.0); return o;
 }
 @fragment fn fsShade(o: Shade) -> @location(0) vec4f {
   let x = abs(o.uv.x - 0.5) * 2.0; let a = (1.0 - smoothstep(0.55, 1.0, x)) * (1.0 - smoothstep(0.55, 1.0, o.uv.y)) * o.k * 0.46;

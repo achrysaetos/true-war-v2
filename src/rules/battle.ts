@@ -1,6 +1,6 @@
 import type { Cause, Doing, Happening, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
 import { type Body, type Face, muster } from "./body.ts";
-import { PACE } from "./kinds.ts";
+import { type Footing, footingOf } from "./footing.ts";
 import { length } from "./trig.ts";
 import { type Ways, waysOf } from "./ways.ts";
 
@@ -15,7 +15,7 @@ export class Battle {
   sides: [number[], number[]];
   home: { x: number; y: number };
   ways: Ways | null;
-  slow: { foot: number; horse: number; outline: { x: number; y: number }[]; box: [number, number, number, number] }[];
+  footing: Footing;
   time = 0;
   still = 0;
   horn = false;
@@ -64,10 +64,7 @@ export class Battle {
     this.sides = [of(0), of(1)];
     this.home = homeward(scenario, this.bodies);
     this.ways = waysOf(scenario.ground);
-    this.slow = scenario.ground.areas.map(({ kind, outline }) => {
-      const [xs, ys] = [outline.map((p) => p.x), outline.map((p) => p.y)];
-      return { ...PACE[kind], outline, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
-    });
+    this.footing = footingOf(scenario.ground);
   }
 
   tell(kind: Happening["kind"], unit: number, foe: number, what?: string) {

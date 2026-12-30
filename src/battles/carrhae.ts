@@ -44,8 +44,34 @@ const units = placed.map((p) => p.unit);
 
 const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
-/** Everyone straight at the square, lancers first, as Surena first meant to. It loses: finding something better is the game. */
-const straightAhead = plan(0, (id, at) => (id.startsWith("camels") ? {} : { path: [v(at.x, at.y + 300)] }));
+/** The bodies as version 1 drew them up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Surena's plan, with which the player starts: every body of archers shoots at its own part of the square, and the camels come up behind them. */
+const orders: Record<string, Partial<Order["start"]> & Partial<Order>> = {
+  "west-front-1": { path: [v(330, 640), v(400, 940), v(500, 1030)], target: "square-rear-1" },
+  "west-front-2": { path: [v(400, 560), v(430, 740)], target: "square-right-1" },
+  "west-rear-1": { path: [v(320, 640), v(400, 900)], target: "square-right-3" },
+  "west-rear-2": { path: [v(360, 600), v(420, 820)], target: "square-right-2" },
+  "centre-front-1": { path: [v(560, 560)], target: "square-front-3" },
+  "centre-front-2": { path: [v(740, 560)], target: "square-front-1" },
+  "centre-rear-1": { path: [v(600, 510)], target: "square-front-2" },
+  "centre-rear-2": { path: [v(700, 510)], target: "square-front-2" },
+  "east-front-2": { path: [v(950, 700)], target: "square-left-2" },
+  "east-rear-1": { path: [v(860, 600)], target: "square-left-3" },
+  "east-rear-2": { path: [v(1000, 800)], target: "square-left-1" },
+  "camels-1": { path: [v(430, 400)] },
+  "camels-2": { path: [v(650, 400)] },
+  "camels-3": { path: [v(870, 400)] },
+  // The archers whom Publius goes for lead him away past the lancers, who wait beside his way. The other lancers stand before the camels in the west.
+  "east-front-1": { path: [v(921, 560), v(1050, 480), v(1100, 200)] },
+  "lancers-1": { at: v(990, 380), facing: 0 },
+  "lancers-2": { at: v(540, 440) },
+};
+export const surena: Plan = drawnUp.map((o) => {
+  const { at = o.start.at, facing = o.start.facing, ...rest } = orders[o.unit];
+  return { ...o, start: { ...o.start, at, facing }, ...rest };
+});
 
 /** The hollow square stands. All the horse rides out: Publius at the archers on his side with his cohorts behind him, the allied horse for the camels. */
 const publius = { target: "east-front-1" };
@@ -70,7 +96,7 @@ export const carrhae: Scenario = {
   goal: { holds: 1, until: 300 },
   ground: groundOf("carrhae", SCALE, 1300, 1300),
   armies: [
-    { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: straightAhead },
+    { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: surena },
     { name: "Rome", general: "Crassus", strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus },
   ],
   units,

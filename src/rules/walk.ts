@@ -121,7 +121,7 @@ export function move(war: Battle) {
     if (war.ways && b.fled < 0) fit(war, b, war.ways);
     const wish = length(b.vx, b.vy) * TICK;
     if (!wish) continue;
-    const pace = b.fled >= 0 ? 1 : footing(war, b, b.x, b.y) || 1;
+    const pace = b.fled >= 0 ? 1 : war.footing(b.x, b.y, b.kind.mounted) || 1;
     shift(war, b, b.vx * TICK * pace, b.vy * TICK * pace);
     const moved = length(b.x - ox, b.y - oy);
     b.run += moved;
@@ -173,7 +173,7 @@ function fit(war: Battle, b: Body, ways: Ways) {
   const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
   const now = b.halfWidth * 2;
   // Whoever waits keeps his front, and whoever fights does not give any of it up.
-  if (b.doing === "support" ? width > now : b.doing === "fight" && width < now) return;
+  if (b.doing === "support" || (b.doing === "fight" && width < now)) return;
   if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
   // It keeps to the middle as far as its front needs.
   const half = width / 2 + 1;
@@ -204,9 +204,9 @@ function shift(war: Battle, b: Body, dx: number, dy: number) {
     const { width, height } = war.scenario.ground;
     x = clamp(x, 0, width);
     y = clamp(y, 0, height);
-    if (!footing(war, b, x, y)) {
-      if (footing(war, b, b.x, y)) x = b.x;
-      else if (footing(war, b, x, b.y)) y = b.y;
+    if (!war.footing(x, y, b.kind.mounted)) {
+      if (war.footing(b.x, y, b.kind.mounted)) x = b.x;
+      else if (war.footing(x, b.y, b.kind.mounted)) y = b.y;
       else return;
     }
   }
@@ -214,22 +214,7 @@ function shift(war: Battle, b: Body, dx: number, dy: number) {
   b.y = y;
 }
 
-/** Share of its speed the unit keeps here. */
-function footing(war: Battle, b: Body, x: number, y: number): number {
-  let pace = 1;
-  for (const { foot, horse, outline, box } of war.slow) {
-    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) continue;
-    let within = false;
-    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-      const [p, q] = [outline[i], outline[j]];
-      if (p.y > y !== q.y > y && x < ((q.x - p.x) * (y - p.y)) / (q.y - p.y) + p.x) within = !within;
-    }
-    if (within) pace = Math.min(pace, b.kind.mounted ? horse : foot);
-  }
-  return pace;
-}
-
 export function hasRoom(war: Battle, b: Body, x: number, y: number) {
   const { width, height } = war.scenario.ground;
-  return x > 10 && y > 10 && x < width - 10 && y < height - 10 && footing(war, b, x, y) > 0;
+  return x > 10 && y > 10 && x < width - 10 && y < height - 10 && war.footing(x, y, b.kind.mounted) > 0;
 }
