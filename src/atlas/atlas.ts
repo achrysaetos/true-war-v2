@@ -1,7 +1,7 @@
 import "./atlas.css";
 import type { Scenario } from "../shared/types.ts";
 import { h } from "./dom.ts";
-import { between, lens, metres, project, type Lens, type View } from "./globe.ts";
+import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
 import { crosses, Ink, type Box } from "./ink.ts";
 import type { BattlePlace } from "./place.ts";
 import { PLACES } from "./places.ts";
@@ -246,7 +246,9 @@ export class Atlas {
     const [w, height] = [this.el.clientWidth, this.el.clientHeight];
     if (!w) return;
     this.relief?.resize();
-    this.relief?.draw(v, this.place.sheets, this.clock);
+    const printed = falling && this.place.strays ? smooth(3.6 * low, 12 * low, v.span) : 1;
+    this.relief?.draw(v, this.place.sheets, this.clock, printed);
+    this.ink.el.style.opacity = falling ? String(printed) : "";
     const l = lens(v, w / height);
     this.ink.draw(v, l, w, height, this.drawn, Math.max(0, Math.min(1, (v.span - 2) / 6)), this.words);
     this.name(l, v, w, height);
