@@ -123,8 +123,8 @@ export class Relief {
     return 1 + 15 * smooth(-1.5, 1.35, Math.log10(span));
   }
 
-  /** Draws a view. `finer` names the sheets laid over the world, broad one first. */
-  draw(v: View, finer: string[], seconds: number) {
+  /** Draws a view. `finer` names the sheets laid over the world, broad one first, and `land` is how much of it is printed, 0 to 1. */
+  draw(v: View, finer: string[], seconds: number, land: number) {
     const gl = this.gl;
     const world = this.sheets.get("world");
     if (!world || world === "coming") return;
@@ -146,6 +146,7 @@ export class Relief {
     gl.uniform1f(u("uMetre"), 1 / metres(v.y));
     gl.uniform1f(u("uTaller"), Relief.taller(v.span));
     gl.uniform1f(u("uTime"), seconds);
+    gl.uniform1f(u("uLand"), land);
     gl.uniform2f(u("uAt"), v.x, v.y);
     const depth = Math.log2(v.span);
     const step = Math.floor(depth);
