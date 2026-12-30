@@ -38,7 +38,7 @@ test("a worn body stands as wide and thinner, and its marks make it stronger", (
     assert.equal(u.men, was[i].men / 2);
     assert.equal(u.companies!.files, was[i].companies!.files);
     assert.ok(u.companies!.ranks < was[i].companies!.ranks);
-    assert.ok(Math.abs(u.quality! - 1.2) < 1e-9);
+    assert.ok(Math.abs(u.quality! - was[i].quality! * 1.2) < 1e-9);
   });
   assert.ok(field(hannibal, chapter, rows).armies[0].strength < chapter.battle.armies[0].strength);
 });
