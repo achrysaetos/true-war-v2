@@ -1,4 +1,5 @@
 import type { Scenario } from "../shared/types.ts";
+import { alesia } from "./alesia.ts";
 import { cannae } from "./cannae.ts";
 import { carrhae } from "./carrhae.ts";
 import { leuctra } from "./leuctra.ts";
@@ -12,7 +13,7 @@ import { trebia } from "./trebia.ts";
 import { zama } from "./zama.ts";
 
 /** The battles a player is offered, in this order: on the atlas, against a friend, and for the armies of battles of one's own. */
-export const battles: Scenario[] = [cannae, thermopylae, carrhae, pydna, trebia, trasimene, zama];
+export const battles: Scenario[] = [cannae, thermopylae, carrhae, pydna];
 /** Those that are joined but still have something a player would call odd. They open only by their address, such as #pharsalus. */
-const coming: Scenario[] = [pharsalus, marathon, leuctra, plataea];
+const coming: Scenario[] = [trasimene, trebia, zama, pharsalus, marathon, leuctra, plataea, alesia];
 export const every: Scenario[] = [...battles, ...coming];

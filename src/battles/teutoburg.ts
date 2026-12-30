@@ -1,0 +1,98 @@
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
+import { type Division, drawUp, type Soldier } from "./drawn-up.ts";
+
+const v = (x: number, y: number): Vec => ({ x, y });
+
+/** Version 1 fought in the Teutoburg Forest with a third of the men. Here everything is √3 as long, so a metre of the rules is a metre of version 1's map. */
+const SCALE = Math.sqrt(3), WIDTH = 1300, HEIGHT = 520;
+const MIDDLE = v(190 * SCALE, 0), CORNER = v(MIDDLE.x - (WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
+/** The road through the narrows, in metres of version 1's map. */
+const ROAD = 78;
+
+type Block = Pick<Division, "files" | "ranks" | "gap"> & { lines: number; back: number };
+const bands = (x: number, y: number, who: Soldier, id: string, name: string, { gap, back, ...block }: Block, ...abreast: number[]): Division => ({
+  side: 0, group: id, at: v(x * SCALE, y * SCALE), facing: Math.PI / 2, of: [who], ...block, gap: gap * SCALE, back: back * SCALE,
+  abreast: abreast.reduce((n, a) => n + a, 0), units: abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n })),
+});
+/** Part of the column on the road, two companies side by side, its head at `x`. */
+const marching = (x: number, who: Soldier, group: string, id: string, name: string, { gap, back, ...block }: Block): Division => ({
+  side: 1, group, at: v(x * SCALE, ROAD * SCALE), facing: Math.PI, of: [who], ...block, gap: gap * SCALE, back: back * SCALE, abreast: 2, units: [{ id, name, abreast: 2 }],
+});
+const BAND = { files: 24, ranks: 12, gap: 4, lines: 2, back: 16 }, CENTURIES = { files: 10, ranks: 23, gap: 2, lines: 3, back: 20 };
+const legion = (x: number, id: string, name: string) => [0, 1, 2].map((n) => marching(x + n * 60, "legionary-9", id, `${id}-${n + 1}`, name, CENTURIES));
+
+const armies: Division[] = [
+  bands(0, -86, "german-noble", "companions", "Arminius and his companions", { ...BAND, ranks: 10 }, 2),
+  bands(-128, -80, "german", "cherusci-west", "Cherusci, west", BAND, 4, 3),
+  bands(128, -80, "german", "cherusci-east", "Cherusci, east", BAND, 3, 4),
+  bands(0, -52, "german-youth", "youths", "Young javelin men", { files: 17, ranks: 5, gap: 4, lines: 2, back: 9 }, 6, 6),
+  bands(-330, -90, "german", "chatti", "Chatti", BAND, 4, 3),
+  bands(380, -120, "german", "bructeri", "Bructeri", BAND, 5, 4),
+  bands(640, -190, "german", "marsi", "Marsi", BAND, 5, 4),
+  marching(-262, "auxiliary-horse-9", "horse", "horse", "Horse", { files: 14, ranks: 7, gap: 3, lines: 3, back: 20 }),
+  marching(-190, "auxiliary-9", "cohort", "cohort", "Auxiliary cohort", CENTURIES),
+  ...legion(-110, "seventeen", "Seventeenth Legion"),
+  ...legion(90, "eighteen", "Eighteenth Legion"),
+  marching(290, "pack-mule", "baggage", "baggage", "Baggage", { files: 7, ranks: 9, gap: 2, lines: 5, back: 29 }),
+  marching(455, "servant-9", "baggage", "servants", "Servants and families", { files: 9, ranks: 20, gap: 2, lines: 2, back: 32 }),
+  ...legion(540, "nineteen", "Nineteenth Legion"),
+];
+const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const units = placed.map((p) => p.unit);
+
+const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+
+/** Everyone where version 1 drew him up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Arminius's plan: wait among the trees until the column is in the narrows, then fall on all of it at once. */
+const prey: Record<string, string> = {
+  companions: "seventeen-3", "cherusci-west-1": "seventeen-1", "cherusci-west-2": "seventeen-2", "cherusci-east-1": "eighteen-1", "cherusci-east-2": "eighteen-2",
+  "youths-1": "seventeen-2", "youths-2": "eighteen-1", "chatti-1": "cohort", "chatti-2": "cohort", "bructeri-1": "eighteen-3", "bructeri-2": "baggage", "marsi-1": "nineteen-1", "marsi-2": "nineteen-2",
+};
+export const arminius: Plan = plan(0, (id) => ({ target: prey[id] }));
+
+/** Every step along the road is a step toward the Rhine. */
+const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
+
+const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
+
+export const teutoburg: Scenario = {
+  id: "teutoburg",
+  title: "Teutoburg Forest",
+  date: "September, AD 9",
+  scale: SCALE,
+  ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
+  goal: { holds: 1, until: 300 },
+  armies: [
+    {
+      name: "The Germans", general: "Arminius",
+      story:
+        "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another.",
+      strength: men(0), zone: { min: v(10, 10), max: v(1290, 255) }, plan: arminius,
+    },
+    {
+      name: "Rome", general: "Varus",
+      story:
+        "You are Varus, on the march with three legions, their baggage and their families. The road runs between a wooded hill and a bog, and it is raining. Arminius told you it was safe. Something moves among the trees on the left. Bring the column through, or make it fight.",
+      strength: men(1), zone: { min: v(10, 275), max: v(1290, 430) }, plan: varus,
+    },
+  ],
+  units,
+  groups: {
+    companions: { name: "Arminius and his companions", leader: { name: "Arminius", with: "companions" } },
+    "cherusci-west": { name: "Cherusci, west" },
+    "cherusci-east": { name: "Cherusci, east", leader: { name: "Segimer", with: "cherusci-east-1" } },
+    youths: { name: "Young javelin men" },
+    chatti: { name: "Chatti" },
+    bructeri: { name: "Bructeri" },
+    marsi: { name: "Marsi" },
+    horse: { name: "Roman horse", leader: { name: "Vala", with: "horse" } },
+    cohort: { name: "Auxiliary cohort" },
+    seventeen: { name: "Seventeenth Legion", leader: { name: "Eggius", with: "seventeen-1" } },
+    eighteen: { name: "Eighteenth Legion", leader: { name: "Varus", with: "eighteen-2" } },
+    baggage: { name: "Baggage and families" },
+    nineteen: { name: "Nineteenth Legion", leader: { name: "Ceionius", with: "nineteen-1" } },
+  },
+};
