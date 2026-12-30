@@ -41,7 +41,7 @@ export const MEN = {
   "numidian-foot": { kind: "skirmisher", spacing: [2.6, 3] },
   "numidian-ally": { kind: "lightCavalry", spacing: [2.8, 4.4] },
   "roman-horse-168": { kind: "cavalry", spacing: [1.7, 3.4] },
-  "elephant-168": { kind: "elephants", spacing: [12, 14], worth: 14 },
+  "elephant-168": { kind: "elephants", spacing: [12, 14], quality: 1.9, worth: 14 },
   "bronze-shield-168": { kind: "pikes", spacing: [0.92, 0.95] },
   "white-shield-168": { kind: "pikes", spacing: [0.92, 0.95] },
   "agema-168": { kind: "pikes", spacing: [0.92, 0.95], quality: 1.2 },

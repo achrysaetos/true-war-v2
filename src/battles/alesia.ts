@@ -28,8 +28,8 @@ const armies: Division[] = [
   division(0, "scorpions", 5.8, 48, 0, "scorpion", ENGINES, 20, "scorpions-outer", "Scorpions on the outer line", 7),
   division(0, "scorpions", -9.4, -136, 180, "scorpion", ENGINES, 20, "scorpions-inner", "Scorpions on the inner line", 7),
   division(0, "labienus", 0, 10, 0, "legionary-52", COHORT, 4, "labienus", "Labienus's cohorts", 3, 3),
-  division(0, "brutus", -170, -60, 180, "legionary-52", COHORT, 4, "brutus", "Brutus's cohorts", 3, 3),
-  division(0, "fabius", 130, -60, 180, "legionary-52", COHORT, 4, "fabius", "Fabius's cohorts", 4, 3),
+  division(0, "brutus", -170, -60, 90, "legionary-52", COHORT, 4, "brutus", "Brutus's cohorts", 3, 3),
+  division(0, "fabius", 130, -60, 270, "legionary-52", COHORT, 4, "fabius", "Fabius's cohorts", 4, 3),
   division(0, "horse", -545, 300, 100, "german-horse-52", HORSE, 9, "horse-1", "Caesar's horse", 4),
   division(0, "horse", -573, 304, 100, "german-horse-52", HORSE, 9, "horse-2", "Caesar's horse, second line", 4),
   ...wave("first", "First Gauls", 230),
@@ -48,11 +48,13 @@ const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan 
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
+/** Where along the inner line the cohorts stand ready, two lengths behind the guards. */
+const GAPS: Record<string, number> = { "brutus-2": 476, "brutus-1": 523, "fabius-2": 659, "fabius-1": 713 };
+
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
 export const caesar: Plan = plan(0, (id, at) => {
   if (id.startsWith("labienus")) return { path: [v(at.x, at.y + 20)] };
-  if (id.startsWith("brutus")) return { path: [v(at.x + 70, at.y - 12), v(at.x + 70, at.y - 58)] };
-  if (id.startsWith("fabius")) return { path: [v(at.x - 40, at.y - 12), v(at.x - 40, at.y - 58)] };
+  if (id in GAPS) return { path: [v(GAPS[id], 350), v(GAPS[id], 315)] };
   if (id === "horse-1") return { path: [v(250, 860), v(500, 870)], target: "third-second-2" };
   if (id === "horse-2") return { path: [v(250, 800)], target: "third-front-4" };
   return {};
@@ -77,13 +79,13 @@ export const alesia: Scenario = {
       name: "Rome", general: "Caesar",
       story:
         "You are Caesar, between two enemies. Your lines shut Vercingetorix up in Alesia, and a second line keeps out the army that has come to save him. Now both attack at the same place. The guards are few. Send your cohorts where the line gives way, and your horse round behind. Hold until evening, 7:00 from now.",
-      strength: men(0), zone: { min: v(0, 280), max: v(1190, 800) }, plan: caesar,
+      strength: men(0), zone: { min: v(10, 280), max: v(1190, 493) }, plan: caesar,
     },
     {
       name: "Gaul", general: "Vercingetorix",
       story:
         "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 7:00 from now.",
-      strength: men(1), zone: { min: v(10, 10), max: v(1190, 890) }, plan: vercingetorix,
+      strength: men(1), zone: { min: v(300, 560), max: v(1190, 890) }, plan: vercingetorix,
     },
   ],
   units,
@@ -94,10 +96,10 @@ export const alesia: Scenario = {
     labienus: { name: "Labienus's six cohorts", leader: { name: "Labienus", with: "labienus-1" } },
     brutus: { name: "Brutus's six cohorts", leader: { name: "Brutus", with: "brutus-1" } },
     fabius: { name: "Fabius's seven cohorts", leader: { name: "Fabius", with: "fabius-1" } },
-    horse: { name: "Caesar's horse" },
+    horse: { name: "Caesar's horse", zone: { min: v(-30, 600), max: v(230, 890) } },
     first: { name: "First Gauls", leader: { name: "Vercassivellaunus", with: "first-front-2" } },
     second: { name: "Second Gauls", leader: { name: "Sedulius", with: "second-front-2" } },
     third: { name: "Third Gauls", leader: { name: "Commius", with: "third-front-2" } },
-    besieged: { name: "Men of Alesia", leader: { name: "Vercingetorix", with: "besieged-front-2" } },
+    besieged: { name: "Men of Alesia", leader: { name: "Vercingetorix", with: "besieged-front-2" }, zone: { min: v(300, 10), max: v(900, 205) } },
   },
 };
