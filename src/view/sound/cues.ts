@@ -99,12 +99,12 @@ export const CUES: Record<Happening["kind"], (h: Happening, scene: Scene) => Cue
     const { people, side } = scene.units[h.unit], weapon = people === "balearic" ? "sling" : "javelin";
     const small = { voice: "small", side, rank: RANK.small } as const;
     return [
-      { ...small, sound: `volley.${weapon}`, at: h.at, loud: 0.45 },
-      ...(h.foe < 0 ? [] : [{ ...small, sound: `patter.${weapon}` as const, at: scene.states[h.foe].at, loud: 0.5, delay: FLIGHT }]),
+      { ...small, sound: `volley.${weapon}`, at: h.at, loud: 0.8 },
+      ...(h.foe < 0 ? [] : [{ ...small, sound: `patter.${weapon}` as const, at: scene.states[h.foe].at, loud: 0.85, delay: FLIGHT }]),
     ];
   },
-  reflex: (h, scene) => [{ sound: "shout", voice: "small", side: scene.units[h.unit].side, at: h.at, loud: 0.5, rank: RANK.small, rate: 0.95 }, shuffle(scene, h, 0.5, 0.35)],
-  arrive: (h, scene) => [ridden(scene.units[h.unit].kind) ? shuffle(scene, h, 0.5) : { ...shuffle(scene, h, 0.55), sound: "grounded" }],
+  reflex: (h, scene) => [{ sound: "shout", voice: "small", side: scene.units[h.unit].side, at: h.at, loud: 0.85, rank: RANK.small, rate: 0.95 }, shuffle(scene, h, 0.7, 0.35)],
+  arrive: (h, scene) => [ridden(scene.units[h.unit].kind) ? shuffle(scene, h, 0.7) : { ...shuffle(scene, h, 0.8), sound: "grounded" }],
   waver: (h, scene) => {
     const { side } = scene.units[h.unit];
     return [side === 0 ? dismay(0, h.at, 0.7, RANK.waver) : dismay(1, h.at, 0.18, RANK.faint)];
@@ -138,15 +138,27 @@ export function endCues(scene: Scene, winner: Side | null): Cue[] {
 export const setDown = ({ units, states }: Scene, unit: number): Cue => ({ sound: ridden(units[unit].kind) ? "settle.horse" : "settle.foot", voice: "small", side: units[unit].side, at: states[unit].at, loud: 0.3, rank: RANK.small });
 export const pencilTick = (at: Vec): Cue => ({ sound: "pencilTick", voice: "small", side: 0, at, loud: 0.12, rank: RANK.small });
 
-/** Two units that meet both report it. The second report within a moment is the same meeting. */
-export function heardOnce({ happenings }: Recording): Happening[] {
-  const met = new Map<string, number>();
-  return [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
-    if (h.kind !== "contact" || h.foe < 0) return true;
-    const pair = `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`, last = met.get(pair) ?? -Infinity;
-    met.set(pair, h.time);
-    return h.time - last > 2;
+/** Seconds within which the same thing told again is not news. */
+const NEWS = { contact: 2, charge: 8 };
+/** A charge is told when it strikes home, but men shout as they start to run. This is the longest run they shout for. */
+const RUN = 4;
+
+/** What there is to hear, in order. Two units that meet both tell of it, and a charge may be told again while it presses on. */
+export function heardOnce({ happenings, frames, step }: Recording): Happening[] {
+  const told = new Map<string, number>();
+  const fresh = [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
+    if (h.kind !== "contact" && h.kind !== "charge") return true;
+    const key = h.kind === "charge" ? `charge ${h.unit}` : `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`, last = told.get(key) ?? -Infinity;
+    told.set(key, h.time);
+    return h.time - last > NEWS[h.kind];
   });
+  return fresh.map((h) => {
+    if (h.kind !== "charge") return h;
+    const struck = Math.min(frames.length - 1, Math.round(h.time / step));
+    let start = struck;
+    while (start > 0 && (struck - start) * step < RUN && frames[start - 1][h.unit].doing === "charge") start--;
+    return { ...h, time: h.time - (struck - start) * step };
+  }).sort((a, b) => a.time - b.time);
 }
 
 const LOOPS: readonly LoopName[] = ["march", "hoovesFar", "roarMine", "roarTheirs", "clashFar", "clashNear", "hoovesNear", "alarm", "rout", "murmur"];

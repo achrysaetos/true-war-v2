@@ -21,7 +21,7 @@ export interface Heard {
 
 export const LANES = [-0.9, -0.45, 0, 0.45, 0.9] as const;
 /** How loud each bed may grow. */
-const BEDS = { clashNear: 0.5, clashFar: 0.36, roarMine: 0.8, roarTheirs: 0.8, alarm: 0.5, march: 0.17, rout: 0.24, hoovesNear: 0.42, hoovesFar: 0.4, murmur: 0.08 } as const satisfies Partial<Record<LoopName, number>>;
+const BEDS = { clashNear: 0.3, clashFar: 0.26, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.13, rout: 0.16, hoovesNear: 0.26, hoovesFar: 0.26, murmur: 0.05 } as const satisfies Partial<Record<LoopName, number>>;
 export type BedName = keyof typeof BEDS;
 export const BED_NAMES = Object.keys(BEDS) as BedName[];
 /** Loops with one place. They sound on when the battle is still. */
@@ -254,7 +254,7 @@ export class Director {
       }
     });
 
-    const usual = 5 + 0.35 * near.reference, balance = roars[0] / (roars[0] + roars[1] || 1), hush = 1 - 0.7 * smooth(fighting, 0, 400);
+    const usual = 5 + 0.8 * near.reference, balance = roars[0] / (roars[0] + roars[1] || 1), hush = 1 - 0.7 * smooth(fighting, 0, 400);
     // Loudness is felt as a ratio, so the side that has the better of it is lifted and the other pressed down.
     const lift: Partial<Record<BedName, number>> = { roarMine: 0.35 + 1.1 * balance, roarTheirs: 1.45 - 1.1 * balance, murmur: hush * hush, march: hush };
     for (const bed of BED_NAMES) score.beds[bed] = power[bed].map(({ energy, metres }) => {
@@ -293,7 +293,7 @@ export class Director {
       const place = near.from(s.at), beats = s.doing === "charge" ? 2.9 : 2;
       const step = (t: number) => Math.floor(t * beats + chance(unit, 0, 2));
       if (place.d > 220 || step(this.time) === step(last)) return;
-      this.sound([{ sound: units[unit].kind === "heavy" ? "tramp.tight" : "tramp.loose", voice: "small", side: units[unit].side, at: s.at, loud: 0.5 * smooth(place.d, 220, 30), rank: 0 }], near, step(this.time), score);
+      this.sound([{ sound: units[unit].kind === "heavy" ? "tramp.tight" : "tramp.loose", voice: "small", side: units[unit].side, at: s.at, loud: 0.38 * smooth(place.d, 220, 30), rank: 0 }], near, step(this.time), score);
     });
   }
 
@@ -309,7 +309,7 @@ export class Director {
       const roll = chance(unit, slot, 5), horse = ridden(units[unit].kind);
       const [sound, loud]: [SoundName, number] = roll < 0.34 ? ["shieldWood", 0.6] : roll < 0.44 ? ["shieldBoss", 0.55] : roll < 0.6 ? ["blades", 0.42] : roll < 0.66 ? ["helmet", 0.4]
         : roll < 0.7 ? ["mail", 0.4] : roll < 0.76 ? ["flesh", 0.5] : roll < 0.84 ? [horse ? "hoof" : "hurt", 0.4] : ["grunt", 0.42];
-      cues.push({ sound, voice: "small", side: units[unit].side, at, loud: loud * near.near, rank: 0, rate: 0.92 + 0.16 * chance(unit, slot, 6), delay: SLOT * chance(unit, slot, 7) });
+      cues.push({ sound, voice: "small", side: units[unit].side, at, loud: 0.65 * loud * near.near, rank: 0, rate: 0.92 + 0.16 * chance(unit, slot, 6), delay: SLOT * chance(unit, slot, 7) });
     });
     this.sound(cues, near, Math.floor(this.time / SLOT), score);
   }
@@ -317,7 +317,7 @@ export class Director {
   /** Turns cues into shots, the weightiest first, as far as there is room. `moment` chooses the variant. */
   private sound(cues: Cue[], near: Hearing, moment: number, score: Score) {
     cues.sort((a, b) => b.rank - a.rank || b.loud - a.loud).forEach((c, n) => {
-      const place = near.from(c.at), carries = c.voice !== "small", gain = c.loud * place.gain ** (carries ? 0.25 : 0.8), delay = c.delay ?? 0;
+      const place = near.from(c.at), carries = c.voice !== "small", gain = c.loud * place.gain ** (carries ? 0.25 : 0.5), delay = c.delay ?? 0;
       if (gain < 0.01 || score.shots.length >= MOST_SHOTS) return;
       const slot = c.voice === "small" ? undefined : this.claim(c.voice, c.side, c.rank, delay);
       if (slot === null) return;
