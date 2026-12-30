@@ -4,7 +4,7 @@ import { stands, type CreatePlanner, type Recording, type Side, type Vec } from 
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
-import { KIND } from "../shared/called.ts";
+import { called, capital, KIND } from "../shared/called.ts";
 import { clock } from "../shared/moment.ts";
 import { drawnUp } from "../view/closer.ts";
 import { inksOf } from "../view/inks.ts";
@@ -58,14 +58,19 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}${worth}` };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
+  /** The same people inside a sentence. */
+  const spoken = (id: string): Name => {
+    const { side, name } = who(id);
+    return { side, name: called(name) };
+  };
   /** Who ends their way before they get where their arrow leads. */
   const met = (id: string, after = ""): (string | Name)[] | undefined => {
     const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(id))!;
     const guide = hand.guide(piece);
     const move = foresight?.moves.find((m) => m.id === guide);
     if (!move?.foe || hand.walked(piece, sheet.orders[guide], move) === undefined) return undefined;
-    const foe = { ...who(move.foe.id), about: undefined };
-    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [foe, ` will meet them on the way, ${when(move.until)}.${after}`];
+    const foe = spoken(move.foe.id);
+    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [{ ...foe, name: capital(foe.name) }, ` will meet them on the way, ${when(move.until)}.${after}`];
   };
   /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
   const words = (): (string | Name)[] => {
@@ -90,7 +95,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (!midway && givesGround(order.start, order.path, order.target)) return ["They hold until struck, then give ground to here."];
       const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
-      if (order.target) return ["They attack ", { ...who(order.target), about: undefined }, "."];
+      if (order.target) return ["They attack ", spoken(order.target), "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
     }
     if (grip.on === "arrow") return [who(grip.unit), ...met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."]];

@@ -95,7 +95,7 @@ const NORTH = { min: v(60, 320), max: v(980, 540) }, HEIGHTS = { min: v(840, 140
 export const issus: Scenario = {
   id: "issus",
   title: "Issus",
-  date: "November, 333 BC",
+  date: "November 333 BC",
   scale: SCALE,
   goal: { holds: 1, until: 330 },
   ground: { ...ground, areas: [...ground.areas, { kind: "bank", outline: BANK }] },

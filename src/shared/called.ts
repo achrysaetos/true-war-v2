@@ -12,7 +12,8 @@ const PLAIN = [
   "Allied",
   "Allies",
   "Archers",
-  "Auxiliary",
+  "Army(?= of)",
+  "Auxiliar(?:y|ies)",
   "Baggage",
   "Camels",
   "Camp",
@@ -30,8 +31,9 @@ const PLAIN = [
   "Horse",
   "Inland(?= wing)",
   "Inner",
-  "Javelin(?= men)",
+  "Javelin(?=[ -]men)",
   "Lancers",
+  "Last(?= )",
   "Left",
   "Legionaries",
   "Legions?",
@@ -46,10 +48,12 @@ const PLAIN = [
   "Rear",
   "Right",
   "Royal",
+  "Runners",
   "Scorpions",
   "Scythed",
   "Sea(?= wing)",
   "Second",
+  "Servants",
   "Shield-bearers",
   "Slingers",
   "Triarii",
@@ -59,12 +63,13 @@ const PLAIN = [
 ];
 const BEGINS = new RegExp(`^(${PLAIN.join("|")})\\b`);
 
-/** A name as it stands inside a sentence: "Legions, left" becomes "the legions on the left". */
+/** A name as it stands inside a sentence: "Legions, left" becomes "the legions on the left", and "Tenth legion, second line" becomes "the second line of the Tenth legion". */
 export function called(name: string): string {
-  if (/^The /.test(name)) return name.replace(/^The /, "the ");
-  const [body, place] = name.split(", "), plain = body.replace(BEGINS, (w) => w.toLowerCase());
-  const where = place?.endsWith(" wing") || place === "left" || place === "right" ? ` on the ${place}` : place === "centre" || place === "east" || place === "west" ? ` in the ${place}` : place ? `, ${place}` : "";
-  return `${/^\w+('s | and his )/.test(plain) ? "" : "the "}${plain}${where}`;
+  const [body, place] = name.replace(/^The /, "the ").split(", "), plain = body.replace(BEGINS, (w) => w.toLowerCase());
+  const it = `${/^(the |\w+('s | and his ))/.test(plain) ? "" : "the "}${plain}`;
+  if (!place) return it;
+  if (place.endsWith(" wing") || place === "left" || place === "right") return `${it} on the ${place}`;
+  return place === "centre" || place === "east" || place === "west" ? `${it} in the ${place}` : `the ${place} of ${it}`;
 }
 
 /** The same words at the start of a sentence. */

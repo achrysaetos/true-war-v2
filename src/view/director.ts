@@ -96,8 +96,12 @@ const BREATH = 28;
 const LOW = 60, ASTRAY = 90, STALE = 75;
 /** Battle seconds to be there before it is told and to stay on after, and how fast the battle runs meanwhile. */
 const BEFORE = 16, AFTER = 20, SOLEMN = 4;
+/** Battle seconds for which men who were kept back are seen at work once they have struck. */
+const KEPT_BACK = 34;
 /** Battle seconds before a body's first blow at which the camera is beside it. */
 const FIRST = 5;
+/** Battle seconds that a ride along with men on a long way takes, there and back. */
+const BESIDE = 30;
 /** Guessed: the seconds of film that the camera needs to leave one place and be at another. */
 const NOTICE = 7;
 /** By how much news must outweigh what is told less than a minute before it for the camera to skip the earlier. */
@@ -319,6 +323,8 @@ export class Director {
   /** Whether the picture shows where news happens, or the men it is about, near enough to be taken for them. */
   holds(m: Turning): boolean {
     if (this.flown > 0.1 && this.flown < 0.75 && this.goal && !this.shows(m, this.goal)) return false;
+    // where the lines have met in two places the picture is of both, and the middle of either may lie outside it
+    if (m.whole && this.spot.of === m.tick && this.flown >= 0.75) return true;
     return this.shows(m, this.camera.now);
   }
   private shows(m: Turning, { x, y, distance }: Pose): boolean {
@@ -484,6 +490,8 @@ export class Director {
     if (here && now < here.tick / this.tps + 4 && (press(m) <= press(here) + OUTWEIGHS || (this.leads(here) && m.weight < PRESSES))) return undefined;
     // the first blows of a great clash, or of a general, are not left the moment they have fallen, unless a commander falls
     if (here && (here.clash || here.first !== undefined) && now < here.tick / this.tps + 14 && !this.bereft(m)) return undefined;
+    // and men kept back for this moment have more than their first blow seen, since nothing shows better what they were kept for
+    if (here && here.fresh !== undefined && here.weight >= PRESSES && now < here.tick / this.tps + KEPT_BACK && !this.bereft(m) && press(m) <= press(here) + OUTWEIGHS) return undefined;
     // an army's defeat can wait until those who lost its commander have been seen
     if (here && m.weight >= 1 && this.bereft(here) && now < here.tick / this.tps + 75) return undefined;
     return m.tick / this.tps - (m.first !== undefined ? FIRST : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 0)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
@@ -508,6 +516,9 @@ export class Director {
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
+    // men on a long way are ridden along with, unless something as great is close at hand
+    const along = m.rides && !this.turnings.some((o) => o.tick > m.tick && o.tick < m.tick + BESIDE * this.tps && o.weight >= m.weight) ? this.closest(m, m.about) : undefined;
+    if (along !== undefined) return [{ ...this.beside(along), of: m.tick, yields: false, until: at + 6 }];
     // men who come up fresh, or behind the enemy, are met on their way, and then seen from above as they arrive; late in a long day only from above
     const division = this.arriving(m), coming = division !== undefined && (m.first !== undefined || this.sated < 0.5) ? this.closest(m, division) : undefined;
     const leader = this.leads(m) ? this.closest(m, m.about) : undefined;

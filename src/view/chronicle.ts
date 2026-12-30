@@ -143,14 +143,18 @@ export class Chronicle {
 
 /** The groups of a scenario, or its units one by one where it names none. */
 function divide({ units, groups = {} }: Scenario): Division[] {
-  const all: Division[] = [];
-  units.forEach((u, i) => {
-    const last = all.at(-1), before = units[i - 1];
-    if (last && u.group !== undefined && before?.group === u.group && before.side === u.side) return void last.units++;
-    const group = u.group === undefined ? undefined : groups[u.group];
-    all.push({ side: u.side, name: group?.name ?? u.name, first: i, units: 1, leader: group?.leader?.name });
+  const all: { side: 0 | 1; group?: string; first: number; units: number }[] = [];
+  units.forEach(({ side, group }, i) => {
+    const last = all.at(-1);
+    if (last && group !== undefined && last.group === group && last.side === side) last.units++;
+    else all.push({ side, group, first: i, units: 1 });
   });
-  return all;
+  // A group whose units are listed in two places makes two divisions, and each goes by the name of its own men.
+  const alone = (d: (typeof all)[number]) => all.every((o) => o === d || o.group !== d.group || o.side !== d.side);
+  return all.map((d) => {
+    const { name, leader } = (d.group !== undefined && groups[d.group]) || {}, his = units[d.first];
+    return { side: d.side, name: (alone(d) && name) || his.name, first: d.first, units: d.units, leader: leader && units.slice(d.first, d.first + d.units).some((u) => u.id === leader.with) ? leader.name : undefined };
+  });
 }
 
 function inside(o: UnitMoment, x: number, y: number, more: number): boolean {

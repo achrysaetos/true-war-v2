@@ -82,7 +82,7 @@ const perseus = plan(1, (id, at) => {
 export const pydna: Scenario = {
   id: "pydna",
   title: "Pydna",
-  date: "22 June, 168 BC",
+  date: "22 June 168 BC",
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
   // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope, and half of the right wing waits.

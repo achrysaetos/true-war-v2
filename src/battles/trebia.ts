@@ -78,7 +78,7 @@ const CAMP = { min: v(10, 10), max: v(400, 750) }, THORNS = { min: v(400, 20), m
 export const trebia: Scenario = {
   id: "trebia",
   title: "The Trebia",
-  date: "December, 218 BC",
+  date: "December 218 BC",
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   other: { goal: { holds: 0, until: 300 } },
