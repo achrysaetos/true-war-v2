@@ -43,6 +43,20 @@ const CLASH = 0.94, CLASHED = 0.25;
 /** How many battle seconds later than the rest of its army a body that stood back strikes. */
 const HELD_BACK = 300;
 
+/** Gives every piece of news a moment of its own, since camera and words know it by its tick. The greater of two keeps its time and the other comes a tenth of a second later. */
+export function oneByOne<T extends Turning>(news: readonly T[], others: readonly Turning[] = []): T[] {
+  const taken = new Set(others.map((o) => o.tick));
+  return news
+    .toSorted((a, b) => b.weight - a.weight)
+    .map((n) => {
+      let { tick } = n;
+      while (taken.has(tick)) tick++;
+      taken.add(tick);
+      return { ...n, tick };
+    })
+    .sort((a, b) => a.tick - b.tick);
+}
+
 /** The first blows of the great clashes, found as the record grows. */
 export class Clashes {
   private readonly rec: Chronicle;

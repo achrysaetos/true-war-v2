@@ -2,7 +2,7 @@ import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
-import type { Turning } from "./turnings.ts";
+import { oneByOne, type Turning } from "./turnings.ts";
 import type { UnitMoment } from "./footage.ts";
 
 /** A turning point, and the line in which the viewer is told of it. */
@@ -181,7 +181,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   const { winner, time } = course.outcome;
   if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
   for (const n of lesser) if (n.tick < (over - LAST) * tps && found.every((o) => Math.abs(o.tick - n.tick) > QUIET * tps)) found.push(n);
-  return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
+  return oneByOne(found.filter((n) => n.tick <= Math.round(over * tps)));
 
   function rides(unit: number): boolean {
     const { mounted, drives } = rec.roster.kinds[cards[unit].kind];

@@ -4,7 +4,7 @@ import { path } from "./flight.ts";
 import { action, Lookout, type Pair } from "./lookout.ts";
 import { clamp, hash, lerp, smooth, turn } from "./math.ts";
 import { WORDS, type UnitMoment } from "./footage.ts";
-import { Clashes, entries, type Turning } from "./turnings.ts";
+import { oneByOne, Clashes, entries, type Turning } from "./turnings.ts";
 import { Witness } from "./witness.ts";
 
 /** How much a watcher would mind missing it, 0 to 1. */
@@ -270,7 +270,7 @@ export class Director {
 
   /** Takes in what the viewer will be told. News with nothing to go and see moves the camera nowhere, but a name still needs a picture that fits. */
   know(told: readonly Turning[]): void {
-    this.turnings = [...told.filter((m) => !m.sums && !m.spare), ...entries(this.rec, told), ...this.clashes.find()].sort((a, b) => a.tick - b.tick);
+    this.turnings = [...told.filter((m) => !m.sums && !m.spare), ...oneByOne([...entries(this.rec, told), ...this.clashes.find()], told)].sort((a, b) => a.tick - b.tick);
     this.names = told.filter((m) => (m.man ?? m.about) !== undefined && !m.sums);
     this.great = told.filter((m) => !m.sums && !m.spare && (m.weight >= SPOKEN || m.tale));
   }
