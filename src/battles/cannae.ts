@@ -38,7 +38,8 @@ const units = placed.map((p) => p.unit);
 const plan = (side: Side, path: (id: string, at: Vec) => Vec[]): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: path(unit.id, at) }] : []));
 
 /**
- * Hannibal's own plan. The bowed centre gives ground when it is struck, the Libyans close in to the way the legions will come,
+ * Hannibal's own plan. The light troops go back behind the line. The middle of the bowed centre gives ground when it is struck
+ * and its ends stand, so the legions press into a sack. The Libyans close in to the way the legions will come,
  * Hasdrubal rides through the Roman horse by the river and then behind the legions, and the Numidians stay beside the foot,
  * so that the horse on the far side must come to them.
  */
@@ -47,17 +48,25 @@ const trap: Record<string, Vec[]> = {
   "hasdrubal-2": [v(280, 510), v(340, 560), v(478, 491)],
   "libyans-1": [v(305, 249)],
   "libyans-2": [v(390, 210)],
-  "libyans-3": [v(610, 250)],
-  "libyans-4": [v(663, 197)],
+  "libyans-3": [v(664, 262)],
+  "libyans-4": [v(680, 310)],
 };
 const hannibal = plan(0, (id, at) => {
-  if (id.startsWith("centre")) return [v(at.x, at.y - 80 - Math.abs(at.x - 480) / 5)];
+  if (id.startsWith("centre")) {
+    const back = 100 - Math.abs(at.x - 487) * 0.58;
+    return back < 5 ? [] : [v(at.x, at.y - back)];
+  }
+  if (id.startsWith("light")) return [v(at.x, 160)];
   if (id.startsWith("numidians")) return [v(at.x + 30, 260)];
   return trap[id] ?? [];
 });
 
-/** Deep and straight at the enemy's centre, as Varro did. The Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
-const varro = plan(1, (id, at) => [v(at.x, id.startsWith("velites") || id.startsWith("allied-horse") ? at.y - 25 : id.startsWith("roman-horse") ? 330 : at.y - 330)]);
+/** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
+const varro = plan(1, (id, at) => {
+  if (id.startsWith("velites")) return [v(at.x + (at.x < 480 ? -120 : 120), at.y + 20)];
+  if (id.startsWith("allied-horse")) return [v(at.x, at.y - 25)];
+  return [v(at.x, id.startsWith("roman-horse") ? 330 : at.y - 330)];
+});
 
 export const cannae: Scenario = {
   id: "cannae",
