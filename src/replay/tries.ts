@@ -5,7 +5,7 @@ import type { Recording, Scenario } from "../shared/types.ts";
 import { type Attempt, names, stem } from "./attempts.ts";
 import { element, line, svg } from "../app/dom.ts";
 
-const of = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;
+const of = (name: string) => `${name}'s`;
 
 export const result = ({ outcome: { winner } }: Recording) => (winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat");
 

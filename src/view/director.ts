@@ -997,6 +997,19 @@ export class Director {
     };
   }
 
+  /** The place itself while men stand there, or else that of the nearest man: a fight that is known to come may be over bare ground until then. */
+  private peopled(p: { x: number; y: number }): { x: number; y: number } {
+    const w = this.rec.around(this.last * this.tps)?.a.words;
+    if (!w) return p;
+    const f = new Float32Array(w.buffer, w.byteOffset, w.length);
+    let best = p, least = Infinity;
+    for (let i = 0; i < w.length; i += WORDS) {
+      const gap = ((w[i + 2]! >>> 24) & 15) === 0 ? Math.hypot(f[i]! - p.x, f[i + 1]! - p.y) : Infinity;
+      if (gap < 5) return p;
+      if (gap < least) (least = gap), (best = { x: f[i]!, y: f[i + 1]! });
+    }
+    return best;
+  }
   /** Tells when a place has had next to nobody on his feet for a second of film: riders may have gone through, or never come. */
   private deserted(): (x: number, y: number, reach: number) => boolean {
     let looked = -1e9, since: number | undefined;
@@ -1171,7 +1184,7 @@ export class Director {
       return { x: ends.from[0], y: ends.from[1] };
     };
     const quiet = (t: number, p: { x: number; y: number }, reach: number): number => (shooters ? this.lookout.heat(t - 2, ...ends.to, 50, 7) : this.lookout.heat(t - 2, p.x, p.y, reach, 7));
-    let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0;
+    let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0, off = { x: 0, y: 0 };
     const deserted = this.deserted();
     const far = hash(this.count + 3), side = far > 0.5 ? 1 : -1, near = 4.6 + 3.4 * hash(this.count + 5);
     return [
@@ -1180,7 +1193,12 @@ export class Director {
         stay: (12 + 4 * far) * this.brief,
         spent: () => misses > 2 || (last !== undefined && deserted(last.x, last.y, 15)),
         pose: (t, held, dt) => {
-          const c = middle(t), meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };
+          const hot = middle(t);
+          if (!pair && t > next) {
+            const there = this.peopled(hot);
+            off = { x: there.x - hot.x, y: there.y - hot.y };
+          }
+          const c = { x: hot.x + off.x, y: hot.y + off.y }, meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };
           if (!pair && t > next) {
             next = t + 1;
             const there = t + (this.flown < 1 ? (1 - this.flown) * this.cost(this.from, { ...meeting, distance: near }) : 1);

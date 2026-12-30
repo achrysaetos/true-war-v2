@@ -101,20 +101,28 @@ const NOTHING: Barred = { outlines: [], margin: 0 };
 const RUB = 4;
 
 /**
- * Follows the hand. Going back along the line rubs it out, so a stroke is corrected without letting go. Where the ground is
- * barred the line slides along its edge, on its own side.
+ * Follows the hand. Going back along the line rubs it out, so a stroke is corrected without letting go. A stroke that goes
+ * back from the end of a line at once aims it elsewhere, and may stray further from it. Where the ground is barred the line
+ * slides along its edge, on its own side.
  */
 export const trace = (from: Vec[], hand: Vec[], step: number, barred = NOTHING): Vec[] => {
   const line = [...from];
+  const end = from.at(-1)!;
+  let aims = true;
   const reach = (to: Vec) => {
+    const gone = apart(to, end);
+    const near = Math.max(RUB * step, aims ? gone * 0.6 : 0);
+    let back = false;
     for (let i = 1; i < line.length - 1; i++) {
       const spot = nearestOn(to, line[i - 1], line[i]);
-      if (apart(to, spot) >= RUB * step || dot(minus(to, line.at(-1)!), minus(line[i], line[i - 1])) >= 0 || across(spot, to, barred)) continue;
+      if (apart(to, spot) >= near || dot(minus(to, line.at(-1)!), minus(line[i], line[i - 1])) >= 0 || across(spot, to, barred)) continue;
       line.splice(i, Infinity, spot);
+      back = true;
       break;
     }
     while (line.length > 1 && apart(to, line.at(-2)!) < apart(line.at(-1)!, line.at(-2)!)
-      && dot(minus(to, line.at(-1)!), minus(line.at(-2)!, line.at(-1)!)) > 0) line.pop();
+      && dot(minus(to, line.at(-1)!), minus(line.at(-2)!, line.at(-1)!)) > 0) back = !!line.pop();
+    aims &&= back || gone < RUB * step;
     if (apart(to, line.at(-1)!) >= step) line.push(to);
   };
   const go = (spot: Vec, to: Vec): Vec | undefined => {
