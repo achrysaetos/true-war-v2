@@ -1,5 +1,6 @@
 import type { Scenario } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
+import { thermopylae } from "./thermopylae.ts";
 
 /** Every battle that can be played, in the order they are offered. */
-export const battles: Scenario[] = [cannae];
+export const battles: Scenario[] = [cannae, thermopylae];

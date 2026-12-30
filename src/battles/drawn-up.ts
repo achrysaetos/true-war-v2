@@ -15,7 +15,17 @@ const MEN = {
   "allied-horse": { kind: "cavalry", spacing: [1.7, 3.4] },
   "punic-horse": { kind: "cavalry", spacing: [1.7, 3.4] },
   numidian: { kind: "lightCavalry", spacing: [2.8, 4.4] },
-} satisfies Record<string, { kind: Kind; spacing: [number, number] }>;
+  spartan: { kind: "heavy", spacing: [0.92, 1.3], quality: 1.7 },
+  thespian: { kind: "heavy", spacing: [0.92, 1.3], quality: 1.3 },
+  theban: { kind: "heavy", spacing: [0.92, 1.3], quality: 1.2 },
+  hoplite: { kind: "heavy", spacing: [0.92, 1.3] },
+  helot: { kind: "light", spacing: [1.8, 2.2], quality: 0.7 },
+  mede: { kind: "light", spacing: [0.95, 1.4], quality: 0.8 },
+  cissian: { kind: "light", spacing: [0.95, 1.4], quality: 0.75 },
+  persian: { kind: "light", spacing: [0.95, 1.4], quality: 0.95 },
+  immortal: { kind: "light", spacing: [0.95, 1.4], quality: 1.1 },
+  saka: { kind: "light", spacing: [0.95, 1.4], quality: 0.75 },
+} satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
 export type Soldier = keyof typeof MEN;
 
 /** A division as version 1 drew it up: lines of equal companies behind each other. Lengths are real metres. */
@@ -42,7 +52,7 @@ export interface Division {
 
 /** Cuts a division into units that together stand exactly as it did, on a field where `scale` real metres are one. `corner` is the real place of the field's lower left corner. */
 export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; at: Vec; facing: number; width: number }[] {
-  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank] } = MEN[of[0]], pitch = files * file + gap;
+  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank], quality }: { kind: Kind; spacing: [number, number]; quality?: number } = MEN[of[0]], pitch = files * file + gap;
   if (d.units.reduce((n, u) => n + u.abreast, 0) !== d.abreast) throw new Error(`The units of ${d.group} are not ${d.abreast} companies wide`);
   const ahead = forward(d.facing), right = { x: ahead.y, y: -ahead.x };
   let first = 0;
@@ -55,7 +65,7 @@ export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; a
       ...(of.length > 1 && { peoples: places.map((_, k) => of[(from + k) % of.length]) }),
     };
     // as many men to the rules as there is room for at their scale
-    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks) / scale ** 2, group: d.group, companies };
+    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks) / scale ** 2, ...(quality && { quality }), group: d.group, companies };
     const width = (abreast * pitch - gap) / scale, across = mean(places) / scale, front = mean(places.map((x) => bow * (1 - ((2 * x) / (pitch * d.abreast)) ** 2))) / scale - layout(unit, width).depth / 2;
     return { unit, at: { x: (d.at.x - corner.x) / scale + right.x * across + ahead.x * front, y: (d.at.y - corner.y) / scale + right.y * across + ahead.y * front }, facing: d.facing, width };
   });

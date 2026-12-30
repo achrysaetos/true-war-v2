@@ -1,0 +1,90 @@
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { type Division, drawUp } from "./drawn-up.ts";
+
+/**
+ * Places are real metres on version 1's map, where the wall meets the road at 0, 0: x runs east along the road and y north
+ * to the sea. `SCALE` of them make a metre of the field.
+ */
+const SCALE = 1.5, CORNER: Vec = { x: -1100, y: -550 };
+type Place = [x: number, y: number];
+export const at = (x: number, y: number): Vec => ({ x: (x - CORNER.x) / SCALE, y: (y - CORNER.y) / SCALE });
+const all = (...points: Place[]) => points.map(([x, y]) => at(x, y));
+
+const EAST = 0, WEST = Math.PI;
+
+/** Both armies as version 1 drew them up for the last day. A division is played as units of one or more of its lines. */
+type Lines = Omit<Division, "side" | "group" | "units" | "at"> & { name: string; at: Place; units: number };
+function cut(side: Side, group: string, { name, at: [x, y], units, lines = 1, back = 0, ...rest }: Lines): Division[] {
+  const each = lines / units;
+  return Array.from({ length: units }, (_, i): Division => {
+    const behind = i * each * back;
+    return {
+      ...rest, side, group, back, lines: each,
+      at: { x: x - Math.cos(rest.facing) * behind, y: y - Math.sin(rest.facing) * behind },
+      units: [{ id: units > 1 ? `${group}-${i + 1}` : group, name: units > 1 ? `${name}, ${["first", "second", "third", "fourth", "fifth", "sixth"][i]} line` : name, abreast: rest.abreast }],
+    };
+  });
+}
+const NATION = { facing: EAST, files: 10, ranks: 10, gap: 2, back: 20 };
+const divisions: Division[] = [
+  ...cut(0, "spartans", { name: "Spartans", of: ["spartan"], at: [-138, 15], facing: WEST, abreast: 2, files: 14, ranks: 10, gap: 0.6, units: 1 }),
+  ...cut(0, "thespians", { name: "Thespians", of: ["thespian"], at: [-138, -5], facing: WEST, abreast: 1, files: 14, ranks: 10, gap: 0.6, lines: 4, back: 14, units: 2 }),
+  ...cut(0, "thebans", { name: "Thebans", of: ["theban"], at: [-55, 11.5], facing: WEST, abreast: 2, files: 12, ranks: 8, gap: 0.6, lines: 2, back: 14, units: 1 }),
+  ...cut(0, "helots", { name: "Helots", of: ["helot"], at: [210, 118], facing: EAST, abreast: 2, files: 8, ranks: 12, gap: 1, units: 1 }),
+  ...cut(0, "allies", { name: "Allies", of: ["hoplite"], at: [330, 156], facing: (20 * Math.PI) / 180, abreast: 3, files: 14, ranks: 10, gap: 0.8, lines: 6, back: 19, units: 6 }),
+  ...cut(1, "medes", { name: "Medes", of: ["mede"], at: [-330, -42], abreast: 5, lines: 4, units: 4, ...NATION }),
+  ...cut(1, "cissians", { name: "Cissians", of: ["cissian"], at: [-450, -52], abreast: 5, lines: 4, units: 4, ...NATION }),
+  ...cut(1, "persians", { name: "Persians", of: ["persian"], at: [-580, -95], abreast: 6, lines: 4, units: 4, ...NATION }),
+  ...cut(1, "sacae", { name: "Sacae", of: ["saka"], at: [-720, -130], abreast: 6, lines: 3, units: 3, ...NATION }),
+  ...cut(1, "immortals", { name: "Immortals", of: ["immortal"], at: [820, -300], abreast: 5, lines: 5, units: 5, ...NATION, facing: Math.PI / 2 }),
+];
+const placed = divisions.flatMap((d) => drawUp(d, SCALE, CORNER));
+
+/** Everyone where he stands, sent along the path his group's name picks. */
+const plan = (side: Side, ways: Record<string, Place[]>): Plan =>
+  placed.flatMap(({ unit, at: place, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at: place, facing, width }, path: all(...(ways[unit.group!] ?? [])) }] : []));
+
+/** Out in front of the wall with 1,400 men, and the allies sent home, as on the last day. It loses: finding something better is the game. */
+const leonidas = plan(0, { spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[560, 200], [900, 360], [1095, 500]] });
+
+/** Up the pass nation after nation, then down the coast after whoever is left, while the Immortals come down behind the wall. */
+const PASS: Place[] = [[-120, 5], [-40, 8], [20, 12], [70, 75], [160, 120], [560, 190], [1000, 430]];
+const xerxes = plan(1, { medes: PASS, cissians: PASS, persians: [[-300, -40], ...PASS], sacae: [[-300, -40], ...PASS], immortals: [[620, 195], [300, 135], [130, 100], [20, 12], [-300, -30]] });
+
+export const thermopylae: Scenario = {
+  id: "thermopylae",
+  title: "Thermopylae",
+  date: "480 BC",
+  story:
+    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening.",
+  scale: SCALE,
+  ground: {
+    width: 2200 / SCALE,
+    height: 1100 / SCALE,
+    areas: [
+      // The sea.
+      { kind: "river", outline: all([-1100, -112], [-880, -103], [-640, -62], [-520, -34], [-400, -12], [-240, 18], [-120, 27], [-40, 20], [0, 18], [30, 45], [50, 95], [90, 150], [130, 172], [240, 165], [360, 200], [520, 220], [680, 245], [760, 320], [840, 420], [1000, 460], [1100, 530], [1100, 550], [-1100, 550]) },
+      // The mountain, on either side of the way the Immortals come down.
+      { kind: "river", outline: all([-1100, -290], [-880, -260], [-640, -172], [-480, -152], [-360, -124], [-240, -82], [-160, -42], [-80, -18], [0, 0], [30, -8], [70, 0], [150, 72], [240, 88], [330, 128], [420, 142], [560, 150], [680, -80], [680, -550], [-1100, -550]) },
+      { kind: "river", outline: all([760, 200], [900, 240], [1000, 380], [1100, 440], [1100, -550], [960, -550], [960, -300], [860, -60]) },
+      { kind: "hill", outline: all([60, 55], [80, 45], [105, 55], [125, 82], [110, 105], [80, 110], [62, 90]) },
+    ],
+  },
+  armies: [
+    { name: "The Greeks", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(480, 200) }, plan: leonidas },
+    { name: "Persia", general: "Xerxes", strength: 10700, zone: { min: at(-1000, -480), max: at(960, 200) }, plan: xerxes },
+  ],
+  units: placed.map((p) => p.unit),
+  groups: {
+    spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
+    thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },
+    thebans: { name: "Thebans", leader: { name: "Leontiades", with: "thebans" } },
+    helots: { name: "Helots" },
+    allies: { name: "Allies of the Peloponnese and Locris" },
+    medes: { name: "Medes", leader: { name: "Tigranes", with: "medes-1" } },
+    cissians: { name: "Cissians", leader: { name: "Anaphes", with: "cissians-1" } },
+    persians: { name: "Persians", leader: { name: "Abrocomes", with: "persians-1" } },
+    sacae: { name: "Sacae", leader: { name: "Hystaspes", with: "sacae-1" } },
+    immortals: { name: "Immortals", leader: { name: "Hydarnes", with: "immortals-1" } },
+  },
+};
