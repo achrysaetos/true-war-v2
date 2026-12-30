@@ -12,7 +12,7 @@ const SPOKEN = 0.8, STANDS = 5.5, NEXT = 3.5, WAITING = 2;
 /** News of this weight does not wait until lesser words have had their time. */
 const URGENT = 0.93;
 
-const PAPER = "#f7f3ea", INK = "#2e2622", SIDES = ["#2c4f93", "#a5352b"];
+const PAPER = "#f7f3ea", INK = "#2e2622";
 const SERIF = `"Libre Caslon Text", Georgia, serif`;
 
 /** The line of news at the top, and the names of the wings lettered on the field as on a map. */
@@ -30,7 +30,10 @@ export class Captions {
   private clock = 0;
   private heard = -Infinity;
 
-  constructor(host: HTMLElement) {
+  private readonly inks: [string, string];
+
+  constructor(host: HTMLElement, inks: [string, string]) {
+    this.inks = inks;
     const halo = `0 0 3px ${PAPER}, 0 0 3px ${PAPER}, 0 0 8px ${PAPER}`;
     this.line.setAttribute("role", "status");
     this.line.style.cssText = `position:absolute;left:0;right:0;top:9%;margin:0;padding:0 20px;text-align:center;font:italic 400 clamp(20px,2.4vw,28px)/1.2 ${SERIF};color:${INK};text-shadow:${halo};opacity:0;transition:opacity .9s;pointer-events:none`;
@@ -46,7 +49,7 @@ export class Captions {
     this.was = 0;
     this.ahead.clear();
     this.names = rec.roster.divisions.map((d) => Object.assign(document.createElement("span"), { textContent: d.name }));
-    this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${SIDES[rec.roster.divisions[i].side]}`));
+    this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${this.inks[rec.roster.divisions[i].side]}`));
     this.labels.replaceChildren(...this.names);
     this.quiet();
   }

@@ -1,6 +1,7 @@
 import { layout, SPACING, type Layout } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
 import { heads, type Recording as Course, type Scenario, type Unit, type UnitState } from "../shared/types.ts";
+import { Dry } from "./dry.ts";
 import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
 import { FOOT, HORSE, mannerOf, RANGE, type Manner } from "./people.ts";
@@ -22,6 +23,8 @@ const REELS = 0.9, REARS = 1.6, FALLS = 1, STUNNED = 1.2, RISES = 1.2;
 const WOUNDS = 4, SHAFTS = 5;
 /** Metres a second of a rider who has lost his horse. */
 const AFOOT = 5;
+/** Metres ahead that a fleeing man looks for water and walls, and how far he turns from his way to keep clear of them. */
+const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 /** Metres across which arrows that miss come down around their mark. */
 const WIDE = 20;
 /** Metres a second of each missile. */
@@ -161,6 +164,7 @@ export class Drill {
   /** The field in real metres. */
   private readonly width: number;
   private readonly height: number;
+  private readonly dry: Dry;
   private course!: Course;
 
   constructor(scenario: Scenario) {
@@ -173,6 +177,7 @@ export class Drill {
       return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, beside: [-1, -1] };
     });
     this.scenario = scenario;
+    this.dry = new Dry(scenario.ground, k);
     this.staff = new Staff(scenario);
     const n = this.bodies.reduce((sum, b) => sum + b.count, 0), noise = (a: number, b: number): Float32Array => Float32Array.from({ length: n }, (_, i) => hash(i * a + b));
     this.people = n + this.staff.leaders.length;
@@ -257,6 +262,7 @@ export class Drill {
         const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / 12) : 0;
         this.x[i] = x + (s.at.x + Math.cos(a) * r - x) * loose;
         this.y[i] = y + (s.at.y + Math.sin(a) * r - y) * loose;
+        if (flies) this.land(i, s.at.x, s.at.y);
         this.yaw[i] = Math.PI / 2 - s.facing;
       }
       this.scar(b, 1 - s.men / b.unit.men);
@@ -628,6 +634,13 @@ export class Drill {
     }
   }
 
+  /** Brings a man who would stand in water or a wall back toward the middle of his unit, as far as he must come. */
+  private land(i: number, x: number, y: number): void {
+    const dx = this.x[i] - x, dy = this.y[i] - y;
+    for (let k = 1; k >= 0 && !this.dry.at(this.x[i], this.y[i]); k -= 0.125) (this.x[i] = x + dx * k), (this.y[i] = y + dy * k);
+    [this.x[i], this.y[i]] = this.dry.at(this.x[i], this.y[i]) ? [this.x[i], this.y[i]] : this.dry.shore(this.x[i], this.y[i]);
+  }
+
   /** Men who have broken: every one for himself, thinning out as they go, away from whoever is behind them. */
   private run(b: Body, s: UnitState, ux: number, uy: number, t: number): void {
     const { manner: m } = b, gone = b.left < t, since = t - b.broke, c = Math.cos(s.facing), n = Math.sin(s.facing);
@@ -647,7 +660,17 @@ export class Drill {
           wy -= ((this.y[foe] - this.y[i]) / d) * 1.2;
         }
       } else this.foe[i] = NOBODY;
+      const wasX = this.x[i], wasY = this.y[i], v = Math.hypot(wx, wy);
+      if (!this.dry.at(wasX, wasY)) {
+        const [x, y] = this.dry.shore(wasX, wasY), d = Math.hypot(x - wasX, y - wasY) || 1;
+        (wx = ((x - wasX) / d) * m.run), (wy = ((y - wasY) / d) * m.run);
+      } else if (v > 0.1) {
+        const free = ASIDE.find((a) => [0.4, 1].every((k) => this.dry.at(wasX + ((wx * Math.cos(a) - wy * Math.sin(a)) / v) * AHEAD * k, wasY + ((wy * Math.cos(a) + wx * Math.sin(a)) / v) * AHEAD * k))) ?? Math.PI;
+        if (free) [wx, wy] = [wx * Math.cos(free) - wy * Math.sin(free), wy * Math.cos(free) + wx * Math.sin(free)];
+      }
       this.go(i, wx * wake, wy * wake, m.run * 1.25, m, null, wake > 0 ? Action.Flee : Action.Backstep, t);
+      // nobody is carried over the edge by his own speed
+      if (this.dry.at(wasX, wasY) && !this.dry.at(this.x[i], this.y[i])) (this.x[i] = wasX), (this.y[i] = wasY), (this.vx[i] = this.vy[i] = 0);
     }
   }
 

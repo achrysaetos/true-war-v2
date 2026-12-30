@@ -2,8 +2,9 @@ import { createEnding } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { simulate } from "../rules/simulate.ts";
 import { duration } from "../shared/moment.ts";
-import type { Plan, Planner, Scenario } from "../shared/types.ts";
+import type { Plan, Planner, Recording, Scenario } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
+import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
 
 export interface OpenBattle {
@@ -17,10 +18,17 @@ export interface OpenBattle {
 export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
   const field = await createField(find("field"), scenario);
   const page = find("page");
+  for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
 
   /** The player's plan outlives a battle, so that trying again starts from what was drawn. */
   let plan = kept() ?? scenario.armies[0].plan;
   let recording = fight();
+  /** The plan that the recording shows. It lags behind while a line is dragged. */
+  let fought = plan;
+  const foresight = new Worker(new URL("./foresight.worker.ts", import.meta.url), { type: "module" });
+  foresight.postMessage({ scenario });
+  /** The plan being worked out beside the page. */
+  let asked: Plan | null = null;
   /** Takes the present screen's own marks away. */
   let clear: () => void = () => {};
   /** What runs on every picture until the next screen takes over. */
@@ -53,27 +61,28 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
       plan = drawn;
       page.querySelector("header p")?.classList.add("read");
       keep();
-      drawnAnew = true;
     });
     planner.preview(recording);
-    clear = () => planner.dispose();
-    const go = element("button", { className: "main", textContent: "Fight", onclick: () => (fightAnew(), clear(), watching()) });
-    page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.story), bar(go));
-    // A mouse reports a drag more often than pictures are drawn, so the battle runs again once per picture at most,
-    // and never takes more than a third of the time from the drag itself.
-    let drawnAnew = false;
-    let rested = 0;
-    const fightAnew = () => {
-      if (!drawnAnew) return;
-      drawnAnew = false;
-      const start = performance.now();
-      recording = fight();
-      const end = performance.now();
-      rested = end + (end - start) * 2;
+    foresight.onmessage = ({ data }: MessageEvent<Recording>) => {
+      if (asked) fought = asked;
+      asked = null;
+      recording = data;
       planner.preview(recording);
     };
+    clear = () => {
+      foresight.onmessage = () => (asked = null);
+      planner.dispose();
+    };
+    const start = () => {
+      clear();
+      if (fought !== plan) recording = fight();
+      fought = plan;
+      watching();
+    };
+    const go = element("button", { className: "main", textContent: "Fight", onclick: start });
+    page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.story), bar(go));
     tick = () => {
-      if (performance.now() >= rested) fightAnew();
+      if (fought !== plan && !asked) foresight.postMessage({ plan: (asked = plan) });
       field.show(recording, 0);
     };
   }
@@ -124,6 +133,7 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
     sound: (on) => field.sound(on),
     dispose() {
       clear();
+      foresight.terminate();
       page.replaceChildren();
       field.dispose();
     },
