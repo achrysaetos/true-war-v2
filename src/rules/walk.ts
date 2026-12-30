@@ -1,6 +1,6 @@
 import type { Doing, Vec } from "../shared/types.ts";
 import { type Battle, clamp, TICK } from "./battle.ts";
-import { type Body, gapTo, near, overlap, resize, tidy, trim } from "./body.ts";
+import { type Body, gapTo, near, overlap, resize, seenBy, tidy, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { leave } from "./rout.ts";
 import { atan2, cos, length, sin } from "./trig.ts";
@@ -53,15 +53,12 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
 function fallIn(war: Battle, b: Body) {
   const pace = length(b.vx, b.vy);
   if (!pace || b.kind.shy) return;
-  const list = war.beside[war.bodies.indexOf(b)];
-  for (let at = 1; at <= list[0]; at++) {
-    const f = war.bodies[list[at]];
-    const before = war.before[list[at]];
-    if (f.unit.side !== b.unit.side || f.fled >= 0 || f.kind.shy || (before.doing !== "march" && before.doing !== "charge") || f.kind.speed < b.kind.speed || f.fx * b.fx + f.fy * b.fy < 0.8) continue;
-    const [dx, dy] = [f.x - b.x, f.y - b.y];
-    const ahead = dx * b.fx + dy * b.fy;
-    const beside = b.halfWidth + f.halfWidth - Math.abs(dy * b.fx - dx * b.fy);
-    if (ahead < 1 || ahead > b.halfDepth + f.halfDepth + 1 || beside < 0.3 * Math.min(b.halfWidth, f.halfWidth)) continue;
+  for (const j of war.friends(war.bodies.indexOf(b))) {
+    const f = war.bodies[j];
+    const { doing } = war.before[j];
+    if (f.fled >= 0 || f.kind.shy || (doing !== "march" && doing !== "charge") || f.kind.speed < b.kind.speed || f.fx * b.fx + f.fy * b.fy < 0.8) continue;
+    const [ahead, left] = seenBy(b, f);
+    if (ahead < 1 || ahead > b.halfDepth + f.halfDepth + 1 || b.halfWidth + f.halfWidth - Math.abs(left) < 0.3 * Math.min(b.halfWidth, f.halfWidth)) continue;
     [b.vx, b.vy] = [b.vx * RULES.fallsIn, b.vy * RULES.fallsIn];
     return;
   }

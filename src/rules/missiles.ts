@@ -1,5 +1,5 @@
 import { type Battle, type Claim, type Say, TICK } from "./battle.ts";
-import { type Body, boxAt, gap, gapTo, normal, overlap, type Spot, tidy, trim } from "./body.ts";
+import { type Body, boxAt, depthTo, gap, gapTo, normal, overlap, seenBy, type Spot, tidy, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
 import { go, hasRoom, lookAt } from "./walk.ts";
@@ -42,9 +42,8 @@ function shares(war: Battle, b: Body, range: number): [number, number][] | null 
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];
     if (foe.fled >= 0 || foe.hidden || gapTo(foe, b.x, b.y) >= range) continue;
-    const [dx, dy] = [foe.x - b.x, foe.y - b.y];
-    if (dx * b.fx + dy * b.fy < 0) continue;
-    const aside = dy * b.fx - dx * b.fy;
+    const [ahead, aside] = seenBy(b, foe);
+    if (ahead < 0) continue;
     const half = foe.halfWidth * Math.abs(foe.fx * b.fx + foe.fy * b.fy) + foe.halfDepth * Math.abs(foe.fx * b.fy - foe.fy * b.fx);
     const covers = trim(Math.min(b.halfWidth, aside + half) - Math.max(-b.halfWidth, aside - half));
     if (covers <= 0) continue;
@@ -294,7 +293,7 @@ function berthFor(war: Battle, i: number, b: Body): Spot | null {
     for (const face of [0, 1, 2, 3] as const) {
       const [nx, ny] = normal(store, face);
       for (let row = 0; row <= RULES.perch.served; row++) {
-        const out = (face === 0 || face === 3 ? store.halfDepth : store.halfWidth) + b.halfDepth + 2 + row * (b.halfDepth * 2 + 4);
+        const out = depthTo(store, face) + b.halfDepth + 2 + row * (b.halfDepth * 2 + 4);
         const s = { x: tidy(store.x + nx * out), y: tidy(store.y + ny * out), fx: -nx, fy: -ny, since: war.time, row };
         const way = length(s.x - b.x, s.y - b.y) + (row < RULES.perch.served ? row * 30 : 1e4);
         if (way >= least - 1e-6 || !hasRoom(war, b, s.x, s.y) || !vacant(war, i, b, s)) continue;

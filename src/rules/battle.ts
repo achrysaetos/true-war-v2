@@ -69,7 +69,7 @@ export class Battle {
       return muster(unit, order);
     });
     this.bodies.forEach((b) => (b.prey = b.quarry = b.order.target ? scenario.units.findIndex((u) => u.id === b.order.target) : -1));
-    
+
     const n = this.bodies.length;
     this.lastHit = new Float64Array(n * n * 3).fill(-Infinity);
     this.harmBy = new Float64Array(n * n);
@@ -103,6 +103,14 @@ export class Battle {
   tell(kind: Happening["kind"], unit: number, foe: number, what?: string) {
     const { x, y } = this.bodies[unit];
     this.happenings.push({ time: this.time, kind, unit, foe, at: { x, y }, ...(what && { what }) });
+  }
+
+  /** Those of its own side within reach of a step. */
+  friends(i: number): number[] {
+    const [list, { side }] = [this.beside[i], this.bodies[i].unit];
+    const found: number[] = [];
+    for (let at = 1; at <= list[0]; at++) if (this.bodies[list[at]].unit.side === side) found.push(list[at]);
+    return found;
   }
 
   nearer(b: Body, j: number, k: number) {

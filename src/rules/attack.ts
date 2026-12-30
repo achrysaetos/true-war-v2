@@ -1,6 +1,6 @@
 import type { Cause } from "../shared/types.ts";
 import { type Battle, clamp, TICK } from "./battle.ts";
-import { type Body, type Face, normal, overlap } from "./body.ts";
+import { type Body, depthTo, type Face, normal, overlap, placeAt } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { backUp, friendAhead, screened } from "./support.ts";
 import { length } from "./trig.ts";
@@ -43,11 +43,11 @@ export function freeFace(war: Battle, i: number, b: Body, j: number): Face | -1 
   for (const f of [0, 1, 2, 3] as const) {
     if (taken[f]) continue;
     const [nx, ny] = normal(foe, f);
-    const out = (f === 0 || f === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+    const place = placeAt(foe, f, b);
     const beyond = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
     if (b.ways && !fits(war, b, foe, f, b.ways)) continue;
     if (crowded(war, i, b, foe, f)) continue;
-    const way = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
+    const way = length(place.x - b.x, place.y - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
     if (way < least) [best, least] = [f, way];
   }
   return best;
@@ -56,8 +56,7 @@ export function freeFace(war: Battle, i: number, b: Body, j: number): Face | -1 
 /** Whether water and cliffs leave a unit room at one side of an enemy, and to get there. */
 function fits(war: Battle, b: Body, foe: Body, face: Face, ways: Ways): boolean {
   const [nx, ny] = normal(foe, face);
-  const deep = face === 0 || face === 3;
-  const out = (deep ? foe.halfDepth : foe.halfWidth) + b.halfDepth * 2;
+  const out = depthTo(foe, face) + b.halfDepth * 2;
   if (ways.room(foe, nx, ny, out) < out) return false;
   return face !== 3 || (b.x - foe.x) * nx + (b.y - foe.y) * ny > 0 || fits(war, b, foe, 1, ways) || fits(war, b, foe, 2, ways);
 }
@@ -65,8 +64,7 @@ function fits(war: Battle, b: Body, foe: Body, face: Face, ways: Ways): boolean 
 /** Whether a friend who fights already stands where the unit would have to. */
 function crowded(war: Battle, i: number, b: Body, foe: Body, face: Face): boolean {
   const [nx, ny] = normal(foe, face);
-  const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
-  const place = { ...b, x: foe.x + nx * out, y: foe.y + ny * out, fx: -nx, fy: -ny };
+  const place = { ...b, ...placeAt(foe, face, b), fx: -nx, fy: -ny };
   return war.sides[b.unit.side].some((k) => {
     const f = war.bodies[k];
     if (k === i || f.fled >= 0 || f.kind.shy || !war.before[k].pinned) return false;
@@ -77,9 +75,8 @@ function crowded(war: Battle, i: number, b: Body, foe: Body, face: Face): boolea
 
 /** How far a unit stands from its place at one side of an enemy. */
 function toFace(b: Body, foe: Body, face: Face) {
-  const [nx, ny] = normal(foe, face);
-  const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
-  return length(foe.x + nx * out - b.x, foe.y + ny * out - b.y);
+  const { x, y } = placeAt(foe, face, b);
+  return length(x - b.x, y - b.y);
 }
 
 /** Whether a unit can get at a side of an enemy past the friends who fight him. Horse rides round them if that side lies open, and foot falls in behind. */
@@ -88,10 +85,7 @@ export function opens(war: Battle, i: number, b: Body, j: number): boolean {
   const face = freeFace(war, i, b, j);
   if (face === -1) return false;
   if (!screened(war, i, b, foe)) return true;
-  if (!b.kind.mounted) return false;
-  const [nx, ny] = normal(foe, face);
-  const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
-  return !screened(war, i, b, { x: foe.x + nx * out, y: foe.y + ny * out });
+  return b.kind.mounted && !screened(war, i, b, placeAt(foe, face, b));
 }
 
 export function attack(war: Battle, i: number, b: Body, j: number, because: Cause) {
@@ -116,22 +110,22 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
     return;
   }
   const [nx, ny] = normal(foe, face);
-  const deep = face === 0 || face === 3;
-  const out = (deep ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+  const out = depthTo(foe, face) + b.halfDepth;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const beyond = dx * nx + dy * ny;
   const aside = dy * nx - dx * ny;
-  const clear = (deep ? foe.halfWidth : foe.halfDepth) + b.halfWidth + 8;
+  const clear = depthTo(foe, face === 0 || face === 3 ? 1 : 0) + b.halfWidth + 8;
   // Going round, it must be well past the corner before it turns in.
   b.rounds = beyond < out - (b.rounds ? 0 : 8);
   if (!b.rounds) {
     go(war, b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), b.kind.speed);
-    const far = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) || 1;
+    const place = placeAt(foe, face, b);
+    const far = length(place.x - b.x, place.y - b.y) || 1;
     if (far < (b.fx * nx + b.fy * ny < -0.9 ? 25 : 12)) {
       // Close in, it faces the side it goes for and slides into place.
       const pace = Math.min(b.kind.speed, far / TICK) * (Math.abs(aside) > beyond - out + 5 ? 0.6 : 1);
-      b.vx = ((foe.x + nx * out - b.x) / far) * pace;
-      b.vy = ((foe.y + ny * out - b.y) / far) * pace;
+      b.vx = ((place.x - b.x) / far) * pace;
+      b.vy = ((place.y - b.y) / far) * pace;
       b.wx = -nx;
       b.wy = -ny;
     }
