@@ -1,6 +1,9 @@
 import { moment, wentHome } from "../shared/moment.ts";
 import type { Recording, Scenario, Unit, UnitState, Vec } from "../shared/types.ts";
-import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
+import type { News } from "./arms.ts";
+import { companyOf, musterRoll } from "./bodies.ts";
+import { Drill } from "./drill.ts";
+import { RACING, RATE, STEP } from "./men.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { cornerOf } from "./corner.ts";
 import { clamp, hash } from "./math.ts";
