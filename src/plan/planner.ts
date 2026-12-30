@@ -40,6 +40,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     if (grip.on === "ground") return many ? "Whatever you do to one, they all do." : "Drag a unit to place it. Pull its arrow to draw its march.";
     const order = sheet.orders[grip.unit];
     if (grab && order.path !== grab.from.orders[grip.unit].path) {
+      if (hand.wet(grab.way.at(-1)!)) return "Nobody can cross the river.";
       if (givesGround(order)) return "They hold until struck, then give ground to here.";
       if (order.target) return `They attack ${scenario.units.find((u) => u.id === order.target)!.name}.`;
       return order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground.";
