@@ -21,7 +21,7 @@ test("an unknown people still has a cry and a horn", () => {
 });
 
 test("what is heard to fly is what is seen to fly", () => {
-  const seen = { javelin: Means.Javelin, sling: Means.Stone, arrow: Means.Arrow, bolt: undefined };
+  const seen = { javelin: Means.Javelin, sling: Means.Stone, arrow: Means.Arrow, bolt: Means.Bolt };
   // The archers of Carrhae are dressed as slingers, as in version 1, though version 1 gives them bows.
-  for (const { units } of battles) for (const u of units) if (KINDS[u.kind].missile && u.kind !== "engines" && u.people !== "foot-archer-53") assert.equal(mannerOf(u).throws, seen[weaponOf(u)], u.people);
+  for (const { units } of battles) for (const u of units) if (KINDS[u.kind].missile && u.people !== "foot-archer-53") assert.equal(mannerOf(u).throws, seen[weaponOf(u)], u.people);
 });

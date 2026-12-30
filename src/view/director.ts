@@ -56,6 +56,8 @@ const HEARD = 3;
 const WAITING = 30;
 /** Guessed: seconds of film for which men on the march are watched from close by. */
 const MARCHED = 4;
+/** Guessed: battle seconds from when the film sets out for one man until it has seen enough of him. */
+const FOLLOWED = 60;
 /** Guessed: battle seconds between two visits to men who wait. */
 const WATCHES = 300;
 /** Real seconds that a film in a hurry keeps away from the men after it has been among them. */
@@ -284,7 +286,8 @@ export class Director {
     if (news.some((o) => o.weight >= 1)) return false;
     // where it happened, the men of the other army stand too, and nobody takes it for theirs
     const there = !elsewhere && news.some((o) => o.weight >= DECISIVE);
-    if (this.spot.of === tick && !elsewhere) return this.flown < 0.75;
+    // on the way there, unless the shot before showed them too: beside them first and then from above
+    if (this.spot.of === tick && !elsewhere) return this.flown < 0.75 && !news.every((o) => this.shows(o, this.from));
     if (there) return false;
     // nor is anything told over the men the camera is just leaving
     if (this.flown > 0 && this.flown < 0.6) return true;
@@ -415,6 +418,9 @@ export class Director {
       if (this.flown < 1 || !this.spot.spent?.()) return;
     }
     if (this.filmed < this.askAt) return;
+    // what is about to happen comes before another look at what is over
+    const calling = this.due(seconds);
+    if (calling && this.queue[0]?.of !== calling.tick) this.queue = this.keep(calling);
     if (this.queue.length === 0) this.plan(seconds);
     // nothing to go to yet: stay above and look again in a moment
     if (this.queue.length === 0) return void (this.askAt = this.filmed + 1.5);
@@ -734,7 +740,7 @@ export class Director {
       pose: (t, held, dt) => {
         const k = ease(dt, 0.7), [bx, by, bw] = place(t, m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
         (x = lerp(x, bx, k)), (y = lerp(y, by, k)), (across = lerp(across, bw, k));
-        const distance = clamp((across + 80) * 1.2, 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
+        const distance = clamp((across + 80) * 1.2, m.weight >= 1 ? 420 : 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
         return { x, y, lift: 0, distance, heading: heading + 0.008 * held, pitch: easyPitch(distance) };
       },
     };
@@ -1097,6 +1103,8 @@ export class Director {
       if (first && this.lookout.heat(now, first.x, first.y, AMONG, 12) < BUSY) return undefined;
     }
     if (man === undefined || !first) return undefined;
+    // nor is a man followed who is about to run: he would lead the film off the field
+    if (first.up && this.lookout.row(now + FOLLOWED)[this.rec.roster.men[man * 4 + 1]! & 65535]?.broken) return undefined;
     const he = man, distance = this.lookout.mounted(he) ? 7.5 : 4.6, side = hash(++this.count) > 0.5 ? 1 : -1;
     // a fallen man is visited once more, and then the film lets him rest
     this.witness.man = first.up ? he : undefined;

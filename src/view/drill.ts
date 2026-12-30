@@ -36,7 +36,7 @@ const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 /** Metres across which arrows that miss come down around their mark. */
 const WIDE = 20;
 /** Metres a second of each missile. */
-const FLIES: Partial<Record<number, number>> = { [Means.Javelin]: 19, [Means.Stone]: 34, [Means.Arrow]: 42 };
+const FLIES: Partial<Record<number, number>> = { [Means.Javelin]: 19, [Means.Stone]: 34, [Means.Arrow]: 42, [Means.Bolt]: 90 };
 /** Metres between two bodies up to which their men close, and from which they no longer do. */
 const CLOSE = [36, 50];
 /** Most metres that front ranks run out before their unit to throw. */
@@ -585,7 +585,7 @@ export class Drill {
   /** Metres the front ranks of a unit that throws go out to reach the enemy. */
   private out(u: number, now: UnitState[]): number {
     const s = now[u], o = now[s.foe];
-    if (!o || o.doing === "gone" || s.doing !== "shoot" || this.bodies[u].manner.throws === Means.Arrow) return 0;
+    if (!o || o.doing === "gone" || s.doing !== "shoot" || this.bodies[u].manner.throws === Means.Arrow || this.bodies[u].unit.kind === "engines") return 0;
     const [p, q] = meeting(s, o);
     return clamp(Math.hypot(q.x - p.x, q.y - p.y) - reachOf(this.bodies[u]) * 0.8, 0, OUT);
   }
@@ -683,7 +683,8 @@ export class Drill {
         if (this.deep[i] < LEVEL && foe === NOBODY) this.foe[i] = watched !== NOBODY && this.alive[watched] && Math.hypot(this.x[watched] - this.x[i], this.y[watched] - this.y[i]) < PICK ? watched : this.target(i, s.foe, PICK);
       }
       if (act === Action.Stand && fighting && this.deep[i] < 3) act = Action.Guard;
-      if (s.doing === "shoot" && s.foe >= 0 && m.throws === Means.Arrow) {
+      if (s.doing === "shoot" && s.foe >= 0 && m.throws === Means.Bolt) this.release(b, i, s, t);
+      else if (s.doing === "shoot" && s.foe >= 0 && m.throws === Means.Arrow) {
         this.loose(i, s.foe, t);
         // the bow stays in his hand, whether he rides or stands
         if (act === Action.Stand) act = Action.Shoot;
@@ -823,6 +824,14 @@ export class Drill {
     const on = hash(i * 53 + beat) < 0.5 ? this.target(i, s.foe, 1.3 * reachOf(b)) : NOBODY;
     if (on === NOBODY) this.hurl(i, on, this.x[i] + Math.cos(way) * far, this.y[i] + Math.sin(way) * far, throws, t);
     else this.hurl(i, on, this.x[on], this.y[on], throws, t);
+  }
+  /** One of a crew shoots its scorpion, which stands before him, and the others wind it for him. */
+  private release(b: Body, i: number, s: UnitState, t: number): void {
+    const { first } = b.companies[this.in[i]], middle = first + (b.plan.files >> 1), { living } = this.bodies[s.foe];
+    if (i !== middle || this.next[i] > t || !living.length) return;
+    const beat = Math.round(t * RATE), on = living[Math.floor(hash(i * 59 + beat) * living.length)];
+    this.next[i] = t + 8 + 4 * hash(i * 7 + beat);
+    this.hurl(i, on, this.x[on], this.y[on], Means.Bolt, t);
   }
   /** Archers of every rank shoot over those before them, as far as the enemy stands, and at a gallop too. */
   private loose(i: number, unit: number, t: number): void {

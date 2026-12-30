@@ -250,6 +250,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
+  /** The unit whose men stand nearest to a place of the page in the last picture, or -1 when none stand near it. */
+  unitAt(p: Vec): number;
   /** While planning, draws the map this many times larger or smaller, never smaller than the whole field, and moves what was at one place of the page to another, or keeps it there. `look` starts from the whole field again. */
   zoom(at: Vec, factor: number, to?: Vec): void;
   /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */

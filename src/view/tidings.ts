@@ -153,6 +153,22 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       }
     }
   }
+  // beasts and chariots that find open lanes and strike nobody are what the other army made room for
+  divisions.forEach((d, i) => {
+    if (!rec.roster.kinds[cards[d.first].kind].drives || told.has(`charge ${i}`)) return;
+    /** How far a unit has come towards where the other army drew up. */
+    const along = ({ x, y }: { x: number; y: number }): number => ((x * (theirs.x - mine.x) + y * (theirs.y - mine.y)) / apart) * (d.side === 0 ? 1 : -1);
+    for (let s = 0; s < rec.units.length; s++) {
+      const row = rec.units[s], lines = row.filter((u) => cards[u.unit].side !== d.side && foot(u.unit) && u.standing && !u.broken);
+      const through = row.slice(d.first, d.first + d.units).filter((u) => u.standing && !u.broken).flatMap((u) => {
+        const [one, other] = lines.toSorted((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
+        return other && along(u) > along(one) && along(u) > along(other) ? [{ u, by: divisions[cards[one.unit].division] }] : [];
+      })[0];
+      if (!through) continue;
+      add(s, through.u, d.side, BEASTS, `${called(d.name)} ${verb(d.name, "run")} through the lanes between ${called(through.by.name)}`, { about: i, first: i, tale: 0.9 });
+      return;
+    }
+  });
   // the greatest blow of all: men who went round an army and fall on its foot from behind
   for (const side of [0, 1]) for (let k = Math.ceil(began / K / course.step); k < course.frames.length; k++) {
     const row = course.frames[k], s = k * course.step * K, one = row.findIndex((u, i) => cards[i].side !== side && !loose(i) && u.doing === "fight" && u.foe >= 0 && foot(u.foe) && SOUGHT.includes(u.because) && behind(s, i, u.foe));
@@ -231,7 +247,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
-export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open"): string {
+export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open" | "run"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|middle|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|legion|square|guard|line|band|left|middle|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens", run: "runs" }[many];
 }
