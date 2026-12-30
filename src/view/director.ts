@@ -17,7 +17,7 @@ const SOARING = 150, KNOWN_QUIET = [900, 3000] as const;
 /** Battle seconds without decision that are worth hurrying through, and the most to hurry through before going down to see how the men are. */
 const CALM = 150, STRETCH = 1200;
 /** Guessed: seconds of film that it looks on from above at a stretch while it hurries, before it goes down to the men again. */
-const LOOK = 48;
+const LOOK = 16;
 /** Men hurt in a minute, most of them lightly, in every thousand on the field, below which nothing is being decided. */
 const HURT = 10;
 /** An event that ends a calm however few it hurts, until the film falls behind: then it takes a graver one, and at last only what is told. */
@@ -270,9 +270,9 @@ export class Director {
     // on a long day men at grips below are watched at a brisker pace, but never from among them
     return Math.min(natural * lerp(1, 2, smooth(2, 4, natural) * this.sated) * lerp(1, 3.2, (high * Math.max(0, this.fastest - FASTEST)) / (FLYING - FASTEST)), this.fastest, this.most);
   }
-  /** The most that a film may run at: a march over open ground is soon understood, and slows down before the first arrows. */
+  /** The most that a film may run at: a march over open ground is soon understood, and so is a lull; it slows down before the first arrows. */
   private get most(): number {
-    return lerp(FASTEST, MARCHING, smooth(12, 60, this.starts - this.last));
+    return lerp(FASTEST, MARCHING, Math.max(smooth(12, 60, this.starts - this.last), this.spot.rushes ? smooth(5, 25, (this.spot.until ?? 0) - this.last) : 0));
   }
   /** How much of such a day the watcher has seen by now, 0 to 1: the longer the film has lasted, or the longer the battle is known to go on, the less time goes to anything but its great moments. */
   private get sated(): number {
@@ -775,6 +775,8 @@ export class Director {
         const [left, right] = reach("x"), [low, high] = reach("y");
         return (last = [(left + right) / 2, (low + high) / 2, Math.max(right - left, (high - low) * 1.7)]);
       }
+      const two = !whole && !one && this.last < at - 2 ? this.approach(this.last, at, m.x, m.y) : undefined;
+      if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
       const near = whole ? this.foot(t, m.whole || m.weight >= 1 ? undefined : m.side) : this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
@@ -914,8 +916,8 @@ export class Director {
     const march = this.march(now);
     if (march) return void this.queue.push(march);
     const known = this.rec.end / this.tps, promised = this.appointment(now), ahead = Math.min(170, known - now, promised ? promised.tick / this.tps - now : Infinity), span = Math.min(ahead, promised ? ahead - 45 : Infinity), here = { ...this.camera.now };
-    // on a day that goes on and on the film comes down again and again to those who bear it
-    const bear = this.familiar > 0 && this.filmed - this.nearAt > LOOK && !(promised && promised.tick / this.tps < now + 60) ? this.thickest(now + 5, 15) : undefined;
+    // from above too long, the film comes down again and again to those who bear it
+    const bear = this.filmed - this.nearAt > LOOK && !(promised && promised.tick / this.tps < now + 60) ? this.thickest(now + 5, 15) : undefined;
     if (bear) {
       const shots = [this.volley(now + 8, bear.x, bear.y, "the shooting", 8), ...this.down(now + 25, bear.x, bear.y, true)].filter((x) => x !== undefined);
       if (shots.length) return void this.queue.push(...shots);
@@ -1159,11 +1161,11 @@ export class Director {
       return since !== undefined && this.filmed - since >= 1;
     };
   }
-  /** The middle between the two bodies that are about to meet at a place, and how many metres it takes to hold both. */
-  private approach(t: number, x: number, y: number): { x: number; y: number; apart: number } | undefined {
+  /** The middle between the two bodies that meet at a place at a second, as they are before that, and how many metres it takes to hold both. */
+  private approach(t: number, at: number, x: number, y: number): { x: number; y: number; apart: number } | undefined {
     const [p, q] = [0, 1].map((side) => {
-      const mine = this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === side && !u.broken && u.standing >= 12), gap = (u: UnitMoment): number => Math.hypot(u.x - x, u.y - y) - Math.max(u.width, u.depth) / 2;
-      return mine.length ? mine.reduce((a, b) => (gap(b) < gap(a) ? b : a)) : undefined;
+      const mine = this.row(at).filter((u) => this.rec.roster.units[u.unit]!.side === side && !u.broken && u.standing >= 12), gap = (u: UnitMoment): number => Math.hypot(u.x - x, u.y - y) - Math.max(u.width, u.depth) / 2;
+      return mine.length ? this.row(t)[mine.reduce((a, b) => (gap(b) < gap(a) ? b : a)).unit] : undefined;
     });
     return p && q && { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, apart: Math.hypot(p.x - q.x, p.y - q.y) + (Math.min(p.width, 120) + Math.min(q.width, 120)) / 2 };
   }
@@ -1171,7 +1173,7 @@ export class Director {
   private clash(at: number, x0: number, y0: number, fresh: boolean): Spot {
     const line = this.across(at - (fresh ? 8 : 0), x0, y0), side = Math.abs(turn(this.camera.now.heading, line + 1.25)) < Math.abs(turn(this.camera.now.heading, line - 1.25)) ? 1 : -1, s0 = hash(++this.count);
     const close = 62 + 26 * s0, heading = line + side * (1.1 + 0.25 * s0);
-    let { x, y } = fresh ? (this.approach(this.last, x0, y0) ?? this.heart(at, x0, y0, 70)) : this.heart(at, x0, y0, 70), apart = 0;
+    let { x, y } = fresh ? (this.approach(this.last, at, x0, y0) ?? this.heart(at, x0, y0, 70)) : this.heart(at, x0, y0, 70), apart = 0;
     const deserted = this.deserted();
     return {
       why: fresh ? "the clash" : "the fight",
@@ -1179,7 +1181,7 @@ export class Director {
       spent: () => deserted(x, y, close / 4),
       pose: (t, held, dt) => {
         // until they meet, both are in the picture, and the ground between them shrinks
-        const k = ease(dt, 0.9), two = fresh && t < at ? this.approach(t, x0, y0) : undefined, c = two ?? this.heart(Math.max(t, at), x, y, 70);
+        const k = ease(dt, 0.9), two = fresh && t < at ? this.approach(t, at, x0, y0) : undefined, c = two ?? this.heart(Math.max(t, at), x, y, 70);
         apart = lerp(apart, two?.apart ?? 0, held === 0 && this.flown < 0.5 ? 1 : k);
         (x = lerp(x, c.x, k)), (y = lerp(y, c.y, k));
         const distance = Math.max(close * (fresh ? lerp(1.5, 1, smooth(at - 9, at + 4, t)) : 1), apart * 1.5) * (1 - 0.012 * Math.min(held, 14));
