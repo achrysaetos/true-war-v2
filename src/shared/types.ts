@@ -96,8 +96,6 @@ export interface Scenario {
   id: string;
   title: string;
   date: string;
-  /** What the player reads before planning, in a sentence or two. */
-  story: string;
   /** Real metres to a metre of the field, and real seconds to a second as watched from above. The rules never read it. */
   scale: number;
   ground: Ground;
@@ -118,6 +116,8 @@ export interface Group {
 export interface Army {
   name: string;
   general: string;
+  /** What whoever leads it reads before planning, in a few sentences. */
+  story: string;
   /** Real men on the field, each of them drawn. Units without `companies` share them out by their `men`. */
   strength: number;
   /** Where this side may set up. */
