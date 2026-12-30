@@ -72,6 +72,12 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
+/** Against a player who leads Darius, most of the hired Greeks stay behind and leave him an opening. */
+const kept = alexander.map((o): Order => {
+  if (o.unit === "reserve-2") return { ...o, path: [v(400, 150)] };
+  return o.unit.startsWith("reserve") ? { unit: o.unit, start: o.start, path: [] } : o;
+});
+
 /** Darius waits behind the bank, and his horse rides over by the sea. */
 const sallies: Record<string, Partial<Order>> = {
   "nabarzanes-1": { path: [v(180, 250)], target: "allied-horse" },
@@ -99,7 +105,7 @@ export const issus: Scenario = {
   ],
   units,
   // Whoever leads Darius has cut Alexander off, so he has to break him and not only stand.
-  other: { goal: { holds: 0, until: 330 } },
+  other: { goal: { holds: 0, until: 330 }, plan: kept },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists-1" } },

@@ -65,6 +65,9 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
+/** Against a player who leads Darius, the pikes wait where they stand and leave him an opening. */
+const kept = alexander.map((o): Order => (o.unit.startsWith("phalanx") ? { unit: o.unit, start: o.start, path: [] } : o));
+
 /** The chariots drive straight at the line. The horse beside Darius goes for Alexander wherever he rides and the king's kinsmen follow it, Bessus and Mazaeus ride round both ends, and the foot comes on behind. */
 const sallies: Record<string, Partial<Order>> = {
   "chariots-left": { path: [v(705, 60)] },
@@ -99,7 +102,7 @@ export const gaugamela: Scenario = {
   ],
   units,
   // Whoever leads Darius has to break Alexander, not only outlast him.
-  other: { goal: { holds: 0, until: 420 } },
+  other: { goal: { holds: 0, until: 420 }, plan: kept },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists" } },
