@@ -22,8 +22,7 @@ export const FAULTS = {
   panics: "breaks though hardly anyone was hurt",
   sudden: "goes from steady to running in a few seconds",
   herd: "many units of one army start running at the same moment",
-  even: "an army gives up though it has as much fight left as the winner",
-  frozen: "the winners stand like statues while the beaten run",
+  even: "an army has lost though about as many of its men still stand as of the winner's",
   leaves: "walks off the field without being beaten",
   nonsense: "has numbers that cannot be",
   lull: "nobody does anything for a long time",
@@ -54,7 +53,7 @@ export interface Fault {
 const LIMIT = {
   stuck: 6, arrived: 8, stray: 15, wander: 30, window: 6, changes: 4, struck: 4, near: 25, watch: 15, waits: 60, slides: 3, ghost: 2, stacked: 12,
   lull: 20, speed: 25, spin: 6, unhurt: 0.03, flip: 0.4, same: 0.02,
-  steady: 0.9, sudden: 20, herd: 4, together: 3, ahead: 0.1, watched: 5,
+  steady: 0.9, sudden: 20, herd: 4, together: 3, ahead: 0.1,
 };
 
 /** Loose bodies: they may stand among other friends, and those that shoot ride up and away again for as long as an enemy is near. */
@@ -103,12 +102,12 @@ export function margin(scenario: Scenario, { frames }: Recording): number {
 }
 
 /** The same at one moment. */
-function lead(scenario: Scenario, last: UnitState[]): number {
+function lead(scenario: Scenario, last: UnitState[], worth = (s: UnitState) => s.men * s.morale): number {
   const left = [0, 0];
   const all = [0, 0];
   scenario.units.forEach((u, i) => {
     all[u.side] += u.men;
-    if (fit(last[i])) left[u.side] += last[i].men * last[i].morale;
+    if (fit(last[i])) left[u.side] += worth(last[i]);
   });
   return left[0] / (all[0] || 1) - left[1] / (all[1] || 1);
 }
@@ -288,15 +287,11 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     if (most >= LIMIT.herd) say("herd", -1, flights.find((f) => together(f) === most)!, most, `${most} of the ${mine.length} units of ${scenario.armies[side].name} within ${LIMIT.together} s`);
   }
   const { winner } = outcome;
-  const after = recording.frames.slice(Math.round(outcome.time / step) + 1);
-  if (winner !== null && after.length) {
-    const [first, last] = [after[0], after.at(-1)!];
-    const won = lead(scenario, frames.at(-2) ?? frames[0]) * (winner ? -1 : 1);
-    const flees = units.some((u, i) => u.side !== winner && last[i].doing === "rout");
-    if (flees && won < LIMIT.ahead) say("even", -1, frames.length - 1, 1 - won, `the winner is ${(won * 100).toFixed(0)}% of an army ahead`);
-    const free = units.map((_, i) => i).filter((i) => units[i].side === winner && fit(last[i]) && KINDS[units[i].kind].speed > 0);
-    const statues = free.filter((i) => apart(first[i].at, last[i].at) < 1);
-    if (flees && after.length * step > LIMIT.watched && statues.length > free.length / 2) say("frozen", -1, frames.length - 1, statues.length, `${statues.length} of ${free.length} units do not move for ${(after.length * step).toFixed(0)} s`);
+  const { goal } = scenario;
+  const flees = units.some((u, i) => u.side !== winner && recording.frames.at(-1)![i].doing === "rout");
+  if (winner !== null && flees && !(goal && outcome.time >= goal.until)) {
+    const won = lead(scenario, frames.at(-2) ?? frames[0], (s) => s.men) * (winner ? -1 : 1);
+    if (won < LIMIT.ahead) say("even", -1, frames.length - 1, 1 - won, `the winner has ${(won * 100).toFixed(0)}% more of its army standing`);
   }
 
   const attacked = plans.some((p) => p.some((o) => o.path.length));
