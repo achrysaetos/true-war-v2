@@ -5,8 +5,10 @@ import type { UnitMoment } from "./footage.ts";
 import type { BattleStage } from "./stage.ts";
 import type { Tiding } from "./tidings.ts";
 
-/** Names show when at least this many metres of field are in view, and fully at the second; and metres of field that half a name covers. */
-const FROM = 260, FULL = 420, NAME = 30;
+/** Names show when at least this many metres of field are in view, and fully at the second. */
+const FROM = 120, FULL = 200;
+/** Pixels that half a letter and half a line take, and lines a name may stand farther from its men where others stand close behind and before them. */
+const LETTER = 4, LINE = 10, LINES = 3;
 /** Metres from the middle of a wing to its nearest men from which it counts as parted. */
 const GAP = 60;
 /** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
@@ -22,8 +24,8 @@ export class Captions {
   private readonly line = document.createElement("p");
   private readonly labels = document.createElement("div");
   private names: HTMLElement[] = [];
-  /** Wings whose name stands before them, because others stand close behind. */
-  private readonly ahead = new Set<number>();
+  /** Which of the places round its men each wing's name stands in, first of all right behind them. */
+  private readonly stands = new Map<number, number>();
   /** The unit beside which the name of a parted wing stands. */
   private readonly beside = new Map<number, number>();
   private rec?: Chronicle;
@@ -51,7 +53,7 @@ export class Captions {
     this.news = news.filter((n) => n.weight >= SPOKEN);
     this.waiting = [];
     this.was = 0;
-    this.ahead.clear();
+    this.stands.clear();
     this.beside.clear();
     this.names = rec.roster.divisions.map((d) => Object.assign(document.createElement("span"), { textContent: d.name }));
     this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${this.inks[rec.roster.divisions[i].side]}`));
@@ -98,7 +100,7 @@ export class Captions {
     const strength = clamp((stage.across() - FROM) / (FULL - FROM)), now = rec.units[Math.floor(second)], next = rec.units[Math.floor(second) + 1] ?? now;
     this.labels.style.opacity = String(strength);
     if (!strength || !now) return;
-    const mix = second % 1, sight = stage.sight(), { divisions, units } = rec.roster;
+    const mix = second % 1, sight = stage.sight(), scale = stage.across() / stage.canvas.clientWidth, { divisions, units } = rec.roster;
     const places = divisions.flatMap((d, i) => {
       const away = d.side === 0 ? -1 : 1, mine = now.slice(d.first, d.first + d.units).filter((u) => !u.broken && u.standing), men = mine.reduce((n, u) => n + u.standing, 0);
       // a name belongs to a body of men, and goes when there no longer is one
@@ -108,22 +110,26 @@ export class Captions {
       const [mx, my] = [mean("x"), mean("y")], gap = (u: UnitMoment): number => Math.hypot(u.x - mx, u.y - my) - Math.max(u.width, u.depth) / 2, nearest = mine.reduce((a, b) => (gap(b) < gap(a) ? b : a));
       const parted = gap(nearest) > GAP ? mine.find((u) => u.unit === this.beside.get(i)) ?? nearest : undefined, x = parted ? parted.x + (next[parted.unit].x - parted.x) * mix : mx;
       parted ? this.beside.set(i, parted.unit) : this.beside.delete(i);
-      const near = mine.filter((u) => Math.abs(u.x - x) < u.width / 2 + NAME), around = parted ? [parted] : near.length ? near : mine;
-      const back = Math.max(...around.map((u) => away * u.y + tall(u))), front = Math.min(...around.map((u) => away * u.y - tall(u))), behind = away * (back + 14), before = away * (front - 14);
-      const others = (at: number): boolean => now.some((u) => (u.unit < d.first || u.unit >= d.first + d.units) && u.standing && Math.abs(u.x - x) < u.width / 2 + 30 && Math.abs(u.y - at) < tall(u) + 11);
-      // it stays on its side until that is covered and the other is clear, so that it never flickers between the two
-      const turned = this.ahead.has(i);
-      if (others(turned ? before : behind) && !others(turned ? behind : before)) turned ? this.ahead.delete(i) : this.ahead.add(i);
-      const seen = sight(x, this.ahead.has(i) ? before : behind);
+      const near = mine.filter((u) => Math.abs(u.x - x) < u.width / 2 + 30), around = parted ? [parted] : near.length ? near : mine;
+      const back = away * (Math.max(...around.map((u) => away * u.y + tall(u))) + 4 + LINE * scale), front = away * (Math.min(...around.map((u) => away * u.y - tall(u))) - 4 - LINE * scale), half = (d.name.length * LETTER + 6) * scale;
+      const spots = [back, front, ...Array.from({ length: LINES }, (_, k) => [back + away * (k + 1) * 2 * LINE * scale, front - away * (k + 1) * 2 * LINE * scale]).flat()];
+      const free = (at: number): boolean => !now.some((u) => (u.unit < d.first || u.unit >= d.first + d.units) && u.standing && !u.broken && Math.abs(u.x - x) < wide(u) + half && Math.abs(u.y - at) < tall(u) + LINE * scale * 0.7);
+      // it stays where it is until that is covered, so that it never flickers between two places
+      const stood = this.stands.get(i), place = stood !== undefined && free(spots[stood]) ? stood : spots.findIndex(free);
+      if (place < 0) return [];
+      this.stands.set(i, place);
+      const seen = sight(x, spots[place]);
       return seen ? [{ i, men, seen }] : [];
     });
-    const words = Number(this.line.style.opacity) ? this.line : null, top = words ? words.offsetTop : 0, half = words ? Math.min(words.offsetWidth, words.textContent!.length * 13) / 2 + 10 : 0, middle = stage.canvas.clientWidth / 2;
+    const words = Number(this.line.style.opacity) ? this.line : null, top = words ? words.offsetTop : 0, told = words ? Math.min(words.offsetWidth, words.textContent!.length * 13) / 2 + 10 : 0, across = stage.canvas.clientWidth, middle = across / 2;
     const taken: [number, number, number][] = [], shown = new Set<number>();
-    for (const { i, seen: [x, y] } of places.sort((a, b) => b.men - a.men)) {
-      const wide = divisions[i].name.length * 4 + 6;
-      if (words && y > top - 12 && y < top + words.offsetHeight + 14 && Math.abs(x - middle) < half + wide) continue;
-      if (taken.some(([tx, ty, tw]) => Math.abs(tx - x) < tw + wide && Math.abs(ty - y) < 20)) continue;
-      taken.push([x, y, wide]);
+    for (const { i, seen: [at, y] } of places.sort((a, b) => b.men - a.men)) {
+      const half = divisions[i].name.length * LETTER + 6, x = clamp(at, half, across - half);
+      // a name that would leave the picture moves in a little, and one that would have to move far is not shown
+      if (Math.abs(x - at) > half * 0.8 || y < 10 || y > stage.canvas.clientHeight - 10) continue;
+      if (words && y > top - 12 && y < top + words.offsetHeight + 14 && Math.abs(x - middle) < told + half) continue;
+      if (taken.some(([tx, ty, tw]) => Math.abs(tx - x) < tw + half && Math.abs(ty - y) < 20)) continue;
+      taken.push([x, y, half]);
       shown.add(i);
       this.names[i].style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
     }
@@ -136,5 +142,7 @@ export class Captions {
   }
 }
 
+/** Half of what a unit covers from west to east. */
+const wide = (u: UnitMoment): number => (u.width * Math.abs(Math.cos(u.facing)) + u.depth * Math.abs(Math.sin(u.facing))) / 2;
 /** Half of what a unit covers from north to south, whichever way it faces. */
 const tall = (u: UnitMoment): number => (u.depth * Math.abs(Math.cos(u.facing)) + u.width * Math.abs(Math.sin(u.facing))) / 2;

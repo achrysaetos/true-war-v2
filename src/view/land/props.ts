@@ -1,11 +1,12 @@
 import type { Gpu } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
-import { clamp, hash, smooth, type V3 } from "../math.ts";
+import { clamp, cloud, hash, smooth, type V3 } from "../math.ts";
 import { WORDS, type Footage, type Frame } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
+import { growing } from "./forest.ts";
 import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes.ts";
-import { cloud, inside, type Survey } from "./survey.ts";
+import type { Survey } from "./survey.ts";
 import { beside, fenceOf, reachOf, THICK, towersOf } from "./works.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90, UNDERGROWTH = 30000;
@@ -20,7 +21,7 @@ export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
 export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
-  const { posts, ground: { walls, cover, grown } } = rec.roster.scenario, [mx, my] = [0, 1].map((k) => posts.reduce((sum, at) => sum + at[k]!, 0) / posts.length) as At;
+  const { posts, trees, ground: { walls, cover, grown } } = rec.roster.scenario, [mx, my] = [0, 1].map((k) => posts.reduce((sum, at) => sum + at[k]!, 0) / posts.length) as At;
   const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(Math.abs(x - mx) < 230 && Math.abs(y - my) < 260);
   const fires: At[] = [];
   let k = 1;
@@ -49,27 +50,11 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
   const built: [number, number, number][] = [], free = (x: number, y: number, room: number): boolean => !s.works.some((p) => Math.hypot(x - p.x, y - p.y) < 14 + room) && built.every(([a, b, c]) => Math.hypot(x - a, y - b) > c + room);
 
   const covers = cover.map((c) => ({ ...c, box: [0, 1].flatMap((q) => [Math.min(...c.edge.map((p) => p[q]!)), Math.max(...c.edge.map((p) => p[q]!))]) }));
-  const coverAt = (x: number, y: number): number => covers.findLastIndex(({ box: [x0, x1, y0, y1], edge }) => x >= x0! && x <= x1! && y >= y0! && y <= y1! && inside(edge, x, y));
-  // no edge of a wood is as straight as it was drawn
-  const ragged = (x: number, y: number): number => (cloud(x / 45, y / 45) - 0.5) * 60 + (cloud(x / 14 + 7, y / 14) - 0.5) * 20;
-  // which cover grows here, counting the ragged stretch where each runs on past the land
-  const verge = Math.min(420 * grown, 0.44 * (s.sheet[0] - s.field[0]), 0.44 * (s.sheet[1] - s.field[1]));
-  const runsOn = (x: number, y: number): number => {
-    if (!covers.length) return -1;
-    const X = clamp(x, 1 - s.field[0] / 2, s.field[0] / 2 - 1), Y = clamp(y, 1 - s.field[1] / 2, s.field[1] / 2 - 1), out = Math.hypot(x - X, y - Y);
-    return out > 1 && out > verge * (1.25 * cloud(x / 120 / grown + 5, y / 120 / grown) - 0.15) ? -1 : coverAt(X + ragged(x, y), Y + ragged(y, x + 900));
-  };
+  const runsOn = growing(rec.roster.scenario.ground);
   // the forest first: a stouter tree is a taller one
-  for (const [own, c] of covers.entries()) {
-    if (!c.trees) continue;
-    const { spacing, trunk } = c.trees;
-    for (let gy = -s.sheet[1] / 2; gy < s.sheet[1] / 2; gy += spacing)
-      for (let gx = -s.sheet[0] / 2; gx < s.sheet[0] / 2; gx += spacing) {
-        const x = gx + r(0.15, 0.85) * spacing, y = gy + r(0.15, 0.85) * spacing;
-        if (runsOn(x, y) !== own) continue;
-        const size = (trunk * r(0.6, 1.4)) / HIGH, model = pickFrom(P.woods(x / grown, y / grown), r());
-        things.push({ model, shape: Math.floor(r() * FORMS[model].shapes), x, y, z: s.height(x, y), size, turn: r(0, 6.283), along: 1, up: size ** -0.55 * r(0.92, 1.08), own: r(), fixed: "tree" });
-      }
+  for (let i = 0; i < trees.length; i += 3) {
+    const [x, y, radius] = trees.subarray(i, i + 3), size = radius / HIGH, model = pickFrom(P.woods(x / grown, y / grown), r());
+    things.push({ model, shape: Math.floor(r() * FORMS[model].shapes), x, y, z: s.height(x, y), size, turn: r(0, 6.283), along: 1, up: size ** -0.55 * r(0.92, 1.08), own: r(), fixed: "tree" });
   }
   const most = things.length + MOST;
   // walls, which the rules also know

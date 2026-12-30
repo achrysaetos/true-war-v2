@@ -3,7 +3,7 @@ import { Drill, RATE, type News } from "./drill.ts";
 import { WORDS } from "./footage.ts";
 
 /** What the page asks: a battlefield, a run of a battle from some tick, how far to go on, or a used frame to write into again. */
-export type Ask = { scenario: Scenario } | { run: number; from: number; course?: Recording } | { until: number; stride: number } | { spare: Uint32Array };
+export type Ask = { scenario: Scenario; trees: Float32Array } | { run: number; from: number; course?: Recording } | { until: number; stride: number } | { spare: Uint32Array };
 export interface Answer { run: number; words: Uint32Array; news: News }
 
 /** Used frames worth keeping. */
@@ -30,7 +30,7 @@ export function serve(answer: (a: Answer) => void): (ask: Ask) => void {
     again.port2.postMessage(0);
   };
   return (ask) => {
-    if ("scenario" in ask) return void (drill = new Drill(ask.scenario));
+    if ("scenario" in ask) return void (drill = new Drill(ask.scenario, ask.trees));
     if ("spare" in ask) spares.length < SPARES && spares.push(ask.spare);
     else if ("until" in ask) ({ until, stride } = ask);
     else {

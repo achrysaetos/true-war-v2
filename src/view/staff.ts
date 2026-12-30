@@ -4,6 +4,7 @@ import { dressFor, mannerOf } from "./people.ts";
 import { leaderDress, northern } from "./looks.ts";
 import { DRESS } from "./dress.ts";
 import { Action, NOBODY, WORDS } from "./footage.ts";
+import type { Trunks } from "./trunks.ts";
 
 /** Metres behind his men at which a leader rides, and seconds on each side over which his way is smoothed. */
 const BEHIND = 4, EASE = 2;
@@ -47,14 +48,13 @@ export class Staff {
   }
 
   /** Writes them into a frame after the men of the ranks. `at` says where a unit is drawn at a second. */
-  write(words: Uint32Array, first: number, second: number, tps: number, at: (unit: number, second: number) => UnitState, fates: number[]): void {
+  write(words: Uint32Array, first: number, second: number, tps: number, at: (unit: number, second: number) => UnitState, fates: number[], trunks: Trunks): void {
     const F = new Float32Array(words.buffer, words.byteOffset, words.length);
     this.leaders.forEach(({ unit }, k) => {
       const fell = fates[k], t = Math.min(second, fell), s = at(unit, t), was = at(unit, Math.max(0, t - EASE)), next = at(unit, t + EASE);
       const x = (was.at.x + 2 * s.at.x + next.at.x) / 4, y = (was.at.y + 2 * s.at.y + next.at.y) / 4, vx = next.at.x - was.at.x, vy = next.at.y - was.at.y, far = Math.hypot(vx, vy) / (2 * EASE);
       const back = s.depth / 2 + BEHIND, foot = Math.PI / 2 - s.facing, face = foot + turn(foot, far > 0.4 ? Math.atan2(vx, vy) : foot) * clamp(far), w = (first + k) * WORDS, dead = second >= fell;
-      F[w] = x - Math.cos(s.facing) * back;
-      F[w + 1] = y - Math.sin(s.facing) * back;
+      [F[w], F[w + 1]] = trunks.beside(x - Math.cos(s.facing) * back, y - Math.sin(s.facing) * back, 0.7);
       const act = dead ? (second > fell + 1.2 ? Action.Lie : Action.Fall) : s.doing === "rout" ? Action.Flee : far > 3 ? Action.Run : far > 0.4 ? Action.Walk : Action.Stand;
       words[w + 2] = (Math.round((face / (2 * Math.PI)) * 256) & 255) | (act << 8) | ((dead ? DEAD : s.doing === "gone" ? AWAY : ABLE) << 24);
       words[w + 3] = (WITH_SHIELD | 230) >>> 0;

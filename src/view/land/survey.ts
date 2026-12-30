@@ -1,24 +1,13 @@
-import { clamp, hash, lerp, smooth } from "../math.ts";
+import { clamp, cloud, inside, lerp, smooth } from "../math.ts";
 import type { Footage, Scenery } from "../footage.ts";
+import { MARGIN } from "./forest.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
 import { dug, piecesOf, type Piece } from "./works.ts";
 
 const FAR = 4000;
-/** How far the finely drawn sheet reaches past the field on each side, as a share of the field. */
-const MARGIN = 0.28;
 /** Points along a side of the far country. */
 export const COUNTRY = 256;
-
-/** Whether a point lies inside a closed outline. */
-export function inside(edge: At[], x: number, y: number): boolean {
-  let within = false;
-  edge.forEach((a, k) => {
-    const b = edge[(k + 1) % edge.length]!;
-    if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) within = !within;
-  });
-  return within;
-}
 
 /** Measured heights come in whole decimetres, which would draw contours on a flat plain as stairs. Small steps are smoothed over; anything taller is left alone. */
 function eased(from: ArrayLike<number>, cols: number, rows: number, reach: number): Float32Array {
@@ -301,10 +290,4 @@ export class Survey {
         S[i * 4 + 3] = h[i]! - (at(wide, 0) + at(-wide, 0) + at(0, wide) + at(0, -wide)) / 4;
       }
   }
-}
-
-/** Value noise, 0 to 1. */
-export function cloud(x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, F = f * f * (3 - 2 * f), G = g * g * (3 - 2 * g), at = (a: number, b: number): number => hash(a * 7349 + b * 91387);
-  return lerp(lerp(at(i, j), at(i + 1, j), F), lerp(at(i, j + 1), at(i + 1, j + 1), F), G);
 }

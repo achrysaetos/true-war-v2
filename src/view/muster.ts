@@ -42,6 +42,7 @@ export class Muster implements Footage {
   private sent?: Recording;
   private run = 0;
   private from = 0;
+  private readonly trees: Float32Array;
   private stride = STEP;
   /** In order of time. */
   private frames: Frame[] = [];
@@ -55,20 +56,21 @@ export class Muster implements Footage {
 
   constructor(scenario: Scenario, scenery: Roster["scenario"], ground: Roster["ground"]) {
     this.scenario = scenario;
-    this.drill = new Drill(scenario);
+    this.trees = scenery.trees;
+    this.drill = new Drill(scenario, scenery.trees);
     try {
       const worker = (this.worker = new Worker(new URL("./drill.worker.ts", import.meta.url), { type: "module" }));
       worker.onmessage = ({ data }: MessageEvent<Answer>) => this.take(data);
       worker.onerror = (e) => (e.preventDefault(), this.alone(e.message ?? "it could not be loaded"));
       this.ask = (ask, give = []) => worker.postMessage(ask, give);
-      this.ask({ scenario });
+      this.ask({ scenario, trees: scenery.trees });
     } catch (e) {
       this.alone(String(e));
     }
     const { drill } = this, kinds: SoldierKind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
     const kindOf = (u: Unit): number => {
       const id = dressFor(u), manner = mannerOf(u), known = kinds.findIndex((k) => k.id === id);
-      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
+      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, drives: manner.drives, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
     };
     const units = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], kind = kindOf(u);
@@ -97,7 +99,7 @@ export class Muster implements Footage {
     this.answered = true;
     this.sent = undefined;
     this.ask = serve((a) => this.take(a));
-    this.ask({ scenario: this.scenario });
+    this.ask({ scenario: this.scenario, trees: this.trees });
   }
 
   /** Lines the men up for the start of a battle. Says which units had to be placed again, or null when all of them were. */

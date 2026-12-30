@@ -74,7 +74,7 @@ export class BattleStage {
     const blank = device.createTexture({ label: "no shadows", size: [1, 1, 2], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING });
     this.land = new Land(gpu, rec);
     const { figures, bin } = wardrobe.lay(rec.roster);
-    this.crowd = new Crowd(gpu, rec, figures, bin, this.frame, this.land.heights);
+    this.crowd = new Crowd(gpu, rec, figures, bin, this.frame, this.land.heights, (x, y) => this.land.height(x, y));
     this.air = new Air(gpu, rec, this.land);
     this.shots = new Shots(gpu, rec, this.land);
     this.rain = new Rain(gpu, this.land.survey.place.rain, this.land.survey.wind);
