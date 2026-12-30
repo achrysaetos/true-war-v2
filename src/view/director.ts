@@ -1,5 +1,5 @@
 import type { BattleEvent, Chronicle, Clash, What } from "./chronicle.ts";
-import { easyPitch, speedAt, type Camera, type Pose } from "./camera.ts";
+import { easyPitch, FASTEST, speedAt, type Camera, type Pose } from "./camera.ts";
 import { clamp, hash, lerp, smooth, turn } from "./math.ts";
 import { Action, isMissile, Result, NOBODY, WORDS, type Kind, type UnitMoment } from "./recording.ts";
 import { Witness } from "./witness.ts";
@@ -8,8 +8,6 @@ import { Witness } from "./witness.ts";
 const WORTH: Record<What, number> = { contact: 0.42, "gives ground": 0.3, wavers: 0.34, broke: 0.6, surrounded: 0.9, charge: 0.58, pursuit: 0.36, "turns to face": 0.2, "wing broke": 0.85, "army broke": 1 };
 const RHO = 1.25;
 const FIELD = "the field";
-/** Battle seconds to a real one at most, so that a whole battle is a film and not a glance. */
-const FASTEST = 9;
 /** The same while nothing is decided, when the whole field is in view and the day runs on. */
 const RUSHING = 30;
 /** And once it has gone on like that for some seconds of film, since a ring that only turns is soon understood. */
@@ -54,6 +52,12 @@ const WATCHES = 300;
 const REST = 40;
 /** Battle seconds before an army is beaten within which the film goes down to those who give way, and how many must pass before it does so again. */
 const FAREWELL = 240, AGAIN = 75;
+/** Battle seconds before an army is beaten from which it is watched whole, so that a ring is seen to close, and the most of the battle that this may take. */
+const CLOSING = 100, SHARE = 0.2;
+/** Metres from its foot within which others belong to that picture, and the most metres from which it is taken. */
+const AROUND = 200, HIGHEST = 3000;
+/** Metres between two units of an army beyond which they are parted, and the share of the army that a parted body needs to belong to the picture. */
+const PARTED = 350, BODY = 0.2;
 /** Battle seconds ahead for which the blows are known, to choose two men who will fight. */
 const AHEAD = 7;
 /** Guessed: men on their feet in the middle of a picture below which it shows an empty place. */
@@ -513,6 +517,12 @@ export class Director {
     return foot.length > 0 && foot.every((u) => Math.hypot(u.x - x, u.y - y) > ASIDE);
   }
 
+  /** The end of the battle, and the second from which the beaten army is watched whole until then. */
+  private get ending(): { m: Turning; from: number } | undefined {
+    const m = this.turnings.find((o) => o.weight >= 1), at = m && m.tick / this.tps;
+    return m && at ? { m, from: at - Math.min(CLOSING, at * SHARE) } : undefined;
+  }
+
   /** The next turning point that the camera has to be present at. */
   private appointment(now: number): Turning | undefined {
     const ahead = this.turnings.filter((m) => (this.arriving(m) !== undefined || m.first !== undefined || m.whole || m.guard || m.weight >= (this.spot.yields ? this.told : this.filmed - this.keptAt > BREATH ? DECISIVE : PRESSES)) && (m.clash || m.guard ? !this.clashed.has(m.tick) : m.tick > this.kept) && m.tick / this.tps > now - (m.guard ? 90 : m.clash ? 60 : this.spot.yields || this.once(m) ? 30 : 2)), first = ahead[0];
@@ -529,6 +539,8 @@ export class Director {
   }
   /** The same, once it is time to set out for it. */
   private due(now: number): Turning | undefined {
+    const end = this.ending;
+    if (end && this.kept < end.m.tick && now > end.from - this.cost(this.camera.now, this.above(end.m).pose(end.from, 0, 0))) return end.m;
     const m = this.appointment(now);
     if (!m || m.tick / this.tps - now > 200) return undefined;
     // what the camera came to see is seen first, unless it is small beside this
@@ -657,13 +669,13 @@ export class Director {
   private farewell(now: number): Spot[] | undefined {
     const end = this.turnings.find((m) => m.weight >= 1), at = end && end.tick / this.tps;
     if (now < this.parted) this.parted = -Infinity;
-    if (!at || now - this.parted < AGAIN || this.filmed - this.lowAt < 6 || at - now > FAREWELL || at - now < 30) return undefined;
+    if (!at || now - this.parted < AGAIN || this.filmed - this.lowAt < 6 || at - now > FAREWELL || now > this.ending!.from - 30) return undefined;
     const lost = this.rec.events.find((e) => e.what === "army broke")?.side;
     if (lost === undefined) return undefined;
     let place: { x: number; y: number; at: number } | undefined, most = 0;
     for (const e of this.rec.events) {
       const s = e.tick / this.tps;
-      if (s < now + 14 || s > at - 12) continue;
+      if (s < now + 14 || s > this.ending!.from - 12) continue;
       const men = this.row(s)[e.unit]?.standing ?? 0;
       if (e.what === "broke" && e.side === lost && men > most && this.heat(s - 4, e.x, e.y, 60, 12) > 20) (most = men), (place = { x: e.x, y: e.y, at: s });
     }
@@ -723,25 +735,54 @@ export class Director {
       },
     };
   }
+  /** An army without the few who have gone off on their own. */
+  private together(units: readonly UnitMoment[]): UnitMoment[] {
+    const men = (g: readonly UnitMoment[]): number => g.reduce((n, u) => n + u.standing, 0);
+    const kept: UnitMoment[] = [];
+    let left = [...units];
+    while (left.length) {
+      const group = [left.pop()!];
+      for (const u of group) {
+        const near = (o: UnitMoment): boolean => Math.hypot(o.x - u.x, o.y - u.y) < PARTED;
+        group.push(...left.filter(near));
+        left = left.filter((o) => !near(o));
+      }
+      if (men(group) >= BODY * men(units)) kept.push(...group);
+    }
+    return kept;
+  }
+
   /** The body of men a turning point is about, all of it, with whoever is around it. */
   private above(m: Turning): Spot {
     const at = m.tick / this.tps, whole = (m.whole || m.weight >= WHOLE) && this.arriving(m) === undefined, one = !whole && m.man !== undefined, heading = clamp(turn(0, this.camera.now.heading), -0.5, 0.5);
+    let last: [number, number, number] = [m.x, m.y, 0];
     const box = (t: number, x: number, y: number): [number, number, number] => {
       let [n, sx, sy, sxx, syy] = [0, 0, 0, 0, 0];
       // a battle that is over is seen in those who won it and those who leave, together
+      // an army that is about to give up is seen together with whoever stands around it
+      const doomed = whole && m.weight >= 1 && t < at ? this.together(this.foot(t, m.side)) : [], beaten = doomed.length ? this.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < AROUND)) : [];
+      if (beaten.length) {
+        const reach = (of: "x" | "y"): [number, number] => {
+          const ends = beaten.flatMap((u) => [u[of] - Math.max(u.width, u.depth) / 2, u[of] + Math.max(u.width, u.depth) / 2]);
+          return [Math.min(...ends), Math.max(...ends)];
+        };
+        const [left, right] = reach("x"), [low, high] = reach("y");
+        return (last = [(left + right) / 2, (low + high) / 2, Math.max(right - left, (high - low) * 1.7)]);
+      }
       const near = whole ? this.foot(t, m.whole || m.weight >= 1 ? undefined : m.side) : this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
-      if (!n) return [m.x, m.y, 0];
+      // when nobody is left to look at, the picture stays as it was
+      if (!n) return last;
       const [cx, cy] = [sx / n, sy / n];
       // a body spread evenly reaches 1.75 times its spread to either side
       // men who break leave the count, and the picture still has to hold where it happened
       // what befalls one man is seen where it befalls him
       const hold = whole ? 0 : one ? 1 : 0.6;
-      return [lerp(cx, m.x, hold), lerp(cy, m.y, hold), 3.5 * Math.sqrt(Math.max(sxx / n - cx * cx, (syy / n - cy * cy) * 3, 0))];
+      return (last = [lerp(cx, m.x, hold), lerp(cy, m.y, hold), 3.5 * Math.sqrt(Math.max(sxx / n - cx * cx, (syy / n - cy * cy) * 3, 0))]);
     };
-    let [x, y, across] = box(at, m.x, m.y);
+    let [x, y, across] = box(m.weight >= 1 ? Math.min(at, Math.max(this.last, this.ending!.from)) : at, m.x, m.y);
     return {
       why: "a turning point",
       of: m.tick,
@@ -749,9 +790,9 @@ export class Director {
       until: at + AFTER * (whole ? 1.5 : 1),
       dwells: true,
       pose: (t, held, dt) => {
-        const k = ease(dt, 0.7), [bx, by, bw] = box(Math.max(t, at - BEFORE), x, y);
+        const k = ease(dt, 0.7), [bx, by, bw] = box(m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
         (x = lerp(x, bx, k)), (y = lerp(y, by, k)), (across = lerp(across, bw, k));
-        const distance = clamp((across + 130) * 1.2, 190, 900) * (1 - 0.008 * Math.min(held, 20));
+        const distance = clamp((across + 130) * 1.2, 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
         return { x, y, lift: 0, distance, heading: heading + 0.008 * held, pitch: easyPitch(distance) };
       },
     };

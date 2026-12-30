@@ -1,6 +1,6 @@
 import type { CreateField, FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
 import { createBlocks } from "./blocks.ts";
-import { DOWN, FOV, speedAt } from "./camera.ts";
+import { DOWN, FASTEST, FOV, speedAt } from "./camera.ts";
 import { Captions } from "./captions.ts";
 import { Chronicle } from "./chronicle.ts";
 import { Closer, whole } from "./closer.ts";
@@ -16,8 +16,6 @@ import { tidings } from "./tidings.ts";
 
 /** Seconds after the last drag before the camera goes back to filming by itself. */
 const RETURNS = 14;
-/** Battle seconds in a second at most: soldiers further ahead cannot be worked out in time. */
-const FASTEST = 9;
 
 /** The battle as living figures on a paper atlas. */
 export const createField: CreateField = paint;

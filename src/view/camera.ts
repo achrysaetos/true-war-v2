@@ -34,6 +34,9 @@ export const easyPitch = (d: number): number => {
 /** Time runs at 1x beside a man and up to 30x from above the field. */
 export const speedAt = (d: number): number => Math.exp(lerp(0, Math.log(30), clamp((Math.log(d) - Math.log(14)) / (Math.log(1500) - Math.log(14))) ** 1.15));
 
+/** Battle seconds to a real one at most while the armies are at it, so that a whole battle is a film and not a glance. */
+export const FASTEST = 3;
+
 export class Camera {
   now: Pose;
   want: Pose;

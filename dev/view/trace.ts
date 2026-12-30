@@ -1,14 +1,15 @@
-// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [plan]`.
+// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
 // Prints how long the film is, what is told and when, and where the camera is.
-import { cannae } from "../../src/battles/cannae.ts";
+import { battles } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
-import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
+import { Camera, DOWN, FASTEST, speedAt } from "../../src/view/camera.ts";
 import { Chronicle } from "../../src/view/chronicle.ts";
 import { Director } from "../../src/view/director.ts";
 import { Muster } from "../../src/view/muster.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
-const scenario = cannae, plan = process.argv[2] ? (await import("../../src/battles/cannae.plans.ts")).trials[Number(process.argv[2])].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
+const [name = "cannae", number] = process.argv.slice(2), scenario = battles.find((b) => b.id === name)!;
+const plan = number ? (await import(`../../src/battles/${name}.plans.ts`)).trials[Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.6, y: h * 0.6, far: Math.max(w, h) * 4 });
 muster.watch(course, 0, false);
@@ -25,7 +26,7 @@ for (; second < end; film += 1 / FPS) {
   const began = performance.now();
   director.update(1 / FPS, second);
   most = Math.max(most, performance.now() - began);
-  const speed = Math.min(9, director.speed(speedAt(camera.now.distance))), then = second, { distance, x, y } = camera.now;
+  const speed = Math.min(FASTEST, director.speed(speedAt(camera.now.distance))), then = second, { distance, x, y } = camera.now;
   close[distance < 40 ? 0 : distance < 200 ? 1 : distance < 900 ? 2 : 3]++;
   second = Math.min(end, second + speed / FPS);
   for (const n of news) if (n.tick > then * 10 && n.tick <= second * 10) console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  * ${n.weight} ${n.title}`);
