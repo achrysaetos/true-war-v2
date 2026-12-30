@@ -136,6 +136,16 @@ test("a waiting unit strikes an enemy who passes within its ring", () => {
   assert.ok(track("passes").some((s) => s.hit === "flank"));
 });
 
+test("horse that waits behind a friend rides round him to the open side of the enemy he fights", () => {
+  const { track } = field(
+    { id: "foot", side: 0, at: v(400, 300), men: 600, width: 40 },
+    { id: "horse", side: 0, at: v(425, 235), kind: "cavalry", width: 40 },
+    { id: "red", side: 1, at: v(400, 330), men: 600, width: 40, path: [v(400, 200)] },
+  );
+  assert.ok(track("horse").some((s) => s.doing === "fight" && s.because === "strikes"));
+  assert.ok(track("red").some((s) => s.hit === "flank" || s.hit === "rear"));
+});
+
 test("foot that holds its place does not leave it for horse riding past", () => {
   const { track } = field(
     { id: "spears", side: 0, kind: "spears", at: v(400, 250) },
@@ -554,6 +564,17 @@ test("a unit that waits says whether it had an arrow, and only the player is tol
   assert.equal(says(0), "You drew no arrow for it, so it holds its place.");
   assert.equal(says(1), "It has come to the end of its arrow and waits there.");
   assert.equal(says(2), "Holding its place, as ordered.");
+});
+
+test("no unit says it has come to the end of its arrow while it stands far from there", () => {
+  for (const battle of battles) {
+    const { frames } = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
+    battle.units.forEach(({ id, side }, i) => {
+      const { plan } = battle.armies[side];
+      const end = plan.find((o) => o.unit === id)?.path.at(-1);
+      for (const f of frames) if (end && why(battle, plan, i, f[i]).includes("the end of its arrow")) assert.ok(Math.hypot(f[i].at.x - end.x, f[i].at.y - end.y) < 31, `${id} at ${battle.id}`);
+    });
+  }
 });
 
 test("in no battle does a unit that has gone for the next enemy ride back to the end of its arrow", () => {
