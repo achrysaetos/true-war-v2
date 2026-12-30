@@ -748,7 +748,9 @@ export class Director {
       }
       const two = !whole && !one && this.last < at - 2 ? this.lookout.approach(this.last, at, m.x, m.y) : undefined;
       if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
-      const near = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => (m.weight < 1 && !(m.whole && apart)) || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
+      const standing = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side) : [], close = standing.filter((u) => (m.weight < 1 && !(m.whole && apart)) || Math.hypot(u.x - m.x, u.y - m.y) < ENDS);
+      // the end is told of the middle of an army, and where that was in several places nobody may stand near it
+      const near = !whole ? this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170)) : close.length || m.weight < 1 ? close : this.lookout.together(standing);
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
@@ -921,7 +923,7 @@ export class Director {
       }
       // the shape of the battle is the story, so the camera keeps going back up to it
       const wide = this.wide(now, 5), over = wide.pose(now, 0, 0), aloft = spare + this.cost(before, arrive) - this.cost(before, over) - this.cost(over, arrive);
-      if (aloft > 2.5 * this.quick || (!faces && this.filmed - this.wideAt > 42)) {
+      if (aloft > 2.5 * this.quick || (!faces && (this.filmed - this.wideAt > 42 || (!turning && spare > WAITING)))) {
         wide.stay = clamp(aloft / this.quick, 2.5, 5);
         wide.until = Math.max(now, at - lead - this.cost(over, arrive));
         this.queue.push(wide);

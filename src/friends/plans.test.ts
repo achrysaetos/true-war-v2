@@ -24,8 +24,8 @@ function drawn(scenario: Scenario, seed: number, strokes: number): Plan {
     if (next() < 0.25) sheet = hand.click(sheet, unit);
     const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(unit))!;
     const roll = next();
-    if (roll < 0.35) sheet = hand.drag(sheet, { on: "body", unit }, walk(sheet.orders[unit].start.at, 2));
-    else if (roll < 0.5) sheet = hand.drag(sheet, { on: "end", right: roll < 0.42 }, walk(piece.frame.at, 1));
+    if (roll < 0.35) sheet = hand.drag(sheet, { on: "front" }, walk(sheet.orders[unit].start.at, 2).slice(-1));
+    else if (roll < 0.5) sheet = hand.drag(sheet, { on: "front" }, walk(roll < 0.42 ? piece.frame.at : piece.path.at(-1) ?? { x: width / 2, y: height / 2 }, 1));
     else sheet = hand.drag(sheet, { on: "arrow", unit, kept: [piece.frame.at] }, [piece.frame.at, ...walk(piece.frame.at, 5)]);
   }
   assert.ok(width && height);
@@ -49,6 +49,7 @@ for (const battle of battles)
       assert.deepEqual(plain(plan, battle), plan);
       plan.forEach((o, i) => {
         for (const [a, b] of [[o.start.at, rough[i].start.at], ...o.path.map((p, n) => [p, rough[i].path[n]])]) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1, `${o.unit} is where he was drawn`);
+        assert.equal(!!o.end, !!rough[i].end, `${o.unit} forms the front that was drawn`);
       });
     }
   });
