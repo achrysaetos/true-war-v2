@@ -44,6 +44,8 @@ export interface Body {
   /** Second until which it cheers. */
   cheers: number;
   slotted: number;
+  /** Second at which it began to form a line out of its column. */
+  formed: number;
   /** Everybody stands in his place, so there is nothing to work out until the body moves. */
   settled: boolean;
   /** Its men lie in wait. */
@@ -70,7 +72,7 @@ export function bodiesOf(scenario: Scenario): Body[] {
   return scenario.units.map((u, unit) => {
     const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
     const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
-    return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, low: false, beside: [-1, -1] };
+    return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, formed: -Infinity, settled: false, low: false, beside: [-1, -1] };
   });
 }
 
