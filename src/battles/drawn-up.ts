@@ -180,6 +180,8 @@ export interface Division {
   back?: number;
   /** Metres the middle of the line stands ahead of its ends. */
   bow?: number;
+  /** How good these men were in this battle, where it differs from others of their kind. */
+  quality?: number;
   /** Horse that rides in wedges, each company with its point ahead. */
   wedge?: true;
   /** The units it is played as, from its left to its right, by how many companies of a line each has. */
@@ -188,7 +190,7 @@ export interface Division {
 
 /** Cuts a division into units that together stand exactly as it did, on a field where `scale` real metres are one. `corner` is the real place of the field's lower left corner. */
 export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; at: Vec; facing: number; width: number }[] {
-  const { lines = 1, back = 0, bow = 0, of, wedge, files, ranks, gap } = d, { kind, spacing: [file, rank], quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
+  const { lines = 1, back = 0, bow = 0, of, wedge, files, ranks, gap } = d, { kind, spacing: [file, rank], quality = d.quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
   if (d.units.reduce((n, u) => n + u.abreast, 0) !== d.abreast) throw new Error(`The units of ${d.group} are not ${d.abreast} companies wide`);
   const ahead = forward(d.facing), right = { x: ahead.y, y: -ahead.x };
   let first = 0;

@@ -11,12 +11,12 @@ const line = (side: Side, group: string, x: number, y: number, rest: Omit<Divisi
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
 const LEGIONS = { of: ["legionary" as const], files: 10, ranks: 29, gap: 4.75 };
 const armies: Division[] = [
-  line(0, "hasdrubal", -945, -300, { of: ["punic-horse"], abreast: 9, files: 20, ranks: 9, gap: 2, lines: 4, back: 40, units: [{ id: "hasdrubal-1", name: "Iberian cavalry", abreast: 5 }, { id: "hasdrubal-2", name: "Gallic cavalry", abreast: 4 }] }),
-  line(0, "libyans-left", -725, -390, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-1", "Left Libyans", 8) }),
-  line(0, "libyans-left", -725, -456, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-2", "Rear left Libyans", 8) }),
+  line(0, "hasdrubal", -945, -300, { of: ["punic-horse"], quality: 1.2, abreast: 9, files: 20, ranks: 9, gap: 2, lines: 4, back: 40, units: [{ id: "hasdrubal-1", name: "Iberian cavalry", abreast: 5 }, { id: "hasdrubal-2", name: "Gallic cavalry", abreast: 4 }] }),
+  line(0, "libyans-left", -725, -390, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-1", "Left Libyans", 8) }),
+  line(0, "libyans-left", -725, -456, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-2", "Rear left Libyans", 8) }),
   line(0, "centre", -60, -300, { of: ["gaul", "iberian", "gaul", "gaul"], abreast: 60, files: 20, ranks: 19, gap: 0.6, bow: 120, units: cut("centre", "Gauls and Iberians", ...Array<number>(10).fill(6)) }),
-  line(0, "libyans-right", 605, -390, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-3", "Right Libyans", 8) }),
-  line(0, "libyans-right", 605, -456, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-4", "Rear right Libyans", 8) }),
+  line(0, "libyans-right", 605, -390, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-3", "Right Libyans", 8) }),
+  line(0, "libyans-right", 605, -456, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-4", "Rear right Libyans", 8) }),
   line(0, "light", -60, -80, { of: ["spearman", "balearic", "spearman"], abreast: 20, files: 20, ranks: 10, gap: 4, lines: 2, back: 40, units: cut("light", "Slingers and spearmen", 5, 5, 5, 5) }),
   line(0, "numidians", 880, -300, { of: ["numidian"], abreast: 12, files: 10, ranks: 10, gap: 5, lines: 3, back: 65, units: cut("numidians", "Numidians", 6, 6) }),
   line(1, "roman-horse", -850, 300, { of: ["roman-horse"], abreast: 12, files: 20, ranks: 10, gap: 9, units: cut("roman-horse", "Roman cavalry", 6, 6) }),
@@ -37,18 +37,18 @@ const { units, plan } = deploy(armies, SCALE, CORNER);
  * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(223, 500), v(360, 545), v(399, 503)],
-  "hasdrubal-2": [v(280, 510), v(340, 560), v(498, 491)],
-  "libyans-1": [v(296, 249)],
-  "libyans-2": [v(424, 204)],
-  "libyans-3": [v(675, 249)],
-  "libyans-4": [v(696, 228)],
-  "numidians-1": [v(809, 385)],
-  "numidians-2": [v(907, 383)],
+  "hasdrubal-1": [v(223, 497), v(370, 561), v(386, 513)],
+  "hasdrubal-2": [v(280, 483), v(371, 592), v(486, 489)],
+  "libyans-1": [v(281, 248)],
+  "libyans-2": [v(433, 234)],
+  "libyans-3": [v(699, 267)],
+  "libyans-4": [v(680, 241)],
+  "numidians-1": [v(825, 393)],
+  "numidians-2": [v(926, 385)],
 };
 const hannibal = plan(0, (id, at) => {
   if (id.startsWith("centre")) {
-    const back = 79 - Math.abs(at.x - 487) * 0.58;
+    const back = 74 - Math.abs(at.x - 487) * 0.54;
     return { path: back < 5 ? [] : [v(at.x, at.y - back)] };
   }
   if (id.startsWith("light")) return { path: [v(at.x, 160)] };
@@ -57,9 +57,9 @@ const hannibal = plan(0, (id, at) => {
 
 /** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
 const varro = plan(1, (id, at) => {
-  if (id.startsWith("velites")) return { path: [v(at.x + (at.x < 480 ? -120 : 120), at.y + 20)] };
-  if (id.startsWith("allied-horse")) return { path: [v(at.x, at.y - 25)] };
-  return { path: [v(at.x, id.startsWith("roman-horse") ? 330 : at.y - 330)] };
+  if (id.startsWith("velites")) return { path: [v(at.x + (at.x < 480 ? -53 : 53), at.y + 20)] };
+  if (id.startsWith("allied-horse")) return { path: [v(id.endsWith("2") ? at.x - 22 : at.x, at.y - 71)] };
+  return { path: [v(at.x, id.startsWith("roman-horse") ? 310 : at.y - 330)] };
 });
 
 export const cannae: Scenario = {
