@@ -4,12 +4,13 @@
 <div id="field"></div>
 <script type="module">
   import "/src/app/style.css";
+  import { battleOf } from "/src/own/general.ts";
   import { groundOf } from "/src/ground/land.ts";
   import { led } from "/src/shared/led.ts";
   import { simulate } from "/src/rules/simulate.ts";
-  import { cornerOf } from "/src/view/corner.ts";
   import { paint } from "/src/view/field.ts";
-  const asked = new URLSearchParams(location.search), staged = asked.get("stage"), id = staged ?? asked.get("battle") ?? "cannae", whole = (await import(staged ? `./${id}.ts` : `/src/battles/${id}.ts`))[id], battle = asked.has("other") ? led(whole, 1) : whole, [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number), [x, y] = (asked.get("middle") ?? "0,0").split(",").map(Number);
+  import { cornerOf } from "/src/view/corner.ts";
+  const asked = new URLSearchParams(location.search), staged = asked.get("stage"), id = staged ?? asked.get("battle") ?? "cannae", own = asked.get("own"), whole = own ? battleOf(JSON.parse(own)) : (await import(staged ? `./${id}.ts` : `/src/battles/${id}.ts`))[id], battle = asked.has("other") ? led(whole, 1) : whole, [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number), [x, y] = (asked.get("middle") ?? "0,0").split(",").map(Number), middle = { x, y };
   // another land under a battle's armies, to look at the ground alone
   const land = asked.get("land"), scale = Number(asked.get("scale") ?? battle.scale), scenario = land ? { ...battle, scale, ground: groundOf(land, scale, width, height, { x, y }) } : battle;
   const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`))[asked.has("other") ? "others" : "trials"][asked.get("plan")].plan : scenario.armies[0].plan;

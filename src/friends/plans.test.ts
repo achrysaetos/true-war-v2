@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { battles } from "../battles/all.ts";
+import { every } from "../battles/all.ts";
 import { byUnit, Hand, type Sheet } from "../plan/gestures.ts";
 import type { Plan, Scenario, Vec } from "../shared/types.ts";
 import { Reader, Writer } from "./bits.ts";
@@ -38,7 +38,7 @@ const carried = (plan: Plan, scenario: Scenario) => {
 };
 const bare = (plan: Plan) => plan.map(({ group, ...o }) => o);
 
-for (const battle of battles)
+for (const battle of every)
   test(`a plan for ${battle.title} comes out of a link as it was fought`, () => {
     for (let seed = 0; seed < 60; seed++) {
       const rough = drawn(battle, seed, 1 + (seed % 9));
@@ -54,5 +54,5 @@ for (const battle of battles)
   });
 
 test("the plan a battle starts with takes next to nothing", () => {
-  for (const battle of battles) assert.ok(carried(battle.armies[0].plan, battle).length <= 6);
+  for (const battle of every) assert.ok(carried(battle.armies[0].plan, battle).length <= 6);
 });

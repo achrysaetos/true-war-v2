@@ -1,3 +1,5 @@
+import { dyed, wears } from "./dye.ts";
+
 /** Who wears what. Hue says who a man is; nothing else in the picture may use it. One line to a kind of soldier. */
 export type Drives = "elephant" | "chariot" | "scythed chariot";
 export interface Dress {
@@ -206,3 +208,9 @@ const SAME: Record<string, string> = {
   "legionary-52": "legionary-53", "gaul-52": "gaul", "gaul-town-52": "gaul", "gallic-horse-48": "gallic-horse-53",
 };
 for (const [kind, like] of Object.entries(SAME)) DRESS[kind] = DRESS[like]!;
+
+// Last of all, everyone once more in the other hue, as `KIND~red` or `KIND~blue`.
+for (const [kind, dress] of Object.entries(DRESS)) {
+  const hue = wears(dress) === "red" ? "blue" : "red";
+  DRESS[`${kind}~${hue}`] = dyed(dress, hue);
+}
