@@ -14,8 +14,8 @@ const got = (word: string) => {
 };
 
 test("every kind of letter arrives as it was sent", async () => {
-  for (const battle of battles) for (const side of [0, 1] as const) {
-    const [mine, theirs] = [battle.armies[side].plan, battle.armies[1 - side].plan].map((p, i) => plain(p.slice().map((o, n) => (n % 3 ? o : { ...o, path: [] })), led(battle, (i ? 1 - side : side) as 0 | 1)));
+  for (const battle of battles) for (const side of [0, 1] as const) for (const every of [1, 3]) {
+    const [mine, theirs] = [battle.armies[side].plan, battle.armies[1 - side].plan].map((p, i) => plain(p.slice().map((o, n) => (n % every || every === 1 ? o : { ...o, path: [] })), led(battle, (i ? 1 - side : side) as 0 | 1)));
     const seat = { battle: battle.id, side, from: "Zoë 王" };
     const key = newKey();
     const seal = await sealOf("test", { ...seat, plan: mine, key });
@@ -28,6 +28,13 @@ test("every kind of letter arrives as it was sent", async () => {
       { kind: "duel", ...seat, plan: mine, key, other: theirs, to: "Ana" },
     ];
     for (const l of all) assert.deepEqual(got(sent(l)), l);
+  }
+});
+
+test("a letter that says next to nothing is read as well", () => {
+  for (const { id, armies } of battles) {
+    const l: Letter = { kind: "dare", battle: id, side: 0, from: "", plan: armies[0].plan };
+    assert.deepEqual(got(sent(l)), l);
   }
 });
 

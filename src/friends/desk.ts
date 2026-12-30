@@ -15,6 +15,8 @@ const men = (n: number) => (n ? `about ${n.toLocaleString("en")} men` : "nobody"
 const listed = (rules: Rules, id: string) => rules.battles.find((b) => b.id === id)!;
 /** How a battle went, as a sentence goes on after the name of whoever led. */
 const went = ({ won, lost }: Result) => `${won > 0 ? "won" : won ? "lost" : "neither won nor lost"}. That cost ${men(lost[0])}, and the enemy ${men(lost[1])}`;
+/** The same in a few words. */
+const mark = ({ won, lost: [own, foe] }: Result) => `${won > 0 ? "victory" : won ? "defeat" : "no victor"}, ${own.toLocaleString("en")} men lost against ${foe.toLocaleString("en")}`;
 const aged = (rules: Rules) => (rules === TODAY ? [] : [small("The game has changed since this was written. This battle keeps to the older rules, so that you both see the same one.")]);
 
 /** A page of the game on which one thing gives way to the next: letters, plans and battles. */
@@ -260,21 +262,25 @@ function dared(stage: Stage, rules: Rules, battle: Scenario, { side, plan: their
   const base = led(battle, side);
   const [own, enemy] = base.armies;
   const scenario: Scenario = foe ? { ...base, armies: [own, { ...enemy, plan: foe }] } : base;
-  const mark = fought(rules, scenario, theirs);
+  const score = fought(rules, scenario, theirs);
   const them = from || "Your friend";
+  const same = (now: Plan) => JSON.stringify(now) === JSON.stringify(theirs);
+  const send = challenge(rules, battle, side, from ? `Send this to ${from}` : "Send this back", foe);
   const match: Match = {
     scenario, rules, keep: `dare-${battle.id}-${side}`,
     note(now, recording) {
-      if (JSON.stringify(now) === JSON.stringify(theirs)) return `This is how ${from || "your friend"} did it.`;
-      const by = better(resultOf(scenario, recording), mark);
-      return `${by > 0 ? `You did better than ${from || "your friend"}` : by ? `${them} still did better` : `You did as well as ${from || "your friend"}, and no better`}, who ${went(mark)}.`;
+      const friend = from || "your friend";
+      if (same(now)) return `This is how ${friend} did it.`;
+      const by = better(resultOf(scenario, recording), score);
+      return `${by > 0 ? `You did better than ${friend}` : by ? `${them} still did better` : `You did exactly as well as ${friend}`} (${mark(score)}).`;
     },
-    onward: challenge(rules, battle, side, from ? `Send this to ${from}` : "Send this back", foe),
+    // Nobody sends back a battle that went worse.
+    onward: (now, recording) => (same(now) || better(resultOf(scenario, recording), score) <= 0 ? [] : send(now, recording)),
   };
   stage.lay(
     sheet(
       `${from || "A friend"} dares you at ${battle.title}`,
-      [`${them} led ${own.name} and ${went(mark)}.`, "The same enemy waits for you, with the same plan. Can you do better?"],
+      [`${them} led ${own.name} and ${went(score)}.`, "The same enemy waits for you, with the same plan. Can you do better?"],
       row(
         button(`Lead ${own.name}`, () => void stage.fight(match), "main"),
         button(from ? `Watch ${from}'s battle` : "Watch that battle", () => void stage.fight({ ...match, begin: "watch", scenario: { ...scenario, armies: [{ ...own, plan: theirs }, scenario.armies[1]] } })),

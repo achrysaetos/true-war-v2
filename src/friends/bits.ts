@@ -64,24 +64,28 @@ export class Writer implements Pen {
 export class Reader implements Pen {
   readonly reading = true;
   private readonly chances = new Chances();
-  private readonly value: bigint;
-  private ahead: bigint;
-  private code: number;
+  /** What is still to be read, as a fraction of `scale`. */
+  private rest = 0n;
+  private readonly scale: bigint;
+  private code = 0;
   private range = 2 ** 32;
 
   constructor(text: string) {
     if (text.length > MOST) throw new Error("Too long");
-    let [digits, scale] = [0n, 1n];
     for (const letter of text) {
       const digit = LETTERS.indexOf(letter);
       if (digit < 0) throw new Error(`No letter of ours: ${letter}`);
-      digits = digits * SIXTY_TWO + BigInt(digit);
-      scale *= SIXTY_TWO;
+      this.rest = this.rest * SIXTY_TWO + BigInt(digit);
     }
-    this.ahead = BigInt(text.length * 6 + 64);
-    this.value = (digits << this.ahead) / scale;
-    this.ahead -= 32n;
-    this.code = Number(this.value >> this.ahead);
+    this.scale = SIXTY_TWO ** BigInt(text.length);
+    for (let i = 0; i < 4; i++) this.next();
+  }
+
+  /** Takes eight more places of the fraction. Behind its last letter there are only noughts. */
+  private next() {
+    this.rest *= 256n;
+    this.code = this.code * 256 + Number(this.rest / this.scale);
+    this.rest %= this.scale;
   }
 
   bit(kind: string) {
@@ -94,9 +98,7 @@ export class Reader implements Pen {
     } else this.range = bound;
     while (this.range < 2 ** 24) {
       this.range *= 256;
-      this.ahead -= 8n;
-      if (this.ahead < 0n) throw new Error("It ends too early");
-      this.code = this.code * 256 + Number((this.value >> this.ahead) & 255n);
+      this.next();
     }
     return on;
   }
