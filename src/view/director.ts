@@ -77,7 +77,7 @@ const ease = (dt: number, rate: number): number => 1 - Math.exp(-dt * rate);
 
 /** From this weight on a turning point is worth going to, and from the second the camera has to be there. */
 const TOLD = 0.8, DECISIVE = 0.9;
-const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== undefined ? 0.08 : 0);
+const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== undefined || (m.fell && m.weight >= PRESSES) ? 0.08 : 0);
 /** From this weight on it is about a whole army. */
 const WHOLE = 0.95;
 /** From this weight on it does not wait until the men themselves have been seen for a while: the fall of a commander, or a surprise. Men who arrive where nobody expects them press too. */
