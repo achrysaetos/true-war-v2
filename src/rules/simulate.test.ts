@@ -18,9 +18,9 @@ function field(...put: Put[]) {
   for (const { id, side, at, width = 40, facing = side ? -UP : UP, path = [], end, target } of put) {
     plans[side].push({ unit: id, start: { at, facing, width }, path, ...(end && { end }), ...(target && { target }) });
   }
-  const army = (side: Side, low: number) => ({ name: side ? "Red" : "Blue", general: "", zone: { min: v(0, low), max: v(800, low + 250) }, plan: plans[side] });
+  const army = (side: Side, low: number) => ({ name: side ? "Red" : "Blue", general: "", strength: 1000, zone: { min: v(0, low), max: v(800, low + 250) }, plan: plans[side] });
   const scenario: Scenario = {
-    id: "field", title: "", date: "", story: "", stands: 1,
+    id: "field", title: "", date: "", story: "", scale: 1,
     ground: { width: 800, height: 600, areas: [] }, armies: [army(0, 0), army(1, 350)], units,
   };
   const recording = simulate(scenario, plans);

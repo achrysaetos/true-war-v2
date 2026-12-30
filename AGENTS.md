@@ -18,6 +18,9 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
 | `src/battles` | One file per battle: ground, armies, both plans | Make Cannae a battle worth winning |
 
+- The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
+  metres to a metre and real seconds to a second, and every one of `Army.strength` men. Only `src/view/field.ts` and
+  `drill.ts` turn one into the other. Near the men `FieldView.pace` slows the battle to life.
 - Change files in your own folder. If `src/shared` lacks something, ask its owner or send a small change with the merge.
 - Code under `src/rules`, `src/shared` and `src/battles` runs without a browser and imports with the `.ts` ending.
 - No `Math.random`, no clocks and no iteration order that depends on anything but the scenario in `src/rules`.

@@ -31,7 +31,7 @@ export class BattleStage {
   readonly camera: Camera;
   /** Scales the picture's resolution; lowered automatically when a computer cannot keep up. */
   private scale = 1;
-  private readonly pace = new Pace();
+  readonly pace = new Pace();
   private readonly crowd: Crowd;
   private readonly land: Land;
   private readonly air: Air;
@@ -102,6 +102,15 @@ export class BattleStage {
     this.land.forget();
   }
 
+  /** The men were put in place anew, somewhere else in the same battle. */
+  restart(): void {
+    this.crowd.forget();
+  }
+  /** Some units were placed again while nobody moves. */
+  replace(units: number[]): void {
+    this.crowd.replace(units);
+  }
+
   resize(): void {
     const dpr = Math.min(devicePixelRatio || 1, 2) * this.scale, w = Math.max(8, Math.round(this.canvas.clientWidth * dpr)), h = Math.max(8, Math.round(this.canvas.clientHeight * dpr));
     if (this.color && this.color.width === w && this.color.height === h && this.printGroup) return;
@@ -152,12 +161,13 @@ export class BattleStage {
     if (this.pace.frame(clock - this.last)) this.scale = QUALITY[this.pace.level]!.scale;
     this.resize();
     this.crowd.detail = QUALITY[this.pace.level]!.detail;
+    this.crowd.share = QUALITY[this.pace.level]!.men;
     this.last = clock;
     this.sway += dt;
     const tps = this.rec.roster.ticks_per_second, tick = t * tps, now = this.crowd.seek(t);
     if (!now) return false;
     const longest = this.rec.roster.scenario.longest * 60;
-    this.land.remember(tick + 30 * tps, longest);
+    this.land.remember(t + 30, longest);
 
     const W = this.color.width, H = this.color.height, aspect = W / H, e = this.camera.eye(aspect), c = this.camera.now;
     // where the view leaps instead of flying, whoever stands before the lens is out of the way at once

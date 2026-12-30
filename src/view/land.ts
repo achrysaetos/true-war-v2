@@ -4,13 +4,13 @@ import { furnish, Props, type View } from "./land/props.ts";
 import { COUNTRY, COUNTRY_CELL, Survey } from "./land/survey.ts";
 import { clamp, hash, type V3 } from "./math.ts";
 import type { At } from "./land/place.ts";
-import { Result, WORDS, type Frame, type Recording } from "./recording.ts";
+import type { Recording, UnitMoment } from "./recording.ts";
 import { GRASS, SOW, LAND, RELIEF_SHADE, WATER } from "./wgsl/land.ts";
 
 /** Squares along one side of a grid level, grid levels drawn, and points along one side of the worn paper. */
 const SQUARES = 96, LEVELS = 9, WEAR = 1024, FINEST = 0.625;
-/** Men walked over the ground between two looks at the clock. */
-const WALKERS = 4096;
+/** Seconds between two looks at where the bodies stand, for the worn ground. */
+const STRIDE = 5;
 /** Tufts of grass along one side of a ring, rings, bytes for each tuft, and the height in metres above which none shows. */
 const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
 
@@ -65,9 +65,7 @@ export class Land {
   private readonly fresh = new Float32Array(WEAR * WEAR);
   private readonly blood = new Float32Array(WEAR * WEAR);
   private readonly wearTexture: GPUTexture;
-  private seenTo = -1;
-  /** The moment whose men are being walked over the ground, a few thousand a frame. */
-  private walking?: { frame: Frame; next: number };
+  private seenTo = -STRIDE;
   private dirty = true;
 
   private readonly gpu: Gpu;
@@ -159,27 +157,20 @@ export class Land {
     this.tread.fill(0);
     this.blood.fill(0);
     this.lastSeen = undefined;
-    this.walking = undefined;
-    this.seenTo = -1;
+    this.seenTo = -STRIDE;
     this.dirty = true;
   }
 
-  /** Reads as much of the record as has arrived, for at most `budget` milliseconds at a time, and wears the paper where men have been. */
+  /** Wears the paper where bodies of men have been up to a second of the battle, for at most `budget` milliseconds at a time. */
   remember(until: number, longest: number, budget = 3): void {
-    const tps = this.rec.roster.ticks_per_second, stride = 5 * tps, began = performance.now();
-    do {
-      if (!this.walking) {
-        const tick = this.seenTo + stride, now = tick <= Math.min(until, this.rec.end) ? this.rec.around(tick) : null;
-        if (!now) break;
-        for (const b of this.rec.blows(this.seenTo, tick)) if (b.result === Result.Kill || b.result === Result.Wound) this.bleed(b.x1, b.y1, b.result === Result.Kill ? 1 : 0.3, b.tick / tps, longest);
-        this.seenTo = tick;
-        this.walking = { frame: now.a, next: 0 };
-      }
-      if (this.trample(this.walking, longest)) {
-        this.walking = undefined;
-        this.dirty = true;
-      }
-    } while (performance.now() - began < budget);
+    const began = performance.now();
+    while (this.seenTo + STRIDE <= until && performance.now() - began < budget) {
+      const now = this.rec.bodies(this.seenTo + STRIDE);
+      if (!now) break;
+      this.seenTo += STRIDE;
+      this.trample(now, this.seenTo, longest);
+      this.dirty = true;
+    }
     if (this.dirty) {
       this.dirty = false;
       this.gpu.device.queue.writeTexture({ texture: this.wearTexture }, this.wear, { bytesPerRow: WEAR * 4 }, [WEAR, WEAR]);
@@ -195,23 +186,29 @@ export class Land {
       this.wear[c * 4 + 1] = clamp((t / longest) * 255, 0, 255);
     }
   }
-  /** Wears the ground under the next few thousand men of a moment. True once all of them have walked. */
-  private trample(walking: { frame: Frame; next: number }, longest: number): boolean {
-    const words = walking.frame.words, F = new Float32Array(words.buffer, words.byteOffset, words.length), n = words.length / WORDS, t = walking.frame.tick / this.rec.roster.ticks_per_second;
-    const last = (this.lastSeen ??= new Float32Array(n * 2).fill(NaN)), end = Math.min(n, walking.next + WALKERS), under: number[] = [];
-    for (let i = walking.next; i < end; i++) {
-      const x = F[i * WORDS]!, y = F[i * WORDS + 1]!, life = (words[i * WORDS + 2]! >>> 24) & 15, met = !Number.isNaN(last[i * 2]!);
-      const lx = met ? last[i * 2]! : x, ly = met ? last[i * 2 + 1]! : y;
-      last[i * 2] = x;
-      last[i * 2 + 1] = y;
-      if (life > 1) continue;
-      const d = Math.sqrt((x - lx) ** 2 + (y - ly) ** 2), steps = Math.min(12, Math.max(1, Math.ceil(d / 2.2)));
-      const weight = (met ? 0.004 + Math.min(d, 6) * 0.03 : 0.05) / Math.sqrt(steps); // marching wears the ground, waiting on it hardly does
-      for (let s = 1; s <= steps; s++) {
-        const c = this.cell(lx + ((x - lx) * s) / steps, ly + ((y - ly) * s) / steps);
-        if (c < 0) continue;
-        if (this.fresh[c] === 0) under.push(c);
-        this.fresh[c]! += weight;
+  /** Wears the ground under every body, by how many feet have crossed each metre since the last look, and bloodies it where men fell. */
+  private trample(now: UnitMoment[], t: number, longest: number): void {
+    const was = this.lastSeen, under: number[] = [], wide = this.field[0] / WEAR;
+    this.lastSeen = now;
+    for (const b of now) {
+      const men = b.standing + b.running, p = was?.[b.unit], moved = p ? Math.hypot(b.x - p.x, b.y - p.y) : 0, s = Math.sin(b.facing), c = Math.cos(b.facing);
+      const place = (seed: number, along: number, ahead: number): [number, number] => {
+        const k = p ? hash(seed) : 1, x = p ? p.x + (b.x - p.x) * k : b.x, y = p ? p.y + (b.y - p.y) * k : b.y;
+        return [x + c * along + s * ahead, y - s * along + c * ahead];
+      };
+      if (men) {
+        const loose = b.running ? 2 : 1, spots = Math.min(1500, Math.ceil((((b.width * loose + wide) * (b.depth * loose + moved + wide)) / wide ** 2) * 1.6)), weight = ((men / spots) * (0.002 + Math.min(moved, 8) * 0.012)) / wide;
+        for (let k = 0; k < spots; k++) {
+          const own = b.unit * 7919 + t * 131 + k * 3, at = this.cell(...place(own, (hash(own + 1) - 0.5) * b.width * loose, (hash(own + 2) - 0.5) * b.depth * loose));
+          if (at < 0) continue;
+          if (this.fresh[at] === 0) under.push(at);
+          this.fresh[at]! += weight;
+        }
+      }
+      const fell = p ? b.fallen - p.fallen : 0;
+      for (let k = 0; k < Math.min(60, fell); k++) {
+        const own = b.unit * 6101 + t * 97 + k * 3;
+        this.bleed(...place(own, (hash(own + 1) - 0.5) * b.width, b.depth / 2 - hash(own + 2) ** 2 * 40), (fell / Math.min(60, fell)) * 0.3, t, longest);
       }
     }
     // many men cross the same few metres, so each place is worn once for all of them
@@ -225,10 +222,8 @@ export class Land {
         this.wear[at * 4] = 150 * (1 - Math.exp(-this.tread[at]! * 0.4)); // never far from white: the armies must stay the darkest thing
       }
     }
-    walking.next = end;
-    return end === n;
   }
-  private lastSeen?: Float32Array;
+  private lastSeen?: UnitMoment[];
   private bleed(x: number, y: number, k: number, t: number, longest: number): void {
     const c = this.cell(x, y);
     if (c < 0) return;
