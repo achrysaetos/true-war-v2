@@ -142,7 +142,7 @@ export const MEN = {
   "taxila-foot": { kind: "light", spacing: [1, 1.4], quality: 0.8 },
   "taxila-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
   "indian-foot": { kind: "light", spacing: [1, 1.4] },
-  "indian-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
+  "indian-archer": { kind: "bowmen", spacing: [1.2, 1.6], quality: 0.8 },
   "indian-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.8 },
   "indian-chariot": { kind: "lightCavalry", spacing: [12, 14] },
   "indian-elephant": { kind: "elephants", spacing: [14, 14], quality: 1.25, worth: 14 },
