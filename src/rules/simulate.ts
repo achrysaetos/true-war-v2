@@ -953,14 +953,15 @@ class Battle {
     pushY.fill(0);
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
-      if (a.fled >= 0 || a.kind.shy) continue;
+      if (a.fled >= 0 || loose(a)) continue;
       const list = this.beside[i];
       for (let at = 1; at <= list[0]; at++) {
         const j = list[at];
         if (j < i) continue;
         const b = bodies[j];
-        if (b.fled >= 0 || b.kind.shy || !near(a, b, 0)) continue;
+        if (b.fled >= 0 || loose(b) || !near(a, b, 0)) continue;
         const friends = a.unit.side === b.unit.side;
+        if (!friends && (a.kind.shy || b.kind.shy)) continue;
         // Friends may walk through each other, but not fight or stand on the same ground.
         if (friends && !(settled(a) && settled(b))) continue;
         const o = overlap(a, b, friends ? 0 : 1);
@@ -1115,7 +1116,9 @@ interface Claim {
   pinned: boolean;
 }
 
-const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.doing === "support");
+const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.doing === "shoot" || b.doing === "support");
+/** Skirmishers on foot stand among their friends on purpose, and riders crowd round whoever brings them arrows. */
+const loose = (b: Body) => (b.kind.shy && !b.kind.mounted) || b.because === "refills";
 
 /** The way out from one side of a body. */
 function normal(b: Body, face: Face): [number, number] {
