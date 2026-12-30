@@ -33,6 +33,8 @@ const PAUSE = 5;
 const SHOCK = 12;
 /** Blows this close together are one attack. Those from the side and from behind belong to the same one. */
 const TOGETHER = { seconds: 45, metres: 220 };
+/** The fight of the horse on a wing is told apart from what befalls the foot beside it. */
+const mounted = (u: Unit) => u.kind === "cavalry" || u.kind === "lightCavalry";
 const round = (blow: Blow) => blow === "rear" || blow === "flank";
 /** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. Skirmishers are too light to carry others with them. */
 const PANIC = { seconds: 12, metres: 90 };
@@ -65,7 +67,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     const swept = neighbour && (!blow || blow.blow === "contact" || blow.blow === "volley");
     if (!blow && !swept) continue;
 
-    let moment = swept ? neighbour.moment : found.find((m) => (m.blow === blow!.blow || (round(m.blow) && round(blow!.blow))) && units[m.struck[0]].side === units[unit].side && Math.abs(latest.get(m)! - blow!.began) <= TOGETHER.seconds && apart(m.at, at) <= TOGETHER.metres);
+    let moment = swept ? neighbour.moment : found.find((m) => (m.blow === blow!.blow || (round(m.blow) && round(blow!.blow))) && units[m.struck[0]].side === units[unit].side && mounted(units[m.struck[0]]) === mounted(units[unit]) && Math.abs(latest.get(m)! - blow!.began) <= TOGETHER.seconds && apart(m.at, at) <= TOGETHER.metres);
     if (!moment) {
       const kind = blow!.blow;
       const sudden = kind === "rear" || kind === "flank" || kind === "charge";
