@@ -1,7 +1,7 @@
 import { KINDS, PACE } from "../rules/kinds.ts";
 import { layout, widths } from "../shared/formation.ts";
 import type { Move } from "./foresight.ts";
-import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
+import type { Order, Scenario, Unit, UnitState, Vec } from "../shared/types.ts";
 import {
   across, add, angleOf, apart, clearOf, dot, heading, inside, isBarred, minus, nearestOn, outside, parting, point, rightOf, steady, trace, turn, wrap,
   type Barred, type Block,
@@ -38,11 +38,14 @@ export class Hand {
   private readonly enemy: Orders;
   /** Rivers, and whatever else no foot can cross. */
   private readonly barred: Barred;
-  constructor(scenario: Scenario, metres: number) {
+  /** In the middle of a battle: how everyone stands. Nobody can be placed any more, only sent, turned and widened. */
+  private readonly now?: Map<string, UnitState>;
+  constructor(scenario: Scenario, metres: number, midway?: UnitState[]) {
     this.metres = metres;
+    this.now = midway && new Map(scenario.units.map((u, i) => [u.id, midway[i]]));
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
-    this.ours = scenario.armies[0].zone;
+    this.ours = midway ? this.field : scenario.armies[0].zone;
     this.barred = { outlines: scenario.ground.areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
     this.enemy = byUnit(scenario.armies[1].plan);
   }
@@ -68,8 +71,9 @@ export class Hand {
    * How much of its arrow a piece walks, in metres, when someone it was not sent against ends its way first. `move` is what the
    * unit nearest its middle will do.
    */
-  walked({ frame, path }: Piece, order: Order, move: Move): number | undefined {
-    if (!move.foe || !path.length || givesGround(frame, path)) return undefined;
+  walked(piece: Piece, order: Order, move: Move): number | undefined {
+    const { frame, path } = piece;
+    if (!move.foe || !path.length || this.givesGround(piece)) return undefined;
     const aimed = order.target && this.together(this.enemy, order.target).includes(move.foe.id);
     const line = [frame.at, ...path];
     const end = move.track.at(-1)!;
@@ -86,6 +90,15 @@ export class Hand {
   ring(order: Order): number {
     const { ring, missile } = KINDS[this.units.get(order.unit)!.kind];
     return ring || (missile?.range ?? 0);
+  }
+
+  isFighting(unit: string) {
+    return this.now?.get(unit)?.doing === "fight";
+  }
+
+  /** Whether a piece will give ground step by step along its arrow. In the middle of a battle only those who are fighting do. */
+  givesGround({ units, frame, path }: Pick<Piece, "units" | "frame" | "path">) {
+    return givesGround(frame, path) && (!this.now || units.some((id) => this.isFighting(id)));
   }
 
   private readonly land = (p: Vec) => clearOf(p, this.barred) ?? p;
@@ -273,8 +286,14 @@ export class Hand {
     const { orders } = sheet;
     const by = minus(hand.at(-1)!, hand[0]);
     const wanted = add(orders[unit].start.at, by);
-    if (apart(wanted, held(wanted, this.ours)) > 22 * this.metres)
-      return this.send(sheet, unit, [this.pieceOf(orders, unit).frame.at], hand.slice(1));
+    if (this.now || apart(wanted, held(wanted, this.ours)) > 22 * this.metres) {
+      // Taken by a man far from the middle, the arrow still leaves from the middle and comes to the hand on the way.
+      const { at } = this.pieceOf(orders, unit).frame;
+      const aside = minus(at, hand[0]);
+      const gone = hand.map((p) => apart(p, hand[0]));
+      const far = Math.max(...gone);
+      return this.send(sheet, unit, [at], hand.slice(1).map((p, i) => add(p, aside, 1 - Math.min(1, gone[i + 1] / far))));
+    }
     return this.latest(sheet, hand, (to) => {
       const placed = this.settle(sheet, this.beside(sheet, to));
       return placed && this.onward(orders, placed, sheet.picked);
@@ -297,7 +316,7 @@ export class Hand {
       const off = parting(this.block(all[a]), this.block(all[b]));
       return off ? Math.hypot(off.x, off.y) : 0;
     };
-    return picked.every((a, i) => {
+    return !!this.now || picked.every((a, i) => {
       const { at } = orders[a].start;
       return apart(at, held(at, this.ours)) < 0.1 && !this.isBarred(at)
         && picked.slice(0, i).every((b) => presses(orders, a, b) < Math.max(1.5, presses(before, a, b) + 0.1));
@@ -361,7 +380,8 @@ export class Hand {
   /** Moves everyone picked, kept on our ground and off each other's feet. */
   private settle({ orders, picked }: Sheet, wanted: Vec): Orders | undefined {
     const own = new Set(picked);
-    const others = Object.keys(orders).filter((id) => !own.has(id)).map((id) => this.block(orders[id]));
+    // In the middle of a battle friends stand among each other already.
+    const others = this.now ? [] : Object.keys(orders).filter((id) => !own.has(id)).map((id) => this.block(orders[id]));
     const mine = picked.map((id) => this.block(orders[id]));
     const keep = (by: Vec) => picked.reduce((all, id) => {
       const to = add(orders[id].start.at, all);
@@ -392,7 +412,8 @@ export class Hand {
     const frame = this.frame(picked.map((id) => orders[id]));
     const side = right ? 1 : -1;
     const along = rightOf(frame.facing);
-    const anchor = add(frame.at, along, (-side * frame.width) / 2);
+    // In the middle of a battle they turn about their own middle, for nobody can walk sideways.
+    const anchor = this.now ? frame.at : add(frame.at, along, (-side * frame.width) / 2);
     const end = add(add(frame.at, along, (side * frame.width) / 2), to);
     const line = minus(end, anchor);
     let by = wrap(angleOf(line) - angleOf(point(along.x * side, along.y * side)));
@@ -404,7 +425,7 @@ export class Hand {
     const tightest = Math.max(...picked.map((id) => this.limits(id).min / share(id)));
     const alone = picked.length === 1;
     const widest = Math.min(...picked.map((id) => this.limits(id).max / share(id)));
-    const scale = Math.min(widest, Math.max(tightest, Math.hypot(line.x, line.y) / frame.width));
+    const scale = Math.min(widest, Math.max(tightest, Math.hypot(line.x, line.y) / apart(anchor, add(frame.at, along, (side * frame.width) / 2))));
 
     const next: Record<string, Order> = { ...orders };
     // Narrower units are deeper, so the lines behind move back to keep clear of those in front.
@@ -448,7 +469,11 @@ export class Hand {
     const bent = this.draw(kept, hand);
     const drawn = rest.length ? [...bent, ...this.draw([bent.at(-1) ?? frame.at], rest)] : bent;
     const going = picked.includes(unit) ? picked : this.together(orders, unit);
-    const turns = this.wheel(frame, drawn, going.map((id) => minus(orders[id].start.at, frame.at)));
+    const places = going.map((id) => minus(orders[id].start.at, frame.at));
+    const turns = this.wheel(frame, drawn, places);
+    // A sharp turn on the first steps would send the outer ones out sideways and back, so they make straight for their place further on.
+    const spread = Math.max(...places.map((p) => Math.hypot(p.x, p.y)));
+    while (drawn.length > 1 && apart(frame.at, drawn[0]) < 2 * spread * Math.abs(Math.sin(turns[0] / 2))) (drawn.shift(), turns.shift());
     const foe = drawn.length ? this.enemyAt(drawn.at(-1)!) : undefined;
 
     const next: Record<string, Order> = { ...orders };
@@ -463,7 +488,9 @@ export class Hand {
       const line = drawn.map((p, i) => this.land(held(add(p, turn(from, turns[i])), this.field)));
       const path = this.isOpen([start.at, ...line]) ? line : this.draw([start.at], line);
       const target = rest.length ? old : KINDS[this.units.get(id)!.kind].counts && foe ? nearest(path.at(-1) ?? start.at, foe).unit : undefined;
-      next[id] = target ? { ...order, path, target } : { ...order, path };
+      // Called back in the middle of a battle, they face the enemy again when they get there.
+      const end = this.now && !target && givesGround(start, path) ? { facing: start.facing, width: start.width } : undefined;
+      next[id] = { ...order, path, ...(end && { end }), ...(target && { target }) };
     }
     return next;
   }

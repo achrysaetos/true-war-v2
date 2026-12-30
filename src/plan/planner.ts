@@ -2,7 +2,8 @@ import "./planner.css";
 import { heads, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
-import { clock, Pencil } from "./pencil.ts";
+import { Pencil } from "./pencil.ts";
+import { clock } from "../shared/moment.ts";
 import { inksOf } from "../view/inks.ts";
 
 /** Seconds the opening moves take when they are played over the map, and the rest before they start again. */
@@ -12,7 +13,7 @@ const REST = 1.6;
 /** Some of the men, as the line at the foot of the map names them. */
 type Name = { side: Side; name: string; men?: string };
 
-export const createPlanner: CreatePlanner = (host, field, scenario, plan, change) => {
+export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
   host.classList.add("planner");
   const canvas = document.createElement("canvas");
   const foot = Object.assign(document.createElement("div"), { className: "foot" });
@@ -25,7 +26,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   host.append(canvas, foot);
 
   const ink = canvas.getContext("2d")!;
-  const hand = new Hand(scenario, 1);
+  const hand = new Hand(scenario, 1, midway?.states);
   const pencil = new Pencil(ink, field, hand, inksOf(scenario));
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
@@ -49,6 +50,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const men = all.reduce((sum, one) => sum + heads(scenario, unitOf(one)), 0);
     return { side, name: all.length > 1 && group ? scenario.groups?.[group]?.name ?? name : name, men: men.toLocaleString("en") };
   };
+  const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** Who ends their way before they get where their arrow leads. */
   const met = (id: string, after = ""): (string | Name)[] | undefined => {
     const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(id))!;
@@ -56,7 +58,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const move = foresight?.moves.find((m) => m.id === guide);
     if (!move?.foe || hand.walked(piece, sheet.orders[guide], move) === undefined) return undefined;
     const foe = { ...who(move.foe.id), men: undefined };
-    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` after ${clock(move.until)}.`] : [foe, ` will meet them on the way, after ${clock(move.until)}.${after}`];
+    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [foe, ` will meet them on the way, ${when(move.until)}.${after}`];
   };
   /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
   const words = (): (string | Name)[] => {
@@ -70,13 +72,15 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (!grab && grip.foe) return [who(grip.foe), "Pull an arrow onto them to attack them."];
       if (many) return ["Whatever you do now, they all do."];
       if (grab) return ["Drag a box round several to pick them together."];
+      if (!past.length && midway) return ["Drag ", { side: 0, name: "your men" }, " to where they should go now. The rest go on as they were."];
       if (!past.length) return ["Drag ", { side: 0, name: "your men" }, " to place them. Pull their arrows to draw their march."];
       return [`Drag a box round several to pick them together. ${hand.touch ? "Spread two fingers" : "Turn the wheel"} to look closer.`];
     }
     const order = sheet.orders[grip.unit];
     if (grab && marching()) {
       if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
-      if (givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
+      if (midway && hand.isFighting(grip.unit) && order.path.length) return [givesGround(order.start, order.path) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go."];
+      if (!midway && givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
       const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
       if (order.target) return ["They attack ", { ...who(order.target), men: undefined }, "."];
@@ -85,6 +89,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     if (grip.on === "arrow") return met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."];
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = alone ? "Drag to move them together. Click to take out one unit."
+      : midway ? "Drag them to where they should go now."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
     return [who(grip.unit), ...(met(grip.unit) ?? [next])];
   };
@@ -96,7 +101,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   /** While an arrow is drawn, the map shows where everyone will be by the time that line gets there. */
   const arrival = () => {
     const grip = grab!.grip;
-    if (!("unit" in grip) || !marching() || !sheet.orders[grip.unit].path.length) return 0;
+    if (!("unit" in grip) || !marching() || !sheet.orders[grip.unit].path.length) return foresight!.from;
     const guide = hand.guide(hand.pieces(sheet.orders).find((p) => p.units.includes(grip.unit))!);
     return foresight!.moves.find((m) => m.id === guide)!.arrives;
   };
@@ -248,9 +253,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     ink.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pencil.draw({
-      sheet, hover, held: grab?.grip, recording, foresight,
+      sheet, hover, held: grab?.grip, recording, foresight, first: midway && first,
       box: grab?.grip.on === "ground" && grab.way.length > 1 ? [grab.way[0], grab.way.at(-1)!] : undefined,
-      seconds: grab ? arrival() : Math.min(1, (((now - since) / 1000) % (LOOP + REST)) / LOOP) * foresight.until,
+      seconds: grab ? arrival() : Math.min(1, (((now - since) / 1000) % (LOOP + REST)) / LOOP) * (foresight.until - foresight.from) + foresight.from,
     });
   };
 
@@ -269,7 +274,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   return {
     preview(next) {
       recording = next;
-      foresight = foresee(next, scenario);
+      foresight = foresee(next, scenario, midway?.time);
       tell();
     },
     dispose() {
