@@ -18,6 +18,12 @@ const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, 
 
 const PIKES = { of: ["phalangite" as const], abreast: 6, files: 44, ranks: 24, gap: 1 };
 const PERSIANS = { of: ["persian-horse-333" as const], files: 32, ranks: 13 };
+/** Along the middle of the plain the far bank rises five metres and more within a few steps. By the sea, and on the right where Alexander crosses, a horse walks up it. */
+const BANK: Vec[] = [
+  ...[v(265, 311), v(300, 307), v(330, 305), v(360, 302), v(390, 303), v(420, 308), v(450, 317), v(510, 326), v(570, 334), v(620, 337)],
+  ...[v(620, 348), v(570, 346), v(510, 338), v(450, 329), v(420, 320), v(390, 315), v(360, 314), v(330, 317), v(300, 319), v(265, 323)],
+];
+
 const armies: Division[] = [
   division(0, "companions", 168, -200, 0, { of: ["companion"], wedge: true, abreast: 4, files: 25, ranks: 14, gap: 6, lines: 2, back: 30, units: cut("companions", "Companion cavalry", 2, 2) }),
   division(0, "hypaspists", -7, -200, 0, { of: ["hypaspist"], abreast: 4, files: 50, ranks: 21, gap: 1, units: cut("hypaspists", "Shield-bearers", 2, 2) }),
@@ -81,13 +87,15 @@ const darius = plan(1, (id) => sallies[id] ?? {});
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
+const ground = groundOf("issus", SCALE, WIDTH, HEIGHT);
+
 export const issus: Scenario = {
   id: "issus",
   title: "Issus",
   date: "November, 333 BC",
   scale: SCALE,
   goal: { holds: 1, until: 330 },
-  ground: groundOf("issus", SCALE, WIDTH, HEIGHT),
+  ground: { ...ground, areas: [...ground.areas, { kind: "bank", outline: BANK }] },
   armies: [
     { name: "Macedon", general: "Alexander", story: "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.", strength: men(0), zone: { min: v(60, 20), max: v(840, 270) }, plan: alexander },
     { name: "Persia", general: "Darius", story: "You have come down behind Alexander and stand across his road home, with a river before your line and hills on one side. You are Darius. Hold the bank until evening, and use your horse by the sea, where the ground is open.", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
