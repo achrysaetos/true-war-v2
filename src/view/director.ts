@@ -82,6 +82,8 @@ const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== u
 const WHOLE = 0.95;
 /** From this weight on it does not wait until the men themselves have been seen for a while: the fall of a commander, or a surprise. Men who arrive where nobody expects them press too. */
 const PRESSES = 0.93;
+/** Battle seconds for which the fall of a commander is looked at, though his army is about to give up. */
+const MOURNED = 8;
 /** When a whole army's fate is at stake: battle seconds that nothing less may call the camera away, battle seconds that the story stays with that army's foot, and metres from it at which something else becomes a side matter. */
 const GRIP = 100, CLIMAX = 480, ASIDE = 130;
 /** Real seconds left for the men themselves between two visits to turning points, unless a whole army's fate is at stake. */
@@ -458,8 +460,9 @@ export class Director {
   }
   /** The same, once it is time to set out for it. */
   private due(now: number): Turning | undefined {
-    const end = this.ending;
-    if (end && this.kept < end.m.tick && now > end.from - this.cost(this.camera.now, this.above(end.m).pose(end.from, 0, 0))) return end.m;
+    // the beaten army is not watched whole until its commander's fall has been seen
+    const end = this.ending, falls = this.turnings.some((o) => this.bereft(o) && (o.tick > this.kept ? o.tick / this.tps > now : o.tick === this.spot.of && o.tick / this.tps > now - MOURNED));
+    if (end && !falls && this.kept < end.m.tick && now > end.from - this.cost(this.camera.now, this.above(end.m).pose(end.from, 0, 0))) return end.m;
     const m = this.appointment(now);
     if (!m || m.tick / this.tps - now > 200) return undefined;
     // what the camera came to see is seen first, unless it is small beside this
