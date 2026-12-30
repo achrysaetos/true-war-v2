@@ -31,7 +31,7 @@ export const trials: Trial[] = [
 
 const india = redrawn(hydaspes);
 const stay = () => ({}), at = (target: string, ...path: Vec[]) => () => ({ path, target }), go = (...path: Vec[]) => () => ({ path });
-const beasts = { "elephants-left": at("companions-1"), "elephants-right": at("phalanx-1") };
+const beasts = { "elephants-left": at("companions-1"), "elephants-right": at("shield-bearers-1") };
 
 /** For a player who leads Porus. */
 export const others: Trial[] = [
