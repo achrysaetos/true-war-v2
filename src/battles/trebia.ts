@@ -19,7 +19,7 @@ const division = (side: Side, group: string, x: number, y: number, rest: Omit<Di
 const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 /** Where the Roman line stands. In version 1 it stood at 120; from here its march to the Gauls takes long enough for the horse to fight first. */
-const LINE = 230;
+const LINE = 290;
 const LEGION = { of: ["legionary" as const], abreast: 15, files: 10, ranks: 29, gap: 3.9, lines: 2, back: 96 };
 const HORSE = { files: 28, ranks: 17 };
 const armies: Division[] = [
@@ -73,7 +73,7 @@ const hannibal = plan(0, (id, here) => {
 const sempronius = plan(1, (id, here) => {
   if (id.startsWith("horse")) return {};
   if (id.startsWith("velites")) return { path: [v(here.x - 150, here.y)] };
-  if (id.startsWith("triarii")) return { path: [v(here.x - 330, here.y)] };
+  if (id.startsWith("triarii")) return { path: [v(here.x - 390, here.y)] };
   return { path: [v(here.x - 390, here.y)] };
 });
 
