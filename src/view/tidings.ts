@@ -57,7 +57,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
 
   armies.forEach(({ general, name }, side) => {
     const about = divisions.findIndex((d) => d.side === side && d.leader === general), d = divisions[about];
-    add(PRESENTED[side], spot(PRESENTED[side], (u) => (d ? u.unit >= d.first && u.unit < d.first + d.units : cards[u.unit].side === side)), side, 0.8, `${general} leads ${armyOf(name)}`, { presents: true, spare: true, man: side, lasts: true, ...(d && { about }) });
+    add(PRESENTED[side], spot(PRESENTED[side], (u) => (d ? u.unit >= d.first && u.unit < d.first + d.units : cards[u.unit].side === side)), side, 0.8, name === general ? `This is ${armyOf(name)}` : `${general} leads ${armyOf(name)}`, { presents: true, spare: true, man: side, lasts: true, ...(d && { about }) });
   });
   const over = course.outcome.winner === null ? Infinity : course.outcome.time * K;
   /** The unit each general rides with, and his name. */
