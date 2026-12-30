@@ -22,6 +22,8 @@ const RUN = 4;
 const STAND = 6;
 /** Metres between two points of a drawn track. */
 const PACE = 10;
+/** Pixels of the arrow for a unit that struck from where it stood. */
+const STUB = 46;
 
 const svg = (tag: string, name: string) => {
   const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -140,20 +142,37 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     for (const r of [ring, outer]) set(r, { cx: at.x, cy: at.y, r: r === ring ? radius : radius + 5 });
     sheet.classList.toggle("struck", frame === last);
     for (const { unit, shape } of outlines) set(shape, { points: line(corners(now[unit], now[unit].depth).map(field.toScreen)) });
-    const above = field.toScreen(frames[last][moment.strikers[0]].at).y < at.y;
+    const spots = frames[last].filter((u) => u.doing !== "gone").map((u) => field.toScreen(u.at));
+    const crowd = (y: number) => spots.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
+    const [over, under] = [-radius - 14, radius + 26];
+    const fuller = crowd(at.y + under) - crowd(at.y + over);
+    const fromBelow = field.toScreen(frames[last][moment.strikers[0]].at).y > at.y;
+    const lift = fuller > 0 || (fuller === 0 && fromBelow) ? over : under;
+    const [top, bottom] = [sheet.parentElement!.querySelector("header")!.offsetHeight, sheet.parentElement!.querySelector("footer")!.offsetTop + 20];
     const written: DOMRect[] = [];
+    write(struck, at.x, at.y + lift, width);
+    written.push(struck.getBoundingClientRect());
     for (const { unit, shape, label, track } of routes) {
-      const way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
+      let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
+      const here = way[way.length - 1];
+      if (way.every((p) => Math.hypot(p.x - here.x, p.y - here.y) < STUB)) {
+        const aim = field.toScreen(now[moment.struck.includes(now[unit].foe) ? now[unit].foe : moment.struck[0]].at);
+        const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
+        way = [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
+      }
       set(shape, { d: arrow(rounded(way)) });
       if (!label.isConnected) continue;
       const down = way[0].y > at.y ? 1 : -1;
-      const y = way[0].y + (down > 0 ? 24 : -14);
+      const y = Math.max(top, Math.min(bottom, way[0].y + (down > 0 ? 24 : -14)));
       write(label, way[0].x, y, width);
-      const box = label.getBoundingClientRect();
-      if (written.some((b) => box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom)) write(label, way[0].x, y + down * box.height, width);
+      let box = label.getBoundingClientRect();
+      const free = down > 0 && y + box.height > bottom ? -1 : down;
+      for (let n = 1; n < 4 && written.some((b) => box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom); n++) {
+        write(label, way[0].x, y + free * n * box.height, width);
+        box = label.getBoundingClientRect();
+      }
       written.push(box);
     }
-    write(struck, at.x, at.y + (above ? radius + 26 : -radius - 14), width);
   };
 }
 
