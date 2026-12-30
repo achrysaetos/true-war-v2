@@ -99,7 +99,8 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       const story = [...texts.querySelectorAll("p")].map((p) => p.getBoundingClientRect());
       planner.clearOf({ x: Math.max(...story.map((p) => p.right)), y: Math.max(...story.map((p) => p.bottom)) });
     });
-    words.observe(texts);
+    // Each paragraph too: its width changes when its letters arrive, though the heading may stay as tall as it was.
+    for (const e of [texts, ...texts.querySelectorAll("p")]) words.observe(e);
     clear = () => {
       words.disconnect();
       planner.dispose();

@@ -345,3 +345,25 @@ test("where arrows end together, the hand takes that of whoever is picked", () =
     assert.ok(grip.on === "arrow" && grip.unit === unit);
   }
 });
+
+test("a march bent onto an enemy ends there and attacks him", () => {
+  const sent = { orders: { ...fresh.orders, c: { ...fresh.orders.c, path: [v(700, 600)] } }, picked: ["c"] };
+  const { c } = drag(sent, v(700, 350), v(200, 500)).orders;
+  assert.equal(c.target, "foe");
+  near(c.path.at(-1)!, v(200, 500));
+});
+
+test("the gap between two units of an enemy line belongs to that line", () => {
+  const pair = new Hand({
+    ...scenario, units: [...scenario.units.map((u) => (u.id === "foe" ? { ...u, group: "wing" } : u)), { ...unit("foe-2", 1), group: "wing" }],
+    armies: [scenario.armies[0], { ...scenario.armies[1], plan: [order("foe", 200, 500, -UP), order("foe-2", 280, 500, -UP)] }],
+  }, 1);
+  const at = (x: number) => pair.drag({ ...fresh, picked: ["c"] }, { on: "arrow", unit: "c", kept: [v(700, 100)] }, [v(700, 130), v(x, 500)]).orders.c.target;
+  assert.ok(at(240));
+  assert.equal(at(330), undefined);
+});
+
+test("the end of a stepped line is taken beside whoever stands there", () => {
+  const { left, right } = hand.handles({ orders: fresh.orders, picked: ["b", "c"] })!;
+  assert.deepEqual([left.y, right.y].map(Math.round), [200, 100]);
+});

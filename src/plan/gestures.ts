@@ -202,9 +202,14 @@ export class Hand {
     const all = picked.map((id) => orders[id]);
     const frame = this.frame(all);
     const [ahead, right] = [heading(frame.facing), rightOf(frame.facing)];
-    const out = frame.width / 2 + 12 * this.metres;
-    const ends = { left: add(frame.at, right, -out), right: add(frame.at, right, out) };
     const lanes = all.map((o) => ({ from: minus(o.start.at, frame.at), block: this.block(o) }));
+    // Each beside whoever stands outermost, who may be well before or behind the middle of a stepped line.
+    const end = (side: 1 | -1) => {
+      const out = lanes.map(({ from, block }) => side * dot(from, right) + block.width / 2), most = Math.max(...out);
+      const deep = lanes.filter((_, i) => out[i] > most - 12 * this.metres).map(({ from }) => dot(from, ahead));
+      return add(add(frame.at, right, side * (frame.width / 2 + 12 * this.metres)), ahead, (Math.min(...deep) + Math.max(...deep)) / 2);
+    };
+    const ends = { left: end(-1), right: end(1) };
     if (lanes.filter(({ from }) => Math.abs(dot(from, right)) > frame.width / 8).length < 2 || all.length < 3) return ends;
     const central = lanes.filter(({ from, block }) => Math.abs(dot(from, right)) <= block.width);
     // Behind them, or before them when their arrow leads backwards.
@@ -516,6 +521,8 @@ export class Hand {
   /** Draws the arrow of one piece. Everyone picked goes along, wheeling where it bends, so that the line stays a line. */
   private send({ orders, picked }: Sheet, unit: string, kept: Vec[], hand: Vec[], rest: Vec[] = []): Orders {
     const { frame } = this.pieceOf(orders, unit);
+    // A march bent onto an enemy ends there, because nobody walks on through him.
+    if (rest.length && hand.length && this.enemyAt(hand.at(-1)!)) return this.send({ orders, picked }, unit, kept, hand);
     const bent = this.draw(kept, hand);
     const drawn = rest.length ? [...bent, ...this.draw([bent.at(-1) ?? frame.at], rest)] : bent;
     const going = (picked.includes(unit) ? picked : this.together(orders, unit)).filter((id) => this.moves(id));
@@ -583,7 +590,10 @@ export class Hand {
 
   /** The enemies an arrow ending here is drawn onto: the whole line of whoever stands there. */
   private enemyAt(p: Vec): Order[] | undefined {
-    const hit = this.pieces(this.enemy).find(({ units }) => units.some((id) => inside(p, this.block(this.enemy[id]), 10 * this.metres)));
+    const lines = this.pieces(this.enemy);
+    const near = (units: string[], reach: number) => units.filter((id) => inside(p, this.block(this.enemy[id]), reach * this.metres)).length;
+    // The gap between two units of one line is part of that line.
+    const hit = lines.find(({ units }) => near(units, 10)) ?? lines.find(({ units }) => near(units, 26) > 1);
     return hit?.units.map((id) => this.enemy[id]);
   }
 }
