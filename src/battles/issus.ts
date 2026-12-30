@@ -74,8 +74,15 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
-/** Against a player who leads Darius, the pikes wait on their own bank and leave him an opening. */
-const kept = alexander.map((o): Order => (o.unit.startsWith("phalanx") ? { unit: o.unit, start: o.start, path: [] } : o));
+/** Against a player who leads Darius, the pikes wait on their own bank and leave him an opening, and Alexander himself only makes for the back of the king's foot. */
+const waits: Record<string, Partial<Order>> = {
+
+  "companions-1": { path: [v(767, 258), v(571, 383), v(586, 593)] },
+  "companions-2": { path: [v(721, 292), v(614, 505), v(600, 430)], target: "cardaces-rear-2" },
+  "thessalians-1": { path: [v(339, 18), v(215, 63), v(180, 84)], target: "nabarzanes-rear-1" },
+  thracians: { path: [v(176, 335)] },
+};
+const kept: Plan = drawnUp.map((o) => (o.unit.startsWith("phalanx") ? o : { ...o, ...(waits[o.unit] ?? orders[o.unit]) }));
 
 /** Darius waits behind the bank, and his horse rides over by the sea: some round the end of the line, the rest at the flank of the pikes. */
 const sallies: Record<string, Partial<Order>> = {
@@ -105,7 +112,7 @@ export const issus: Scenario = {
   ],
   units,
   // Whoever leads Darius has cut Alexander off, so he has to break him and not only stand.
-  other: { goal: { holds: 0, until: 330 }, plan: kept },
+  other: { goal: { holds: 0, until: 270 }, plan: kept },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists-1" } },
