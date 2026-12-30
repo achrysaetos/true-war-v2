@@ -5,6 +5,7 @@ import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
 import { called, capital, KIND } from "../shared/called.ts";
+import { gliding } from "../shared/keys.ts";
 import { clock } from "../shared/moment.ts";
 import { drawnUp } from "../view/closer.ts";
 import { inksOf } from "../view/inks.ts";
@@ -13,9 +14,6 @@ import { inksOf } from "../view/inks.ts";
 const LOOP = 7;
 const REST = 1.6;
 
-/** Pixels a second that the map moves while a key is held. */
-const GLIDE = 900;
-const KEYS: Record<string, Vec> = { KeyW: { x: 0, y: 1 }, KeyA: { x: 1, y: 0 }, KeyS: { x: 0, y: -1 }, KeyD: { x: -1, y: 0 } };
 /** Milliseconds a finger rests before it does what the right button does. */
 const REST_FINGER = 420;
 /** A Mac makes a click with Control held a right click, but tells the page of the left button. */
@@ -178,9 +176,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   /** Fingers on the map. A second one turns a drag into a pinch, which lasts until all are lifted. */
   const fingers = new Map<number, Vec>();
   let pinching = false;
-  /** The keys held that move the map, and whether it can go no further that way. */
-  const gliding = new Set<string>();
+  /** Whether the keys can move the map no further. */
   let atEdge = false;
+  const stop = new AbortController(), { signal } = stop, way = gliding(signal);
   /** Where the map is held while the middle button pulls it along. */
   let held: Vec | undefined;
   const pinch = (e: PointerEvent) => {
@@ -297,7 +295,6 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   }
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") letGo();
-    if (e.code in KEYS && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement)) gliding.add(e.code);
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) step(future, past); else step(past, future);
@@ -306,14 +303,13 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   let shown = performance.now();
   /** Moves the map with the keys, and whatever is in the hand goes on over it. */
   const glide = (seconds: number) => {
-    const by = [...gliding].reduce((sum, k) => ({ x: sum.x + KEYS[k].x, y: sum.y + KEYS[k].y }), { x: 0, y: 0 });
-    const far = GLIDE * Math.min(0.05, seconds) / (Math.hypot(by.x, by.y) || 1);
+    const by = way(seconds);
     if (!by.x && !by.y) {
       if (atEdge) (atEdge = false, tell());
       return;
     }
     const before = field.toGround({ x: 0, y: 0 });
-    zoom({ x: 0, y: 0 }, 1, { x: by.x * far, y: by.y * far });
+    zoom({ x: 0, y: 0 }, 1, by);
     const after = field.toGround({ x: 0, y: 0 }), stuck = seconds > 0 && Math.hypot(after.x - before.x, after.y - before.y) < 0.01 * hand.metres;
     if (stuck !== atEdge) (atEdge = stuck, tell());
   };
@@ -340,8 +336,6 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     });
   };
 
-  const stop = new AbortController();
-  const { signal } = stop;
   canvas.addEventListener("pointerdown", down, { signal });
   canvas.addEventListener("pointermove", move, { signal });
   canvas.addEventListener("pointerup", up, { signal });
@@ -349,8 +343,6 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   canvas.addEventListener("wheel", wheel, { signal, passive: false });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
   addEventListener("keydown", key, { signal });
-  addEventListener("keyup", (e) => gliding.delete(e.code), { signal });
-  addEventListener("blur", () => gliding.clear(), { signal });
   tell();
   let frame = requestAnimationFrame(show);
 
