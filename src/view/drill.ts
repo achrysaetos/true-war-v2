@@ -1,10 +1,11 @@
-import { SPACING } from "../shared/formation.ts";
+import { layout, SPACING, type Layout } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
-import { stands, type Doing, type Recording as Course, type Scenario, type UnitState } from "../shared/types.ts";
-import { clamp, hash, smooth, turn } from "./math.ts";
-import { meeting } from "./meeting.ts";
-import { mannerOf, type Manner } from "./people.ts";
-import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow } from "./recording.ts";
+import { heads, type Recording as Course, type Scenario, type Unit, type UnitState } from "../shared/types.ts";
+import { clamp, hash, turn } from "./math.ts";
+import { fights, meeting } from "./meeting.ts";
+import { FOOT, HORSE, mannerOf, RANGE, type Manner } from "./people.ts";
+import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type HorseLost } from "./recording.ts";
+import { Staff } from "./staff.ts";
 
 /** Ticks a second, ticks between two frames, the same when a battle races past, and steps the men take from one frame to the next. */
 export const RATE = 10, STEP = 5, RACING = 20;
@@ -15,27 +16,52 @@ const CELL = 5, NEAR = 9;
 const HOMEWARD = 1.6;
 /** Seconds between two looks at who has fallen, when the men are put in the middle of a battle. */
 const COARSE = 4;
-/** Most metres from which a javelin or a stone is thrown. Those in front go this near. */
-const THROW = { javelin: 28, stone: 140 };
+/** Seconds a man staggers, his horse rears, he falls, lies stunned and gets up again. */
+const REELS = 0.9, REARS = 1.6, FALLS = 1, STUNNED = 1.2, RISES = 1.2;
+/** Most wounds a living man carries, and shafts that stay in one shield. */
+const WOUNDS = 4, SHAFTS = 5;
+/** Metres a second of a rider who has lost his horse. */
+const AFOOT = 5;
+/** Metres a second of each missile. */
+const FLIES: Partial<Record<number, number>> = { [Means.Javelin]: 19, [Means.Stone]: 34, [Means.Arrow]: 42 };
 /** Metres between two bodies up to which their men close, and from which they no longer do. */
 const CLOSE = [36, 50];
-/** Metres a whole body is drawn off its place, and metres its front ranks go out before it to throw. */
-interface Closer { x: number; y: number; out: number }
-const STAY: Closer = { x: 0, y: 0, out: 0 };
+/** Metres between two fronts that fight, and how many metres a second a company's front moves to get there. */
+const MEET = 1.4, HEAVE = 2.2;
+/** How far men stand from their places, as shares of the room each has: version 1's own. */
+const STRAY = [0.1, 0.12];
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 
+/** One of the bodies of men a unit is drawn up in. Its men are numbered one after another. */
+interface Company {
+  first: number;
+  manner: Manner;
+  living: number;
+  /** Fallen since its files were last made even. */
+  lost: number;
+  /** Its place in the unit: which from the left, and in which line. */
+  column: number;
+  line: number;
+  /** Metres its front stands before where the unit's outline has it: it keeps level with its neighbours, or closes with the enemy. */
+  ahead: number;
+}
 interface Body {
   side: number;
   first: number;
   count: number;
-  /** Men by the rules. */
-  strength: number;
-  kind: Scenario["units"][number]["kind"];
+  unit: Unit;
+  /** Men in a full company. */
+  each: number;
+  companies: Company[];
   /** Metres from man to man along the front, and from rank to rank. */
   file: number;
   rank: number;
   manner: Manner;
-  files: number;
+  /** The unit that shoots at it at this step, or -1. */
+  fire: number;
+  /** How it is drawn up at its present width, in real metres. */
+  plan: Layout;
+  wide: number;
   /** The living, in no order. */
   living: number[];
   /** Those within reach of an enemy at this step. */
@@ -48,24 +74,26 @@ interface Body {
   slotted: number;
   /** Everybody stands in his place, so there is nothing to work out until the body moves. */
   settled: boolean;
+  /** The units that carried on its line at the start, on its left and its right, or -1. */
+  beside: [number, number];
 }
 /** A body's outline, for asking how far a man is from it. */
 interface Box { x: number; y: number; c: number; s: number; half: number; deep: number; side: number }
 
 /** What a step brings besides the men's places. */
-export interface News { tick: number; blows: Blow[]; shots: Blow[]; done: boolean }
+export interface News { tick: number; blows: Blow[]; shots: Blow[]; harm: number[]; horses: HorseLost[]; done: boolean }
 
-const fights = (d: Doing): boolean => d === "fight" || d === "charge" || d === "pursue" || d === "fallBack";
-
-/** Who stands in which unit: the same count everywhere, or men would change places between the page and its worker. */
-export function musterRoll(scenario: Scenario): { first: number; count: number; stands: number }[] {
+/** Who stands in which unit, and how many men each of its companies has: the same count everywhere, or men would change places between the page and its worker. */
+export function musterRoll(scenario: Scenario): { first: number; count: number; each: number }[] {
   let first = 0;
   return scenario.units.map((u) => {
-    const each = stands(scenario, u.side), count = Math.round(u.men * each);
+    const count = heads(scenario, u), { files, ranks } = u.companies ?? { files: count, ranks: 1 };
     first += count;
-    return { first: first - count, count, stands: each };
+    return { first: first - count, count, each: files * ranks };
   });
 }
+/** Who the men of a company are, as if they were a unit of their own. */
+export const companyOf = (u: Unit, company: number): Unit => (u.companies?.peoples ? { ...u, people: u.companies.peoples[company % u.companies.peoples.length] } : u);
 
 /**
  * Turns the tracks of units into soldiers, in real metres and seconds. Each man walks to his place in the ranks, closes with
@@ -77,9 +105,12 @@ export class Drill {
   tick = 0;
   /** Seconds of one pace. */
   private dt = 0;
+  /** The share of a change of speed that a man on foot and a rider make in one pace. */
+  private gathers = [0, 0];
   private readonly bodies: Body[];
   private readonly of: Uint16Array;
-  /** Each man's place: how far along the front, from -0.5 to 0.5, and his rank as he stands now. */
+  /** Each man's place: his company, metres to the right of its middle, and his rank in it as he stands now. */
+  private readonly in: Uint16Array;
   private readonly along: Float32Array;
   private readonly deep: Float32Array;
   private readonly x: Float32Array;
@@ -88,6 +119,11 @@ export class Drill {
   private readonly vy: Float32Array;
   private readonly yaw: Float32Array;
   private readonly alive: Uint8Array;
+  /** What the battle has done to each: his wounds, the shafts in his shield, whether he lost his horse, and until when he is thrown off his feet or his stride. */
+  private readonly wounds: Uint8Array;
+  private readonly shafts: Uint8Array;
+  private readonly afoot: Uint8Array;
+  private readonly held: Float32Array;
   /** The enemy he fights, and how far off he is. */
   private readonly foe: Uint32Array;
   private readonly gap: Float32Array;
@@ -111,6 +147,12 @@ export class Drill {
   private cheer: [number, number][] = [];
   private blows: Blow[] = [];
   private shots: Blow[] = [];
+  private harm: number[] = [];
+  private horses: HorseLost[] = [];
+  private readonly scenario: Scenario;
+  /** Leaders come after all the men of the ranks. */
+  readonly staff: Staff;
+  private fates: number[] = [];
   private readonly scale: number;
   /** The field in real metres. */
   private readonly width: number;
@@ -122,20 +164,31 @@ export class Drill {
     this.width = scenario.ground.width * k;
     this.height = scenario.ground.height * k;
     this.bodies = scenario.units.map((u, unit) => {
-      const { first, count, stands } = roll[unit], { file, rank } = SPACING[u.kind], room = k / Math.sqrt(stands);
-      return { side: u.side, first, count, strength: u.men, kind: u.kind, file: file * room, rank: rank * room, manner: mannerOf(u), files: 1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false };
+      const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
+      const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
+      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, beside: [-1, -1] };
     });
-    const n = (this.people = this.bodies.reduce((sum, b) => sum + b.count, 0)), noise = (a: number, b: number): Float32Array => Float32Array.from({ length: n }, (_, i) => hash(i * a + b));
+    this.scenario = scenario;
+    this.staff = new Staff(scenario);
+    const n = this.bodies.reduce((sum, b) => sum + b.count, 0), noise = (a: number, b: number): Float32Array => Float32Array.from({ length: n }, (_, i) => hash(i * a + b));
+    this.people = n + this.staff.leaders.length;
     this.of = new Uint16Array(n);
-    this.bodies.forEach((b, u) => this.of.fill(u, b.first, b.first + b.count));
+    this.in = new Uint16Array(n);
+    this.bodies.forEach((b, u) => {
+      this.of.fill(u, b.first, b.first + b.count);
+      b.companies.forEach((c, k) => this.in.fill(k, c.first, c.first + b.each));
+    });
     [this.along, this.deep, this.x, this.y, this.vx, this.vy, this.yaw, this.gap, this.next] = Array.from({ length: 9 }, () => new Float32Array(n)) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
-    this.alive = new Uint8Array(n);
+    [this.alive, this.wounds, this.shafts, this.afoot] = Array.from({ length: 4 }, () => new Uint8Array(n)) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
+    this.held = new Float32Array(n);
     this.action = new Uint8Array(n);
     this.hot = new Uint8Array(n);
     this.foe = new Uint32Array(n);
     this.since = new Uint32Array(n);
-    this.strayX = noise(5, 1).map((v) => v - 0.5);
-    this.strayY = noise(5, 2).map((v) => v - 0.5);
+    // most stand close to their places and few far from them
+    const bell = (a: number): Float32Array => Float32Array.from({ length: n }, (_, i) => (hash(i * 9 + a) + hash(i * 9 + a + 3) + hash(i * 9 + a + 6) - 1.5) * 2);
+    this.strayX = bell(1);
+    this.strayY = bell(2);
     this.slant = noise(47, 0).map((v) => v - 0.5);
     this.detail = Uint8Array.from(noise(43, 0), (v) => v * 255);
     this.drops = noise(41, 0);
@@ -148,7 +201,9 @@ export class Drill {
 
   take(course: Course): void {
     this.course = course;
+    this.fates = this.staff.fates(course, this.scenario);
     const k = this.scale;
+    this.bodies.forEach((b, u) => (b.beside = this.neighbours(u, course.frames[0])));
     this.cheer = course.happenings.filter((h) => h.kind === "break" && h.foe >= 0).map((h) => [h.time * k + 0.8, h.foe]);
   }
   /** Seconds the men have to act, a few after the end included. */
@@ -157,11 +212,13 @@ export class Drill {
   }
 
   /** Puts everyone where he would be at a second of the battle, and those who have fallen by then about where they fell. */
-  raise(time: number, only?: Set<number>): void {
+  raise(time: number, only?: Set<number>): News {
     this.tick = Math.round((time * RATE) / STEP) * STEP;
     const t = this.tick / RATE;
     this.blows = [];
     this.shots = [];
+    this.harm = [];
+    this.horses = [];
     this.thrown.clear();
     this.bodies.forEach((b, u) => {
       if (only && !only.has(u)) return;
@@ -171,8 +228,10 @@ export class Drill {
       b.cheers = -1;
       b.slotted = t;
       b.settled = false;
+      b.companies.forEach((c) => ((c.living = b.each), (c.ahead = 0)));
       for (let i = b.first; i < b.first + b.count; i++) {
         this.alive[i] = 1;
+        this.wounds[i] = this.shafts[i] = this.afoot[i] = this.held[i] = 0;
         this.vx[i] = this.vy[i] = 0;
         this.foe[i] = NOBODY;
         this.gap[i] = 1e9;
@@ -181,16 +240,57 @@ export class Drill {
         this.since[i] = this.tick;
       }
       for (let c = 0; c < t; c = Math.min(t, c + COARSE)) this.strew(b, this.at(u, Math.min(t, c + COARSE)), Math.min(t, c + COARSE));
-      const s = this.at(u, t);
-      this.array(b, s, b.living);
+      this.array(b, this.at(u, t));
+    });
+    const now = this.bodies.map((_, u) => this.at(u, t));
+    // a company goes half the way to one that comes to meet it, so a few looks bring both to rest
+    for (let k = 0; k < 4; k++) this.bodies.forEach((_, u) => this.dress(u, now, Infinity));
+    this.bodies.forEach((b, u) => {
+      if (only && !only.has(u)) return;
+      const s = now[u];
       const flies = b.broke < Infinity, since = flies ? t - b.broke : 0, spread = Math.max(s.width, s.depth) / 2 + 6 + since * 1.6;
       for (const i of b.living) {
-        const [x, y] = this.post(b, s, i, STAY), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / 12) : 0;
+        const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / 12) : 0;
         this.x[i] = x + (s.at.x + Math.cos(a) * r - x) * loose;
         this.y[i] = y + (s.at.y + Math.sin(a) * r - y) * loose;
         this.yaw[i] = Math.PI / 2 - s.facing;
       }
+      this.scar(b, 1 - s.men / b.unit.men);
     });
+    return this.news(false);
+  }
+  private news(done: boolean): News {
+    return { tick: this.tick, blows: this.blows, shots: this.shots, harm: this.harm, horses: this.horses, done };
+  }
+  /** Gives the living of a unit the wounds, worn shields and lost horses that come with such a loss, the first ranks more than the last. */
+  private scar(b: Body, lost: number): void {
+    if (lost < 0.01) return;
+    for (const i of b.living) {
+      const share = lost * (this.deep[i] < 4 ? 2 : 1), roll = hash(i * 71);
+      if (roll < share * 0.8) this.hurt(i, this.tick, Math.floor(hash(i * 71 + 1) * 4));
+      if (hash(i * 71 + 2) < share) this.stick(i, this.tick, Means.Javelin);
+      if (b.manner.mounted && roll > 1 - share * 0.15) this.unhorse(i, this.tick);
+    }
+  }
+  private hurt(i: number, tick: number, part: number): void {
+    if (this.wounds[i] < WOUNDS) this.wounds[i]++, this.harm.push(tick, i, part, 0);
+  }
+  /** A shaft stays in his shield, unless he carries it on his back to shoot. */
+  private stick(i: number, tick: number, means: number): void {
+    if (means === Means.Stone || this.shafts[i] >= SHAFTS || this.bodies[this.of[i]].companies[this.in[i]].manner.throws === Means.Arrow) return;
+    this.shafts[i]++;
+    this.harm.push(tick, i, 1, means === Means.Arrow ? 2 : 1);
+  }
+  private unhorse(i: number, tick: number): void {
+    this.afoot[i] = 1;
+    this.horses.push({ tick, on: i, x: this.x[i], y: this.y[i], facing: Math.round((this.yaw[i] / (2 * Math.PI)) * 256) & 255, fell: 1 });
+  }
+  /** Throws a man off his feet or his stride from a tick on. */
+  private jolt(i: number, action: number, tick: number, seconds: number): void {
+    if (!this.alive[i]) return;
+    this.action[i] = action;
+    this.since[i] = tick;
+    this.held[i] = tick / RATE + seconds;
   }
 
   /** Lets those fall whom a unit has lost by a second of the battle, along the side on which it is struck. */
@@ -204,7 +304,7 @@ export class Drill {
     for (let lost = b.living.length - this.left(b, s); lost > 0; lost--) {
       const at = Math.floor(hash(b.first + b.living.length * 7) * b.living.length), chosen = b.living[at];
       // the leader, the standard and the trumpet last
-      const who = chosen >= b.first + 3 ? chosen : (b.living.find((o) => o >= b.first + 3) ?? chosen), p = hash(who * 61) - 0.5, q = hash(who * 61 + 1), wide = b.broke < t;
+      const who = this.leads(b, chosen) ? (b.living.find((o) => !this.leads(b, o)) ?? chosen) : chosen, p = hash(who * 61) - 0.5, q = hash(who * 61 + 1), wide = b.broke < t;
       b.living[b.living.indexOf(who)] = b.living[b.living.length - 1];
       b.living.pop();
       const ahead = wide ? (q - 0.5) * s.depth * 2 : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
@@ -213,23 +313,121 @@ export class Drill {
       this.y[who] = s.at.y + n * ahead - c * side;
       this.yaw[who] = hash(who * 61 + 3) * 2 * Math.PI;
       this.alive[who] = 0;
+      b.companies[this.in[who]].living--;
       this.action[who] = Action.Lie;
       this.since[who] = Math.max(0, Math.round((t - q * COARSE) * RATE));
     }
   }
   private left(b: Body, s: UnitState): number {
-    return s.doing === "gone" ? Math.min(b.living.length, Math.round((s.men / b.strength) * b.count)) : Math.round((s.men / b.strength) * b.count);
+    return s.doing === "gone" ? Math.min(b.living.length, Math.round((s.men / b.unit.men) * b.count)) : Math.round((s.men / b.unit.men) * b.count);
   }
 
-  /** Gives places to men in the order they come, the leader, the standard and the trumpet in the middle of the front. */
-  private array(b: Body, s: UnitState, men: number[]): void {
-    b.files = Math.max(1, Math.min(men.length, Math.round(s.width / b.file)));
-    const middle = b.files >> 1, leads = !b.manner.mounted && men[0] === b.first && men.length > b.files + middle, named = [middle, middle + 1, b.files + middle];
-    men.forEach((i, n) => {
-      const swap = named.indexOf(n), k = !leads ? n : n < 3 ? named[n] : swap >= 0 ? swap : n, rank = Math.floor(k / b.files), inRank = Math.min(b.files, men.length - rank * b.files);
-      this.along[i] = ((k % b.files) + 0.5 + (b.files - inRank) / 2) / b.files - 0.5;
+  /** The leader, the standard and the trumpet of a company are its first three. */
+  private leads(b: Body, i: number): boolean {
+    return (i - b.first) % b.each < 3;
+  }
+
+  /** The units level with this one on either side, whose line it carries on. */
+  private neighbours(u: number, start: UnitState[]): [number, number] {
+    const s = start[u], me = this.bodies[u], c = Math.cos(s.facing), n = Math.sin(s.facing), found: [number, number] = [-1, -1], least = [Infinity, Infinity];
+    start.forEach((o, v) => {
+      const you = this.bodies[v];
+      if (v === u || you.side !== me.side || you.unit.kind !== me.unit.kind || Math.cos(o.facing - s.facing) < 0.95) return;
+      const dx = o.at.x - s.at.x, dy = o.at.y - s.at.y, right = dx * n - dy * c, ahead = Math.abs(dx * c + dy * n), side = right < 0 ? 0 : 1;
+      if (Math.abs(Math.abs(right) - (s.width + o.width) / 2) < s.width * 0.15 && ahead < Math.min(least[side], s.width * 0.5)) (found[side] = v), (least[side] = ahead);
+    });
+    return found;
+  }
+
+  /** Works out how the unit is drawn up at its present width. True when that is another order than before. */
+  private draw(b: Body, s: UnitState): boolean {
+    if (Math.abs(s.width - b.wide) < 0.01) return false;
+    const k = this.scale, was = b.plan, l = layout(b.unit, s.width / k), files = b.unit.companies ? l.files : Math.max(1, Math.min(b.count, Math.round(s.width / b.file)));
+    b.wide = s.width;
+    b.plan = { ...l, files, ranks: Math.ceil(b.each / files), across: l.across * k, back: l.back * k, depth: l.depth * k };
+    return was.abreast !== l.abreast || was.files !== files;
+  }
+
+  /** Gives everyone his place in the order of the roll, the leader in the middle of his company's front with the standard and the trumpet behind him. */
+  private array(b: Body, s: UnitState): void {
+    b.wide = -1;
+    this.draw(b, s);
+    const { abreast, files } = b.plan, middle = files >> 1, named = [middle, files + middle, files + middle - 1];
+    b.companies.forEach((c, k) => {
+      c.column = k % abreast;
+      c.line = Math.floor(k / abreast);
+      const men: number[] = [];
+      for (let i = c.first; i < c.first + b.each; i++) if (this.alive[i]) men.push(i);
+      if (!c.manner.mounted && men.length > files + middle && this.leads(b, men[2]))
+        for (let l = 2; l >= 0; l--) [men[l], men[named[l]]] = [men[named[l]], men[l]];
+      this.fill(b, c, men);
+    });
+    this.close(b);
+  }
+  /** Fills a company's files from the front with these men, rank by rank. */
+  private fill(b: Body, c: Company, men: number[]): void {
+    const { files } = b.plan;
+    men.forEach((i, k) => {
+      const rank = Math.floor(k / files), row = Math.min(files, men.length - rank * files);
+      this.along[i] = ((k % files) - (row - 1) / 2) * b.file;
       this.deep[i] = rank;
     });
+    c.lost = 0;
+  }
+  /** Where a company is gone, the ones behind it move up. */
+  private close(b: Body): void {
+    for (let column = 0; column < b.plan.abreast; column++) b.companies.filter((c) => c.column === column && c.living > 0).sort((p, q) => p.line - q.line).forEach((c, line) => (c.line = line));
+  }
+  /** Metres from the unit's middle to a company's, to the right. */
+  private aside(b: Body, c: Company): number {
+    return (c.column - (b.plan.abreast - 1) / 2) * b.plan.across;
+  }
+
+  /**
+   * Moves the front of each company toward where it belongs, by at most so many metres. A line runs on smoothly from unit to
+   * unit, bowed or hollow, and a company with an enemy before it goes up to him or gives way until the two just meet.
+   */
+  private dress(u: number, now: UnitState[], most: number): void {
+    const b = this.bodies[u], s = now[u];
+    if (b.broke < Infinity || b.left < Infinity) return;
+    const c = Math.cos(s.facing), n = Math.sin(s.facing), half = s.width / 2;
+    const [left, right] = b.beside.map((v) => {
+      const o = now[v];
+      if (!o || this.bodies[v].broke < Infinity || this.bodies[v].left < Infinity || Math.cos(o.facing - s.facing) < 0.9) return undefined;
+      const dx = o.at.x - s.at.x, dy = o.at.y - s.at.y, ahead = dx * c + dy * n + (o.depth - s.depth) / 2;
+      return Math.abs(dx * n - dy * c) > half + o.width * 0.8 || Math.abs(ahead) > s.width * 0.6 ? undefined : ahead / 2;
+    });
+    // at the end of a line it runs on the way it came
+    const ends = [left ?? -(right ?? 0), right ?? -(left ?? 0)], level = (x: number): number => (ends[x < 0 ? 0 : 1] * Math.abs(x)) / half;
+    const foes: number[] = [];
+    if (fights(s.doing))
+      now.forEach((o, v) => {
+        const e = this.bodies[v];
+        if (e.side !== b.side && e.left === Infinity && e.broke === Infinity && Math.hypot(o.at.x - s.at.x, o.at.y - s.at.y) < half + (o.width + o.depth + s.depth) / 2 + CLOSE[1] * 2) foes.push(v);
+      });
+    for (const m of b.companies) {
+      if (m.line > 0 || !m.living) continue;
+      const x = this.aside(b, m), own = (b.plan.files * b.file) / 2;
+      let want = level(x), least = CLOSE[1];
+      for (const v of foes) {
+        const o = now[v], e = this.bodies[v], co = Math.cos(o.facing), so = Math.sin(o.facing), along = Math.abs(co * c + so * n), across = Math.abs(co * n - so * c), deep = e.plan.ranks * e.rank, wide = e.plan.files * e.file, thick = along * deep + across * wide;
+        for (const f of e.companies) {
+          if (!f.living) continue;
+          const fx = this.aside(e, f), fy = o.depth / 2 - f.line * e.plan.back - deep / 2 + f.ahead, dx = o.at.x + co * fy + so * fx - s.at.x, dy = o.at.y + so * fy - co * fx - s.at.y;
+          if (Math.abs(dx * n - dy * c - x) > own + (along * wide + across * deep) / 2) continue;
+          const gap = dx * c + dy * n - thick / 2 - s.depth / 2 - m.ahead;
+          // an enemy whose middle is behind this front is not before it
+          if (gap < -thick * 0.6 || gap >= least) continue;
+          least = gap;
+          const both = fights(o.doing) && co * c + so * n < -0.5;
+          want = m.ahead + (gap - MEET) * (both ? 0.5 : 1);
+        }
+      }
+      const step = clamp(want - m.ahead, -most, most);
+      if (Math.abs(step) > 0.02) b.settled = false;
+      m.ahead += step;
+    }
+    for (const m of b.companies) if (m.line > 0) m.ahead = b.companies.find((o) => o.line === 0 && o.column === m.column && o.living)?.ahead ?? m.ahead;
   }
 
   /** The unit at a real second, between the frames of the rules, in real metres from the middle of the field. */
@@ -238,24 +436,33 @@ export class Drill {
     return { ...a, at: { x: mix(a.at.x, b.at.x) * K - this.width / 2, y: mix(a.at.y, b.at.y) * K - this.height / 2 }, facing: a.facing + turn(a.facing, b.facing) * k, width: mix(a.width, b.width) * K, depth: mix(a.depth, b.depth) * K, men: mix(a.men, b.men), morale: mix(a.morale, b.morale) };
   }
 
-  /** A man's place in the ranks. The last is what `closer` says. */
-  private post(b: Body, s: UnitState, i: number, { x, y, out }: Closer): [number, number] {
+  /** The unit where its men are drawn: its companies go out to meet the enemy. */
+  private stood(unit: number, time: number): UnitState {
+    const s = this.at(unit, time), { companies } = this.bodies[unit], ahead = companies.reduce((sum, c) => sum + c.ahead, 0) / companies.length;
+    return { ...s, at: { x: s.at.x + Math.cos(s.facing) * ahead, y: s.at.y + Math.sin(s.facing) * ahead } };
+  }
+
+  /** A man's place in the ranks. `out` is how far those who throw go ahead of it to do so. */
+  private post(b: Body, s: UnitState, i: number, out: number): [number, number] {
     // ranks waver and open as the heart goes out of them, from the back first
-    const { manner: m } = b, deep = this.deep[i], fray = m.loose + 1.6 * clamp((0.45 - s.morale) / 0.45) * clamp(deep / 12, 0.15, 1);
-    // those who throw send their front ranks out to do it, in open order
-    const side = this.along[i] * s.width + this.strayX[i] * fray * b.file, ahead = (deep < 2 ? out * (0.8 + 0.4 * this.strayX[i]) : 0) + s.depth / 2 - (deep + 0.5) * b.rank - this.strayY[i] * fray * b.rank;
+    const m = b.companies[this.in[i]], deep = this.deep[i], fray = 1 + 4 * clamp((0.45 - s.morale) / 0.45) * clamp(deep / 12, 0.15, 1);
+    const goes = m.line === 0 && deep < 2 ? out * (0.9 + 0.1 * this.strayX[i]) : 0;
+    const side = this.aside(b, m) + this.along[i] + this.strayX[i] * STRAY[0] * fray * b.file, ahead = m.ahead + goes + s.depth / 2 - m.line * b.plan.back - (deep + 0.5) * b.rank + this.strayY[i] * STRAY[1] * fray * b.rank;
     const c = Math.cos(s.facing), n = Math.sin(s.facing);
-    return [s.at.x + x + c * ahead + n * side, s.at.y + y + n * ahead - c * side];
+    return [s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side];
   }
 
   /** Goes on to the next frame and says what happened on the way. */
   step(ticks: number): News {
     this.blows = [];
     this.shots = [];
+    this.harm = [];
+    this.horses = [];
     this.dt = ticks / RATE / PACES;
+    this.gathers = [FOOT, HORSE].map(({ quick }) => 1 - Math.exp(-this.dt * quick));
     for (let p = 0; p < PACES; p++) this.pace((this.tick + ((p + 1) * ticks) / PACES) / RATE);
     this.tick += ticks;
-    return { tick: this.tick, blows: this.blows, shots: this.shots, done: this.tick / RATE >= this.lasts };
+    return this.news(this.tick / RATE >= this.lasts);
   }
 
   private pace(t: number): void {
@@ -263,6 +470,8 @@ export class Drill {
     for (const [at, u] of this.cheer) if (at <= t && at > t - this.dt && now[u].morale > 0.2) (this.bodies[u].cheers = t + 3.5), (this.bodies[u].settled = false);
     const boxes = now.map((s, u): Box | null => (this.bodies[u].left < Infinity || !this.bodies[u].living.length ? null : { x: s.at.x, y: s.at.y, c: Math.cos(s.facing), s: Math.sin(s.facing), half: s.width / 2, deep: s.depth / 2, side: this.bodies[u].side }));
     this.chart(now, boxes);
+    for (const b of this.bodies) b.fire = -1;
+    now.forEach((s, u) => s.doing === "shoot" && s.foe >= 0 && (this.bodies[s.foe].fire = u));
     this.bodies.forEach((b, u) => {
       const s = now[u];
       if (s.doing === "rout" && b.broke === Infinity) b.broke = t;
@@ -279,21 +488,20 @@ export class Drill {
       }
       if (b.broke < Infinity) return this.run(b, s, vx, vy, t);
       const same = before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
-      if (b.settled && same && !b.front.length && b.cheers < t && s.doing !== "shoot") return;
-      this.keep(b, u, now[u], vx, vy, t, this.closer(u, now));
+      if (b.settled && same && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
+      this.dress(u, now, HEAVE * this.dt);
+      if (this.draw(b, s)) this.reform(b, s, t);
+      this.keep(b, u, now[u], vx, vy, t, this.out(u, now));
       if (!same) b.settled = false;
     });
   }
 
-  /** How a unit is drawn off its place by the rules, which keep fighting bodies apart, so that its men stand before their enemy. */
-  private closer(u: number, now: UnitState[]): Closer {
+  /** Metres the front ranks of a unit that throws go out to reach the enemy. */
+  private out(u: number, now: UnitState[]): number {
     const s = now[u], o = now[s.foe];
-    if (!o || o.doing === "gone" || !(fights(s.doing) || s.doing === "shoot")) return STAY;
-    const [p, q] = meeting(s, o), gap = Math.hypot(q.x - p.x, q.y - p.y);
-    if (s.doing === "shoot") return { x: 0, y: 0, out: Math.max(0, gap - (this.bodies[u].manner.throws === Means.Stone ? THROW.stone : THROW.javelin) * 0.8) };
-    // two who fight each other meet in the middle, and whoever strikes a third goes all the way
-    const share = (o.foe === u && fights(o.doing) ? 0.5 : 1) * (1 - smooth(CLOSE[0], CLOSE[1], gap));
-    return { x: (q.x - p.x) * share, y: (q.y - p.y) * share, out: 0 };
+    if (!o || o.doing === "gone" || s.doing !== "shoot") return 0;
+    const [p, q] = meeting(s, o);
+    return Math.max(0, Math.hypot(q.x - p.x, q.y - p.y) - reachOf(this.bodies[u]) * 0.8);
   }
 
   /** Finds those near an enemy's body, and lays out the ground on which they look for each other. */
@@ -307,7 +515,7 @@ export class Drill {
       if (!mine) return;
       // whoever flees has left his body's outline, so for him and from him the reach is wider
       const wide = (v: number): number => NEAR + (this.bodies[v].broke < Infinity ? 12 : 0);
-      const foes = boxes.flatMap((o, v) => (o && o.side !== b.side && Math.hypot(o.x - s.at.x, o.y - s.at.y) < Math.hypot(o.half, o.deep) + Math.hypot(mine.half, mine.deep) + wide(v) + 14 ? [{ ...o, half: o.half + wide(v), deep: o.deep + wide(v) }] : []));
+      const foes = boxes.flatMap((o, v) => (o && o.side !== b.side && Math.hypot(o.x - s.at.x, o.y - s.at.y) < Math.hypot(o.half, o.deep) + Math.hypot(mine.half, mine.deep) + wide(v) + CLOSE[1] * 2 ? [{ ...o, half: o.half + wide(v), deep: o.deep + wide(v) + this.bodies[v].companies.reduce((far, m) => Math.max(far, Math.abs(m.ahead)), 0) }] : []));
       if (!foes.length) return;
       for (const i of b.living) {
         const x = this.x[i], y = this.y[i];
@@ -358,13 +566,13 @@ export class Drill {
   }
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. */
-  private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, closer: Closer): void {
+  private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, out: number): void {
     const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * 1.5), cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     let astray = 0, worst = 0;
     for (const i of b.living) {
-      const [tx, ty] = this.post(b, s, i, closer), dx = tx - this.x[i], dy = ty - this.y[i], off = Math.sqrt(dx * dx + dy * dy);
+      const [tx, ty] = this.post(b, s, i, out), dx = tx - this.x[i], dy = ty - this.y[i], off = Math.sqrt(dx * dx + dy * dy);
       astray += off;
       if (off > worst) worst = off;
       let wx = ux + dx * pull, wy = uy + dy * pull, face = foot, act: number = Action.Stand, foe = NOBODY;
@@ -384,26 +592,31 @@ export class Drill {
         }
       } else if (this.foe[i] !== NOBODY) (this.foe[i] = NOBODY), (this.gap[i] = 1e9);
       if (act === Action.Stand && fighting && this.deep[i] < 3) act = Action.Guard;
-      if (s.doing === "shoot" && this.deep[i] < 2 && s.foe >= 0) this.shoot(b, i, s, closer, t);
+      if (s.doing === "shoot" && this.deep[i] < 2 && s.foe >= 0) this.shoot(b, i, s, out, t);
       else if (m.volley && s.foe >= 0 && fighting && this.deep[i] < 2 && foe === NOBODY) this.volley(b, i, s, t);
+      if (b.fire >= 0 && foe === NOBODY && act !== Action.Guard && this.deep[i] < 4 && !m.mounted && hash(i * 5 + Math.floor(t / 4)) < 0.6) act = Action.Pinned;
+      if (s.doing === "charge" && foe === NOBODY && hash(i * 3 + Math.floor(t / 2)) < 0.3) act = Action.Shout;
       if (cheers && foe === NOBODY && hash(i * 3 + Math.floor(t)) < 0.7) act = Action.Shout;
       this.go(i, wx, wy, haste, m, off > 2.5 && pace < 0.5 ? null : face, act, t);
     }
     b.settled = worst < 0.6 && atRest(this.action, b.living);
     // a body that has turned about or changed its front gives every man the place nearest to him, instead of marching them through each other
-    if (astray / Math.max(1, b.living.length) > (m.mounted ? 7 : 4.5) + Math.hypot(closer.x, closer.y) && t - b.slotted > 2) this.reform(b, s, t);
+    if (astray / Math.max(1, b.living.length) > (m.mounted ? 7 : 4.5) + out && t - b.slotted > 2) this.reform(b, s, t);
   }
 
   private reform(b: Body, s: UnitState, t: number): void {
     b.slotted = t;
     b.settled = false;
-    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y;
+    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y, { abreast, files } = b.plan;
     const ahead = (i: number): number => (this.x[i] - ax) * c + (this.y[i] - ay) * n, side = (i: number): number => (this.x[i] - ax) * n - (this.y[i] - ay) * c;
-    b.files = Math.max(1, Math.min(b.living.length, Math.round(s.width / b.file)));
-    b.living.sort((p, q) => ahead(q) - ahead(p));
-    for (let rank = 0, from = 0; from < b.living.length; rank++, from += b.files) {
-      const row = b.living.slice(from, from + b.files).sort((p, q) => side(p) - side(q));
-      row.forEach((i, k) => ((this.along[i] = (k + 0.5 + (b.files - row.length) / 2) / b.files - 0.5), (this.deep[i] = rank)));
+    const men = b.companies.map((): number[] => []), mean = (of: number[], where: (i: number) => number): number => of.reduce((sum, i) => sum + where(i), 0) / of.length;
+    for (const i of b.living) men[this.in[i]].push(i);
+    // whole companies take the nearest places first, and then the men in each
+    const order = b.companies.flatMap((m, k) => (men[k].length ? [{ m, of: men[k], ahead: mean(men[k], ahead), side: mean(men[k], side) }] : [])).sort((p, q) => q.ahead - p.ahead);
+    for (let line = 0; line * abreast < order.length; line++) order.slice(line * abreast, (line + 1) * abreast).sort((p, q) => p.side - q.side).forEach(({ m }, column) => ((m.line = line), (m.column = column)));
+    for (const { m, of } of order) {
+      of.sort((p, q) => ahead(q) - ahead(p));
+      this.fill(b, m, Array.from({ length: Math.ceil(of.length / files) }, (_, k) => of.slice(k * files, (k + 1) * files).sort((p, q) => side(p) - side(q))).flat());
     }
   }
 
@@ -432,7 +645,16 @@ export class Drill {
 
   /** One step of one man toward the speed he wants. `face` is null when he looks where he goes. */
   private go(i: number, wx: number, wy: number, most: number, m: Manner, face: number | null, act: number, t: number): void {
-    const want = Math.sqrt(wx * wx + wy * wy), cap = want > most ? most / want : 1, k = 1 - Math.exp(-this.dt * m.quick);
+    if (this.held[i] > 0) {
+      if (this.held[i] > t) return void (this.vx[i] = this.vy[i] = 0);
+      const down = this.action[i], at = Math.round(this.held[i] * RATE);
+      this.held[i] = 0;
+      if (down === Action.Fall || down === Action.HorseFall) return this.jolt(i, Action.Lie, at, STUNNED * (0.5 + hash(i + at)));
+      if (down === Action.Lie) return this.jolt(i, Action.Rise, at, RISES);
+    }
+    const rides = m.mounted && !this.afoot[i];
+    if (!rides && most > AFOOT * 1.4) most = AFOOT * 1.4;
+    const want = Math.sqrt(wx * wx + wy * wy), cap = want > most ? most / want : 1, k = m.mounted ? this.gathers[1] : this.gathers[0];
     this.vx[i] += (wx * cap - this.vx[i]) * k;
     this.vy[i] += (wy * cap - this.vy[i]) * k;
     let v = Math.sqrt(this.vx[i] ** 2 + this.vy[i] ** 2);
@@ -440,28 +662,48 @@ export class Drill {
     this.x[i] += this.vx[i] * this.dt;
     this.y[i] += this.vy[i] * this.dt;
     // a horse goes where it looks, a man may side-step
-    const look = face === null || (m.mounted && v > 2 && act !== Action.Guard) ? (v > 0.6 ? Math.atan2(this.vx[i], this.vy[i]) : this.yaw[i]) : face;
-    this.yaw[i] += clamp(turn(this.yaw[i], look), -m.turns * this.dt, m.turns * this.dt);
-    const seen = act === Action.Stand && v > 0.3 ? (v > m.walk * 1.7 ? Action.Run : Action.Walk) : act;
+    const look = face === null || (rides && v > 2 && act !== Action.Guard) ? (v > 0.6 ? Math.atan2(this.vx[i], this.vy[i]) : this.yaw[i]) : face;
+    let by = look - this.yaw[i];
+    if (by > Math.PI || by < -Math.PI) by = turn(this.yaw[i], look);
+    this.yaw[i] += clamp(by, -m.turns * this.dt, m.turns * this.dt);
+    const seen = (act === Action.Stand || act === Action.Pinned) && v > 0.3 ? (v > m.walk * 1.7 ? Action.Run : Action.Walk) : act;
     if (seen !== this.action[i]) (this.action[i] = seen), (this.since[i] = Math.round(t * RATE));
   }
 
   private strike(b: Body, i: number, foe: number, t: number): void {
     if (this.next[i] > t) return;
-    const beat = Math.round(t * RATE), roll = hash(i * 131 + beat), means = b.manner.strikes[hash(i * 17 + beat) < 0.75 ? 0 : 1], lands = t + 0.45;
+    const beat = Math.round(t * RATE), roll = hash(i * 131 + beat), means = b.companies[this.in[i]].manner.strikes[hash(i * 17 + beat) < 0.75 ? 0 : 1], lands = t + 0.45;
     this.next[i] = t + 1.3 + 1.8 * hash(i * 7 + beat);
-    const result = roll < 0.56 ? Result.Shield : roll < 0.7 ? Result.Parried : roll < 0.8 ? Result.LeanedBack : roll < 0.88 ? Result.Armour : roll < 0.95 ? Result.Missed : Result.Wound;
-    this.blow({ tick: Math.round(lands * RATE), from: i, on: foe, x0: this.x[i], y0: this.y[i], x1: this.x[foe], y1: this.y[foe], flight: 4, means, result, part: 1 });
+    const o = this.bodies[this.of[foe]], tick = Math.round(lands * RATE), part = Math.floor(hash(i * 19 + beat) * 4), up = this.held[foe] === 0, rides = o.manner.mounted && !this.afoot[foe];
+    const result = roll < 0.56 ? Result.Shield : roll < 0.7 ? Result.Parried : roll < 0.8 ? Result.LeanedBack : roll < 0.89 ? Result.Armour : roll < 0.965 ? Result.Missed : roll < 0.98 ? Result.Wound : up && !rides ? Result.Knocked : Result.Shield;
+    this.blow({ tick, from: i, on: foe, x0: this.x[i], y0: this.y[i], x1: this.x[foe], y1: this.y[foe], flight: 4, means, result, part });
+    if (result === Result.Knocked) this.jolt(foe, Action.Fall, tick, FALLS);
+    else if (result === Result.Wound) {
+      this.hurt(foe, tick, part);
+      if (rides && up && hash(i * 23 + beat) < 0.3) this.unhorse(foe, tick), this.jolt(foe, Action.HorseFall, tick, FALLS);
+      else if (up) this.jolt(foe, rides ? Action.Rear : Action.Stagger, tick, rides ? REARS : REELS);
+    } else if (up && roll < 0.05) this.jolt(foe, rides ? (o.manner.mounted && !b.manner.mounted ? Action.Refuse : Action.Rear) : Action.Stagger, tick, rides ? REARS : REELS);
   }
   /** Skirmishers throw at the body before them, for as long as the rules let them. */
-  private shoot(b: Body, i: number, s: UnitState, closer: Closer, t: number): void {
-    const { throws } = b.manner;
+  private shoot(b: Body, i: number, s: UnitState, out: number, t: number): void {
+    const { throws } = b.companies[this.in[i]].manner;
     // only from where a man's arm reaches: those still on their way out hold on to theirs
     if (!throws || this.next[i] > t || Math.hypot(this.vx[i], this.vy[i]) > 2.5) return;
-    const beat = Math.round(t * RATE), far = (throws === Means.Stone ? THROW.stone : THROW.javelin) * (0.75 + 0.5 * hash(i * 29 + beat)), way = s.facing + (hash(i * 31 + beat) - 0.5) * 0.3, [px, py] = this.post(b, s, i, closer);
+    const beat = Math.round(t * RATE), far = RANGE[throws]! * (0.75 + 0.5 * hash(i * 29 + beat)), way = s.facing + (hash(i * 31 + beat) - 0.5) * 0.3, [px, py] = this.post(b, s, i, out);
     if (Math.hypot(px - this.x[i], py - this.y[i]) > 15) return;
     this.next[i] = t + 4 + 5 * hash(i * 7 + beat);
-    this.hurl(i, NOBODY, this.x[i] + Math.cos(way) * far, this.y[i] + Math.sin(way) * far, throws, t);
+    const on = hash(i * 53 + beat) < 0.5 ? this.target(i, s.foe, 1.3 * reachOf(b)) : NOBODY;
+    if (on === NOBODY) this.hurl(i, on, this.x[i] + Math.cos(way) * far, this.y[i] + Math.sin(way) * far, throws, t);
+    else this.hurl(i, on, this.x[on], this.y[on], throws, t);
+  }
+  /** Someone in the first ranks of a unit whom a man can reach, if a few glances find him. */
+  private target(i: number, unit: number, most: number): number {
+    const { living } = this.bodies[unit];
+    for (let k = 0; k < 6 && living.length; k++) {
+      const o = living[Math.floor(hash(i * 59 + k + this.tick) * living.length)];
+      if (this.deep[o] < 6 && Math.hypot(this.x[o] - this.x[i], this.y[o] - this.y[i]) < most) return o;
+    }
+    return NOBODY;
   }
   /** Heavy javelins, thrown once by the front ranks on the way in. */
   private volley(b: Body, i: number, s: UnitState, t: number): void {
@@ -476,11 +718,12 @@ export class Drill {
     this.next[i] = t + 1.2;
     this.thrown.add(i);
     const hits = hash(i * 37) < 0.55;
-    this.hurl(i, hits ? on : NOBODY, this.x[on] + (hits ? 0 : (hash(i + 5) - 0.5) * 6), this.y[on] + (hits ? 0 : (hash(i + 6) - 0.5) * 6), b.manner.throws ?? Means.Javelin, t + 0.5 * hash(i * 31));
+    this.hurl(i, hits ? on : NOBODY, this.x[on] + (hits ? 0 : (hash(i + 5) - 0.5) * 6), this.y[on] + (hits ? 0 : (hash(i + 6) - 0.5) * 6), b.companies[this.in[i]].manner.throws ?? Means.Javelin, t + 0.5 * hash(i * 31));
   }
   private hurl(i: number, on: number, x1: number, y1: number, means: number, t: number): void {
-    const far = Math.hypot(x1 - this.x[i], y1 - this.y[i]), flight = Math.max(4, Math.round((far / (means === Means.Stone ? 34 : 19)) * RATE)), hits = on !== NOBODY || hash(i * 37 + Math.round(t * RATE)) < 0.55;
-    this.blow({ tick: Math.round((t + 0.7) * RATE) + flight, from: i, on, x0: this.x[i], y0: this.y[i], x1, y1, flight, means, result: hits ? Result.Shield : Result.Missed, part: 1 });
+    const far = Math.hypot(x1 - this.x[i], y1 - this.y[i]), flight = flightOf(far, means), hits = on !== NOBODY || hash(i * 37 + Math.round(t * RATE)) < 0.55, tick = Math.round((t + 0.7) * RATE) + flight;
+    if (on !== NOBODY) this.stick(on, tick, means);
+    this.blow({ tick, from: i, on, x0: this.x[i], y0: this.y[i], x1, y1, flight, means, result: hits ? Result.Shield : Result.Missed, part: 1 });
   }
   private blow(b: Blow): void {
     (isMissile(b.means) ? this.shots : this.blows).push(b);
@@ -496,7 +739,7 @@ export class Drill {
       const beat = Math.round(t * RATE) * 31 + lost, pool = b.front.length ? b.front : b.living;
       let i = NOBODY, least = Infinity;
       for (let k = 0; k < 12; k++) {
-        const o = pool[Math.floor(hash(beat * 24 + k + b.first) * pool.length)], cost = this.gap[o] + this.deep[o] * 0.1 + (o < b.first + 3 ? 9 : 0);
+        const o = pool[Math.floor(hash(beat * 24 + k + b.first) * pool.length)], cost = this.gap[o] + this.deep[o] * 0.1 + (this.leads(b, o) ? 9 : 0);
         if (this.alive[o] && cost < least) (least = cost), (i = o);
       }
       if (i === NOBODY) i = b.living[b.living.length - 1];
@@ -507,9 +750,25 @@ export class Drill {
       this.action[i] = Action.Fall;
       this.since[i] = tick;
       if (foe !== NOBODY && this.alive[foe] && this.gap[i] < 3) this.blow({ tick, from: foe, on: i, x0: this.x[foe], y0: this.y[foe], x1: this.x[i], y1: this.y[i], flight: 4, means: this.bodies[this.of[foe]].manner.strikes[0], result: Result.Kill, part: Math.floor(hash(i) * 3) });
+      else if (b.fire >= 0) this.shot(b.fire, i, tick);
       // the file behind him steps up
-      for (const o of b.living) if (this.deep[o] > this.deep[i] && Math.abs(this.along[o] - this.along[i]) < 0.5 / b.files) this.deep[o]--;
+      const m = b.companies[this.in[i]], own: number[] = [];
+      for (let o = m.first; o < m.first + b.each; o++) {
+        if (!this.alive[o]) continue;
+        if (this.deep[o] > this.deep[i] && Math.abs(this.along[o] - this.along[i]) < b.file / 2) this.deep[o]--;
+        own.push(o);
+      }
+      if (--m.living === 0) this.close(b);
+      // files grown very unequal are made even again
+      else if (++m.lost >= b.plan.files) this.fill(b, m, own.sort((p, q) => this.deep[p] - this.deep[q] || this.along[p] - this.along[q]));
     }
+  }
+
+  /** The missile that a man falls by at a tick, from somewhere among those who shoot at his unit. */
+  private shot(by: number, on: number, tick: number): void {
+    const { living, manner: { throws } } = this.bodies[by], from = living[Math.floor(hash(on * 67 + tick) * living.length)];
+    if (from === undefined || throws === undefined) return;
+    this.blow({ tick, from, on, x0: this.x[from], y0: this.y[from], x1: this.x[on], y1: this.y[on], flight: flightOf(Math.hypot(this.x[on] - this.x[from], this.y[on] - this.y[from]), throws), means: throws, result: Result.Kill, part: Math.floor(hash(on) * 2) });
   }
 
   /** Writes where everyone is now, as the graphics chip wants it. */
@@ -518,7 +777,7 @@ export class Drill {
     this.bodies.forEach((b, u) => {
       if (only && !only.has(u)) return;
       const s = this.at(u, t), flees = b.broke < t, out = b.left + 40 < t, fear = clamp(flees ? 0.9 : 0.75 - s.morale), drop = flees ? clamp((t - b.broke) / 20) * 0.7 : 0;
-      const breath = Math.round(255 * (0.95 - 0.4 * clamp(t / this.lasts))) | (Math.round(255 * fear) << 8) | (1 << 28);
+      const breath = Math.round(255 * (0.95 - 0.4 * clamp(t / this.lasts))) | (Math.round(255 * fear) << 8) | (b.manner.throws === undefined ? 0 : 1 << 28);
       for (let i = b.first, w = i * WORDS; i < b.first + b.count; i++, w += WORDS) {
         const x = this.x[i], y = this.y[i];
         let act = this.action[i], life = LIFE.Able;
@@ -529,13 +788,17 @@ export class Drill {
         F[w] = x;
         F[w + 1] = y;
         words[w + 2] = (Math.round(((this.yaw[i] + (act < 2 ? 0.55 : 0.3) * this.slant[i]) / (2 * Math.PI)) * 256) & 255) | (act << 8) | (this.detail[i] << 16) | (life << 24);
-        words[w + 3] = (breath | ((this.gap[i] < 3 ? 120 : 30) << 16) | ((this.drops[i] < drop ? 0 : 3) << 30)) >>> 0;
+        words[w + 3] = (breath | ((this.gap[i] < 3 ? 120 : 30) << 16) | (this.wounds[i] << 24) | (this.afoot[i] << 29) | ((this.drops[i] < drop ? 0 : 3) << 30)) >>> 0;
         words[w + 4] = act === Action.Guard ? this.foe[i] : NOBODY;
         words[w + 5] = this.since[i];
       }
     });
+    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), this.fates);
   }
 }
 
+/** Metres from which a unit lets its missiles go. */
+const reachOf = (b: Body): number => RANGE[b.manner.throws ?? Means.Javelin]!;
+const flightOf = (far: number, means: number): number => Math.max(4, Math.round((far / FLIES[means]!) * RATE));
 /** Whether everyone has come to rest. */
 const atRest = (action: Uint8Array, men: number[]): boolean => men.every((i) => action[i] === Action.Stand);

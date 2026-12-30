@@ -62,6 +62,8 @@ export interface Order {
   path: Vec[];
   /** The formation taken up where the path ends. Left out, it keeps its width and faces the way it arrived. */
   end?: { facing: number; width: number };
+  /** Set once the player has taken it out of its group. Only the planning screen reads it. */
+  group?: string;
   /** The enemy unit the path was drawn onto. It goes for that unit wherever it has got to. */
   target?: string;
 }
@@ -188,6 +190,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
+  /** While planning, draws the map this many times larger or smaller round a place on the page, never smaller than the whole field. `look` starts from the whole field again. */
+  zoom(at: Vec, factor: number): void;
   /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */
   pace(): number;
   /** Sound may start only after a click. */

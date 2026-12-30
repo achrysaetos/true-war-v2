@@ -1,7 +1,7 @@
 import type { Recording, Scenario, Side, Vec } from "../shared/types.ts";
 
 /** One unit's way up to its first meeting with an enemy. `unit` is its index in the scenario, `arrives` when it stops. */
-type Move = { unit: number; side: Side; until: number; arrives: number; track: Vec[] };
+type Move = { unit: number; id: string; side: Side; until: number; arrives: number; track: Vec[] };
 type Meeting = { at: Vec; seconds: number };
 /** What the player is shown before the battle: every opening move, but not how the fights end. */
 export type Foresight = { moves: Move[]; meetings: Meeting[]; until: number };
@@ -17,11 +17,11 @@ export const foresee = (recording: Recording, scenario: Scenario): Foresight => 
   }
   const end = (recording.frames.length - 1) * recording.step;
   const last = met.size ? Math.max(...met.values()) : end;
-  const moves = scenario.units.map(({ side }, unit) => {
+  const moves = scenario.units.map(({ side, id }, unit) => {
     const until = met.get(unit) ?? last;
     const track = recording.frames.slice(0, Math.floor(until / recording.step) + 1).map((frame) => frame[unit].at);
     const stops = track.findLastIndex((p, i) => i > 0 && Math.hypot(p.x - track[i - 1].x, p.y - track[i - 1].y) > 0.02);
-    return { unit, side, until, arrives: Math.max(0, stops) * recording.step, track: thin(track) };
+    return { unit, id, side, until, arrives: Math.max(0, stops) * recording.step, track: thin(track) };
   });
   return { moves, meetings, until: last };
 };

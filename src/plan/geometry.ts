@@ -21,6 +21,12 @@ export const inside = (p: Vec, b: Block, margin = 0) => {
     && Math.abs(dot(from, rightOf(b.facing))) <= b.width / 2 + margin;
 };
 
+/** How far a place is from a body, 0 on it. */
+export const outside = (p: Vec, b: Block) => {
+  const from = minus(p, b.at);
+  return Math.hypot(Math.max(0, Math.abs(dot(from, heading(b.facing))) - b.depth / 2), Math.max(0, Math.abs(dot(from, rightOf(b.facing))) - b.width / 2));
+};
+
 /** The shortest step that takes `a` off `b`, or nothing if they stand clear. */
 export const parting = (a: Block, b: Block): Vec | undefined => {
   const from = minus(a.at, b.at);
@@ -56,55 +62,86 @@ const within = (p: Vec, outline: Vec[]) => {
   return odd;
 };
 
-/** The nearest place at least `margin` metres from the water, or the same place when it is dry already. */
-export const ashore = (p: Vec, rivers: Vec[][], margin: number): Vec => {
-  for (const outline of rivers) {
-    const banks = outline.map((a, i) => nearestOn(p, a, outline[(i + 1) % outline.length]));
-    const bank = banks.reduce((best, b) => (apart(p, b) < apart(p, best) ? b : best));
-    const wet = within(p, outline);
-    const far = apart(p, bank);
-    if (!wet && far >= margin) continue;
-    if (far > 1e-6) return add(bank, minus(p, bank), ((wet ? -1 : 1) * margin) / far);
+/** Ground nobody can cross: outlines, and how far to keep from their edges. */
+export type Barred = { outlines: Vec[][]; margin: number };
+
+export const isBarred = (p: Vec, { outlines }: Barred) => outlines.some((outline) => within(p, outline));
+
+/** The nearest place clear of barred ground, the same place when it is clear already, or none when it is hemmed in. */
+export const clearOf = (p: Vec, barred: Barred): Vec | undefined => {
+  let spot = p;
+  for (let tries = 0; tries < 4; tries++) {
+    let moved = false;
+    for (const outline of barred.outlines) {
+      const edges = outline.map((a, i) => nearestOn(spot, a, outline[(i + 1) % outline.length]));
+      const edge = edges.reduce((best, e) => (apart(spot, e) < apart(spot, best) ? e : best));
+      const [inner, far] = [within(spot, outline), apart(spot, edge)];
+      if ((!inner && far >= barred.margin - 1e-6) || far < 1e-9) continue;
+      spot = add(edge, minus(spot, edge), ((inner ? -1 : 1) * barred.margin) / far);
+      moved = true;
+    }
+    if (!moved) return spot;
   }
-  return p;
+  return isBarred(spot, barred) ? undefined : spot;
 };
 
+/** The first edge of barred ground that lies across a straight step, as a direction of length 1. */
+export const across = (a: Vec, b: Vec, { outlines }: Barred): Vec | undefined => {
+  const side = (p: Vec, q: Vec, r: Vec) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  for (const outline of outlines) for (let i = 0; i < outline.length; i++) {
+    const [p, q] = [outline[i], outline[(i + 1) % outline.length]];
+    if (side(a, b, p) !== side(a, b, q) && side(p, q, a) !== side(p, q, b)) return add(point(0, 0), minus(q, p), 1 / apart(p, q));
+  }
+  return undefined;
+};
+
+const NOTHING: Barred = { outlines: [], margin: 0 };
+
 /**
- * Follows the hand. Going back over the line rubs it out, so a stroke is corrected without letting go. `land` moves a
- * point to where a unit can stand: a hand that crosses water leaves the line on its own bank.
+ * Follows the hand. Going back over the line rubs it out, so a stroke is corrected without letting go. Where the ground is
+ * barred the line slides along its edge, on its own side.
  */
-export const trace = (from: Vec[], hand: Vec[], step: number, land: (p: Vec) => Vec = (p) => p): Vec[] => {
+export const trace = (from: Vec[], hand: Vec[], step: number, barred = NOTHING): Vec[] => {
   const line = [...from];
   const reach = (to: Vec) => {
     while (line.length > 1 && apart(to, line.at(-2)!) < apart(line.at(-1)!, line.at(-2)!)
       && dot(minus(to, line.at(-1)!), minus(line.at(-2)!, line.at(-1)!)) > 0) line.pop();
     if (apart(to, line.at(-1)!) >= step) line.push(to);
   };
+  const go = (spot: Vec, to: Vec): Vec | undefined => {
+    const next = clearOf(to, barred);
+    return next && !across(spot, next, barred) ? next : undefined;
+  };
   for (const to of hand) {
     let spot = line.at(-1)!;
     for (let far = apart(spot, to); far > 1e-6; far = apart(spot, to)) {
-      const next = land(add(spot, minus(to, spot), Math.min(1, step / far)));
-      if (apart(next, spot) > step * 2 || apart(next, to) > far - step / 20 && far > step) break;
+      const stride = add(point(0, 0), minus(to, spot), Math.min(1, step / far));
+      let next = go(spot, add(spot, stride));
+      if (!next) {
+        const edge = across(spot, add(spot, stride), barred);
+        next = edge && go(spot, add(spot, edge, dot(stride, edge)));
+      }
+      if (!next || apart(next, spot) > step * 2 || (apart(next, to) > far - step / 20 && far > step)) break;
       reach((spot = next));
       if (far <= step) break;
     }
   }
   const last = hand.at(-1);
-  if (last && line.length > 1 && apart(last, line.at(-1)!) < step && apart(last, land(last)) < 1e-6) line.push(last);
+  if (last && line.length > 1 && apart(last, line.at(-1)!) < step && go(line.at(-1)!, last) && !isBarred(last, barred)) line.push(clearOf(last, barred)!);
   return line;
 };
 
-/** Drops the shake of the hand but keeps every bend wider than `slack`. */
-export const steady = (line: Vec[], slack: number): Vec[] => {
+/** Drops the shake of the hand but keeps every bend wider than `slack`, and every bend that goes round something. */
+export const steady = (line: Vec[], slack: number, barred = NOTHING): Vec[] => {
   if (line.length < 3) return line;
   const a = line[0];
   const b = line.at(-1)!;
-  let worst = 0;
-  let where = 0;
+  let worst = -1;
+  let where = 1;
   for (let i = 1; i < line.length - 1; i++) {
     const off = apart(line[i], nearestOn(line[i], a, b));
     if (off > worst) [worst, where] = [off, i];
   }
-  if (worst <= slack) return [a, b];
-  return [...steady(line.slice(0, where + 1), slack), ...steady(line.slice(where), slack).slice(1)];
+  if (worst <= slack && !across(a, b, barred)) return [a, b];
+  return [...steady(line.slice(0, where + 1), slack, barred), ...steady(line.slice(where), slack, barred).slice(1)];
 };

@@ -1,20 +1,23 @@
 import { moment } from "../shared/moment.ts";
-import type { Recording as Course, Scenario, UnitState } from "../shared/types.ts";
-import { Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
+import type { Recording as Course, Scenario, Unit, UnitState } from "../shared/types.ts";
+import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { clamp, hash } from "./math.ts";
+import { closing } from "./meeting.ts";
 import { dressFor, mannerOf } from "./people.ts";
-import { WORDS, type Blow, type Frame, type Kind, type Recording, type Roster, type UnitMoment } from "./recording.ts";
+import { STUCK } from "./shots.ts";
+import { marked } from "./witness.ts";
+import { WORDS, type Blow, type Frame, type HorseLost, type Kind, type Recording, type Roster, type UnitMoment } from "./recording.ts";
 
 /** Frames kept ready ahead of the picture and behind it, and by how many the men may lag behind the picture before they are put in place anew. */
 const AHEAD = 16, BEHIND = 2, LATE = 40;
 /** Ticks for which shots are kept: they fly for a while and then stick in the ground. */
-const SHOWN = 20 * RATE;
+const SHOWN = STUCK * RATE;
 /** Ticks before the asked moment at which the men are put in place, so that they have found their opponents by then. */
 const SETTLES = 3 * RATE;
 /** Milliseconds a worker may take to answer for the first time. */
 const SILENT = 4000;
-const ROLES = ["man", "officer", "standard", "trumpet"];
+const ROLES = ["man", "officer", "standard", "trumpet", "general"];
 
 /**
  * The soldiers of a battle, ready to be drawn: a few seconds around the picture at a time, worked out beside the page by a
@@ -24,6 +27,8 @@ export class Muster implements Recording {
   readonly roster: Roster;
   end = 0;
   finished = false;
+  harm: number[] = [];
+  horses: HorseLost[] = [];
   private readonly scenario: Scenario;
   private readonly drill: Drill;
   private worker?: Worker;
@@ -59,17 +64,25 @@ export class Muster implements Recording {
     } catch (e) {
       this.alone(String(e));
     }
-    const kinds: Kind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
+    const { drill } = this, kinds: Kind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
+    const kindOf = (u: Unit): number => {
+      const id = dressFor(u), manner = mannerOf(u), known = kinds.findIndex((k) => k.id === id);
+      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
+    };
     const units = scenario.units.map((u, unit) => {
-      const dress = dressFor(u), manner = mannerOf(u), { first, count } = roll[unit];
-      let kind = kinds.findIndex((k) => k.id === dress);
-      if (kind < 0) kind = kinds.push({ id: dress, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run }) - 1;
-      for (let i = first; i < first + count; i++) {
-        // the leader, the standard and the trumpet, for whom `Drill` finds the middle of the front
-        const role = manner.mounted || i > first + 2 ? 0 : i - first + 1;
-        men.set([Math.floor(hash(i * 7 + 3) * 2 ** 31), unit | (kind << 16), 0, u.side | (role << 8)], i * 4);
+      const { first, count, each } = roll[unit], kind = kindOf(u);
+      for (let c = 0; c * each < count; c++) {
+        const own = kindOf(companyOf(u, c)), { mounted } = kinds[own];
+        // the leader, the standard and the trumpet of each company, for whom `Drill` finds the middle of the front
+        for (let k = 0, i = first + c * each; k < each; k++, i++) men.set([Math.floor(hash(i * 7 + 3) * 2 ** 31), unit | (own << 16), 0, u.side | ((mounted || k > 2 ? 0 : k + 1) << 8)], i * 4);
       }
       return { side: u.side, kind, first, count };
+    });
+    drill.staff.leaders.forEach(({ side, unit, dress, mounted }, k) => {
+      let kind = kinds.findIndex((o) => o.id === dress && o.mounted === mounted), look = Math.floor(hash((roll.length + k) * 7 + 11) * 2 ** 31);
+      if (kind < 0) kind = kinds.push({ id: dress, people: dress, mounted, missiles: 0, walk: 2, run: 13, loose: false }) - 1;
+      while (marked(look)) look++;
+      men.set([look, unit | (kind << 16), 0, side | (ROLES.indexOf("general") << 8)], (n - drill.staff.leaders.length + k) * 4);
     });
     this.roster = { people: n, ticks_per_second: RATE, scenario: scenery, kinds, men, names: { role: ROLES }, ground, units };
     this.line = { tick: 0, words: new Uint32Array(n * WORDS) };
@@ -141,6 +154,8 @@ export class Muster implements Recording {
     this.frames = [];
     this.struck.clear();
     this.flown.clear();
+    this.harm = [];
+    this.horses = [];
     this.ask({ until: -1, stride: STEP });
   }
 
@@ -152,6 +167,9 @@ export class Muster implements Recording {
     this.finished = news.done;
     this.lay(this.struck, news.blows);
     this.lay(this.flown, news.shots);
+    for (let k = 0; k < news.harm.length; k += 4) insert(this.harm, news.harm.slice(k, k + 4));
+    for (const h of news.horses) this.horses.push(h);
+    this.horses.sort((a, b) => a.tick - b.tick);
   }
   private lay(heap: Map<number, Blow[]>, blows: News["blows"]): void {
     for (const b of blows) {
@@ -179,17 +197,36 @@ export class Muster implements Recording {
   }
 
   bodies(second: number): UnitMoment[] | undefined {
-    const { course, scenario } = this, K = scenario.scale, { width, height } = scenario.ground;
-    if (!course || second < 0 || second * RATE > this.last(course)) return undefined;
-    return (this.passed[second] ??= moment(course, second / K).map((s, unit) => {
-      const { count } = this.roster.units[unit], up = Math.round((s.men / scenario.units[unit].men) * count), runs = s.doing === "rout", gone = s.doing === "gone", fights = s.doing === "fight" || s.doing === "charge";
-      return { unit, x: (s.at.x - width / 2) * K, y: (s.at.y - height / 2) * K, facing: Math.PI / 2 - s.facing, width: s.width * K, depth: s.depth * K, standing: runs || gone ? 0 : up, running: runs ? up : 0, fallen: count - up, contact: fights ? 0.35 : 0 };
+    const { scenario } = this, K = scenario.scale, { width, height } = scenario.ground;
+    if (!this.course || second < 0 || second * RATE > this.last(this.course)) return undefined;
+    return (this.passed[second] ??= this.states(second).map((s, unit, all) => {
+      const { count } = this.roster.units[unit], up = Math.round((s.men / scenario.units[unit].men) * count), runs = s.doing === "rout", gone = s.doing === "gone", near = closing(unit, all);
+      return { unit, x: s.at.x + near.x - (width / 2) * K, y: s.at.y + near.y - (height / 2) * K, facing: Math.PI / 2 - s.facing, width: s.width, depth: s.depth, standing: runs || gone ? 0 : up, running: runs ? up : 0, fallen: count - up, contact: s.doing === "fight" || s.doing === "charge" ? 0.35 : 0, broken: runs || (gone && s.because !== "spent") };
     }));
+  }
+  /** The units by the rules at a second, in real metres from the field's lower left corner. */
+  states(second: number): UnitState[] {
+    const K = this.scenario.scale;
+    return moment(this.course!, second / K).map((s) => ({ ...s, at: { x: s.at.x * K, y: s.at.y * K }, width: s.width * K, depth: s.depth * K }));
+  }
+
+  /** The leaders who are struck down, and the real second of it. */
+  falls(course: Course): { name: string; unit: number; second: number }[] {
+    const { leaders } = this.drill.staff;
+    return this.drill.staff.fates(course, this.scenario).flatMap((second, k) => (second < Infinity ? [{ name: leaders[k].name, unit: leaders[k].unit, second }] : []));
   }
 
   dispose(): void {
     this.worker?.terminate();
   }
+}
+
+/** Puts an entry of four numbers among the others by its tick. What is already told lies before it. */
+function insert(all: number[], entry: number[]): void {
+  let at = all.length;
+  while (at > 0 && all[at - 4] > entry[0]) at -= 4;
+  if (at === all.length) all.push(...entry);
+  else all.splice(at, 0, ...entry);
 }
 
 function between(heap: Map<number, Blow[]>, from: number, to: number): Blow[] {
