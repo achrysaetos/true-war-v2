@@ -71,7 +71,7 @@ export const thermopylae: Scenario = {
   goal: { holds: 0, until: 380 },
   ground: groundOf("thermopylae", SCALE, SIZE.x / SCALE, SIZE.y / SCALE),
   armies: [
-    { name: "The Greeks", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas },
+    { name: "Greece", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas },
     { name: "Persia", general: "Xerxes", strength: 10700, zone: { min: at(-790, -430), max: at(860, 200) }, plan: xerxes },
   ],
   units: placed.map((p) => p.unit),

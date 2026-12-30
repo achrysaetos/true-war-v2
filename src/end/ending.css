@@ -1,6 +1,6 @@
 .ending { position: absolute; inset: 0; padding: 20px 24px; display: flex; flex-direction: column; justify-content: space-between; }
-.ending .side-0 { --ink-of: var(--woad); }
-.ending .side-1 { --ink-of: var(--madder); }
+.ending .side-0 { --ink-of: var(--ours); }
+.ending .side-1 { --ink-of: var(--theirs); }
 
 .ending .marks { position: absolute; inset: 0; width: 100%; height: 100%; animation: ending-in 0.8s 0.5s backwards; }
 .ending .clear { stop-color: var(--paper); stop-opacity: 0; }

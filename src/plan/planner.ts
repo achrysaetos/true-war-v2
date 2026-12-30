@@ -3,6 +3,7 @@ import type { CreatePlanner, Recording, Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
+import { inksOf } from "../view/inks.ts";
 
 /** Seconds the opening moves take when they are played over the map, and the rest before they start again. */
 const LOOP = 7;
@@ -20,7 +21,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
 
   const ink = canvas.getContext("2d")!;
   const hand = new Hand(scenario, 1);
-  const pencil = new Pencil(ink, field, hand);
+  const pencil = new Pencil(ink, field, hand, inksOf(scenario));
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
   let sheet: Sheet = { orders: byUnit(plan), picked: [] };

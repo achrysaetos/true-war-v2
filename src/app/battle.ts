@@ -4,6 +4,7 @@ import { simulate } from "../rules/simulate.ts";
 import { duration } from "../shared/moment.ts";
 import type { Plan, Planner, Recording, Scenario } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
+import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
 
 export interface OpenBattle {
@@ -17,6 +18,7 @@ export interface OpenBattle {
 export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
   const field = await createField(find("field"), scenario);
   const page = find("page");
+  for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
 
   /** The player's plan outlives a battle, so that trying again starts from what was drawn. */
   let plan = kept() ?? scenario.armies[0].plan;
