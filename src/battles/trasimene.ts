@@ -40,7 +40,7 @@ const armies: Division[] = [
 ];
 const { placed, plan, men } = deploy(armies, SCALE, CORNER);
 /** Rome marches in column, and all of Hannibal's men but the Libyans lie hidden above the road. */
-const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.25 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
+const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));

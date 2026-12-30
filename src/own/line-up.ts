@@ -50,11 +50,10 @@ export function lineUp({ army, bodies }: Host, side: Side, field: Field, going: 
   const drawn = bodies.flatMap(([people, many]) => {
     const { troop, abreast, lines } = bodyOf(people, field);
     return Array.from({ length: many }, (_, k) => {
-      const [{ unit: drawnUp, width }] = drawUp({
+      const [{ unit, width }] = drawUp({
         side, group: troop.people, of: [troop.people], at: { x: 0, y: 0 }, facing: end.facing, abreast, files: troop.files, ranks: troop.ranks, gap: troop.gap, lines,
         back: troop.behind + troop.ranks * MEN[troop.people].spacing[1], units: [{ id: `${side ? "enemy" : "own"}-${people}-${k + 1}`, name: SOLDIERS[troop.people].name, abreast }],
       }, scale, { x: 0, y: 0 });
-      const unit: Unit = { ...drawnUp, quality: SOLDIERS[troop.people].quality ?? 1 };
       return { unit, width, depth: layout(unit, width).depth, role: ROLE[unit.kind] };
     });
   });

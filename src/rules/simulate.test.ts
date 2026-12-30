@@ -456,9 +456,9 @@ test("fright alone makes a unit falter, but not run", () => {
 
 test("trained men hold longer than raw ones, and lose more of their number before they run", () => {
   const { scenario } = field({ id: "a", side: 0, at: v(400, 200) }, { id: "b", side: 1, at: v(400, 500) });
-  const after = (["none", "ordinary", "season", "years"] as const).map((service) => {
+  const after = [0.8, 1, 1.1, 1.2, 1.4].map((quality) => {
     const [mine, his] = scenario.units;
-    const war = new Battle({ ...scenario, units: [{ ...mine, service }, his] }, [scenario.armies[0].plan, scenario.armies[1].plan]);
+    const war = new Battle({ ...scenario, units: [{ ...mine, quality }, his] }, [scenario.armies[0].plan, scenario.armies[1].plan]);
     const [b] = war.bodies;
     let seconds = 0;
     for (; b.health > 0; seconds += TICK) {
@@ -468,7 +468,7 @@ test("trained men hold longer than raw ones, and lose more of their number befor
     return { seconds, lost: 1 - b.men / b.unit.men };
   });
   for (const [i, { seconds, lost }] of after.slice(1).entries()) assert.ok(seconds > after[i].seconds && lost > after[i].lost);
-  assert.ok(after.every(({ lost }) => lost > 0.05 && lost < 0.2));
+  assert.ok(after.every(({ lost }) => lost > 0.05 && lost < 0.23));
 });
 
 test("horse rides down the enemy it has broken, and then goes on with its order", () => {

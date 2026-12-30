@@ -140,11 +140,11 @@ function strike(war: Battle, i: number, j: number) {
   const wall = war.ways && face === 0 && war.shelters(b, a) ? RULES.wall : 1;
   const barred = a.kind.mounted && !a.kind.once && !b.kind.mounted && b.health >= b.fresh * RULES.shaken;
   for (const f of [0, 1, 2, 3] as const) {
-    const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * (b.ragged > war.time ? 1 : b.kind.guard) * wall : (b.kind.sides ?? 1);
+    const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * (b.ragged > war.time ? 1 : b.kind.guard) * b.shield * wall : (b.kind.sides ?? 1);
     harm += on[f] * each * HARM[f] * poor;
   }
   if (a.unit.wedge) harm *= RULES.wedge;
-  let done = harm * a.kind.attack * TICK;
+  let done = harm * b.armour * a.kind.attack * TICK;
   if ((a.gives && a.struck) || (b.gives && b.struck)) done *= RULES.givingGround;
   const surprise = a.surprise > war.time ? RULES.surprise.charge : 0;
   const charge = a.run >= RULES.run || surprise ? Math.max(a.kind.charge, surprise) : 0;
@@ -152,7 +152,7 @@ function strike(war: Battle, i: number, j: number) {
     const stopped = face === 0 && barred && !surprise;
     if (!stopped) {
       // However hard the blow, nobody breaks from it alone.
-      done += b.kind.counts ? Math.min(harm * charge, b.fresh * RULES.blow) : harm * charge;
+      done += b.kind.counts ? Math.min(harm * b.armour * charge, b.fresh * RULES.blow) : harm * b.armour * charge;
       a.landed = true;
       war.tell("charge", i, j);
     }

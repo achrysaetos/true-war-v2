@@ -16,8 +16,9 @@ export type Side = 0 | 1;
 export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels"
   | "bowmen" | "pikes" | "chariots" | "elephants" | "engines" | "baggage";
 
-/** How long its men have been under arms together: never trained, a levy like most, for a season, or for two years or more. */
-export type Service = "none" | "ordinary" | "season" | "years";
+/** What its men wear: hardly anything, a little such as linen or a small plate, a coat of mail or bronze, or man and horse in iron. */
+export type Armour = "none" | "light" | "good" | "full";
+export type Shield = "none" | "small" | "large";
 
 export interface Unit {
   id: string;
@@ -27,10 +28,11 @@ export interface Unit {
   people: string;
   /** Its strength in the rules, which need not be whole. The field shows more: see `heads`. */
   men: number;
-  /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
+  /** The skill of its men: they strike harder and hold longer. 1 when left out. */
   quality?: number;
-  /** "ordinary" when left out. */
-  service?: Service;
+  /** What is usual for its kind when left out. */
+  armour?: Armour;
+  shield?: Shield;
   /** The share of its staying power it starts with, as when its men are hungry or frozen. 1 when left out. */
   fresh?: number;
   /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */

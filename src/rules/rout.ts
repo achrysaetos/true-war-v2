@@ -31,7 +31,7 @@ export function hurt(war: Battle) {
     b.health = Math.max(0, tidy(b.health - now));
     war.frights[i] = 0;
     const morale = b.health / b.fresh;
-    b.men = b.unit.men * (1 - (b.falls * b.wounds) / b.fresh);
+    b.men = b.unit.men * (1 - (RULES.falls * b.quality * b.wounds) / b.fresh);
     if (!b.wavered && morale > 0 && morale < RULES.falters.below) {
       b.wavered = true;
       war.tell("waver", i, worst(war, i));
