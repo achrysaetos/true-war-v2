@@ -1,4 +1,4 @@
-// Traces the film of every battle from both sides, or of those named (`zama`, `zama/carthage`), and says what a viewer would miss: `npm run films`. About ten minutes for all of them; with `-- --quick` one, but then it looks for no empty pictures.
+// Traces the film of every battle from both sides, or of those named (`zama`, `zama/carthage`), and says what a viewer would miss: `npm run films`. About ten minutes for all of them; with `-- --quick` one, but then it looks for no empty pictures and no long stares.
 // UNTOLD: a general falls and no words say so. UNSEEN: the break that decides the battle, a general's fall or the first charge of elephants or chariots is not in the picture. ELSEWHERE: news is told over a picture of something else.
 import { execFile } from "node:child_process";
 import { availableParallelism } from "node:os";
