@@ -1,6 +1,8 @@
-import { mounted as ridden } from "../../shared/formation.ts";
-import type { Recording, Scenario, Side, UnitState, Vec } from "../../shared/types.ts";
+import { type Area, heads, type Recording, type Scenario, type Side, type UnitState, type Vec } from "../../shared/types.ts";
+import { type Body, bodyOf, hoofed, weaponOf } from "./bodies.ts";
+import { type Country, countryOf, nearestOf } from "./country.ts";
 import { type Cue, CUES, type Scene, type Voice, endCues, heardOnce, pencilTick, setDown, startCues } from "./cues.ts";
+import { peopleOf } from "./peoples.ts";
 import type { LoopName, SoundName } from "./synth/bank.ts";
 import { clamp } from "./synth/dsp.ts";
 
@@ -22,11 +24,11 @@ export interface Heard {
 
 export const LANES = [-0.9, -0.45, 0, 0.45, 0.9] as const;
 /** How loud each bed may grow. */
-const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.22, rout: 0.16, hoovesNear: 0.32, hoovesFar: 0.3, murmur: 0.08 } as const satisfies Partial<Record<LoopName, number>>;
+const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.16, rout: 0.16, hoovesNear: 0.15, hoovesFar: 0.12, murmur: 0.14, arrows: 0.26, drums: 0.3, treads: 0.24, wheels: 0.12 } as const satisfies Partial<Record<LoopName, number>>;
 export type BedName = keyof typeof BEDS;
 export const BED_NAMES = Object.keys(BEDS) as BedName[];
 /** Loops with one place. They sound on when the battle is still. */
-export const LAND = ["wind", "river", "pencil"] as const satisfies readonly LoopName[];
+export const LAND = ["wind", "rain", "river", "waves", "leaves", "cicadas", "pencil"] as const satisfies readonly LoopName[];
 
 export interface Lane {
   gain: number;
@@ -58,11 +60,14 @@ export interface Score {
 }
 
 /** Seconds a voice keeps its slot, and how many slots there are. Each side has its own horn. */
-const SLOTS: Record<Exclude<Voice, "small">, { hold: number; many: number }> = { horn: { hold: 2.8, many: 1 }, cry: { hold: 2.4, many: 3 }, crash: { hold: 0.7, many: 3 } };
+const SLOTS: Record<Exclude<Voice, "small">, { hold: number; many: number }> = { horn: { hold: 2.8, many: 1 }, cry: { hold: 2.4, many: 3 }, crash: { hold: 0.7, many: 3 }, beast: { hold: 1.4, many: 2 } };
 const MOST_SHOTS = 16;
 /** Seconds the picture may leap ahead before it counts as a jump, and may stand before it counts as paused. */
 const LEAP = 1;
 const PAUSE = 0.15;
+/** Seconds in which one herd may call once, and in which drummers in one place beat or rest. */
+const HERD = 8;
+const BOUT = 16;
 /** Seconds a drag must rest before the plan answers. */
 const REST = 0.25;
 
@@ -111,6 +116,10 @@ type Hearing = ReturnType<typeof hearing>;
  */
 export class Director {
   private readonly scenario: Scenario;
+  private readonly country: Country;
+  private readonly bodies: readonly Body[];
+  /** Real men, or real beasts, in one man of the rules. */
+  private readonly real: readonly number[];
   private mode: Heard["mode"] | null = null;
   private seen: Recording | null = null;
   private happenings: ReturnType<typeof heardOnce> | null = null;
@@ -124,10 +133,15 @@ export class Director {
   private heard = 0;
   private still = 0;
   private duckUntil = 0;
+  /** How much of the field is fighting, 0 to 1. */
+  private uproar = 0;
   private slots = new Map<string, { until: number; rank: number }>();
 
-  constructor(scenario: Scenario) {
+  constructor(scenario: Scenario, country = countryOf(scenario.ground)) {
     this.scenario = scenario;
+    this.country = country;
+    this.bodies = scenario.units.map(bodyOf);
+    this.real = scenario.units.map((u) => heads(scenario, u) / u.men);
   }
 
   update({ recording, time, mode, ear }: Heard, elapsed: number): Score {
@@ -153,6 +167,7 @@ export class Director {
   }
 
   private plan(recording: Recording, elapsed: number, near: Hearing, score: Score) {
+    this.uproar = 0;
     if (this.seen && recording !== this.seen) {
       this.before ??= this.seen;
       this.still = 0;
@@ -207,6 +222,7 @@ export class Director {
     this.sound(cues, near, time, score);
     this.volleys(scene(time), before, near, score);
     if (this.rate < 2.5) this.feet(scene(time), before, near, score);
+    this.herds(scene(time), before, near, score);
     if (near.near > 0.01) this.blows(scene(time), before, near, score);
   }
 
@@ -222,7 +238,7 @@ export class Director {
 
     states.forEach((s, u) => {
       if (s.doing === "gone") return;
-      const { side, kind } = units[u], horse = ridden(kind), mine = side === 0;
+      const { side, people } = units[u], body = this.bodies[u], mine = side === 0;
       const speed = Math.hypot(next[u].at.x - s.at.x, next[u].at.y - s.at.y) / recording.step;
       const fight = s.doing === "fight", well = fortune(s, states[s.foe]);
       const trouble = running(s) ? 0.6 : clamp(smooth(s.morale, 0.6, 0.1) + 0.7 * turnedBy(s), 0, 1.3);
@@ -244,22 +260,46 @@ export class Director {
         if (fight) {
           add("clashNear", men * close);
           add("clashFar", men * (1 - close));
-          add(mine ? "roarMine" : "roarTheirs", men * 2.2 * well * well);
+          if (body !== "elephant") add(mine ? "roarMine" : "roarTheirs", men * 2.2 * well * well);
         } else if (s.doing === "charge") add(mine ? "roarMine" : "roarTheirs", men * 0.5);
         if (fight || running(s) || trouble > 0.2) add("alarm", men * trouble * (mine ? 1.2 : 0.08));
-        if (horse) {
+        if (body === "elephant") add("treads", men * this.real[u] * 14 * Math.min(1.3, speed / 3) ** 2);
+        else if (body === "chariot") {
+          const pace = Math.min(1.2, speed / 8), e = men * this.real[u] * 10 * pace * pace;
+          add("wheels", e);
+          add("hoovesNear", 1.5 * e * close);
+          add("hoovesFar", 1.5 * e * (1 - close));
+        } else if (body === "horse") {
           const pace = Math.min(1.3, speed / 9), e = men * 4 * pace * pace;
           add("hoovesNear", e * close);
           add("hoovesFar", e * (1 - close));
         } else {
           const pace = Math.min(1.6, speed / 4);
           add(running(s) ? "rout" : "march", men * 1.5 * pace * pace);
+          if (body === "cart") add("wheels", men * pace * pace);
         }
+        if (peopleOf(people).drums && !running(s)) add("drums", men * this.drumming(u) * (fight ? 0.4 : 1));
         if (!fight && !running(s)) add("murmur", men * (0.5 + 0.5 * trouble));
+      }
+      if (s.doing === "shoot" && s.foe >= 0 && weaponOf(units[u]) === "arrow") {
+        const place = near.from(states[s.foe].at), lanes = (1 + place.pan / 0.9) * 2, lane = Math.round(clamp(lanes, 0, 4)), e = s.men * 1.4 * place.gain * place.gain;
+        power.arrows[lane].energy += e;
+        power.arrows[lane].metres += e * place.d;
       }
     });
 
-    const usual = 5 + 0.8 * near.reference, balance = roars[0] / (roars[0] + roars[1] || 1), hush = 1 - 0.7 * smooth(fighting, 0, 400);
+    this.uproar = smooth(fighting, 0, 400);
+    // Horses are told by their beat. Galloping in every lane at once they sound like a helicopter, so all are gathered where most of them are.
+    for (const bed of ["hoovesNear", "hoovesFar"] as const) {
+      const most = power[bed].reduce((best, lane, i) => (lane.energy > power[bed][best].energy ? i : best), 0), all = { energy: 0, metres: 0 };
+      for (const lane of power[bed]) {
+        all.energy += lane.energy;
+        all.metres += lane.metres;
+        lane.energy = lane.metres = 0;
+      }
+      power[bed][most] = all;
+    }
+    const usual = 5 + 0.8 * near.reference, balance = roars[0] / (roars[0] + roars[1] || 1), hush = 1 - 0.7 * this.uproar;
     // Loudness is felt as a ratio, so the side that has the better of it is lifted and the other pressed down.
     const lift: Partial<Record<BedName, number>> = { roarMine: 0.35 + 1.1 * balance, roarTheirs: 1.45 - 1.1 * balance, murmur: hush * hush, march: hush };
     for (const bed of BED_NAMES) score.beds[bed] = power[bed].map(({ energy, metres }) => {
@@ -269,17 +309,22 @@ export class Director {
   }
 
   private land(near: Hearing, ear: Ear): Score["land"] {
-    let bank = Infinity, pan = 0;
-    for (const { kind, outline } of this.scenario.ground.areas) {
-      if (kind !== "river" && kind !== "ford") continue;
-      outline.forEach((b, i) => {
-        const a = outline.at(i - 1)!, vx = b.x - a.x, vy = b.y - a.y;
-        const p = clamp(((ear.x - a.x) * vx + (ear.y - a.y) * vy) / (vx * vx + vy * vy || 1), 0, 1);
-        const place = near.from({ x: a.x + p * vx, y: a.y + p * vy });
-        if (place.d < bank) [bank, pan] = [place.d, place.pan];
-      });
-    }
-    return { wind: { gain: 0.05 + 0.05 * smooth(near.reference, 15, 300), pan: 0 }, river: { gain: bank === Infinity ? 0 : (0.2 * 70) / (70 + bank), pan }, pencil: { gain: 0, pan: 0 } };
+    const { areas } = this.scenario.ground, { wind, rain, leaf, cicadas } = this.country, low = 1 - smooth(ear.height, 60, 700), breeze = clamp(0.8 + 0.1 * wind, 0.8, 1.4);
+    const from = (loud: number, reach: number, ...kinds: Area["kind"][]) => {
+      const at = loud > 0 ? nearestOf(areas, kinds, ear) : null;
+      if (!at) return { gain: 0, pan: 0 };
+      const { d, pan } = near.from(at);
+      return { gain: (loud * reach) / (reach + d), pan };
+    };
+    return {
+      wind: { gain: breeze * (0.05 + 0.05 * smooth(near.reference, 15, 300)), pan: 0 },
+      rain: { gain: 0.3 * rain * (0.5 + 0.5 * low), pan: 0 },
+      river: from(0.2, 70, "river", "ford"),
+      waves: from(0.18 * breeze, 90, "sea"),
+      leaves: from(0.2 * leaf * breeze, 60, "woods"),
+      cicadas: { gain: 0.07 * cicadas * low * (1 - this.uproar) ** 2, pan: -0.25 },
+      pencil: { gain: 0, pan: 0 },
+    };
   }
 
   /** Shooting goes on after the first volley, for as long as a unit is seen to shoot. */
@@ -294,12 +339,32 @@ export class Director {
   /** Foot near at hand is heard step by step, about two a second at a march and three in a charge. All keep one beat, or it blurs into surf. */
   private feet({ units, states }: Scene, last: number, near: Hearing, score: Score) {
     states.forEach((s, unit) => {
-      if (ridden(units[unit].kind) || (s.doing !== "march" && s.doing !== "charge")) return;
-      const place = near.from(s.at), beats = s.doing === "charge" ? 2.9 : 2;
+      const body = this.bodies[unit], beast = body === "elephant";
+      if (hoofed(body) || (s.doing !== "march" && s.doing !== "charge")) return;
+      const place = near.from(s.at), beats = beast ? (s.doing === "charge" ? 1.9 : 1.1) : s.doing === "charge" ? 2.9 : 2;
       const step = (t: number) => Math.floor(t * beats + 0.12 * chance(unit, 0, 2));
       if (place.d > 220 || step(this.heard) === step(last)) return;
-      this.sound([{ sound: units[unit].kind === "heavy" ? "tramp.tight" : "tramp.loose", voice: "small", side: units[unit].side, at: s.at, loud: 0.38 * smooth(place.d, 220, 30), rank: 0 }], near, step(this.heard), score);
+      this.sound([{ sound: beast ? "tread" : units[unit].kind === "heavy" ? "tramp.tight" : "tramp.loose", voice: "small", side: units[unit].side, at: s.at, loud: (beast ? 0.6 : 0.38) * smooth(place.d, 220, 30), rank: 0 }], near, step(this.heard), score);
     });
+  }
+
+  /** Elephants call when the enemy is on them and most of all when they have lost their heads. Otherwise, near at hand, they rumble. */
+  private herds(scene: Scene, last: number, near: Hearing, score: Score) {
+    scene.states.forEach((s, unit) => {
+      const turn = (t: number) => Math.floor(t / HERD + chance(unit, 0, 8));
+      if (this.bodies[unit] !== "elephant" || s.doing === "gone" || turn(this.heard) === turn(last)) return;
+      const wild = running(s) ? 1 : s.doing === "fight" || s.doing === "charge" ? 0.65 : 0.12, calls = chance(unit, turn(this.heard), 9) < wild;
+      if (!calls && near.from(s.at).d > 150) return;
+      const heard = { side: scene.units[unit].side, at: s.at, rank: 0, rate: 0.92 + 0.16 * chance(unit, turn(this.heard), 10) } as const;
+      this.sound([calls ? { ...heard, sound: "trumpeting", voice: "beast", loud: 0.45 + 0.25 * wild } : { ...heard, sound: "rumble", voice: "small", loud: 0.7 }], near, turn(this.heard), score);
+    });
+  }
+
+  /** Drums rouse men before they strike and fill the enemy with dread. After the opening they come in bouts, here and there. */
+  private drumming(unit: number) {
+    const place = unit >> 2, at = this.time / BOUT + chance(place, 0, 11), bout = Math.floor(at), into = at - bout;
+    const beating = chance(place, bout, 12) < 0.3 ? smooth(into, 0, 0.15) * smooth(into, 1, 0.8) : 0;
+    return Math.max(1 - smooth(this.time, 25, 60), 0.6 * beating);
   }
 
   /** Close to a fight, single blows are heard along the front. */
@@ -311,9 +376,9 @@ export class Director {
       const along = (chance(unit, slot, 4) - 0.5) * s.width, ahead = s.depth / 2, c = Math.cos(s.facing), n = Math.sin(s.facing);
       const at = { x: s.at.x + c * ahead - n * along, y: s.at.y + n * ahead + c * along };
       if (near.from(at).d > 90) return;
-      const roll = chance(unit, slot, 5), horse = ridden(units[unit].kind);
+      const roll = chance(unit, slot, 5), hooves = this.bodies[unit] === "elephant" ? "tread" : hoofed(this.bodies[unit]) ? "hoof" : null;
       const [sound, loud]: [SoundName, number] = roll < 0.34 ? ["shieldWood", 0.6] : roll < 0.44 ? ["shieldBoss", 0.55] : roll < 0.6 ? ["blades", 0.42] : roll < 0.66 ? ["helmet", 0.4]
-        : roll < 0.7 ? ["mail", 0.4] : roll < 0.76 ? ["flesh", 0.5] : roll < 0.84 ? [horse ? "hoof" : "hurt", 0.4] : ["grunt", 0.42];
+        : roll < 0.7 ? ["mail", 0.4] : roll < 0.76 ? ["flesh", 0.5] : roll < 0.84 ? [hooves ?? "hurt", 0.4] : ["grunt", 0.42];
       cues.push({ sound, voice: "small", side: units[unit].side, at, loud: 0.65 * loud * near.near, rank: 0, rate: 0.92 + 0.16 * chance(unit, slot, 6), delay: SLOT * chance(unit, slot, 7) });
     });
     this.sound(cues, near, Math.floor(this.heard / SLOT), score);

@@ -11,6 +11,7 @@ import { inksOf } from "./inks.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
+import { placeOf } from "./land/places.ts";
 import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
 import { tidings } from "./tidings.ts";
@@ -36,7 +37,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   // the flight down from the atlas gets a picture in between, before the page goes on to fight the battle
   await new Promise((r) => setTimeout(r));
   host.append(canvas);
-  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario);
+  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario, placeOf(scenario.ground.land).rain);
 
   const { camera } = stage;
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = -Infinity, touched = -Infinity, began = 0;

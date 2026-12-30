@@ -1,4 +1,5 @@
 import type { Scenario } from "../../shared/types.ts";
+import { countryOf } from "./country.ts";
 import { soundsFor } from "./cues.ts";
 import { Director, type Heard } from "./director.ts";
 import { type Buffers, createPlayer, type Player, toBuffers } from "./engine.ts";
@@ -55,10 +56,11 @@ function fill(wanted: Wanted, add: (name: SoundName, variants: Float32Array[]) =
 /** Pictures come faster than the ear can follow. */
 const EVERY = 0.03;
 
-export function createSound(scenario: Scenario): BattleSound {
+/** `rain` is how hard it is seen to rain, 0 to 1. */
+export function createSound(scenario: Scenario, rain = 0): BattleSound {
   if (typeof AudioContext === "undefined") return { on() {}, update() {}, dispose() {} };
-  const buffers: Buffers = new Map(), director = new Director(scenario);
-  const stopFilling = fill(soundsFor(scenario), (name, variants) => buffers.set(name, toBuffers(variants)));
+  const country = countryOf(scenario.ground, rain), buffers: Buffers = new Map(), director = new Director(scenario, country);
+  const stopFilling = fill(soundsFor(scenario, country), (name, variants) => buffers.set(name, toBuffers(variants)));
   let context: AudioContext | null = null, player: Player | null = null;
   let wanted = false, last = performance.now(), resting: ReturnType<typeof setTimeout> | undefined;
 
