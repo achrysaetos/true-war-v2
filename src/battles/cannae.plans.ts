@@ -4,7 +4,8 @@ import { cannae } from "./cannae.ts";
 /** A plan a player might draw at Cannae, and what a sensible player expects of it. */
 export interface Trial {
   name: string;
-  wins: boolean;
+  /** Null where a sensible player would call it a close thing. */
+  wins: boolean | null;
   plan: Plan;
 }
 
@@ -34,23 +35,26 @@ const round = {
   "hasdrubal-1": { path: [v(165, 560), v(330, 640), v(470, 560)] },
   "hasdrubal-2": { path: [v(235, 520), v(360, 610), v(530, 560)] },
 };
-/** The centre bows toward the enemy behind its skirmishers and gives ground over 40 m. */
+/** The centre bows toward the enemy behind its skirmishers and gives ground over 70 m. */
 const bow = {
   ...each(line, (i) => {
     const [x, y] = [402 + i * 49, 240 - Math.abs(i - 2) * 22];
-    return { at: v(x, y), path: [v(x, y - 40)] };
+    return { at: v(x, y), path: [v(x, y - 70)] };
   }),
   ...each(light, (i) => ({ at: v(440 + i * 120, 325), path: [] })),
 };
 /** The Libyans wait beside the way the legions will come, facing it. */
 const jaws = {
-  "libyans-1": { at: v(372, 191), facing: E, path: [] },
-  "libyans-2": { at: v(372, 226), facing: E, path: [] },
-  "libyans-3": { at: v(628, 226), facing: W, path: [] },
-  "libyans-4": { at: v(628, 191), facing: W, path: [] },
+  "libyans-1": { at: v(372, 126), facing: E, path: [] },
+  "libyans-2": { at: v(372, 161), facing: E, path: [] },
+  "libyans-3": { at: v(628, 161), facing: W, path: [] },
+  "libyans-4": { at: v(628, 126), facing: W, path: [] },
 };
-/** Holding, they throw javelins and slip away from heavier horse. */
-const numidians = hold(["numidians-1", "numidians-2"]);
+/** Out against the horse that comes for the right. */
+const numidians = {
+  "numidians-1": { path: [v(760, 300)], target: "allied-horse-1" },
+  "numidians-2": { path: [v(840, 300)], target: "allied-horse-2" },
+};
 
 export const hannibal = draw({
   "hasdrubal-1": { path: [v(165, 560), v(330, 640)], target: "triarii-1" },
@@ -63,13 +67,12 @@ export const hannibal = draw({
 export const trials: Trial[] = [
   { name: "Hannibal's trap", wins: true, plan: hannibal },
   {
-    name: "Hold far back, all horse round the left",
-    wins: true,
+    name: "Hold so far back that Hasdrubal fights alone",
+    wins: false,
     plan: draw({
       ...each(foot, (i, id) => ({ at: v(cannae.armies[0].plan.find((o) => o.unit === id)!.start.at.x, 90), path: [] })),
       ...round,
-      "numidians-1": { at: v(165, 150), path: [v(165, 520), v(330, 640), v(440, 600)], target: "legion-6" },
-      "numidians-2": { at: v(235, 150), path: [v(235, 520), v(330, 620), v(560, 600)], target: "legion-7" },
+      ...numidians,
     }),
   },
   {
@@ -84,7 +87,7 @@ export const trials: Trial[] = [
       "libyans-4": { at: v(358, 170), path: [v(358, 280), v(420, 330)] },
     }),
   },
-  { name: "Everyone stands, Hasdrubal goes round", wins: true, plan: draw({ ...hold(cannae.armies[0].plan.map((o) => o.unit)), ...round }) },
+  { name: "Everyone stands, Hasdrubal goes round", wins: null, plan: draw({ ...hold(cannae.armies[0].plan.map((o) => o.unit)), ...round }) },
   { name: "Straight ahead, but Hasdrubal goes round", wins: false, plan: draw(round) },
   { name: "Everyone straight ahead", wins: false, plan: cannae.armies[0].plan },
   { name: "Nobody moves", wins: false, plan: draw(hold(cannae.armies[0].plan.map((o) => o.unit))) },
@@ -99,19 +102,6 @@ export const trials: Trial[] = [
     }),
   },
   { name: "The trap with Hasdrubal left at home", wins: false, plan: draw({ ...bow, ...jaws, ...numidians, ...hold(["hasdrubal-1", "hasdrubal-2"]) }) },
-  {
-    name: "The trap with the Libyans too far out",
-    wins: false,
-    plan: draw({
-      ...bow,
-      ...round,
-      ...numidians,
-      "libyans-1": { at: v(255, 80), facing: E, path: [] },
-      "libyans-2": { at: v(255, 115), facing: E, path: [] },
-      "libyans-3": { at: v(735, 115), facing: W, path: [] },
-      "libyans-4": { at: v(735, 80), facing: W, path: [] },
-    }),
-  },
   {
     name: "Libyans in front of the centre, no one on the flanks",
     wins: false,

@@ -28,15 +28,15 @@ const straightAhead: Plan = [
   put(0, "javelins", "Libyan javelins", "skirmisher", "libyan", 260, v(560, 270), 104, v(560, 330)),
 ];
 
-/** Narrow, deep and straight at the enemy's centre, as Varro did. */
+/** Narrow, deep and straight at the enemy's centre, as Varro did. His allied horse comes round for the player's right. */
 const varro: Plan = [
   put(1, "roman-horse", "Roman horse", "cavalry", "roman", 200, v(190, 500), 64, v(190, 330)),
-  ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 1}`, `Legion ${i + 1}`, "heavy", "roman", 425, v(428 + i * 48, 500), 44, v(428 + i * 48, 120))),
-  ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 5}`, `Legion ${i + 5}`, "heavy", "roman", 425, v(428 + i * 48, 540), 44, v(428 + i * 48, 160))),
+  ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 1}`, `Legion ${i + 1}`, "heavy", "roman", 455, v(428 + i * 48, 500), 44, v(428 + i * 48, 120))),
+  ...[0, 1, 2, 3].map((i) => put(1, `legion-${i + 5}`, `Legion ${i + 5}`, "heavy", "roman", 455, v(428 + i * 48, 540), 44, v(428 + i * 48, 160))),
   put(1, "triarii-1", "Left triarii", "heavy", "roman", 300, v(452, 580), 44, v(452, 200)),
   put(1, "triarii-2", "Right triarii", "heavy", "roman", 300, v(548, 580), 44, v(548, 200)),
-  put(1, "allied-horse-1", "Inner allied horse", "cavalry", "italian", 180, v(760, 500), 58, v(760, 330)),
-  put(1, "allied-horse-2", "Outer allied horse", "cavalry", "italian", 180, v(835, 500), 58, v(835, 330)),
+  put(1, "allied-horse-1", "Inner allied horse", "cavalry", "italian", 150, v(760, 500), 48, v(760, 330), v(710, 240)),
+  put(1, "allied-horse-2", "Outer allied horse", "cavalry", "italian", 150, v(835, 500), 48, v(835, 330), v(770, 230)),
   put(1, "velites-1", "Left velites", "skirmisher", "roman", 300, v(445, 450), 104, v(445, 400)),
   put(1, "velites-2", "Right velites", "skirmisher", "roman", 300, v(555, 450), 104, v(555, 400)),
 ];

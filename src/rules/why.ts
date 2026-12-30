@@ -1,7 +1,35 @@
-import type { Scenario, UnitState } from "../shared/types.ts";
+import type { Cause, Scenario, UnitState } from "../shared/types.ts";
 
-/** What a unit is doing and why, in one plain sentence, for every screen that has to say it. */
+/** Each order and reflex in one plain sentence. `foe` is the other unit's name, or "the enemy". */
+const SAYS: Record<Cause, (foe: string) => string> = {
+  hold: () => "Holding its place, as you ordered.",
+  path: () => "Following its arrow.",
+  target: (foe) => `Going for ${foe}, as you ordered.`,
+  meets: (foe) => `Fighting ${foe}, who stood in its way.`,
+  faces: (foe) => `Facing ${foe}, who struck it from the side or behind.`,
+  strikes: (foe) => `Striking ${foe}, who came within reach of its place.`,
+  returns: () => "Going back to its place.",
+  next: (foe) => `It broke its enemy, and now goes for the nearest one, ${foe}.`,
+  supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
+  gives: (foe) => `Giving ground slowly before ${foe}, as you ordered.`,
+  evades: (foe) => `Keeping its distance from ${foe}.`,
+  spent: () => "Out of missiles, so it goes home.",
+  horn: (foe) => `Nobody was fighting, so the horn sent everyone forward. It goes for ${foe}.`,
+  broken: () => "Broken. It runs and will not come back.",
+  over: () => "The battle is decided.",
+};
+
+/** What a unit is doing and why, in a sentence or two, for every screen that has to say it. */
 export function why(scenario: Scenario, state: UnitState): string {
-  const foe = scenario.units[state.foe]?.name;
-  return foe ? `Facing ${foe}.` : "Following its orders.";
+  const foe = scenario.units[state.foe]?.name ?? "the enemy";
+  if (state.because === "hold" && state.foe >= 0) {
+    return state.doing === "shoot" ? `Shooting at ${foe} from its place.` : `Holding its place, ready for ${foe}.`;
+  }
+  if (state.because === "faces" && state.doing === "march") return `Turning to meet ${foe}, who is coming at it.`;
+  if (state.because === "path" && state.doing === "shoot") return `Stopped on its way to shoot at ${foe}.`;
+  if (state.because === "path" && state.foe >= 0) return `Following its arrow, and shooting at ${foe} on the way.`;
+  const held = state.doing === "fight" && state.because !== "faces";
+  if (held && state.hit === "flank") return `Fighting ${foe}, and pinned: it cannot turn to the enemy on its flank.`;
+  if (held && state.hit === "rear") return `Fighting ${foe}, and pinned: it cannot turn to the enemy behind it.`;
+  return SAYS[state.because](foe);
 }
