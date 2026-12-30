@@ -4,10 +4,12 @@ import { simulate } from "../rules/simulate.ts";
 import { hannibal as war } from "./hannibal.ts";
 import { after, field, muster, type Roll } from "./war.ts";
 
+/** The weakest first, after the one named. */
+const first = (...ids: string[]) => (roll: Roll) => [...ids, ...Object.keys(roll).sort((a, b) => roll[a].strength - roll[b].strength)];
 const ways: Record<string, (roll: Roll) => string[]> = {
   "nobody takes new men": () => [],
-  "the weakest first": (roll) => Object.keys(roll).sort((a, b) => roll[a].strength - roll[b].strength),
-  "those who lost a fifth": (roll) => Object.keys(roll).filter((id) => roll[id].strength < 0.8).sort((a, b) => roll[a].strength - roll[b].strength),
+  "the weakest first": first(),
+  ...Object.fromEntries(Object.entries(war.bodies).map(([id, name]) => [`${name} first`, first(id)])),
 };
 /** In every battle he leads the army of the war, which at Zama is the other one. */
 const plans = await Promise.all(war.chapters.map(async ({ battle }) => (await trialsOf(battle.id, battle.armies[0].name !== war.army)).trials.filter((t) => t.wins)));
