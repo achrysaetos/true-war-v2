@@ -25,7 +25,7 @@ try {
       const { field, recording, scenario } = window;
       for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
       const stand = { ...field, look() {}, show: (_, t) => (time = t) };
-      const ending = createEnding(host, stand, scenario, recording, { plan() {}, watch() {}, slide: (y) => (still.style.transform = `translateY(${y}px)`), onward: ["New orders from here", "Compare with the last try"].map((label) => ({ label, go() {} })) });
+      const ending = createEnding(host, stand, scenario, recording, { plan() {}, watch() {}, slide: (y) => (still.style.transform = `translateY(${y}px)`), branch() {}, compare() {} });
       const choices = [...host.querySelectorAll("li button")];
       window.stop = async (i) => {
         choices[i].click();

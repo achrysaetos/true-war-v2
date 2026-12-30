@@ -1,5 +1,7 @@
 import type { Recording, UnitState } from "./types.ts";
 
+/** Minutes and seconds, as a player reads them. */
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 export const duration = (r: Recording) => (r.frames.length - 1) * r.step;
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
