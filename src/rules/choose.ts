@@ -6,7 +6,7 @@ import { formUp } from "./column.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
-import { backUp, friendAhead } from "./support.ts";
+import { backUp, fightingAhead, friendAhead, joinUp, screened } from "./support.ts";
 import { length } from "./trig.ts";
 import { follow, gait, go, hasRoom, lookAt, reshape } from "./walk.ts";
 
@@ -209,10 +209,12 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
     if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return attack(war, i, b, b.prey, "strikes", before);
   }
   // Nobody leaves the shelter of a wall for an enemy beyond it.
-  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
+  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && !screened(war, i, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
     return attack(war, i, b, close, "strikes", before);
   }
   b.prey = -1;
+  const front = b.kind.ring && !b.kind.mounted ? fightingAhead(war, i, b, before) : -1;
+  if (front >= 0) return joinUp(war, i, b, front, before, say);
   // Whom it watches is judged from its middle, so that turning to him changes nothing, and it keeps to him.
   const [watched] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => gapTo(foe, b.x, b.y) * (j === b.foe && b.because !== "returns" ? 0.75 : 1), b.because === "returns" ? 45 : 75);
   const coming = watched >= 0;
