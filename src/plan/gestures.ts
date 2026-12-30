@@ -250,8 +250,14 @@ export class Hand {
     const { orders } = sheet;
     const by = minus(hand.at(-1)!, hand[0]);
     const wanted = add(orders[unit].start.at, by);
-    if (this.now || apart(wanted, held(wanted, this.ours)) > 22 * this.metres)
-      return this.send(sheet, unit, [this.pieceOf(orders, unit).frame.at], hand.slice(1));
+    if (this.now || apart(wanted, held(wanted, this.ours)) > 22 * this.metres) {
+      // Taken by a man far from the middle, the arrow still leaves from the middle and comes to the hand on the way.
+      const { at } = this.pieceOf(orders, unit).frame;
+      const aside = minus(at, hand[0]);
+      const gone = hand.map((p) => apart(p, hand[0]));
+      const far = Math.max(...gone);
+      return this.send(sheet, unit, [at], hand.slice(1).map((p, i) => add(p, aside, 1 - Math.min(1, gone[i + 1] / far))));
+    }
     // Where there is no room, they wait at the last spot on the way that had some.
     const back = Math.ceil(hand.length / 40);
     for (let i = hand.length - 1; i > 0; i -= back) {
@@ -368,7 +374,11 @@ export class Hand {
     const draw = (from: Vec[], way: Vec[]) => steady(trace(from, way, 6 * this.metres, this.barred), 4 * this.metres, this.barred).slice(1);
     const drawn = draw(kept, hand);
     const going = picked.includes(unit) ? picked : this.together(orders, unit);
-    const turns = this.wheel(frame, drawn, going.map((id) => minus(orders[id].start.at, frame.at)));
+    const places = going.map((id) => minus(orders[id].start.at, frame.at));
+    const turns = this.wheel(frame, drawn, places);
+    // A sharp turn on the first steps would send the outer ones out sideways and back, so they make straight for their place further on.
+    const spread = Math.max(...places.map((p) => Math.hypot(p.x, p.y)));
+    while (drawn.length > 1 && apart(frame.at, drawn[0]) < 2 * spread * Math.abs(Math.sin(turns[0] / 2))) (drawn.shift(), turns.shift());
     const foe = drawn.length ? this.enemyAt(drawn.at(-1)!) : undefined;
 
     const next: Record<string, Order> = { ...orders };

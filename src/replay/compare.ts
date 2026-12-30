@@ -37,6 +37,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
   range.setAttribute("aria-label", "Time");
   const forked = make("i", { className: "forked", title: "Here they part" });
   forked.style.left = `${(part.time / end) * 100}%`;
+  const at = make("span", { className: "clock" });
   const pause = make("button", { className: "pause", onclick: () => play(paused) });
   function play(on: boolean) {
     if (on && time >= end) time = start;
@@ -52,7 +53,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
   const legend = make("p", { className: "legend" });
   const box = make("section", { className: "compare" },
     make("header", {}, make("h1", { textContent: title }), make("p", { textContent: same }), legend),
-    make("footer", {}, make("div", { className: "tabs" }, ...tabs), make("div", { className: "bar" }, pause, make("div", { className: "line" }, forked, range), make("button", { textContent: "Stop comparing", onclick: () => done(pair[full].attempt, time) }))));
+    make("footer", {}, make("div", { className: "tabs" }, ...tabs), make("div", { className: "bar" }, pause, at, make("div", { className: "line" }, forked, range), make("button", { textContent: "Stop comparing", onclick: () => done(pair[full].attempt, time) }))));
 
   function turn(to: 0 | 1, jump: boolean) {
     full = to;
@@ -86,7 +87,8 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
       const side = `side-${scenario.units[unit].side}`;
       if (fate !== "here") drawn.push(shape(t, `ghost ${side}`));
       if (fate !== "there") drawn.push(shape(h, `real ${side}`));
-      if (!fate) {
+      // Where a trail leads to it, nobody has to be told which one it is.
+      if (!fate && !followed.includes(unit)) {
         const [a, b] = [h.at, t.at].map(field.toScreen);
         drawn.push(svg("line", { class: `tie ${side}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
       }
@@ -103,6 +105,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
       if (!paused && !dragged) time = Math.min(end, time + seconds * FAST);
       if (!paused && time >= end) play(false);
       range.value = String(time);
+      at.textContent = clock(time);
       field.show(pair[full].recording, time);
       draw();
     },

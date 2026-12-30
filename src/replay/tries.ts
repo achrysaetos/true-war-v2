@@ -4,12 +4,14 @@ import type { Recording, Scenario } from "../shared/types.ts";
 import { type Attempt, clock, names, stem } from "./attempts.ts";
 import { line, make, svg } from "./dom.ts";
 
+const of = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;
+
 export const result = ({ outcome: { winner } }: Recording) => (winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat");
 
 /** What sets an attempt apart from the one it came from. */
 export function called(scenario: Scenario, attempts: Attempt[], i: number): string {
   const from = stem(attempts, i);
-  if (!from) return JSON.stringify(attempts[i].plan) === JSON.stringify(scenario.armies[0].plan) ? "The plan of history" : "Your first plan";
+  if (!from) return JSON.stringify(attempts[i].plan) === JSON.stringify(scenario.armies[0].plan) ? `${of(scenario.armies[0].general)} plan` : "Your first plan";
   const who = names(scenario, from.units);
   return from.time ? `New orders at ${clock(from.time)}: ${who}` : `New plan: ${who}`;
 }
@@ -25,7 +27,7 @@ const HIGH = 40, WIDE = 240, EDGE = 8;
 /** A button that unfolds every attempt as a tree of lines: each leaves the one it came from where they part, and ends in its colour. */
 export function tries(scenario: Scenario, attempts: Attempt[], current: Attempt | null, doors: Doors): HTMLElement {
   const box = make("div", { className: "tries" });
-  if (!attempts.length) return box;
+  if (!attempts.some((a) => a !== current)) return box;
   const button = make("button", { textContent: attempts.length === 1 ? "1 try" : `${attempts.length} tries` });
   const sheet = make("div", { className: "sheet", hidden: true });
   const fold = (open: boolean) => {

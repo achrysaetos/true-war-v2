@@ -1,6 +1,7 @@
 .side-0 { --ink-of: var(--ours); }
 .side-1 { --ink-of: var(--theirs); }
 
+#page .clock { min-width: 4ch; font-variant-numeric: tabular-nums; color: var(--soft); }
 .tries { position: relative; pointer-events: auto; }
 .tries > button::after { content: ""; display: inline-block; margin-left: 8px; border: 4px solid transparent; border-bottom-color: currentColor; transform: translateY(-3px); }
 .tries .sheet { position: absolute; right: 0; bottom: 100%; width: min(720px, calc(100vw - 32px)); max-height: min(50vh, 420px); overflow: auto; background: var(--paper); border: 1px solid var(--line); padding: 8px; }
@@ -31,6 +32,7 @@
 #page .compare header p { max-width: 70ch; }
 .compare .tabs { display: flex; gap: 28px; margin-bottom: 8px; }
 .compare .tab { flex: 1; display: grid; align-content: start; gap: 2px; padding: 10px 0 6px; text-align: left; border-top: 2px solid var(--line); line-height: 1.35; }
+.compare .tab:hover { color: var(--ink); border-color: var(--madder); }
 .compare .tab span { color: var(--soft); }
 .compare .tab strong { font: 400 20px/1.25 var(--caslon); }
 .compare .tab strong span { color: var(--ink-of); }
@@ -39,9 +41,10 @@
 .forked { position: absolute; bottom: 14px; width: 2px; height: 22px; background: var(--ink); pointer-events: none; }
 
 @media (max-width: 700px) {
-  .tries .sheet { position: fixed; right: 16px; bottom: 76px; }
+  .tries .sheet { position: fixed; right: 16px; bottom: 120px; }
   .tries .lines { display: none; }
-  .tries .try { padding-left: 8px; }
+  .tries .try { padding-left: 8px; gap: 8px; }
+  .tries .try span { white-space: normal; font-size: 15px; }
   .compare .tabs { gap: 16px; }
   .compare .tab strong { font-size: 16px; }
 }

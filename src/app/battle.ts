@@ -111,7 +111,7 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
       return { plan: attempt.plan, turns: fresh.length ? [...earlier, { time, orders: fresh }] : earlier };
     };
     const texts = heading(`${scenario.title}, ${clock(time)}`, "Give new orders from this moment. Everything before it stays as it was.");
-    const leave = element("button", { textContent: "Leave it as it was", onclick: () => watching(attempt, time, true) });
+    const leave = element("button", { textContent: "Cancel", onclick: () => watching(attempt, time, true) });
     drawing(now, given ? under(now.armies[0].plan, given) : now.armies[0].plan, orders, shown, texts, [leave], { time, states: shown.frames[Math.round(time / shown.step)] });
   }
 
@@ -156,6 +156,7 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
       mark.style.left = `${(h.time / end) * 100}%`;
       return mark;
     });
+    const shows = element("span", { className: "clock" });
     const pause = element("button", { className: "pause", onclick: () => stop(!paused) });
     const stop = (on: boolean) => {
       paused = on;
@@ -164,10 +165,11 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
     stop(still);
     const ways: HTMLElement[] = [element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
     if (attempt.seen) ways.unshift(unfold(attempt, () => time), element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) }));
-    page.replaceChildren(heading(scenario.title, ""), bar(pause, element("div", { className: "line" }, ...marks, line), ...ways));
+    page.replaceChildren(heading(scenario.title, ""), bar(pause, shows, element("div", { className: "line" }, ...marks, line), ...ways));
     tick = (seconds) => {
       if (!paused && !dragged) time = Math.min(end, time + seconds * field.pace());
       line.value = String(time);
+      shows.textContent = clock(time);
       field.show(recording, time);
       if (time >= end && !dragged) ending(attempt);
     };
