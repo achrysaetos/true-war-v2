@@ -61,8 +61,8 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(703, 220), v(589, 370), v(597, 537)], target: "darius" },
-  "companions-2": { path: [v(669, 269), v(630, 461), v(574, 419)], target: "darius" },
+  "companions-1": { path: [v(703, 220), v(554, 352), v(590, 551)], target: "darius" },
+  "companions-2": { path: [v(695, 281), v(630, 461), v(574, 419)], target: "darius" },
   lancers: { path: [v(710, 207)], target: "left-horse" },
   "reserve-1": { path: [v(228, 215)], target: "nabarzanes-rear-1" },
   "reserve-3": { path: [v(650, 277)], target: "cardaces-rear-1" },

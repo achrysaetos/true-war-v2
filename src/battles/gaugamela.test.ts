@@ -4,4 +4,4 @@ import { alexander, gaugamela } from "./gaugamela.ts";
 import { others, trials } from "./gaugamela.plans.ts";
 
 check(gaugamela, trials, { "Alexander's plan": alexander });
-check(led(gaugamela, 1), others, { "the filled hole": others.find((t) => t.name.startsWith("The hole filled"))!.plan });
+check(led(gaugamela, 1), others, { "the filled hole": others.find((t) => t.name.startsWith("The Persians on foot"))!.plan });

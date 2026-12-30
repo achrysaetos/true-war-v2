@@ -4,4 +4,4 @@ import { alexander, hydaspes } from "./hydaspes.ts";
 import { others, trials } from "./hydaspes.plans.ts";
 
 check(hydaspes, trials, { "Alexander's plan": alexander });
-check(led(hydaspes, 1), others, { "the elephants at Alexander": others.find((t) => t.name.endsWith(", the right horse at Coenus"))!.plan });
+check(led(hydaspes, 1), others, { "the right wing at Coenus": others.find((t) => t.name.startsWith("The right wing at Coenus"))!.plan });
