@@ -33,8 +33,8 @@ const PAUSE = 5;
 const SHOCK = 12;
 /** Blows this close together are one attack. */
 const TOGETHER = { seconds: 25, metres: 220 };
-/** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. */
-const PANIC = { seconds: 12, metres: 220 };
+/** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. Skirmishers are too light to carry others with them. */
+const PANIC = { seconds: 12, metres: 90 };
 /** A second moment has to explain at least this share of what the first one does. */
 const SECOND = 0.35;
 
@@ -55,7 +55,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     if (fallen.has(unit) || !beaten(units[unit].side)) continue;
     const blow = cause(scenario, recording, fall);
     const neighbour = [...fallen.values()]
-      .filter(({ fall: f }) => units[f.unit].side === units[unit].side && time - f.time <= PANIC.seconds && apart(f.at, at) <= PANIC.metres)
+      .filter(({ fall: f }) => share(units[f.unit]) >= share(units[unit]) && units[f.unit].side === units[unit].side && time - f.time <= PANIC.seconds && apart(f.at, at) <= PANIC.metres)
       .sort((a, b) => apart(a.fall.at, at) - apart(b.fall.at, at))[0];
     const swept = neighbour && (!blow || blow.blow === "contact" || blow.blow === "volley");
     if (!blow && !swept) continue;
@@ -78,6 +78,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   }
   if (!found.length) return nearest(scenario, recording);
 
+  for (const m of found) m.struck.sort((a, b) => weight([b]) - weight([a]) || a - b);
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
   const freed = rest.find((m) => m.ended < first.time && m.strikers.some((s) => first.strikers.includes(s)));
   const second = freed ?? rest.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);

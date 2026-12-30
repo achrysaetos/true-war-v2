@@ -3,11 +3,11 @@ import { test } from "node:test";
 import type { Happening, Recording, Scenario, Side, UnitState } from "../shared/types.ts";
 import { moments, tell, type Words } from "./moments.ts";
 
-/** Two horse and two foot against three foot and a horse, 100 metres apart in a row. */
+/** Two horse and two foot against three foot and a horse, 80 metres apart in a row. */
 const names: [Side, string][] = [[0, "Horse"], [0, "Gauls"], [1, "Legion 1"], [1, "Legion 2"], [1, "Legion 3"], [1, "Roman horse"]];
 const units = names.map(([side, name]) => ({ id: name, side, name, kind: "heavy" as const, people: "", men: name.endsWith("orse") ? 200 : 600 }));
 const scenario = { units, armies: [{ name: "Carthage" }, { name: "Rome" }] } as unknown as Scenario;
-const at = (unit: number) => ({ x: unit * 100, y: 0 });
+const at = (unit: number) => ({ x: unit * 80, y: 0 });
 const happen = (time: number, kind: Happening["kind"], unit: number, foe = -1): Happening => ({ time, kind, unit, foe, at: at(unit) });
 
 const AHEAD = { front: [30, 0], flank: [0, 60], rear: [-30, 0] };
@@ -20,7 +20,7 @@ function battle(winner: Side | null, fights: Fight[], happenings: Happening[], m
       const fight = fights.find(([striker, , , from, to]) => striker === i && time >= from && time <= to);
       const [x, y] = fight ? AHEAD[fight[2]] : [0, 0];
       const where = at(fight ? fight[1] : i);
-      return { at: { x: where.x + x, y: where.y + y }, facing: 0, width: 40, depth: 10, men: 1, morale: morale[i], doing: fight ? "fight" : "stand", foe: fight ? fight[1] : -1, hit: null };
+      return { at: { x: where.x + x, y: where.y + y }, facing: 0, width: 40, depth: 10, men: 1, morale: morale[i], doing: fight ? "fight" : "stand", because: "hold", foe: fight ? fight[1] : -1, hit: null };
     }),
   );
   return { step: 1, frames, happenings, outcome: { winner, time: 200, why: "", lost: [0, 0] } };

@@ -119,14 +119,14 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
   const ring = svg("circle", "ring");
   const outer = svg("circle", "ring outer");
   const outlines = moment.broken.map((unit) => ({ unit, shape: svg("polygon", `outline side-${units[unit].side}`) }));
-  const routes = moment.strikers.map((unit) => ({ unit, shape: svg("path", `route side-${units[unit].side}`), track: track(frames.map((f) => f[unit].at)) }));
   const name = (unit: number) => {
     const label = svg("text", `name side-${units[unit].side}`);
     label.textContent = units[unit].name;
     return label;
   };
-  const [striker, struck] = [name(moment.strikers[0]), name(moment.struck[0])];
-  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, striker, struck);
+  const routes = moment.strikers.map((unit) => ({ unit, shape: svg("path", `route side-${units[unit].side}`), label: name(unit), track: track(frames.map((f) => f[unit].at)) }));
+  const struck = name(moment.struck[0]);
+  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.slice(0, 2).map((r) => r.label));
 
   return (time: number) => {
     const frame = Math.min(last, Math.round(time / step));
@@ -140,14 +140,20 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     for (const r of [ring, outer]) set(r, { cx: at.x, cy: at.y, r: r === ring ? radius : radius + 5 });
     sheet.classList.toggle("struck", frame === last);
     for (const { unit, shape } of outlines) set(shape, { points: line(corners(now[unit], now[unit].depth).map(field.toScreen)) });
-    for (const { unit, shape, track } of routes) {
+    const above = field.toScreen(frames[last][moment.strikers[0]].at).y < at.y;
+    const written: DOMRect[] = [];
+    for (const { unit, shape, label, track } of routes) {
       const way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
-      set(shape, { d: arrow(way) });
+      set(shape, { d: arrow(rounded(way)) });
+      if (!label.isConnected) continue;
+      const down = way[0].y > at.y ? 1 : -1;
+      const y = way[0].y + (down > 0 ? 24 : -14);
+      write(label, way[0].x, y, width);
+      const box = label.getBoundingClientRect();
+      if (written.some((b) => box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom)) write(label, way[0].x, y + down * box.height, width);
+      written.push(box);
     }
-    const first = field.toScreen(frames[0][moment.strikers[0]].at);
-    const down = first.y > at.y;
-    write(striker, first.x, first.y + (down ? 24 : -14), width);
-    write(struck, at.x, at.y + (down ? -radius - 14 : radius + 26), width);
+    write(struck, at.x, at.y + (above ? radius + 26 : -radius - 14), width);
   };
 }
 
@@ -166,6 +172,14 @@ function track(places: Vec[]) {
   });
   return kept;
 }
+
+/** The same way without its corners. */
+const rounded = (way: Vec[]) =>
+  way.map((_, i) => {
+    const reach = Math.min(4, i, way.length - 1 - i);
+    const near = way.slice(i - reach, i + reach + 1);
+    return { x: near.reduce((n, p) => n + p.x, 0) / near.length, y: near.reduce((n, p) => n + p.y, 0) / near.length };
+  });
 
 /** A stroke of ink along a way: thin where it began, broad at its head. */
 function arrow(way: Vec[]) {
