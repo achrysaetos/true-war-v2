@@ -1085,8 +1085,13 @@ class Battle {
       return;
     }
     const { goal } = this.scenario;
-    if (goal && this.bodies.some((b) => b.left && b.unit.side !== goal.holds)) return this.end(goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} is through the pass.`);
-    if (goal && this.time >= goal.until) return this.end(goal.holds, `Evening came, and ${name(goal.holds)} still held the pass.`);
+    // Marching off the way it came is no way past the enemy.
+    const past = ({ x, y, left, unit, order }: Body) => {
+      const { at } = order.start;
+      return left && unit.side !== goal?.holds && ((x - at.x) * this.home.x + (y - at.y) * this.home.y) * (unit.side === 0 ? 1 : -1) < 0;
+    };
+    if (goal && this.bodies.some(past)) return this.end(goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} got past the enemy.`);
+    if (goal && this.time >= goal.until) return this.end(goal.holds, `Evening came, and ${name(goal.holds)} still held.`);
     if (this.time >= RULES.evening) {
       const left = this.sides.map((side) => {
         let [all, now] = [0, 0];
