@@ -3,6 +3,7 @@
  * that draws or sounds reads it.
  */
 
+import type { Land } from "../ground/land.ts";
 import type { Drives } from "./dress.ts";
 import type { LandName } from "../ground/lands.ts";
 
@@ -54,23 +55,9 @@ export interface Scenery {
   longest: number;
   /** Where units stand in both armies' own plans. Farms and trees keep clear of them. */
   posts: Point[];
-  ground: {
-    size: Point;
+  ground: Pick<Land, "size" | "grown" | "walls" | "works" | "cover" | "springs"> & Partial<Pick<Land, "river" | "sea" | "fog" | "north" | "dust" | "wet" | "latitude" | "season" | "wind">> & {
     /** Whose looks it has, from land/places. */
     land?: LandName;
-    /** Its bends, and how deep it is at each. */
-    river?: { course: Point[]; width: number; depths: number[] };
-    /** Everything lower than this is sea. */
-    sea?: number;
-    walls: { line: Point[]; thick: number; height: number }[];
-    north?: number;
-    /** How dusty the soil is, and how much water stands in it, 0 to 1. */
-    dust?: number;
-    wet?: number;
-    latitude?: number | null;
-    season?: number | null;
-    /** Metres a second toward x and y. */
-    wind?: Point;
   };
 }
 

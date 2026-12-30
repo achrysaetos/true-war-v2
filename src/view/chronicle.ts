@@ -1,4 +1,4 @@
-import type { Recording, Scenario } from "../shared/types.ts";
+import type { Recording, Scenario, UnitState } from "../shared/types.ts";
 import type { Muster } from "./muster.ts";
 import type { Blow, Frame, SoldierKind, UnitCard, UnitMoment } from "./footage.ts";
 
@@ -59,8 +59,9 @@ export class Chronicle {
     this.units = [];
     for (let row = muster.bodies(0); row; row = muster.bodies(this.units.length)) this.units.push(row);
     this.end = (this.units.length - 1) * tps;
-    this.fights = this.units.map((_, second) => this.fought(second, scenario));
-    this.events = this.happened(scenario);
+    const states = this.units.map((_, second) => muster.states(second));
+    this.fights = states.map((_, second) => this.fought(second, scenario, states[second]));
+    this.events = this.happened(scenario, states);
   }
 
   around(tick: number): { a: Frame; b: Frame; mix: number } | null {
@@ -75,8 +76,8 @@ export class Chronicle {
     return theirs(at).every((u) => u.doing === "stand") && frames.some((_, f) => f > at && f % 4 === 0 && theirs(f).some((u) => u.doing === "march" || u.doing === "charge" || u.doing === "fight"));
   }
 
-  private fought(second: number, { units }: Scenario): Clash[] {
-    const row = this.units[second], before = this.units[Math.max(0, second - 1)], states = this.muster.states(second), found: Clash[] = [];
+  private fought(second: number, { units }: Scenario, states: UnitState[]): Clash[] {
+    const row = this.units[second], before = this.units[Math.max(0, second - 1)], found: Clash[] = [];
     states.forEach((s, i) => {
       const u = row[i], foe = row[s.foe];
       if (u.broken || !foe || !u.standing) return;
@@ -91,10 +92,12 @@ export class Chronicle {
         return;
       }
       if (s.doing !== "fight" && s.doing !== "charge" && s.doing !== "fallBack" && s.doing !== "pursue") return;
+      // whoever stands too far off for any stretch of this front is left out once and for all
+      const foes = row.filter((o, j) => units[j].side !== units[i].side && o.standing + o.running > 0 && Math.hypot(o.x - u.x, o.y - u.y) < Math.hypot(o.width, o.depth) + Math.hypot(u.width, u.depth) + REACH * 2);
       const places: [number, number][] = [], n = Math.max(1, Math.round(u.width / APART));
       for (let k = 0; k < n; k++) {
         const along = ((k + 0.5) / n - 0.5) * u.width, x = u.x + sin * (u.depth / 2) + cos * along, y = u.y + cos * (u.depth / 2) - sin * along;
-        if (row.some((o, j) => units[j].side !== units[i].side && o.standing + o.running > 0 && inside(o, x, y, REACH))) places.push([x, y]);
+        if (foes.some((o) => inside(o, x, y, REACH))) places.push([x, y]);
       }
       const riders = this.roster.kinds[this.roster.units[i].kind].mounted ? 0.5 : 1;
       for (const [x, y] of places) found.push({ x, y, blows: BLOWS * riders, struck: 0, source: [x, y], hurt: (lost * WOUNDED) / places.length });
@@ -102,7 +105,7 @@ export class Chronicle {
     return found;
   }
 
-  private happened({ units }: Scenario): BattleEvent[] {
+  private happened({ units }: Scenario, states: UnitState[][]): BattleEvent[] {
     const { ticks_per_second: tps, divisions } = this.roster, found: BattleEvent[] = [], K = this.scale, at = (second: number, unit: number, what: What, tick = second * tps): number => {
       const u = this.units[Math.min(this.units.length - 1, Math.floor(second))][unit];
       return found.push({ tick, what, unit, side: units[unit].side, x: u.x, y: u.y });
@@ -115,7 +118,7 @@ export class Chronicle {
     units.forEach((_, unit) => {
       let told = -Infinity, chased = false;
       for (let s = 10; s < this.units.length; s += 5) {
-        const u = this.units[s][unit], was = this.units[s - 10][unit], state = this.muster.states(s)[unit], back = (was.x - u.x) * Math.sin(u.facing) + (was.y - u.y) * Math.cos(u.facing);
+        const u = this.units[s][unit], was = this.units[s - 10][unit], state = states[s][unit], back = (was.x - u.x) * Math.sin(u.facing) + (was.y - u.y) * Math.cos(u.facing);
         if (u.contact > 0 && was.contact > 0 && back > GIVEN && s > told + 120) at((told = s), unit, "gives ground");
         if (state.doing === "pursue" && !chased) at(s, unit, "pursuit");
         chased = state.doing === "pursue";

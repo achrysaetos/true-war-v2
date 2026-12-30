@@ -1,8 +1,8 @@
 import { forward, layout } from "../shared/formation.ts";
 import type { Companies, Kind, Side, Unit, Vec } from "../shared/types.ts";
 
-/** Real metres each man takes in his ranks, as version 1 had them, and what he is to the rules. */
-const MEN = {
+/** Real metres each man takes in his ranks, as version 1 had them, and what he is to the rules. A beast is worth many men to them. */
+export const MEN = {
   legionary: { kind: "heavy", spacing: [0.95, 1.3] },
   triarius: { kind: "heavy", spacing: [0.95, 1.3] },
   libyan: { kind: "heavy", spacing: [0.95, 1.3] },
@@ -32,8 +32,70 @@ const MEN = {
   "allied-horse-53": { kind: "cavalry", spacing: [1.7, 3.4] },
   "horse-archer": { kind: "horseArcher", spacing: [3.2, 4.8] },
   cataphract: { kind: "lancer", spacing: [1.6, 3.4] },
+  "legionary-168": { kind: "heavy", spacing: [0.95, 1.3] },
+  "triarius-168": { kind: "heavy", spacing: [0.95, 1.3] },
+  "ally-168": { kind: "heavy", spacing: [0.95, 1.3] },
+  "veles-168": { kind: "skirmisher", spacing: [2.4, 2.8] },
+  "ligurian-168": { kind: "light", spacing: [0.98, 1.4] },
+  "ally-greek-168": { kind: "heavy", spacing: [0.98, 1.4] },
+  "numidian-foot": { kind: "skirmisher", spacing: [2.6, 3] },
+  "numidian-ally": { kind: "lightCavalry", spacing: [2.8, 4.4] },
+  "roman-horse-168": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "elephant-168": { kind: "elephants", spacing: [12, 14], worth: 14 },
+  "bronze-shield-168": { kind: "pikes", spacing: [0.92, 0.95] },
+  "white-shield-168": { kind: "pikes", spacing: [0.92, 0.95] },
+  "agema-168": { kind: "pikes", spacing: [0.92, 0.95], quality: 1.2 },
+  "thracian-168": { kind: "light", spacing: [1.1, 1.5], quality: 1.2 },
+  "paeonian-168": { kind: "light", spacing: [1.9, 2.3] },
+  "gaul-168": { kind: "light", spacing: [0.98, 1.4] },
+  "cretan-168": { kind: "bowmen", spacing: [1.8, 2.2] },
+  "odrysian-horse-168": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "macedonian-horse-168": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "legionary-48": { kind: "heavy", spacing: [0.95, 1.3], quality: 1.6 },
+  "recruit-48": { kind: "heavy", spacing: [0.95, 1.3] },
+  "gallic-horse-48": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.2 },
+  "runner-48": { kind: "skirmisher", spacing: [2.4, 2.8] },
+  "pompeian-48": { kind: "heavy", spacing: [0.95, 1.3], quality: 0.75 },
+  "pompeian-veteran-48": { kind: "heavy", spacing: [0.95, 1.3] },
+  "pompeian-horse-48": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1 },
+  "eastern-horse-48": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1 },
+  "archer-48": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "slinger-48": { kind: "skirmisher", spacing: [2.6, 3] },
+  "athenian-490": { kind: "spears", spacing: [0.92, 1.3], quality: 1.3 },
+  "plataean-490": { kind: "spears", spacing: [0.92, 1.3], quality: 1.3 },
+  "mede-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 0.8 },
+  "saka-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 2 },
+  "persian-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 2.3 },
+  "cissian-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.3 },
+  "persian-horse-490": { kind: "horseArcher", spacing: [1.8, 3.4] },
+  "theban-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.3 },
+  "sacred-band-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.5 },
+  "boeotian-371": { kind: "spears", spacing: [0.92, 1.3] },
+  "theban-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.7 },
+  "spartiate-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.4 },
+  "lacedaemonian-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.2 },
+  "peloponnesian-371": { kind: "spears", spacing: [0.92, 1.3], quality: 0.8 },
+  "laconian-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.4 },
+  "allied-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.8 },
+  "peltast-371": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "hired-peltast-371": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "spartan-479": { kind: "spears", spacing: [0.92, 1.3], quality: 1.7 },
+  "perioikos-479": { kind: "spears", spacing: [0.92, 1.3], quality: 1.2 },
+  "athenian-archer-479": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "helot-479": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "persian-479": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.2 },
+  "picked-479": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.5 },
+  "mede-479": { kind: "bowmen", spacing: [0.95, 1.4], quality: 0.9 },
+  "bactrian-479": { kind: "bowmen", spacing: [0.95, 1.4], quality: 0.8 },
+  "indian-479": { kind: "bowmen", spacing: [0.95, 1.4], quality: 0.8 },
+  "saka-479": { kind: "bowmen", spacing: [0.95, 1.4], quality: 0.8 },
+  "persian-horse-479": { kind: "horseArcher", spacing: [1.8, 3.4] },
+  "saka-horse-479": { kind: "horseArcher", spacing: [1.8, 3.4] },
+  "theban-479": { kind: "spears", spacing: [0.92, 1.3], quality: 1.1 },
+  "thessalian-479": { kind: "spears", spacing: [0.92, 1.3], quality: 0.8 },
+  "theban-horse-479": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.1 },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
-} satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
+} satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number; worth?: number }>;
 export type Soldier = keyof typeof MEN;
 
 /** A division as version 1 drew it up: lines of equal companies behind each other. Lengths are real metres. */
@@ -60,7 +122,7 @@ export interface Division {
 
 /** Cuts a division into units that together stand exactly as it did, on a field where `scale` real metres are one. `corner` is the real place of the field's lower left corner. */
 export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; at: Vec; facing: number; width: number }[] {
-  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank], quality }: { kind: Kind; spacing: [number, number]; quality?: number } = MEN[of[0]], pitch = files * file + gap;
+  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank], quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
   if (d.units.reduce((n, u) => n + u.abreast, 0) !== d.abreast) throw new Error(`The units of ${d.group} are not ${d.abreast} companies wide`);
   const ahead = forward(d.facing), right = { x: ahead.y, y: -ahead.x };
   let first = 0;
@@ -73,7 +135,7 @@ export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; a
       ...(of.length > 1 && { peoples: places.map((_, k) => of[(from + k) % of.length]) }),
     };
     // as many men to the rules as there is room for at their scale
-    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks) / scale ** 2, ...(quality && { quality }), group: d.group, companies };
+    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks * worth) / scale ** 2, ...(quality && { quality }), group: d.group, companies };
     const width = (abreast * pitch - gap) / scale, across = mean(places) / scale, front = mean(places.map((x) => bow * (1 - ((2 * x) / (pitch * d.abreast)) ** 2))) / scale - layout(unit, width).depth / 2;
     return { unit, at: { x: (d.at.x - corner.x) / scale + right.x * across + ahead.x * front, y: (d.at.y - corner.y) / scale + right.y * across + ahead.y * front }, facing: d.facing, width };
   });

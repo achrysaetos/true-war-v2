@@ -92,8 +92,10 @@ export interface Area {
 export interface Ground {
   width: number;
   height: number;
-  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
+  /** The country the field is part of, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land\'s own middle. */
+  middle?: Vec;
   areas: Area[];
 }
 
@@ -209,6 +211,8 @@ export type Simulate = (scenario: Scenario, plans: [Plan, Plan], turns?: Turn[])
 export interface FieldView {
   /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. */
   show(recording: Recording, time: number): void;
+  /** Waits until the last picture is really on the page. The first one takes longest, and may be covered until then. */
+  shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
   look(how: "plan" | "watch"): void;
   /** Between the ground and pixels from the upper left corner of the element. */

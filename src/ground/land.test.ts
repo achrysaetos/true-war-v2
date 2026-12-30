@@ -11,7 +11,7 @@ const open = (land: LandName, p: Point) => !LANDS[land].areas.some((a) => !PACE[
 
 /** Metres of the shortest open way between two places, by squares of 5 m, or Infinity. `shut` bars more ground. */
 function way(land: LandName, from: Point, to: Point, shut: (p: Point) => boolean = () => false): number {
-  const { size } = LANDS[land], step = 5, cols = size[0] / step + 1, rows = size[1] / step + 1;
+  const { size } = LANDS[land], step = 5, cols = Math.floor(size[0] / step) + 1, rows = Math.floor(size[1] / step) + 1;
   const at = (i: number): Point => [(i % cols) * step - size[0] / 2, Math.floor(i / cols) * step - size[1] / 2], cell = ([x, y]: Point) => Math.round((y + size[1] / 2) / step) * cols + Math.round((x + size[0] / 2) / step);
   const far = new Map([[cell(from), 0]]), next = [cell(from)], end = cell(to);
   for (const i of next) {
@@ -24,8 +24,8 @@ function way(land: LandName, from: Point, to: Point, shut: (p: Point) => boolean
 }
 
 for (const name of names)
-  test(`${name}: heights pass through their points, and areas have few corners`, () => {
-    const land = LANDS[name], { size, cell, unit, heights } = land, first = heights.split(" ", 2).map(Number), height = heightsOf(land);
+  test(`${name}: heights pass through their points, and areas have few corners`, async () => {
+    const land = LANDS[name], { size, cell, unit } = land, { heights } = await land.heights(), first = heights.split(" ", 2).map(Number), height = heightsOf(land, heights);
     assert.ok(Math.abs(height(-size[0] / 2 + cell, -size[1] / 2) - first[1] * unit) < 1e-9);
     const ground = groundOf(name, 3.6, 500, 300);
     assert.ok(ground.areas.reduce((n, a) => n + a.outline.length, 0) < 700);
@@ -56,4 +56,25 @@ test("Thermopylae: the only way past the wall is its gate, unless one comes over
   assert.equal(way("thermopylae", [-330, -42], [60, 25], gate), Infinity);
   assert.ok(way("thermopylae", [820, -300], [130, 70]) < 1500, "the Immortals' way down");
   assert.ok(open("thermopylae", [130, 25]), "the Kolonos");
+});
+
+test("the Hydaspes: one ford and pools on both sides of it", () => {
+  const far = ([x, y]: Point) => Math.abs(x) > 1950 || Math.abs(y) > 1650;
+  const bank = [-1200, -600, 0, 600, 1200].map((y) => way("hydaspes", [1000, y], [1850, y], far));
+  assert.ok(bank.some(Number.isFinite), "somebody can wade over");
+  const ford = LANDS.hydaspes.areas.find((a) => a.kind === "ford")!.outline;
+  assert.equal(way("hydaspes", [1000, 0], [1850, 0], (p) => far(p) || within(ford, p)), Infinity);
+});
+
+test("the Trebia can be waded everywhere, and Trasimene's lake nowhere", () => {
+  assert.ok(way("trebia", [900, 0], [2300, 0]) < 1600);
+  assert.ok(!open("trasimene", [0, -1700]));
+  assert.ok(way("trasimene", [-1900, -1700], [-600, -1000]) < 3000, "the narrows between the hill and the lake");
+});
+
+test("a field may lie off the middle of its land", () => {
+  const marsh = (middle?: { x: number; y: number }) => groundOf("marathon", 2, 1300, 1160, middle).areas.find((a) => a.kind === "marsh");
+  assert.equal(marsh({ x: 0, y: -600 }), undefined);
+  const there = marsh({ x: 0, y: 1500 })!, first = LANDS.marathon.areas.find((a) => a.kind === "marsh")!.outline[0];
+  assert.ok(there.outline.some((p) => Math.hypot(p.x - (first[0] / 2 + 650), p.y - ((first[1] - 1500) / 2 + 580)) < 0.01));
 });

@@ -1,12 +1,14 @@
 import { Air } from "./air.ts";
-import { daylight } from "./daylight.ts";
+import { daylight, fogAt } from "./daylight.ts";
 import { Camera, DOWN, FOV } from "./camera.ts";
 import { Crowd } from "./crowd.ts";
-import { COLOR, DEPTH, Gpu, SAMPLES } from "./gpu.ts";
+import { COLOR, DEPTH, Gpu, SAMPLES, type Program } from "./gpu.ts";
 import { Land } from "./land.ts";
+import { surveyed, type Country } from "./land/country.ts";
 import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math.ts";
 import { Pace, QUALITY } from "./pace.ts";
 import { NOBODY, type Footage } from "./footage.ts";
+import { Rain } from "./rain.ts";
 import { Shots } from "./shots.ts";
 import { Wardrobe } from "./wardrobe.ts";
 import { PRINT } from "./wgsl/print.ts";
@@ -17,18 +19,25 @@ const SHADOW = 2048, FRAME = 480;
 export class BattleStage {
   /** Null when this browser has no WebGPU. */
   static async create(canvas: HTMLCanvasElement, rec: Footage): Promise<BattleStage | null> {
+    // the slowest part starts before anything else is waited for
+    const country = surveyed(rec.roster), wardrobe = new Wardrobe(), dressed = wardrobe.fetch(rec.roster);
+    dressed.catch(() => {});
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter) return null;
     const device = await adapter.requestDevice({
       requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize },
     });
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
-    const wardrobe = new Wardrobe();
-    await wardrobe.fetch(rec.roster);
-    return new BattleStage(canvas, device, rec, wardrobe);
+    await dressed;
+    const { vendor, architecture, description } = adapter.info;
+    const stage = new BattleStage(canvas, device, rec, wardrobe, await country, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    await stage.gpu.ready();
+    return stage;
   }
 
   readonly camera: Camera;
+  /** The graphics chip, as far as the browser tells. */
+  readonly machine: string;
   /** Scales the picture's resolution; lowered automatically when a computer cannot keep up. */
   private scale = 1;
   readonly pace = new Pace();
@@ -36,6 +45,7 @@ export class BattleStage {
   private readonly land: Land;
   private readonly air: Air;
   private readonly shots: Shots;
+  private readonly rain: Rain;
   /** Where the view was last drawn from. */
   private eyeWas: V3 = [0, 0, 0];
   readonly canvas: HTMLCanvasElement;
@@ -46,7 +56,7 @@ export class BattleStage {
   private readonly frame: GPUBuffer;
   private readonly frameGroup: GPUBindGroup;
   private readonly shadowViews: GPUTextureView[];
-  private readonly print: GPURenderPipeline;
+  private readonly print: Program<GPURenderPipeline>;
   private readonly printLayout: GPUBindGroupLayout;
   private readonly castGroup: GPUBindGroup;
   private printGroup!: GPUBindGroup;
@@ -54,9 +64,12 @@ export class BattleStage {
   private color!: GPUTexture;
   private depth!: GPUTexture;
   private last = performance.now();
+  /** Whether the picture before this moment was left standing, so that the time since then says nothing about speed. */
+  private rested = false;
   private sway = 0;
 
-  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe) {
+  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe, country: Country, machine: string) {
+    this.machine = machine;
     this.canvas = canvas;
     this.device = device;
     this.rec = rec;
@@ -70,11 +83,12 @@ export class BattleStage {
     const compare = device.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
     // while the shadow maps are being drawn they cannot also be read
     const blank = device.createTexture({ label: "no shadows", size: [1, 1, 2], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING });
-    this.land = new Land(gpu, rec);
+    this.land = new Land(gpu, rec, country);
     const { figures, bin } = wardrobe.lay(rec.roster);
     this.crowd = new Crowd(gpu, rec, figures, bin, this.frame, this.land.heights, (x, y) => this.land.height(x, y));
     this.air = new Air(gpu, rec, this.land);
     this.shots = new Shots(gpu, rec, this.land);
+    this.rain = new Rain(gpu, this.land.survey.place.rain, this.land.survey.wind);
     const [w, h] = this.land.field;
     this.camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, (x, y) => this.land.height(x, y), { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
     const plain = device.createSampler({ magFilter: "linear", minFilter: "linear" });
@@ -91,7 +105,7 @@ export class BattleStage {
       ],
     });
     const module = gpu.module("print", PRINT);
-    this.print = device.createRenderPipeline({ label: "print", layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.printLayout] }), vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format }] } });
+    this.print = gpu.render({ label: "print", layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.printLayout] }), vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format }] } });
     void device.lost.then((why) => console.error(`The graphics device was lost: ${why.message}`));
     this.resize();
   }
@@ -163,16 +177,24 @@ export class BattleStage {
     return [e.eye[0] + d[0] * k, e.eye[1] + d[1] * k];
   }
 
+  /** Leaves the last picture standing for a moment in which nothing has moved. */
+  rest(clock: number): void {
+    this.sway += Math.min(0.1, (clock - this.last) / 1000);
+    this.last = clock;
+    this.rested = true;
+  }
+
   /** Draws the battle at a second of it. False, with nothing drawn, while the men of that second are still being worked out. */
   draw(t: number, clock: number): boolean {
     const gone = clamp((clock - this.last) / 1000), dt = Math.min(gone, 0.1);
-    if (this.pace.frame(clock - this.last)) this.scale = QUALITY[this.pace.level]!.scale;
+    if (!this.rested && this.pace.frame(clock - this.last)) this.scale = QUALITY[this.pace.level]!.scale;
     this.resize();
     this.crowd.detail = QUALITY[this.pace.level]!.detail;
     this.crowd.share = QUALITY[this.pace.level]!.men;
     this.last = clock;
+    this.rested = false;
     this.sway += dt;
-    const now = this.crowd.seek(t);
+    const tps = this.rec.roster.ticks_per_second, tick = t * tps, now = this.crowd.seek(t);
     if (!now) return false;
     const longest = this.rec.roster.scenario.longest * 60;
     this.land.remember(t + 30, longest);
@@ -182,7 +204,7 @@ export class BattleStage {
     const leapt = Math.hypot(...e.eye.map((v, i) => v - this.eyeWas[i]!)) > Math.max(6, c.distance * 0.5);
     this.eyeWas = e.eye;
     const near = clamp(c.distance * 0.06, 0.12, 12), vp = mat(perspective(e.focal, aspect, near), view(e.eye, e.right, e.up, e.forward));
-    const day = daylight(this.rec.roster.scenario.starts + t / 60, this.rec.roster.scenario.ground);
+    const day = daylight(this.rec.roster.scenario.starts + t / 60, this.rec.roster.scenario.ground, this.land.survey.place.rain);
     const f = new Float32Array(FRAME / 4), u = new Uint32Array(f.buffer);
     f.set(vp, 0);
     const span0 = clamp(c.distance * 1.15, 7, 170), span1 = span0 * 4.6, ahead: V3 = norm([e.forward[0], e.forward[1], 0.0001]);
@@ -198,7 +220,7 @@ export class BattleStage {
     f.set([...day.sky, e.eye[2] - this.land.height(e.eye[0], e.eye[1])], 72);
     f.set([...day.haze, 620 + c.distance * 2.6], 76);
     f.set([...this.land.sheet, longest, this.land.contour], 80);
-    f.set(texel, 84);
+    f.set([texel[0]!, texel[1]!, ...fogAt(this.rec.roster.scenario.ground.fog, t / 60)], 84);
     f.set([c.distance, 17 * (1 - smooth(6, 26, c.distance)), 5.5, near], 88);
     f.set([W, H, 1], 92);
     u[95] = NOBODY;
@@ -209,9 +231,9 @@ export class BattleStage {
     this.shots.update(t, e.eye);
 
     const enc = this.device.createCommandEncoder();
-    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone);
+    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone, 1 / (c.distance * pixel), f[75]! - this.land.survey.relief, f[63]!);
     this.crowd.countShadows(enc);
-    this.land.prepare(enc, this.frameGroup, { eye: e.eye, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, day.sun);
+    this.land.prepare(enc, this.frameGroup, { eye: e.eye, target: e.target, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, tick, day.sun);
     this.shadowViews.forEach((v, k) => {
       const p = enc.beginRenderPass({ label: "from the sun", colorAttachments: [], depthStencilAttachment: { view: v, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
       p.setBindGroup(0, this.castGroup);
@@ -231,13 +253,14 @@ export class BattleStage {
     this.crowd.drawShade(main);
     this.crowd.draw(main);
     this.shots.draw(main);
+    this.rain.draw(main);
     main.end();
     const air = enc.beginRenderPass({ label: "air", colorAttachments: [{ view: this.colorMs.createView(), resolveTarget: this.color.createView(), loadOp: "load", storeOp: "discard" }] });
     air.setBindGroup(0, this.frameGroup);
     this.air.draw(air);
     air.end();
     const out = enc.beginRenderPass({ label: "print", colorAttachments: [{ view: this.ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store" }] });
-    out.setPipeline(this.print);
+    out.setPipeline(this.print.it);
     out.setBindGroup(0, this.frameGroup);
     out.setBindGroup(1, this.printGroup);
     out.draw(3);
