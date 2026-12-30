@@ -1,5 +1,5 @@
 import { corners, forward } from "../shared/formation.ts";
-import type { Army, Formation, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
+import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
 import type { Case } from "./cases.ts";
 
 /** What would make a player ask "why is my army doing this?". */
@@ -47,8 +47,11 @@ const LIMIT = {
   lull: 20, speed: 25, spin: 6, unhurt: 0.03, flip: 0.4, same: 0.02,
 };
 
+/** Loose bodies: they may stand among friends, and those that shoot ride up and away again for as long as an enemy is near. */
+const LOOSE: ReadonlySet<Kind> = new Set(["skirmisher", "horseArcher", "camels"]);
+
 const fit = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone" && s.men > 0;
-const idle = (s: UnitState) => (s.doing === "stand" || s.doing === "march") && s.hit === null && s.foe < 0;
+const idle = (s: UnitState) => s.because !== "refills" && (s.doing === "stand" || s.doing === "march") && s.hit === null && s.foe < 0;
 const apart = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const turned = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -159,10 +162,13 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       const net = apart(s(f).at, s(f + long).at);
       // Going out or stepping back once, and the walk home, is sense. Doing it again and again is not.
       const near = happenings.filter((h) => h.unit === i && h.kind === "reflex" && Math.abs(h.time - at(f)) < 2 * LIMIT.wander).map((h) => h.what);
-      if (s(f).because !== "returns" && new Set(near).size === near.length && happenings.some((h) => h.kind === "reflex")) continue;
-      // Missile troops on their arrow walk up, shoot and step back: that is their trade.
-      const shooting = goal && s(f).because === "path" && frames.slice(f, f + long).some((_, k) => s(f + k).doing === "shoot");
-      if (w > 60 && net < w / 4 && !shooting) {
+      const once = s(f).because === "returns"
+        ? frames.slice(f, f + 2 * long).filter((_, k) => s(f + k).because === "returns" && (k === 0 || s(f + k - 1).because !== "returns")).length < 2
+        : new Set(near).size === near.length && happenings.some((h) => h.kind === "reflex");
+      if (once) continue;
+      // Missile troops walk up, shoot and step back: that is their trade.
+      const skirmishing = frames.slice(f, f + long).some((_, k) => s(f + k).doing === "shoot" || (LOOSE.has(u.kind) && s(f + k).foe >= 0));
+      if (w > 60 && net < w / 4 && !skirmishing) {
         say("wanders", i, f, w - net, `walks ${w.toFixed(0)} m in ${LIMIT.wander} s and ends ${net.toFixed(0)} m from where it was`);
         break;
       }
@@ -209,7 +215,8 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       if (s(f).doing === "rout" && fit(s(f - 1)) && s(f).men > u.men * (1 - LIMIT.unhurt)) say("panics", i, f, s(f).men / u.men, `breaks with ${s(f).men.toFixed(0)} of ${u.men} men`);
     }
     const outside = frames.findIndex((_, f) => fit(s(f)) && (s(f).at.x < 0 || s(f).at.y < 0 || s(f).at.x > ground.width || s(f).at.y > ground.height));
-    if (outside >= 0) say("leaves", i, outside, 1, `at ${s(outside).at.x.toFixed(0)}, ${s(outside).at.y.toFixed(0)}`);
+    const sentOff = goal && (Math.min(goal.x, goal.y) < 8 || goal.x > ground.width - 8 || goal.y > ground.height - 8);
+    if (outside >= 0 && !sentOff) say("leaves", i, outside, 1, `at ${s(outside).at.x.toFixed(0)}, ${s(outside).at.y.toFixed(0)}`);
     const wrong = frames.findIndex((_, f) => {
       const n = s(f);
       return ![n.at.x, n.at.y, n.facing, n.width, n.depth, n.men, n.morale].every(Number.isFinite) || n.men < 0 || n.morale < 0 || n.morale > 1 || (f > 0 && n.men > s(f - 1).men + 1e-9) || (f > 0 && fit(n) && !fit(s(f - 1)));
@@ -223,8 +230,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         stretches(LIMIT.ghost, (f) => both(f) && s(f).foe !== j && frames[f][j].foe !== i && sunk(f) > 4, (f, t) => say("ghost", i, f, t, `inside ${units[j].id} for ${t.toFixed(0)} s, and neither fights the other`));
       } else {
         const small = (f: number) => Math.min(s(f).depth, frames[f][j].depth, s(f).width, frames[f][j].width);
-        // Skirmishers may stand among friends.
-        if (sunk(0) <= 0 && u.kind !== "skirmisher" && units[j].kind !== "skirmisher") stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
+        if (sunk(0) <= 0 && !LOOSE.has(u.kind) && !LOOSE.has(units[j].kind)) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
       }
     }
   });
@@ -257,7 +263,8 @@ export function exchanged(c: Case): Case {
   const { width, height } = c.scenario.ground;
   const t = place(c, (p) => ({ x: width - p.x, y: height - p.y }), (a) => a + Math.PI);
   const units = t.scenario.units.map((u) => ({ ...u, side: u.side ? (0 as const) : (1 as const) }));
-  return { ...t, plans: swapped(t.plans), scenario: { ...t.scenario, units, armies: swapped(t.scenario.armies) } };
+  const { goal } = t.scenario;
+  return { ...t, plans: swapped(t.plans), scenario: { ...t.scenario, ...(goal && { goal: { ...goal, holds: goal.holds ? (0 as const) : (1 as const) } }), units, armies: swapped(t.scenario.armies) } };
 }
 
 const relisted = (c: Case): Case => ({ ...c, scenario: { ...c.scenario, units: c.scenario.units.toReversed() }, plans: [c.plans[0].toReversed(), c.plans[1].toReversed()] });
