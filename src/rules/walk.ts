@@ -15,8 +15,8 @@ const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.do
 /** Skirmishers on foot stand among their friends on purpose, and riders crowd round whoever brings them arrows. */
 const loose = (b: Body) => (b.kind.shy && !b.kind.mounted) || b.because === "refills";
 
-/** Riders who go the same way of their own accord keep beside each other, not in each other. */
-const flock = (a: Body, b: Body) => a.kind.shy && a.kind.mounted && b.kind.shy && b.kind.mounted && a.because !== "path" && b.because !== "path" && a.vx * b.vx + a.vy * b.vy > 0.7 * length(a.vx, a.vy) * length(b.vx, b.vy);
+/** Those who go the same way of their own accord keep beside each other, not in each other. */
+const flock = (a: Body, b: Body) => a.kind.mounted === b.kind.mounted && a.because !== "path" && b.because !== "path" && a.vx * b.vx + a.vy * b.vy > 0.7 * length(a.vx, a.vy) * length(b.vx, b.vy);
 
 /** Walks on along the drawn path. False once there is none left. */
 export function follow(war: Battle, b: Body, speed: number, turning: boolean): boolean {
