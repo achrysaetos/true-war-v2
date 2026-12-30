@@ -38,7 +38,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario);
 
   const { camera } = stage;
-  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = performance.now(), touched = -Infinity, began = 0;
+  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = -Infinity, touched = -Infinity, began = 0;
   /** The recording whose first moment the men stand in, and whether the ground is being worn by the one on show. */
   let lined: Recording | null = null, worn = false;
   /** When the plan was last drawn and from where, and whether the men of the asked moment are still being worked out. */
@@ -122,6 +122,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       sound.update({ recording, time, mode, ear: { x: (x + width / 2) / K, y: (y + height / 2) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
       speed.note(part(time), gap, performance.now() - now);
     },
+    shown: () => stage.device.queue.onSubmittedWorkDone().then(() => (last = performance.now())),
     // the battle waits for its men, so that it never leaps ahead of the picture
     pace: () => (mode === "plan" ? 1 : waits ? 0 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
     look(how) {

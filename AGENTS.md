@@ -52,3 +52,7 @@ soldier-by-soldier combat, chance or written orders. If a part you copy needs on
 - Before handing work over, run `npm run unused`. It lists files, exports and packages nobody uses, and should list none.
 
 `npm install`, then `npm run dev`, `npm run check`, `npm run unused`, `npm test`, `npm run build`.
+
+After changing how something is drawn, `npm run build` and `npm run bench` time every picture of a battle in a real browser;
+its choices stand at the top of `dev/bench/bench.mjs`. Pressing F in the game shows the same report. New or changed figures go
+through `npm run pack`. A battle's ground is made in a worker (`src/view/land/country.ts`), so nothing there may touch the page.
