@@ -75,6 +75,10 @@ export interface Body {
   /** Seconds since it broke, or -1. */
   fled: number;
   wavered: boolean;
+  /** Until when its close order is lost, on rough ground or just after it. */
+  ragged: number;
+  /** It has made the one charge it had. */
+  done: boolean;
   /** It has nowhere left to step back to. */
   cornered: boolean;
   /** It marched off by order, and counts nowhere any more. */
@@ -132,15 +136,15 @@ export function muster(unit: Unit, order: Order): Body {
   const { facing, width } = order.start;
   const at = { x: tidy(order.start.at.x), y: tidy(order.start.at.y) };
   const [fx, fy] = [trim(cos(facing)), trim(sin(facing))];
-  const health = tidy(unit.men * kind.stay * quality);
+  const fresh = tidy(unit.men * kind.stay * quality);
   const body: Body = {
     unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
-    men: unit.men, health, fresh: health,
+    men: unit.men, health: tidy(fresh * (unit.fresh ?? 1)), fresh,
     order, came: at, route: order.path, next: 0,
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0,
-    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, cornered: false, left: false,
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, done: false, cornered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };
