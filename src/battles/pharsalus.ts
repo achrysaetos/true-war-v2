@@ -48,7 +48,8 @@ export const drawnUp = plan(0, () => ({}));
 export const caesar: Plan = plan(0, (id, at) => {
   if (/front/.test(id)) return { path: [v(at.x, at.y + 180)] };
   if (/second/.test(id)) return { path: [v(at.x, at.y + 200)] };
-  if (id.startsWith("third")) return { path: [v(at.x, at.y + 220)] };
+  // Caesar himself keeps the right of the third line near the open side
+  if (id.startsWith("third")) return { path: [v(at.x, at.y + (id === "third-3" ? 90 : 220))] };
   if (id === "horse") return { path: [v(at.x - 10, at.y - 150)] };
   if (id === "runners") return { path: [v(490, 150)], target: "labienus-2" };
   return {};
