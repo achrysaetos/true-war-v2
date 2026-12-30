@@ -109,7 +109,7 @@ test("an arrow drawn into or across a river stays on its own bank", () => {
   const dry = (path: Vec[]) => {
     for (let i = 1; i < path.length; i++) for (let k = 0; k <= 50; k++) {
       const p = v(path[i - 1].x + ((path[i].x - path[i - 1].x) * k) / 50, path[i - 1].y + ((path[i].y - path[i - 1].y) * k) / 50);
-      assert.ok(!wide.wet(p), `${JSON.stringify(p)} is in the river`);
+      assert.ok(!wide.isBarred(p), `${JSON.stringify(p)} is in the river`);
     }
   };
   for (const end of [v(865, 350), v(980, 350), v(990, 650)]) {
@@ -207,4 +207,23 @@ test("a line pulled narrow keeps its order and its second line clear of the firs
   for (const i of rank) assert.ok(clear(`front-${i}`, `rear-${i}`) > 0, `front-${i}`);
   const xs = rank.map((i) => orders[`front-${i}`].start.at.x);
   assert.deepEqual(xs, [...xs].sort((a, b) => a - b));
+});
+
+test("a small unit can be grabbed from 14 pixels off, or 22 by touch, and the nearest one wins", () => {
+  const far = new Hand(scenario, 10);
+  const grab = (p: Vec) => far.feel(fresh, p);
+  assert.deepEqual(grab(v(700 + 135, 100)), { on: "body", unit: "c" });
+  assert.deepEqual(grab(v(700 + 210, 100)), { on: "ground" });
+  far.touch = true;
+  assert.deepEqual(grab(v(700 + 210, 100)), { on: "body", unit: "c" });
+  assert.deepEqual([grab(v(245, 200)), grab(v(255, 200))].map((g) => "unit" in g && g.unit), ["a", "b"]);
+});
+
+test("a thin wall stops an arrow, and its gate lets one through", () => {
+  const wall = (from: number, to: number) => ({ kind: "river" as const, outline: [v(800, from), v(802, from), v(802, to), v(800, to)] });
+  const gated = new Hand({ ...scenario, ground: { ...scenario.ground, areas: [wall(0, 200), wall(210, 700)] } }, 1);
+  const end = (...way: Vec[]) => gated.drag({ ...fresh, picked: ["c"] }, { on: "arrow", unit: "c", kept: [v(700, 100)] }, way).orders.c.path.at(-1)!;
+  assert.ok(end(v(700, 120), v(900, 120)).x < 800);
+  assert.ok(end(v(700, 120), v(900, 500)).x < 800);
+  near(end(v(700, 120), v(760, 205), v(900, 205)), v(900, 205));
 });
