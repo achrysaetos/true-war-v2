@@ -11,7 +11,7 @@ const base = () => battle("test", { blue: { side: 0, at: [300, 100], path: [[300
 function film(c: Case, seconds: number, blue: (t: number, s: UnitState) => Partial<UnitState>, red: (t: number, s: UnitState) => Partial<UnitState> = () => ({})): Recording {
   const frames = Array.from({ length: seconds / STEP + 1 }, (_, f) =>
     c.scenario.units.map((u, i): UnitState => {
-      const s: UnitState = { ...structuredClone(c.plans[u.side].find((o) => o.unit === u.id)!.start), depth: 10, men: 400, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null };
+      const s: UnitState = { ...structuredClone(c.plans[u.side].find((o) => o.unit === u.id)!.start), depth: 10, men: 400, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null, passed: 0 };
       return { ...s, ...[blue, red][i]?.(f * STEP, s) };
     }));
   return { step: STEP, frames, happenings: [], outcome: { winner: 0, time: seconds, why: "", lost: [0, 0] } };
