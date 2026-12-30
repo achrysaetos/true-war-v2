@@ -34,21 +34,21 @@ const round = {
   "hasdrubal-1": { path: [v(165, 560), v(330, 640), v(470, 560)] },
   "hasdrubal-2": { path: [v(235, 520), v(360, 610), v(530, 560)] },
 };
-/** The centre bows toward the enemy behind its skirmishers and gives ground over 90 m. */
+/** The centre bows toward the enemy behind its skirmishers and gives ground over 80 m. */
 const bow = {
   ...each(line, (i) => {
     const [x, y] = [402 + i * 49, 300 - Math.abs(i - 2) * 22];
-    return { at: v(x, y), path: [v(x, y - 90)] };
+    return { at: v(x, y), path: [v(x, y - 80)] };
   }),
   slingers: { at: v(440, 325), path: [v(440, 360)] },
   javelins: { at: v(560, 325), path: [v(560, 360)] },
 };
 /** The Libyans wait beside the way the legions will come, facing it. */
 const jaws = {
-  "libyans-1": { at: v(355, 170), facing: E, path: [] },
-  "libyans-2": { at: v(355, 205), facing: E, path: [] },
-  "libyans-3": { at: v(645, 205), facing: W, path: [] },
-  "libyans-4": { at: v(645, 170), facing: W, path: [] },
+  "libyans-1": { at: v(372, 195), facing: E, path: [] },
+  "libyans-2": { at: v(372, 230), facing: E, path: [] },
+  "libyans-3": { at: v(628, 230), facing: W, path: [] },
+  "libyans-4": { at: v(628, 195), facing: W, path: [] },
 };
 /** Holding, they throw javelins and slip away from heavier horse. */
 const numidians = hold(["numidians-1", "numidians-2"]);
@@ -63,8 +63,8 @@ export const trials: Trial[] = [
     plan: draw({
       ...each(foot, (i, id) => ({ at: v(cannae.armies[0].plan.find((o) => o.unit === id)!.start.at.x, 90), path: [] })),
       ...round,
-      "numidians-1": { at: v(165, 150), path: [v(165, 520), v(330, 640), v(440, 600)] },
-      "numidians-2": { at: v(235, 150), path: [v(235, 520), v(330, 620), v(560, 600)] },
+      "numidians-1": { at: v(165, 150), path: [v(165, 520), v(330, 640), v(440, 600)], target: "legion-6" },
+      "numidians-2": { at: v(235, 150), path: [v(235, 520), v(330, 620), v(560, 600)], target: "legion-7" },
     }),
   },
   {
