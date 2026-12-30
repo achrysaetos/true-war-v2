@@ -18,6 +18,8 @@ export const Action = {
 } as const;
 export const Result = { Missed: 0, Shield: 1, Armour: 2, Wound: 3, Kill: 4, LeanedBack: 5, SideStepped: 6, Parried: 7, Moved: 8, Knocked: 9, Fenced: 10 } as const;
 export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Trample: 7, Overhand: 8, Shove: 9, Stake: 10, Bolt: 11, Tusk: 12 } as const;
+/** Seconds for which the longest shot may fly. */
+export const ALOFT = 8;
 /** Hand blows also carry a flight: the time from the start of the swing to its landing. */
 export const isMissile = (means: number): boolean => means >= Means.Javelin && means <= Means.Stone || means === Means.Bolt;
 
