@@ -176,7 +176,7 @@ export function move(war: Battle) {
       const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
       // Half at a time, or a unit between two enemies would be thrown to and fro.
       const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
-      const to: [number, number][] = friends ? [mayPush(war, a, o.x, o.y), mayPush(war, b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
+      const to: [number, number][] = friends ? [mayPush(war, a, b, o.x, o.y), mayPush(war, b, a, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
       if (friends) for (const [k, u] of [a, b].entries()) if (u.ways) to[k] = dry(u.ways, u, to[k]);
       // Rounded, so that the sum is the same in whatever order the units are listed.
       pushX[i] += trim(to[0][0] * most * share);
@@ -227,8 +227,14 @@ function dry(ways: Ways, b: Body, [x, y]: [number, number]): [number, number] {
 }
 
 /** Where a friend may push a unit: not back out of its fight, only along its front. */
-function mayPush(war: Battle, b: Body, x: number, y: number): [number, number] {
+function mayPush(war: Battle, b: Body, f: Body, x: number, y: number): [number, number] {
   const back = -(x * b.fx + y * b.fy);
+  // Two who fight or wait on the same ground make room sideways, each to the hand on which it stands already.
+  const aside = (b.x - f.x) * b.fy - (b.y - f.y) * b.fx;
+  if (Math.abs(back) > 0.5 && Math.abs(aside) > 2 && b.doing === f.doing && (b.doing === "fight" || b.doing === "support")) {
+    const slide = Math.sign(aside) * Math.abs(back);
+    return [x + back * b.fx + slide * b.fy, y + back * b.fy - slide * b.fx];
+  }
   const foe = b.frontFoe >= 0 ? b.frontFoe : b.foe;
   if (back <= 0 || b.doing !== "fight" || foe < 0) return [x, y];
   // The closer it stands to its enemy, the more room it has to give.
