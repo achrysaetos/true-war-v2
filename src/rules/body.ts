@@ -29,11 +29,15 @@ export interface Body {
   health: number;
   fresh: number;
   order: Order;
+  /** Where it stood when the battle began. */
+  came: Vec;
   route: Vec[];
   next: number;
   /** Its arrow was drawn backwards: it stands until struck, then gives ground along it. */
   gives: boolean;
   struck: boolean;
+  /** It is taking up the front its order ends with. */
+  forms: boolean;
   /** Where it holds once its path is done. */
   post: { x: number; y: number; fx: number; fy: number };
   /** The friend it backed up last, and until when it stays with him whatever happens. */
@@ -124,20 +128,25 @@ export function resize(b: Body, width: number) {
   b.round = length(b.halfWidth, b.halfDepth);
 }
 
+/** Whether its arrow was drawn backwards from where it stands. */
+export function givesWay({ path, target }: Order, { x, y, fx, fy }: Pick<Body, "x" | "y" | "fx" | "fy">) {
+  if (target || !path.length) return false;
+  const [dx, dy] = [path[0].x - x, path[0].y - y];
+  return dx * fx + dy * fy < -0.5 * length(dx, dy);
+}
+
 export function muster(unit: Unit, order: Order): Body {
   const kind = KINDS[unit.kind];
   const quality = unit.quality ?? 1;
   const { facing, width } = order.start;
   const at = { x: tidy(order.start.at.x), y: tidy(order.start.at.y) };
   const [fx, fy] = [trim(cos(facing)), trim(sin(facing))];
-  const first = order.path[0];
-  const [dx, dy] = first ? [first.x - at.x, first.y - at.y] : [0, 0];
   const health = tidy(unit.men * kind.stay * quality);
   const body: Body = {
     unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
     men: unit.men, health, fresh: health,
-    order, route: order.path, next: 0,
-    gives: !order.target && dx * fx + dy * fy < -0.5 * length(dx, dy), struck: false,
+    order, came: at, route: order.path, next: 0,
+    gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0,
     doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, cornered: false, left: false,

@@ -2,11 +2,11 @@ import type { Happening, Recording, Scenario, Side, Unit, UnitState } from "../.
 import type { Ear } from "../director.ts";
 
 const unit = (id: string, side: Side, kind: Unit["kind"], people: string, men: number): Unit => ({ id, side, name: id, kind, people, men });
-const army = (name: string) => ({ name, general: name, strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 700 } }, plan: [] });
+const army = (name: string) => ({ name, general: name, story: "", strength: 1000, zone: { min: { x: 0, y: 0 }, max: { x: 1000, y: 700 } }, plan: [] });
 
 /** A small field with foot and horse on each side. Units 0 and 1 are the player's, 2 and 3 the enemy's. */
 export const field: Scenario = {
-  id: "staged", title: "", date: "", story: "", scale: 1,
+  id: "staged", title: "", date: "", scale: 1,
   ground: { width: 1000, height: 700, areas: [{ kind: "river", outline: [{ x: 0, y: 0 }, { x: 80, y: 0 }, { x: 80, y: 700 }, { x: 0, y: 700 }] }] },
   armies: [army("Carthage"), army("Rome")],
   units: [unit("gauls", 0, "light", "gaul", 400), unit("numidians", 0, "lightCavalry", "numidian", 200), unit("legion", 1, "heavy", "roman", 400), unit("horse", 1, "cavalry", "italian", 200)],
@@ -19,7 +19,7 @@ export function staged({ seconds = 8, happenings = [], winner = null, changes = 
   const step = 0.2;
   const frames = Array.from({ length: Math.round(seconds / step) + 1 }, (_, f) => field.units.map((u, i): UnitState => {
     const { x, y, facing } = PLACES[i], change = changes[i];
-    return { at: { x, y }, facing, width: 60, depth: 12, men: u.men, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null, ...(typeof change === "function" ? change(f * step) : change) };
+    return { at: { x, y }, facing, width: 60, depth: 12, men: u.men, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null, passed: 0, ...(typeof change === "function" ? change(f * step) : change) };
   }));
   return { step, frames, happenings, outcome: { winner, time: seconds, why: "", lost: [0, 0] } };
 }
