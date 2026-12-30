@@ -58,7 +58,7 @@ const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-1
 const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [720, 262], [869, 330]];
 const lanes = (north: number): Place[] => [[-300, -42 + north], [-200, -14 + north], ...PASS];
 /** The Immortals come down behind the wall meanwhile. */
-const MOUNTAIN: Place[] = [[720, -260], [860, -170], [720, -40], [640, 10], [617, 35], [622, 70], [628, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
+const MOUNTAIN: Place[] = [[790, -190], [720, -40], [640, 10], [617, 35], [622, 70], [628, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
 const xerxes = plan(1, (id, group) => (group === "immortals" ? MOUNTAIN : lanes(Number(id.at(-1)) % 2 ? 18 : -18)));
 
 export const thermopylae: Scenario = {
@@ -66,9 +66,9 @@ export const thermopylae: Scenario = {
   title: "Thermopylae",
   date: "480 BC",
   story:
-    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, five and a half minutes from now.",
+    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 5:50 from now.",
   scale: SCALE,
-  goal: { holds: 0, until: 330 },
+  goal: { holds: 0, until: 350 },
   ground: groundOf("thermopylae", SCALE, SIZE.x / SCALE, SIZE.y / SCALE),
   armies: [
     { name: "The Greeks", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(480, 200) }, plan: leonidas },
