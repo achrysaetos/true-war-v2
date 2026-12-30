@@ -186,14 +186,16 @@ export class Survey {
     if (!beds.length) return;
     for (let i = 0; i < this.heights.length; i++) {
       const x = (i % cols) * this.step - this.sheet[0] / 2, y = Math.floor(i / cols) * this.step - this.sheet[1] / 2;
+      // past the field the banks go on winding instead of running out straight
+      const out = smooth(0, 160, Math.abs(y) - this.field[1] / 2), X = x + out * 34 * Math.sin(y / 95 + 1), aside = smooth(0, 160, Math.abs(x) - this.field[0] / 2), Y = y + aside * 34 * Math.sin(x / 95 + 1);
       let b = Infinity, flow: At = [0, -1];
       for (const edge of beds) {
         let near = Infinity, way: At = [0, -1];
         for (let k = 0; k < edge.length; k++) {
-          const p = edge[k]!, q = edge[(k + 1) % edge.length]!, dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy || 1, t = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / l), d = Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
+          const p = edge[k]!, q = edge[(k + 1) % edge.length]!, dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy || 1, t = clamp(((X - p[0]) * dx + (Y - p[1]) * dy) / l), d = Math.hypot(X - p[0] - dx * t, Y - p[1] - dy * t);
           if (d < near) (near = d), (way = [dx / Math.sqrt(l), dy / Math.sqrt(l)]);
         }
-        const own = inside(edge, x, y) ? -near : near;
+        const own = inside(edge, X, Y) ? -near : near;
         if (own < b) (b = own), (flow = way[1] > 0 ? [-way[0], -way[1]] : way);
       }
       if (b > reach) continue;

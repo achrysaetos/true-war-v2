@@ -26,7 +26,13 @@
       const began = performance.now();
       field.show(recording, time);
       if (pose) (camera.jump(at()), stage.draw(time, performance.now()));
-      url = stage.canvas.toDataURL("image/png");
+      const sheet = Object.assign(document.createElement("canvas"), { width: stage.canvas.width, height: stage.canvas.height }), ink = sheet.getContext("2d");
+      // read at once, while the picture is still there
+      const picture = Object.assign(new Image(), { src: stage.canvas.toDataURL("image/png") });
+      await picture.decode();
+      ink.drawImage(picture, 0, 0);
+      if (mode === "watch") (field.signs.draw(recording, time, camera.now.distance, stage.sight()), ink.drawImage(field.signs.canvas, 0, 0));
+      url = sheet.toDataURL("image/png");
       await device.queue.onSubmittedWorkDone();
       window.took = performance.now() - began;
     }

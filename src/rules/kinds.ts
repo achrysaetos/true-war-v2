@@ -24,17 +24,17 @@ export interface Strength {
 }
 
 export const KINDS: Record<Kind, Strength> = {
-  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.08, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null },
-  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.075, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null },
-  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.05, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 } },
-  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.12, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null },
-  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.08, stay: 0.9, mass: 1, charge: 0.3, ring: 0, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 } },
+  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.048, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null },
+  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.045, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null },
+  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.03, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 } },
+  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.072, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null },
+  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.048, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 } },
 };
 
 /** The rules that hold for everybody. */
 export const RULES = {
   /** Harm counts this many times when it lands here. */
-  hit: { front: 1, flank: 2, rear: 3 },
+  hit: { front: 1, flank: 2.5, rear: 4 },
   /** Horse against the front of foot does this share of its harm, and its charge does none. */
   horseOnFront: 0.35,
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
@@ -48,13 +48,15 @@ export const RULES = {
   /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
   press: 1.4,
   /** How fast friends who stand or fight on the same ground sort themselves out. */
-  shuffle: 2,
+  shuffle: 4,
   /** Speed while giving ground along an arrow drawn backwards. */
   give: 0.6,
   /** Radians a second a fighting unit can turn to square up to the enemy before it. */
   square: 0.12,
   /** Radians a second a unit struck from the side or behind turns to face it. A half turn takes about ten seconds. */
   wheel: 0.32,
+  /** A unit that turned on somebody stays with him until he is this far away, in metres. */
+  letGo: 25,
   /** A friend close behind adds this share of his weight. */
   support: 0.5,
   /** Metres a unit must run for its charge to count. */
@@ -67,8 +69,8 @@ export const RULES = {
   cutDown: { share: 0.05, within: 15 },
   /** A unit that struck from its place goes back once its enemy is this many rings away. */
   leash: 2,
-  /** Missile troops step back when an enemy comes this near, in metres. */
-  evade: 35,
+  /** Missile troops step back when an enemy who is free to come is this near: some metres, and more the faster he is. */
+  evade: { metres: 15, seconds: 6 },
   /** An army gives up once units with this share of its men have broken. */
   armyBreaks: 0.5,
   /** After this many seconds without a fight or a march, the horn sends everyone forward. */
