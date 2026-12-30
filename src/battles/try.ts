@@ -1,4 +1,4 @@
-/** Fights every trial plan of a battle, with whole groups shifted and as copied by an unsteady hand. `npm run try -- carrhae [--once]` */
+/** Fights every trial plan of a battle, with whole groups shifted and as copied by an unsteady hand. `npm run try -- carrhae [--once] [--other]`, where `--other` tries the other side */
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { simulate } from "../rules/simulate.ts";
@@ -6,7 +6,7 @@ import type { Plan, Vec } from "../shared/types.ts";
 import { nudge, redraw, trialsOf } from "./trials.ts";
 
 const once = process.argv.includes("--once");
-const { scenario, trials, groups } = await trialsOf(process.argv[2] ?? "cannae");
+const { scenario, trials, groups } = await trialsOf(process.argv[2] ?? "cannae", process.argv.includes("--other"));
 const shifts: Vec[] = [{ x: 0, y: 15 }, { x: 0, y: -15 }, { x: 15, y: 0 }, { x: -15, y: 0 }];
 const fight = (plan: Plan) => simulate(scenario, [plan, scenario.armies[1].plan]).outcome;
 const COPIES = 20;
