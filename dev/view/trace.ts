@@ -1,7 +1,7 @@
 // Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`, or battle/army for the other side, as in an address of the game.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
-// STARE marks a near shot of twenty seconds or more.
+// STARE marks a near shot of twenty-five seconds or more.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { battles } from "../../src/battles/all.ts";
 import { addressOf, led } from "../../src/shared/led.ts";
@@ -64,7 +64,7 @@ for (; second < end; film += 1 / FPS) {
   second = Math.min(end, second + speed / FPS);
   if (distance < 40) stare += 1 / FPS;
   else {
-    if (stare >= 20) console.log(`STARE ${stare.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
+    if (stare >= 25) console.log(`STARE ${stare.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
     stare = 0;
   }
   for (const n of news) if (n.tick > then * 10 && n.tick <= second * 10) console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  * ${n.weight} ${n.title}`);

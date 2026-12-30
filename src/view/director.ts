@@ -100,8 +100,8 @@ const LOW = 60, ASTRAY = 90, STALE = 75;
 const BEFORE = 16, AFTER = 20, SOLEMN = 4;
 /** Battle seconds for which men who were kept back are seen at work once they have struck. */
 const KEPT_BACK = 34;
-/** Battle seconds before a body's first blow at which the camera is beside it. */
-const FIRST = 5;
+/** Battle seconds before a body's first blow at which the camera is beside it, and at which it sets out to go down there. */
+const FIRST = 5, DOWNWARD = 12;
 /** Battle seconds that a ride along with men on a long way takes, there and back. */
 const BESIDE = 30;
 /** Guessed: the seconds of film that the camera needs to leave one place and be at another. */
@@ -312,6 +312,8 @@ export class Director {
     const m = this.great.find((o) => o.tick === tick) ?? this.names.find((o) => o.tick === tick);
     const over = this.great.find((o) => o.weight >= 1);
     if (over && over.tick !== tick && this.last > over.tick / this.tps) return true;
+    // while an army is watched to its end, nothing is told of men elsewhere, unless its commander falls
+    if (m && over && this.spot.of === over.tick && m !== over && !m.fell && !this.holds(m)) return true;
     // once the fight has moved on to blows of its own, nobody needs to hear that it began
     if (m?.whole && this.last > tick / this.tps + BEGUN && !this.holds(m)) return true;
     // men who have broken far from the picture are not spoken of over somebody else
@@ -517,7 +519,7 @@ export class Director {
     }
     // beasts and chariots are seen from beside them as they come on, and from above as they strike
     const beast = this.beasts(m) ? this.closest(m, m.first) : undefined;
-    if (beast !== undefined) return [{ ...this.beside(beast, m), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
+    if (beast !== undefined) return [...this.early(m), { ...this.beside(beast, m), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
@@ -545,6 +547,11 @@ export class Director {
   private beasts(m: Turning): boolean {
     const { divisions, units, kinds } = this.rec.roster;
     return m.first !== undefined && !!kinds[units[divisions[m.first]!.first]!.kind]!.drives;
+  }
+  /** From above, for as long as it is too soon to go down beside those who will strike: beasts that only come on are soon seen enough. */
+  private early(m: Turning): Spot[] {
+    const down = m.tick / this.tps - DOWNWARD;
+    return this.last < down - 4 ? [{ ...this.above(m), stay: 0, until: down }] : [];
   }
   /** The division whose arrival a turning point tells of. */
   private arriving(m: Turning): number | undefined {
