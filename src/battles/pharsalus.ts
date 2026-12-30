@@ -44,27 +44,36 @@ const { units, plan, men } = deploy(armies, SCALE, CORNER);
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** Caesar's plan: the lines go forward, the few riders draw the great mass of horse past six cohorts who wait bent back behind the wing. */
-export const caesar: Plan = plan(0, (id, at) => {
-  if (/front/.test(id)) return { path: [v(at.x, at.y + 180)] };
-  if (/second/.test(id)) return { path: [v(at.x, at.y + 200)] };
-  // Caesar himself keeps the right of the third line near the open side
-  if (id.startsWith("third")) return { path: [v(at.x, at.y + (id === "third-3" ? 90 : 220))] };
-  if (id === "horse") return { path: [v(at.x - 10, at.y - 150)] };
-  if (id === "runners") return { path: [v(490, 150)], target: "labienus-2" };
-  return {};
-});
-
-/** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides at their open side: half of it round the end, half through the gap beside the Tenth. */
-const ride: Record<string, Partial<Order>> = {
-  "labienus-1": { path: [v(600, 300)], target: "right-second-2" },
-  "labienus-2": { path: [v(690, 330), v(650, 190), v(530, 170)], target: "right-second-2" },
-  "labienus-3": { path: [v(560, 380), v(480, 280)], target: "third-3" },
-  "labienus-4": { path: [v(560, 400), v(500, 330)], target: "right-second-2" },
-  archers: { path: [v(590, 295)] },
-  slingers: { path: [v(590, 345)] },
+/** Caesar's plan: the few riders draw the great mass of horse on to six cohorts who wait beside the wing. The line gives ground where Pompey's left comes on, and the third line closes round him. */
+const orders: Record<string, Partial<Order>> = {
+  "centre-front-2": { path: [v(311, 94)] },
+  "centre-second-2": { path: [v(225, 174)] },
+  "right-front-1": { path: [v(528, 195)] },
+  "right-front-2": { path: [v(266, 108)] },
+  "right-second-1": { path: [v(344, 131)] },
+  "right-second-2": { path: [v(429, 230)] },
+  "third-1": { path: [v(503, 285)] },
+  "third-2": { path: [v(472, 90)] },
+  "third-3": { path: [v(270, 245)], target: "pompey-left-second-1" },
+  fourth: { path: [v(551, 282)] },
+  horse: { path: [v(549, 132), v(528, 359)] },
+  runners: { path: [v(490, 150)], target: "labienus-2" },
 };
-const pompey = plan(1, (id, at) => ride[id] ?? (/second|third/.test(id) ? { path: [v(at.x, at.y - (id.includes("third") ? 40 : 20))] } : {}));
+export const caesar: Plan = plan(0, (id, at) => orders[id] ?? (id.startsWith("left") ? { path: [v(at.x, at.y + 22)] } : {}));
+
+/** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides round their open side. Only the left wing, where Pompey is, goes on a little behind the horse. */
+const ride: Record<string, Partial<Order>> = {
+  "labienus-1": { path: [v(614, 302)], target: "right-second-2" },
+  "labienus-2": { path: [v(714, 340)], target: "right-second-2" },
+  "labienus-3": { path: [v(585, 312)], target: "right-second-2" },
+  "labienus-4": { path: [v(646, 340)], target: "right-front-2" },
+  archers: { path: [v(672, 217)] },
+  slingers: { path: [v(675, 258)] },
+};
+const pompey = plan(1, (id, at) => {
+  const on = (id.startsWith("pompey-left") ? 47 : 0) + (id.includes("second") ? 21 : id.includes("third") ? 57 : 0);
+  return ride[id] ?? (on ? { path: [v(at.x, at.y - on)] } : {});
+});
 
 export const pharsalus: Scenario = {
   id: "pharsalus",
@@ -99,7 +108,7 @@ export const pharsalus: Scenario = {
     horse: { name: "Gallic and German horse" },
     "pompey-right": { name: "Right wing by the river", leader: { name: "Lentulus", with: "pompey-right-front-1" } },
     scipio: { name: "Centre", leader: { name: "Scipio", with: "scipio-front-1" } },
-    "pompey-left": { name: "Left wing", leader: { name: "Ahenobarbus", with: "pompey-left-front-1" } },
+    "pompey-left": { name: "Left wing", leader: { name: "Pompey", with: "pompey-left-front-1" } },
     labienus: { name: "Horse of Labienus", leader: { name: "Labienus", with: "labienus-1" } },
     archers: { name: "Archers and slingers" },
     "pontic-horse": { name: "Pontic horse" },
