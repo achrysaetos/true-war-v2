@@ -9,7 +9,7 @@ export function kept(): Own {
   } catch {
     // A page without storage still plays.
   }
-  return (own ??= { ground: "cannae", hosts: [hostOf("cannae/carthage"), hostOf("carrhae/parthia")] });
+  return (own ??= { ground: "cannae", hosts: [hostOf("cannae/carthage"), hostOf("pydna/macedon")] });
 }
 
 export function keep(next: Own) {

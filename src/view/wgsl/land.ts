@@ -28,11 +28,15 @@ struct Place {
 ${HEIGHT}
 fn uvOf(p: vec2f) -> vec2f { let n = vec2f(textureDimensions(land)); return (p / F.field.xy + 0.5) * (n - 1.0) / n + 0.5 / n; }
 fn outside(p: vec2f) -> f32 { let q = max(abs(p) - F.field.xy * 0.5, vec2f(0.0)); return length(q); }
+/** The place on the sheet whose ground runs on out here. It wanders, or a coast would go on dead straight to the horizon. */
+fn origin(p: vec2f) -> vec2f {
+  let q = p.yx; return p + 170.0 * smoothstep(0.0, 900.0, outside(p)) * (sin(q / 390.0 + 1.0) * 0.6 + sin(q / 167.0) * 0.4);
+}
 fn countryAt(p: vec2f) -> vec4f {
   let n = vec2f(textureDimensions(country)); let c = clamp(p / L.field.w + (n - 1.0) * 0.5, vec2f(0.0), n - 1.001); let i = vec2u(c); let f = c - vec2f(i);
   return mix(mix(textureLoad(country, i, 0), textureLoad(country, i + vec2u(1, 0), 0), f.x), mix(textureLoad(country, i + vec2u(0, 1), 0), textureLoad(country, i + vec2u(1, 1), 0), f.x), f.y);
 }
-fn standing(p: vec2f) -> f32 { let h = groundHeight(p); if (outside(p) > 0.0) { return h + countryAt(p).x; } return h; }
+fn standing(p: vec2f) -> f32 { let h = groundHeight(origin(p)); if (outside(p) > 0.0) { return h + countryAt(p).x; } return h; }
 fn wearAt(p: vec2f) -> vec4f {
   let w = textureSampleLevel(worn, smoothly, p / L.field.xy + 0.5, 0.0); let q = abs(p) / L.field.xy;
   let on = smoothstep(0.0, 0.012, F.time / F.field.z - w.g + 0.002) * step(max(q.x, q.y), 0.498); return vec4f(w.r * on, w.g, w.b * on, w.a);
@@ -105,7 +109,7 @@ fn crag(w: vec3f, turned: f32, size: f32, px: f32) -> vec3f {
 }
 @fragment fn fs(o: Out) -> @location(0) vec4f {
   let p = o.world.xy; let d = distance(o.world, F.eye); let px = max(length(dpdx(p)), length(dpdy(p)));
-  let uv = uvOf(p); let S = textureSampleLevel(land, smoothly, uv, 0.0); let wat = textureSampleLevel(waters, smoothly, uv, 0.0); let ink = textureSampleLevel(painted, smoothly, uv, 0.0);
+  let uv = uvOf(origin(p)); let S = textureSampleLevel(land, smoothly, uv, 0.0); let wat = textureSampleLevel(waters, smoothly, uv, 0.0); let ink = textureSampleLevel(painted, smoothly, uv, 0.0);
   let off = outside(p); let grad = S.xy * exp(-off / 120.0) + countryAt(p).yz * smoothstep(0.0, 1400.0, off); let slope = length(grad); let inField = 1.0 - smoothstep(-60.0, 700.0, off);
   let g1 = textureSample(grainMap, tiled, p / 2.1).r - 0.5; let g2 = textureSample(grainMap, tiled, p / 23.0 + 0.37).r - 0.5; let g3 = textureSample(grainMap, tiled, p / 310.0 + 0.11).r - 0.5; let g0 = textureSample(grainMap, tiled, p / 0.7 + 0.61).r - 0.5;
   let nearK = 1.0 - smoothstep(0.004, 0.05, px); let closeK = 1.0 - smoothstep(0.0015, 0.012, px); let midK = 1.0 - smoothstep(0.25, 2.2, px); let bank = S.z; let depth = wat.x;
@@ -213,11 +217,11 @@ ${GROUND}
 ${LIGHT}
 ${SHEET}
 @vertex fn vs(@location(0) g: vec2f, @builtin(instance_index) level: u32) -> Out {
-  let p = sheetPoint(g, level); let w = textureSampleLevel(waters, smoothly, uvOf(p), 0.0).x; var o: Out; o.world = vec3f(p, standing(p) + w); o.at = F.viewProj * vec4f(o.world, 1.0);
+  let p = sheetPoint(g, level); let w = textureSampleLevel(waters, smoothly, uvOf(origin(p)), 0.0).x; var o: Out; o.world = vec3f(p, standing(p) + w); o.at = F.viewProj * vec4f(o.world, 1.0);
   if (w < -1.0) { o.at = vec4f(0.0, 0.0, -1.0, 0.0); } return o;
 }
 @fragment fn fs(o: Out) -> @location(0) vec4f {
-  let p = o.world.xy; let w = textureSampleLevel(waters, smoothly, uvOf(p), 0.0); let bank = textureSampleLevel(land, smoothly, uvOf(p), 0.0).z; if (w.x <= 0.0) { discard; }
+  let p = o.world.xy; let w = textureSampleLevel(waters, smoothly, uvOf(origin(p)), 0.0); let bank = textureSampleLevel(land, smoothly, uvOf(origin(p)), 0.0).z; if (w.x <= 0.0) { discard; }
   let shade = sunlight(o.world, vec3f(0, 0, 1)) * cloudShade(p); return vec4f(tone(aerial(waterColor(o.world, w.x, bank, w.yz, shade, distance(o.world, F.eye)), o.world)), 0.0);
 }
 `;
@@ -240,7 +244,7 @@ struct Draw { corners: u32, tufts: atomic<u32>, a: u32, b: u32 };
   if (fade < 0.03) { return; }
   // nine in ten tufts are out of the picture; leave before reading anything about their ground
   let probe = vec4f(p, F.eye.z - F.height, 1.0); let slack = 2.0 + d * 0.12; if (dot(F.planes[0], probe) < -slack || dot(F.planes[1], probe) < -slack || dot(F.planes[2], probe) < -slack - 3.0 || dot(F.planes[3], probe) < -slack - 3.0) { return; }
-  let uv = uvOf(p); let S = textureSampleLevel(land, smoothly, uv, 0.0); let ink = textureSampleLevel(painted, smoothly, uv, 0.0); let wat = textureSampleLevel(waters, smoothly, uv, 0.0); if (S.z < 0.4) { return; }
+  let uv = uvOf(origin(p)); let S = textureSampleLevel(land, smoothly, uv, 0.0); let ink = textureSampleLevel(painted, smoothly, uv, 0.0); let wat = textureSampleLevel(waters, smoothly, uv, 0.0); if (S.z < 0.4) { return; }
   let q = parcel(p); let w = wearAt(p); let trod = max(w.r * 1.25, max(ink.x * 1.3, ink.z)); if (r4 < trod * 0.98 || r3 < wat.w * 0.96) { return; }
   let g2 = grainAt(p / 23.0 + 0.37) - 0.5; let g3 = grainAt(p / 310.0 + 0.11) - 0.5; let slope = length(S.xy); if (slope > 0.5 && r < 0.93) { return; }
   let dry = smoothstep(4.0, 40.0, S.z + g2 * 26.0); let plot = L.mix_.x * dry * (1.0 - smoothstep(0.07, 0.20, slope)); let damp = (1.0 - smoothstep(6.0, 70.0, S.z + g3 * 50.0)) * smoothstep(0.4, 3.0, S.z);

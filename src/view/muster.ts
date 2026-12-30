@@ -70,7 +70,7 @@ export class Muster implements Footage {
     const { drill } = this, kinds: SoldierKind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
     const kindOf = (u: Unit): number => {
       const id = dressFor(u), manner = mannerOf(u), known = kinds.findIndex((k) => k.id === id);
-      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, drives: manner.drives, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
+      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, drives: manner.drives, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: u.kind === "skirmisher" }) - 1;
     };
     const units = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], kind = kindOf(u);

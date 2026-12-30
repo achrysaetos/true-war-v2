@@ -28,6 +28,10 @@ const TOGETHER = 45;
 const LATE = 90;
 /** Seconds after the first foot have met before which it is no news that a general fights. */
 const REACHED = 30;
+/** Seconds without news before and after which lesser things are told too. */
+const QUIET = 30;
+/** Seconds before the first foot meet from which it is told that an army is on its way. */
+const APPROACH = 180;
 /** Seconds before an army breaks in which its wings that run are not told one by one. */
 const LAST = 15;
 /** How long a march round an army is: as a share of the way between the armies, and of the straight way to where it ends. */
@@ -37,7 +41,7 @@ const CAUGHT = 3;
 
 /** What a viewer is told of a battle, in order. */
 export function tidings({ armies, units, groups = {} }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
-  const { divisions, ticks_per_second: tps } = rec.roster, cards = rec.roster.units, K = rec.end / tps / ((course.frames.length - 1) * course.step), told = new Set<string>(), engaged = new Set<number>(), hit = new Map<number, number>(), found: Tiding[] = [];
+  const { divisions, ticks_per_second: tps } = rec.roster, cards = rec.roster.units, K = rec.end / tps / ((course.frames.length - 1) * course.step), told = new Set<string>(), engaged = new Set<number>(), hit = new Map<number, number>(), found: Tiding[] = [], lesser: Tiding[] = [];
   const once = (key: string): boolean => !told.has(key) && !!told.add(key);
   const spot = (second: number, of: (u: UnitMoment) => boolean): { x: number; y: number } => {
     const row = rec.units[Math.min(rec.units.length - 1, Math.floor(second))].filter(of), n = row.reduce((sum, u) => sum + u.standing + u.running, 0) || 1;
@@ -66,10 +70,24 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   const first = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && foot(h.unit) && foot(h.foe)), began = first ? first.time * K : Infinity;
   for (const h of course.happenings) {
     const s = h.time * K, me = cards[h.unit], foe = cards[h.foe], own = divisions[me.division], other = foe && divisions[foe.division], at = spot(s, (u) => u.unit === h.unit);
-    if (h.kind === "contact" && other && foot(h.unit) === foot(h.foe) && !loose(h.unit) && !loose(h.foe)) {
+    if (h.kind === "contact" && other && ((foot(h.unit) && foot(h.foe)) || (rides(h.unit) && rides(h.foe)))) {
       // told once for every two wings, by the one that has a leader with a name
       const [first, second] = !own.leader && other.leader ? [other, own] : [own, other];
-      if (once(`meet ${[me.division, foe.division].sort().join()}`) && !foot(h.unit)) add(s, at, first.side, 0.82, `${called(first.name)} ${verb(first.name, "meet")} ${called(second.name)}`, { about: divisions.indexOf(first), tale: 0.4 });
+      if (once(`meet ${[me.division, foe.division].sort().join()}`) && !foot(h.unit)) add(s, at, first.side, s < began ? SIDE : 0.82, `${called(first.name)} ${verb(first.name, "meet")} ${called(second.name)}`, { about: divisions.indexOf(first), tale: 0.4 });
+    }
+    // foot that turns on the enemy's horse, with most of its body or only a part
+    if (h.kind === "contact" && other && foot(h.unit) && rides(h.foe) && sought(h.unit, h.time) && once(`stop ${me.division} ${foe.division}`)) {
+      const soon = course.frames[Math.min(course.frames.length - 1, Math.round((s + SOON) / K / course.step))], turned = soon.slice(own.first, own.first + own.units).filter((u) => u.foe >= other.first && u.foe < other.first + other.units).length;
+      const words = `${called(own.name)} ${verb(own.name, "meet")} ${called(other.name)}`;
+      // men who were kept for it while others fought are what the battle was planned for
+      const fought = course.happenings.filter((o) => o.kind === "contact"), lay = s > fought[0].time * K + SOON && !fought.some((o) => o.time < h.time && cards[o.unit].division === me.division);
+      if (turned > own.units / 2) add(s, at, me.side, lay ? TRAP : SIDE, words, { about: me.division, tale: lay ? 0.9 : 0.7, ...(lay && { fresh: me.division }) });
+      else lesser.push({ tick: Math.round(s * tps), ...at, side: me.side, weight: 0.8, title: capital(words), about: me.division, tale: 0.4 });
+    }
+    // long before the lines meet, those who throw and shoot have begun
+    if (h.kind === "volley" && began > s + LATE && once("opened")) {
+      const at = Math.max(s, PRESENTED[1] + 6);
+      add(at, spot(at, (u) => u.unit === h.unit), me.side, 0.8, `${called(own.name)} ${verb(own.name, "open")} the battle`, { about: me.division, tale: 0.4 });
     }
     // whoever has fought his way to the enemy's general has the battle in his hands
     if (h.kind === "contact" && other && s > began + REACHED) for (const [one, him, i, king] of [[me, foe, h.unit, h.foe], [foe, me, h.foe, h.unit]] as const) {
@@ -91,11 +109,15 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       }
       engaged.add(me.division).add(foe.division);
     }
-    if ((h.kind === "flank" || h.kind === "rear") && other && sought(h.foe, h.time) && !((rec.breaks(foe.division) ?? Infinity) <= s + SOON / 2) && !loose(h.unit) && !loose(h.foe) && !(s < (hit.get(me.division) ?? -Infinity) + AGAIN) && !(s < struck.s + SOON && Math.hypot(at.x - struck.x, at.y - struck.y) < NEAR) && once(`${h.kind} ${me.division} ${foe.division}`)) {
-      hit.set(me.division, s);
-      struck = { s, ...at };
-      const first = once(`${h.kind} of ${me.side}`), behind = h.kind === "rear";
-      if (first || once(`${h.kind} by ${foe.division}`)) add(s, at, foe.side, behind && first ? BACK : behind ? SIDE : first ? SIDE : 0.8, `${called(other.name)} ${verb(other.name, "strike")} ${called(own.name)} ${behind ? "from behind" : "in the flank"}`, { about: foe.division, hurts: me.side, tale: first ? 0.9 : 0.4, ...(behind && first && { behind: foe.division }) } as Partial<Turning>);
+    if ((h.kind === "flank" || h.kind === "rear") && other && !((rec.breaks(foe.division) ?? Infinity) <= s + SOON / 2) && !loose(h.unit) && !loose(h.foe)) {
+      const words = `${called(other.name)} ${verb(other.name, "strike")} ${called(own.name)} ${h.kind === "rear" ? "from behind" : "in the flank"}`;
+      if (!sought(h.foe, h.time)) lesser.push({ tick: Math.round(s * tps), ...at, side: foe.side, weight: 0.8, title: capital(words), about: foe.division, tale: 0.4 });
+      else if (!(s < (hit.get(me.division) ?? -Infinity) + AGAIN) && !(s < struck.s + SOON && Math.hypot(at.x - struck.x, at.y - struck.y) < NEAR) && once(`${h.kind} ${me.division} ${foe.division}`)) {
+        hit.set(me.division, s);
+        struck = { s, ...at };
+        const first = once(`${h.kind} of ${me.side}`), behind = h.kind === "rear";
+        if (first || once(`${h.kind} by ${foe.division}`)) add(s, at, foe.side, behind && first ? BACK : behind ? SIDE : first ? SIDE : 0.8, words, { about: foe.division, hurts: me.side, tale: first ? 0.9 : 0.4, ...(behind && first && { behind: foe.division }) } as Partial<Turning>);
+      }
     }
   }
   // the greatest blow of all: men who went round an army and fall on its foot from behind
@@ -116,7 +138,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     if (empty >= 0 && once(`empty ${d.side}`)) add(empty, spot(empty, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "ride")} back to the camels for more arrows`, { about: i, tale: 0.4 });
     if (bent >= 0 && once(`bent ${d.side}`)) add(bent, spot(bent, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "give")} ground, step by step`, { about: i, tale: 0.4 });
     const s = rec.breaks(i);
-    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, loose(d.first) ? 0.5 : RUN, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
+    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
@@ -145,17 +167,25 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       const [one, other] = [first!.unit, first!.foe].map((u) => divisions[cards[u].division]);
       add(began, spot(began, (u) => u.unit === first!.unit), one.side, LINES, `${called(one.name)} ${verb(one.name, "meet")} ${called(other.name)}, and the main battle begins`, { about: cards[first!.unit].division, tale: 0.8 });
     }
-    if (Math.min(...fighting) > least * MET && !found.some((n) => n.weight >= SIDE && n.tick > began * tps && n.tick < s * tps) && once("lines")) add(s, spot(s, (u) => u.contact > 0 && foot(u.unit)), 0, LINES, "The foot of the two armies meet, and the main battle begins", { whole: true, tale: 0.8 });
+    if (Math.min(...fighting) > least * MET && !found.some((n) => (n.fell || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) add(s, spot(s, (u) => u.contact > 0 && foot(u.unit)), 0, LINES, "The foot of the two armies meet, and the main battle begins", { whole: true, tale: 0.8 });
     if (told.has("lines")) for (const side of [0, 1]) {
       const states = course.frames[Math.min(course.frames.length - 1, Math.round(s / K / course.step))], of = (hit: string) => states.filter((u, i) => cards[i].side === side && foot(i) && u.hit === hit).length;
       const before = states.filter((u, i) => cards[i].side === side && foot(i) && u.doing === "fight" && u.hit !== "rear").length;
       if (of("rear") >= CAUGHT && before >= CAUGHT && once(`caught ${side}`)) add(s, spot(s, (u) => cards[u.unit].side === side && foot(u.unit) && !u.broken), side, TRAP, `The enemy is fighting ${armyOf(armies[side].name)} on every side`, { tale: 1 });
     }
   }
+  for (const side of [0, 1]) {
+    const row = began > APPROACH + PRESENTED[1] ? course.frames.findIndex((f) => f.reduce((n, u, i) => n + (cards[i].side === side && foot(i) && u.doing === "march" ? 1 : 0), 0) > cards.filter((u, i) => u.side === side && foot(i)).length / 2) : -1, s = Math.max(row * course.step * K, PRESENTED[1] + QUIET);
+    if (row >= 0) lesser.unshift({ tick: Math.round(s * tps), ...spot(s, (u) => cards[u.unit].side === side && foot(u.unit)), side, weight: 0.8, title: capital(`${armyOf(armies[side].name)} marches against ${armyOf(armies[1 - side].name)}`), tale: 0.4, whole: true });
+  }
   const { winner, time } = course.outcome;
   if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
+  for (const n of lesser) if (n.tick < (over - LAST) * tps && found.every((o) => Math.abs(o.tick - n.tick) > QUIET * tps)) found.push(n);
   return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
 
+  function rides(unit: number): boolean {
+    return rec.roster.kinds[cards[unit].kind].mounted && units[unit].kind !== "camels";
+  }
   function loose(unit: number): boolean {
     // camels carry arrows and strike nobody
     return rec.roster.kinds[cards[unit].kind].loose || units[unit].kind === "camels";
@@ -165,7 +195,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
-export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march"): string {
+export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
 }

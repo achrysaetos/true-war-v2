@@ -124,7 +124,9 @@ export class Survey {
     const [w, d] = [this.sheet[0] / 2, this.sheet[1] / 2], q = this.country;
     const at = (c: number, r: number): number => {
       const x = (c - (COUNTRY - 1) / 2) * this.cell, y = (r - (COUNTRY - 1) / 2) * this.cell, out = Math.hypot(Math.max(0, Math.abs(x) - w), Math.max(0, Math.abs(y) - d));
-      return out <= 0 ? 0 : this.place.beyond(x / this.grown, y / this.grown, out / this.grown) * this.grown;
+      // its feet wander, or they would follow the ruled edge of the sheet
+      const far = (out / this.grown) * (0.35 + 1.3 * cloud(x / this.grown / 640 + 11, y / this.grown / 640));
+      return out <= 0 ? 0 : this.place.beyond(x / this.grown, y / this.grown, far) * this.grown;
     };
     for (let r = 0; r < COUNTRY; r++) for (let c = 0; c < COUNTRY; c++) q[(r * COUNTRY + c) * 4] = at(c, r);
     for (let r = 0; r < COUNTRY; r++)
@@ -167,23 +169,32 @@ export class Survey {
     const over = (raw: Float32Array, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
     const lie = this.lie(150), whole = edged(this.raw), broad = edged(lie), vast = edged(this.lie(800)), small = edged(lie.map((v, i) => this.raw[i]! - v));
     const slack = 220 / this.rawCell, [wide, deep] = this.field.map((m) => m / this.grown) as At;
-    // every slope levels out toward the end of the sheet: the far country starts level there, and a hill cut off on its flank showed as a ruled line
+    // the broad lie of the land levels out toward the end of the sheet: the far country starts level there, and a hill cut off on its flank showed as a ruled line
     const level = (a: number, field: number): number => {
       const end = field * (0.5 + MARGIN), room = field * MARGIN * 0.6, left = Math.min(1, (end - Math.abs(a)) / room);
       return left < 1 ? Math.sign(a) * (end - room * left * left * (2 - left)) : a;
     };
+    /** A place in points of the recording. A coast or a stream that leaves the map goes on in bends, not dead straight. */
+    const on = (x: number, y: number): At => {
+      const past = Math.max(Math.abs(x) - wide / 2, Math.abs(y) - deep / 2), bend = past > 0 ? (160 / this.rawCell) * smooth(0, 400, past) : 0;
+      return [(x / wide + 0.5) * (C - 1) + (bend && bend * (cloud(x / 230, y / 230) - 0.5) * 2), (y / deep + 0.5) * (R - 1) + (bend && bend * (cloud(x / 230 + 50, y / 230) - 0.5) * 2)];
+    };
     for (let j = 0; j < this.rows; j++) {
-      const y = level((j * this.step - this.sheet[1] / 2) / this.grown, deep);
+      const y = (j * this.step - this.sheet[1] / 2) / this.grown, flat = level(y, deep);
       for (let i = 0; i < this.cols; i++) {
-        const x = level((i * this.step - this.sheet[0] / 2) / this.grown, wide), past = Math.max(Math.abs(x) - wide / 2, Math.abs(y) - deep / 2);
-        // a coast or a stream that leaves the map goes on in bends, not dead straight
-        const bend = past > 0 ? (160 / this.rawCell) * smooth(0, 400, past) : 0, u = (x / wide + 0.5) * (C - 1) + bend * (cloud(x / 230, y / 230) - 0.5) * 2, v = (y / deep + 0.5) * (R - 1) + bend * (cloud(x / 230 + 50, y / 230) - 0.5) * 2;
+        const x = (i * this.step - this.sheet[0] / 2) / this.grown, past = Math.max(Math.abs(x) - wide / 2, Math.abs(y) - deep / 2);
+        const [u, v] = on(x, y);
         const U = clamp(u, 0, C - 1), V = clamp(v, 0, R - 1), out = Math.max(Math.abs(u - U) / (C - 1), Math.abs(v - V) / (R - 1)) / MARGIN;
         let h = 0;
         if (out <= 0) h = surface(whole, U, V);
         else {
-          const wider = smooth(0.2, 1, out), left = 1 - smooth(0.5, 0.95, out);
-          h = wider > 0 ? lerp(over(broad, u, v, U, V, slack), over(vast, u, v, U, V, slack), wider) : over(broad, u, v, U, V, slack);
+          // whatever is narrower is gone before that, or it would be drawn out into stripes
+          const wider = smooth(0.1, 0.8, out), left = 1 - smooth(0.4, 0.8, out);
+          if (wider < 1) h = over(broad, u, v, U, V, slack);
+          if (wider > 0) {
+            const [a, b] = on(level(x, wide), flat);
+            h = lerp(h, over(vast, a, b, clamp(a, 0, C - 1), clamp(b, 0, R - 1), slack), wider);
+          }
           if (left > 0) h += lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, past)) * left;
         }
         // shallow pools end within the sheet; only a real sea goes on
