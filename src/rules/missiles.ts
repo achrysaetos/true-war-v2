@@ -66,7 +66,7 @@ export function stalk(war: Battle, b: Body, j: number, shot: number, say: Say) {
 export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean {
   const [close] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => {
     // Whoever is busy with a friend will not come.
-    const from = b.because === "evades" && j === b.foe;
+    const from = (b.because === "evades" || b.cornered) && j === b.foe;
     if (foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) return Infinity;
     // One who stands his ground may be shot at from nearer than one who comes.
     const calm = before[j].doing === "stand" && !from;
@@ -74,15 +74,25 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
     const g = groundTo(war, b, foe);
     return g >= room ? Infinity : from ? g * 0.6 : g;
   });
-  if (close < 0) return false;
+  if (close < 0) return (b.cornered = false);
   const foe = war.bodies[close];
   const [hx, hy] = war.homeOf(b);
   const apart = length(b.x - foe.x, b.y - foe.y) || 1;
   const [ax, ay] = [(b.x - foe.x) / apart + hx, (b.y - foe.y) / apart + hy];
   const far = length(ax, ay);
-  const [nx, ny] = far > 0.1 ? [ax / far, ay / far] : [hx, hy];
-  if (!hasRoom(war, b, b.x + nx * 5, b.y + ny * 5)) {
-    // Nowhere left to go: it turns and waits for him.
+  let [nx, ny] = far > 0.1 ? [ax / far, ay / far] : [hx, hy];
+  // Along the edge already it leaves it only for much more room, or it would turn to and fro.
+  const along = b.because === "evades" && (!b.wx || !b.wy);
+  const free = (x: number, y: number, metres: number) => hasRoom(war, b, b.x + x * metres, b.y + y * metres);
+  const room = b.kind.speed * RULES.evade.turns;
+  // Where the field ends it slips away along the edge, if the enemy comes aslant.
+  if (!free(nx, ny, along ? room * 2 : room)) {
+    if (Math.abs(nx) > 0.4 && free(Math.sign(nx), 0, room)) [nx, ny] = [Math.sign(nx), 0];
+    else if (Math.abs(ny) > 0.4 && free(0, Math.sign(ny), room)) [nx, ny] = [0, Math.sign(ny)];
+    else if (!free(nx, ny, room)) b.cornered = true;
+  }
+  if (b.cornered) {
+    // Nowhere left to go: it turns while there is time, and stays with that until he is gone.
     if (b.metres > 0 || b.striker >= 0) return false;
     lookAt(war, b, foe);
     say("stand", "hold", close);

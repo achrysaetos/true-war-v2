@@ -166,7 +166,7 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
     if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return attack(war, i, b, b.prey, "strikes", before);
   }
   // Nobody leaves the shelter of a wall for an enemy beyond it.
-  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !comesAt(war, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
+  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
     return attack(war, i, b, close, "strikes", before);
   }
   b.prey = -1;
@@ -189,6 +189,11 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   b.wx = post.fx;
   b.wy = post.fy;
   say("stand", "hold");
+}
+
+/** Whether an enemy is horse and free to ride off. Foot does not leave its place for him. */
+function outruns(foe: Body, b: Body, { pinned }: Claim) {
+  return foe.kind.mounted && !b.kind.mounted && !pinned;
 }
 
 /** Whether an enemy walks straight at this unit with nobody else to fight. Then it is better met standing. */
