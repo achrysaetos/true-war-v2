@@ -198,9 +198,9 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   say("stand", "hold");
 }
 
-/** Whether an enemy is horse and free to ride off. Foot does not leave its place for him. */
+/** Whether an enemy is horse or a beast and free to run on. Foot does not leave its place for him. */
 function outruns(foe: Body, b: Body, { pinned }: Claim) {
-  return foe.kind.mounted && !b.kind.mounted && !pinned;
+  return (foe.kind.mounted || foe.kind.beast) && !b.kind.mounted && !pinned;
 }
 
 /** Whether an enemy walks straight at this unit with nobody else to fight. Then it is better met standing. */

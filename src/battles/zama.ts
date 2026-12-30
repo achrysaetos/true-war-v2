@@ -18,17 +18,15 @@ const division = (side: Side, group: string, x: number, y: number, { gap, back =
 const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 /** The elephants come at these places along the line. Version 1's twelve maniples close up between them, and what was a gap beside each becomes four wide lanes. */
-const HERDS = [-87, -25, 25, 87];
+const HERDS = [-104, -31, 31, 104];
 /** Blocks of maniples from Scipio's right, where the map has its left, by how many of version 1's each holds. */
-const BLOCKS = [[-112, 2], [-56, 3], [0, 2], [56, 3], [112, 2]] as const;
-const maniples = (group: string, name: string, y: number, of: Omit<Division, "side" | "group" | "at" | "facing" | "units" | "abreast" | "files" | "gap">) =>
-  BLOCKS.map(([x, wide], i) => division(0, group, x, y, { ...of, abreast: wide * 2, files: 11, gap: 0.9, units: cut(`${group}-${i + 1}`, name, wide * 2) }));
+const BLOCKS = [[-135, 2], [-67, 3], [0, 2], [67, 3], [135, 2]] as const;
 
 const armies: Division[] = [
   division(0, "velites", 0, 86, { of: ["veles"], abreast: 12, files: 20, ranks: 13, gap: 9.6, units: cut("velites", "Velites", 4, 4, 4) }),
   division(0, "velites", 0, 112, { of: ["veles"], abreast: 6, files: 27, ranks: 13, gap: 24, units: cut("velites-rear", "Rear velites", 3, 3) }),
-  ...maniples("legions", "Legions", 130, { of: ["legionary-202"], ranks: 27, lines: 2, back: 33 }),
-  ...maniples("triarii", "Triarii", 215, { of: ["triarius"], ranks: 13 }),
+  ...BLOCKS.map(([x, wide], i) => division(0, "legions", x, 130, { of: ["legionary-202"], abreast: wide * 2, files: 11, ranks: 27, gap: 0.9, lines: 2, back: 33, units: cut(`legions-${i + 1}`, "Legions", wide * 2) })),
+  ...([["right", -56], ["left", 56]] as const).map(([where, x]) => division(0, "triarii", x, 215, { of: ["triarius"], abreast: 6, files: 11, ranks: 13, gap: 0.9, lines: 2, back: 12, units: cut(`triarii-${where}`, `Triarii on the ${where}`, 6) })),
   division(0, "laelius", 215, 135, { of: ["italian-horse-202"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("laelius", "Italian horse", 3) }),
   division(0, "numidian-foot", -218, 130, { of: ["numidian-foot"], abreast: 4, files: 34, ranks: 22, gap: 4, lines: 2, back: 36, units: cut("numidian-foot", "Numidian foot", 2, 2) }),
   division(0, "masinissa", -400, 135, { of: ["numidian-ally"], abreast: 5, files: 22, ranks: 13, gap: 5, units: cut("masinissa-1", "Masinissa's Numidians", 5) }),
@@ -55,20 +53,19 @@ const scipio = plan(0, (id, here) => {
   if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(110, -330), at(90, -130)] };
   if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-90, -130)] };
   if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-60, -330), at(0, -130)] };
-  if (id.startsWith("legions")) return { path: [v(here.x, here.y - 50)], end: { facing: -Math.PI / 2, width: BLOCKS[+id.at(-1)! - 1][1] * 18 } };
+  if (id === "velites-rear-1") return { path: [at(200, 200)] };
+  if (id === "velites-rear-2") return { path: [at(-200, 230)] };
   if (id.startsWith("numidian-foot")) return { path: [v(here.x, here.y - 50)] };
-  if (id === "triarii-1") return { path: [at(-140, 60)] };
-  if (id === "triarii-2") return { path: [at(-165, 60)] };
-  if (id === "triarii-4") return { path: [at(165, 60)] };
-  if (id === "triarii-5") return { path: [at(140, 60)] };
+  if (id === "triarii-right") return { path: [at(-165, 190), at(-165, 50)] };
+  if (id === "triarii-left") return { path: [at(165, 190), at(165, 50)] };
   return {};
 });
 
 /** Hannibal's plan: elephants first, then the hired men, then the citizens, and his veterans far behind. */
 const hannibal = plan(1, (id, here) => {
   if (id.startsWith("elephants")) return { path: [v(here.x, HEIGHT)] };
-  if (id.startsWith("hirelings")) return { path: [v(here.x, at(0, 60).y)] };
-  if (id.startsWith("citizens")) return { path: [v(here.x, at(0, 0).y)] };
+  if (id.startsWith("hirelings")) return { path: [v(here.x, at(0, 200).y)] };
+  if (id.startsWith("citizens")) return { path: [v(here.x, at(0, 170).y)] };
   if (id.startsWith("veterans")) return { path: [v(here.x, at(0, 0).y)] };
   if (id.startsWith("light")) return { path: [v(here.x, at(0, 0).y)] };
   if (id === "punic-horse") return { target: "laelius" };
@@ -101,7 +98,7 @@ export const zama: Scenario = {
   units,
   groups: {
     velites: { name: "Velites" },
-    legions: { name: "Legions", leader: { name: "Scipio", with: "triarii-3" } },
+    legions: { name: "Legions", leader: { name: "Scipio", with: "legions-3" } },
     triarii: { name: "Triarii" },
     laelius: { name: "Italian horse", leader: { name: "Laelius", with: "laelius" } },
     "numidian-foot": { name: "Numidian foot" },
