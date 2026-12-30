@@ -5,7 +5,7 @@ import type { Kind } from "./letters.ts";
  * written under, then two that show whether the word is whole. This part never changes, because old letters are read by it.
  */
 const KINDS: Kind[] = ["dare", "seal", "answer", "duel"];
-const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+export const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 /** An address inside claude.ai hands on at most this much, and nothing at all of a longer one. */
 const ADDRESS = 128;
 

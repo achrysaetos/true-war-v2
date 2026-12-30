@@ -1,7 +1,7 @@
+import { v } from "../battles/drawn-up.ts";
 import type { Vec } from "../shared/types.ts";
 import type { End } from "./stock.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const end = (facing: number, front: Vec, min: Vec, max: Vec): End => ({ facing, front, zone: { min, max } });
 const [UP, DOWN] = [Math.PI / 2, -Math.PI / 2];
 
