@@ -1,7 +1,7 @@
 import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
-import type { Chronicle } from "./chronicle.ts";
+import type { Chronicle, Division } from "./chronicle.ts";
 import { oneByOne, type Turning } from "./turnings.ts";
 import type { UnitMoment } from "./footage.ts";
 
@@ -22,6 +22,8 @@ const SOUGHT: readonly Cause[] = ["path", "target", "strikes", "next"];
 const ROUND = -0.6;
 /** Metres and seconds within which one blow to a side or a back is told, and not the answer to it. */
 const NEAR = 300, SOON = 40;
+/** Seconds for which a line of news is read. */
+const SAID = 10;
 /** Guessed: the share of an army's foot without which a place is not the heart of the battle. */
 const PART = 0.25;
 /** Seconds after the first foot have met within which the lines must follow, to be told as one meeting. */
@@ -133,10 +135,10 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       if (name && !loose(i) && sought(i, h.time) && once(`reach ${him.side}`)) add(s, at, one.side, COMMANDER, `${bold ?? called(wing.name)} ${bold ? "reaches" : verb(wing.name, "reach")} ${name}`, { about: one.division, tale: 0.9, fresh: one.division });
     }
     if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, course.outcome.winner === 1 - me.side && over - s < SOON ? `${generals.get(h.unit)} takes flight, and his army loses heart` : `${generals.get(h.unit)} is driven back`, { about: me.division, tale: 0.9, lasts: true });
-    // beasts and chariots strike once, and that is what everyone waits for
-    if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
+    // beasts and chariots strike once, and that is what everyone waits for: not that the others run at them
+    if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him, i] of h.kind === "contact" ? ([[me, foe, h.foe], [foe, me, h.unit]] as const) : ([[me, foe, h.foe]] as const)) {
       const mine = divisions[one.division];
-      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, at, one.side, rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
+      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, spot(s, (u) => u.unit === i), one.side, rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
     }
     if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe)) {
       // foot that comes up long after the rest have met changes the battle
@@ -162,7 +164,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   }
   // beasts and chariots that find open lanes and strike nobody are what the other army made room for
   divisions.forEach((d, i) => {
-    if (!rec.roster.kinds[cards[d.first].kind].drives || told.has(`charge ${i}`)) return;
+    if (!rec.roster.kinds[cards[d.first].kind].drives || divisions.some((o, k) => o.side === d.side && o.name === d.name && told.has(`charge ${k}`))) return;
     /** How far a unit has come towards where the other army drew up. */
     const along = ({ x, y }: { x: number; y: number }): number => ((x * (theirs.x - mine.x) + y * (theirs.y - mine.y)) / apart) * (d.side === 0 ? 1 : -1);
     for (let s = 0; s < rec.units.length; s++) {
@@ -194,9 +196,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     if (empty >= 0 && once(`empty ${d.side}`)) add(empty, spot(empty, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "ride")} back to the camels for more arrows`, { about: i, tale: 0.4 });
     if (bent >= 0 && once(`bent ${d.side}`)) add(bent, spot(bent, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "give")} ground, step by step`, { about: i, tale: 0.4 });
     const s = rec.breaks(i);
-    // where the last of them ran, since between two bodies far apart there is nobody
-    const ran = course.happenings.findLast((h) => h.kind === "break" && h.unit >= d.first && h.unit < d.first + d.units && h.time * K <= (s ?? 0) + 1)?.unit;
-    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => (ran === undefined ? u.unit >= d.first && u.unit < d.first + d.units : u.unit === ran)), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
+    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit === rec.breaking(i, s)), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${stands(d, s + SAID) ? "Most of " : ""}${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true, breaks: true });
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
@@ -249,6 +249,10 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   function rides(unit: number): boolean {
     const { mounted, drives } = rec.roster.kinds[cards[unit].kind];
     return mounted && !drives && units[unit].kind !== "camels";
+  }
+  /** Whether some of a division are still in good order. */
+  function stands(d: Division, seconds: number): boolean {
+    return rec.units[Math.min(Math.round(seconds), rec.units.length - 1)].some((u) => u.unit >= d.first && u.unit < d.first + d.units && !u.broken && u.standing > 0);
   }
   function loose(unit: number): boolean {
     // camels carry arrows and strike nobody
