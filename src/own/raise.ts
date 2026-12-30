@@ -24,7 +24,7 @@ export function raise({ ground, hosts, enemy = [] }: Own): { scenario: Scenario;
   const drawn = ([0, 1] as const).map((side) => lineUp(hosts[side], side, field, going));
   const ruled = enemy.filter((o) => drawn[1].posted.some((p) => p.unit.id === o.unit));
   for (const { unit, start } of ruled) drawn[1].posted.find((p) => p.unit.id === unit)!.start = start;
-  const names = hosts.map((h) => ARMIES.get(h.army)!), [one, two] = names[0] === names[1] ? [`Your ${names[0].name}`, `The other ${names[1].name}`] : names[0].name === names[1].name ? names.map((n) => `${n.general}'s ${n.name}`) : names.map((n) => n.name);
+  const names = hosts.map((h) => ARMIES.get(h.army)!), [one, two] = names[0] === names[1] ? [names[0].name, `Rebel ${names[1].name}`] : names[0].name === names[1].name ? names.map((n) => `${n.general}'s ${n.name}`) : names.map((n) => n.name);
   // Two armies in the same colors could not be told apart, and neither could one in two.
   const [ours, theirs] = drawn.map(({ posted }) => (posted.reduce((n, { unit }) => n + (wears(DRESS[unit.people]) === "blue" ? unit.men : -unit.men), 0) > 0 ? "blue" : "red")), hues: Hue[] = [ours, ours === theirs ? (ours === "red" ? "blue" : "red") : theirs];
   for (const [side, { posted }] of drawn.entries()) for (const p of posted) if (wears(DRESS[p.unit.people]) !== hues[side]) p.unit = { ...p.unit, people: `${p.unit.people}~${hues[side]}` };
