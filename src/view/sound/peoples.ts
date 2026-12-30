@@ -22,14 +22,14 @@ const PEOPLES: Record<string, People> = {
   gaul: { cry: "gaul", horn: () => "carnyx" },
   iberian: { cry: "iberian", horn: () => "clayHorn" },
   balearic: { cry: "iberian", horn: () => "clayHorn" },
-  "punic-horse": { cry: "gaul", horn: () => "carnyx" },
-  spearman: { cry: "libyan", horn: () => "longTrumpet" },
-  legionary: { cry: "roman", horn: (call) => (call === "charge" || call === "withdraw" ? "tuba" : "cornu") },
   libyan: { cry: "libyan", horn: () => "longTrumpet" },
   carthaginian: { cry: "libyan", horn: () => "longTrumpet" },
   numidian: { cry: "numidian", horn: () => "longTrumpet" },
   greek: { cry: "greek", horn: () => "tuba" },
 };
+/** Kinds of soldier who sound like their people. */
+const KIN: Record<string, string> = { legionary: "roman", triarius: "roman", veles: "roman", "roman-horse": "roman", "allied-horse": "italian", "punic-horse": "gaul", spearman: "libyan" };
+for (const kind in KIN) PEOPLES[kind] = PEOPLES[KIN[kind]];
 const STRANGER: People = { cry: "roman", horn: () => "tuba" };
 
 export const isKnown = (people: string) => Object.hasOwn(PEOPLES, people);
