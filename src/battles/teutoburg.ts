@@ -59,6 +59,7 @@ const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
+/** Drawn up, but not yet in all.ts. @public */
 export const teutoburg: Scenario = {
   id: "teutoburg",
   title: "Teutoburg Forest",

@@ -1,5 +1,5 @@
 import "./planner.css";
-import { heads, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
+import { stands, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
@@ -52,14 +52,15 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const orders = id in enemy ? enemy : sheet.orders;
     const together = hand.together(orders, id);
     const all = sheet.picked.includes(id) ? together.filter((one) => sheet.picked.includes(one)) : together;
-    const men = all.reduce((sum, one) => sum + heads(scenario, unitOf(one)), 0);
+    const men = Math.round(all.reduce((sum, one) => sum + unitOf(one).men, 0) * stands(scenario, unitOf(id).side));
     const name = hand.called(all);
     const kinds = new Set(all.map((one) => KIND[unitOf(one).kind]));
     const [kind] = kinds;
     const arms = kinds.size === 1 && kind && !name.toLowerCase().includes(kind) ? kind : "men";
     const leader = scenario.groups?.[unitOf(id).group ?? ""]?.leader;
     const under = leader && all.includes(leader.with) && !name.includes(leader.name) ? ` under ${leader.name}` : "";
-    return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}` };
+    const worth = [...new Set(all.flatMap((one) => unitOf(one).worth ?? []))].map((w) => `, ${w}`).join("");
+    return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}${worth}` };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** Who ends their way before they get where their arrow leads. */

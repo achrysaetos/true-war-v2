@@ -109,6 +109,44 @@ export const MEN = {
   "thessalian-479": { kind: "spears", spacing: [0.92, 1.3], quality: 0.8 },
   "theban-horse-479": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.1 },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
+  companion: { kind: "cavalry", spacing: [1.7, 3.2], quality: 1.6 },
+  hypaspist: { kind: "heavy", spacing: [0.92, 1.2], quality: 1.3 },
+  phalangite: { kind: "pikes", spacing: [1, 1] },
+  thessalian: { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.4 },
+  "greek-horse": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.1 },
+  lancer: { kind: "cavalry", spacing: [1.8, 3.4], quality: 1.2 },
+  agrianian: { kind: "skirmisher", spacing: [1.9, 2.3], quality: 1.2 },
+  "macedonian-archer": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "old-mercenary": { kind: "spears", spacing: [0.92, 1.3] },
+  thracian: { kind: "light", spacing: [1.2, 1.6], quality: 1.2 },
+  "saka-horse": { kind: "cavalry", spacing: [1.9, 3.6] },
+  "bactrian-horse": { kind: "cavalry", spacing: [1.8, 3.4] },
+  "persian-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.9 },
+  "cappadocian-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.9 },
+  kinsman: { kind: "cavalry", spacing: [1.7, 3.3], quality: 1.2 },
+  "apple-bearer": { kind: "spears", spacing: [0.95, 1.3], quality: 1.1 },
+  "kings-greek": { kind: "spears", spacing: [0.92, 1.3], quality: 1.1 },
+  mardian: { kind: "skirmisher", spacing: [1.4, 1.8] },
+  "levy-foot": { kind: "light", spacing: [1, 1.5], quality: 0.6 },
+  "thessalian-333": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.4 },
+  "thracian-333": { kind: "light", spacing: [1.2, 1.6], quality: 1.2 },
+  "hired-greek-333": { kind: "spears", spacing: [0.92, 1.3] },
+  "persian-horse-333": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.9 },
+  "kinsman-333": { kind: "cavalry", spacing: [1.7, 3.3], quality: 1.2 },
+  "kings-greek-333": { kind: "spears", spacing: [0.92, 1.3], quality: 1.1 },
+  cardaces: { kind: "light", spacing: [0.95, 1.4] },
+  "bowman-333": { kind: "bowmen", spacing: [1.8, 2.2] },
+  "levy-333": { kind: "light", spacing: [1, 1.5], quality: 0.6 },
+  dahae: { kind: "horseArcher", spacing: [1.9, 3.6] },
+  "eastern-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 1.1 },
+  "taxila-foot": { kind: "light", spacing: [1, 1.4], quality: 0.8 },
+  "taxila-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
+  "indian-foot": { kind: "light", spacing: [1, 1.4] },
+  "indian-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
+  "indian-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.8 },
+  "indian-chariot": { kind: "lightCavalry", spacing: [12, 14] },
+  "indian-elephant": { kind: "elephants", spacing: [14, 14], quality: 1.25, worth: 14 },
+  "scythed-chariot": { kind: "chariots", spacing: [12, 14] },
   "legionary-202": { kind: "heavy", spacing: [0.95, 1.3] },
   "libyan-218": { kind: "heavy", spacing: [0.95, 1.3] },
   "italian-horse-202": { kind: "cavalry", spacing: [1.7, 3.4] },
@@ -140,13 +178,15 @@ export interface Division {
   back?: number;
   /** Metres the middle of the line stands ahead of its ends. */
   bow?: number;
+  /** Horse that rides in wedges, each company with its point ahead. */
+  wedge?: true;
   /** The units it is played as, from its left to its right, by how many companies of a line each has. */
   units: { id: string; name: string; abreast: number }[];
 }
 
 /** Cuts a division into units that together stand exactly as it did, on a field where `scale` real metres are one. `corner` is the real place of the field's lower left corner. */
 export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; at: Vec; facing: number; width: number }[] {
-  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank], quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
+  const { lines = 1, back = 0, bow = 0, of, wedge, files, ranks, gap } = d, { kind, spacing: [file, rank], quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
   if (d.units.reduce((n, u) => n + u.abreast, 0) !== d.abreast) throw new Error(`The units of ${d.group} are not ${d.abreast} companies wide`);
   const ahead = forward(d.facing), right = { x: ahead.y, y: -ahead.x };
   let first = 0;
@@ -159,7 +199,7 @@ export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; a
       ...(of.length > 1 && { peoples: places.map((_, k) => of[(from + k) % of.length]) }),
     };
     // as many men to the rules as there is room for at their scale
-    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks * worth) / scale ** 2, ...(quality && { quality }), group: d.group, companies };
+    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks * worth) / scale ** 2, ...(quality && { quality }), group: d.group, ...(wedge && { wedge }), companies };
     const width = (abreast * pitch - gap) / scale, across = mean(places) / scale, front = mean(places.map((x) => bow * (1 - ((2 * x) / (pitch * d.abreast)) ** 2))) / scale - layout(unit, width).depth / 2;
     return { unit, at: { x: (d.at.x - corner.x) / scale + right.x * across + ahead.x * front, y: (d.at.y - corner.y) / scale + right.y * across + ahead.y * front }, facing: d.facing, width };
   });

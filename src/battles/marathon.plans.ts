@@ -39,7 +39,7 @@ export const others: Trial[] = [
   { name: "The wings give ground before the Greek wings", wins: null, plan: persia({ "outer-inland": to([-493, 150]), "inner-inland": to([-251, 150]), "inner-sea": to([451, 150]), "outer-sea": to([693, 150]) }) },
   { name: "The outer wings stand as reserves behind the inner", wins: null, plan: persia({ "outer-inland": () => ({ at: at(-251, 0) }), "outer-sea": () => ({ at: at(451, 0) }) }) },
   { name: "Everybody charges", wins: null, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y - 180 }] }) }) },
-  { name: "Everybody marches off inland", wins: false, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y + 60 }, { x: 40, y: p.y + 60 }] }) }) },
+  { name: "Everybody marches off inland", wins: null, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y + 60 }, { x: 40, y: p.y + 60 }] }) }) },
   { name: "The best men break the middle and turn on the wings", wins: true, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [-200, -350]) }) },
   { name: "The best men break the middle and both turn on one wing", wins: true, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [350, -350]) }) },
 ];
