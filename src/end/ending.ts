@@ -8,11 +8,17 @@ export interface Ending {
   tick(seconds: number): void;
   dispose(): void;
 }
+export interface Onward {
+  label: string;
+  go(): void;
+}
 interface Ways {
   /** Back to the plan. */
   plan(): void;
   /** Into the battle again, from this time. */
   watch(time: number): void;
+  /** Further ways on. */
+  onward?: Onward[];
 }
 
 /** Each moment runs up to its blow over this many seconds of battle, shown in this many of the player's. */
@@ -48,6 +54,12 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
   find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
   find<HTMLButtonElement>(".main").onclick = ways.plan;
+  for (const { label, go } of ways.onward ?? []) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = go;
+    find(".main").before(button);
+  }
   const again = find<HTMLButtonElement>(".again");
   again.hidden = !told.length;
   again.onclick = () => ways.watch(from(told[shown]));
