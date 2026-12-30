@@ -157,7 +157,7 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
     // a charge can break a unit between two frames, and then only the news tells of it
     const news = happenings.filter((h) => h.unit === foe && h.foe === unit && h.time <= time && time - h.time <= PAUSE);
     const kind = (["rear", "flank", "charge", "contact", "volley"] as const).find((k) => news.some((h) => h.kind === k));
-    return { striker: foe, blow: kind ?? ("unseen" as const), began: kind ? news.find((h) => h.kind === kind)!.time : time };
+    return { striker: foe, blow: kind ?? (KINDS[units[foe].kind].missile && !touching(frames[end][unit], frames[end][foe]) ? ("volley" as const) : ("unseen" as const)), began: kind ? news.find((h) => h.kind === kind)!.time : time };
   }
   const { striker, blow: kind, last } = best as { striker: number; blow: Cause; last: number };
   let first = last;
