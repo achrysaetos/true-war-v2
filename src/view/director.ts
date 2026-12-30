@@ -56,6 +56,8 @@ const HEARD = 3;
 const WAITING = 30;
 /** Guessed: seconds of film for which men on the march are watched from close by. */
 const MARCHED = 4;
+/** Guessed: battle seconds from when the film sets out for one man until it has seen enough of him. */
+const FOLLOWED = 60;
 /** Guessed: battle seconds between two visits to men who wait. */
 const WATCHES = 300;
 /** Real seconds that a film in a hurry keeps away from the men after it has been among them. */
@@ -1094,6 +1096,8 @@ export class Director {
       if (first && this.lookout.heat(now, first.x, first.y, AMONG, 12) < BUSY) return undefined;
     }
     if (man === undefined || !first) return undefined;
+    // nor is a man followed who is about to run: he would lead the film off the field
+    if (first.up && this.lookout.row(now + FOLLOWED)[this.rec.roster.men[man * 4 + 1]! & 65535]?.broken) return undefined;
     const he = man, distance = this.lookout.mounted(he) ? 7.5 : 4.6, side = hash(++this.count) > 0.5 ? 1 : -1;
     // a fallen man is visited once more, and then the film lets him rest
     this.witness.man = first.up ? he : undefined;

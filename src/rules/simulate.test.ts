@@ -395,6 +395,18 @@ test("chariots charge once, foot in front too, and then go home", () => {
   assert.equal(recording.happenings.filter((h) => h.kind === "charge" && h.unit === 0).length, 1);
 });
 
+test("an arrow that steps back and then goes ahead is a march, and one that ends behind is not", () => {
+  const { track } = field({ id: "round", side: 0, at: v(300, 200), path: [v(300, 150), v(420, 150), v(420, 300)] }, { id: "back", side: 0, at: v(100, 200), path: [v(100, 100)] }, { id: "far", side: 1, at: v(700, 580) });
+  assert.ok(track("round").some((s) => Math.hypot(s.at.x - 420, s.at.y - 300) < 2));
+  assert.equal(track("back")[50].at.y, 200);
+});
+
+test("horse with the edge of the field at its back does not turn to and fro before elephants", () => {
+  const { track } = field({ id: "horse", side: 0, kind: "cavalry", at: v(400, 40) }, { id: "beast", side: 1, kind: "elephants", men: 20, at: v(400, 200), path: [v(400, 10)] });
+  const names = track("horse").map((s) => s.because).filter((b, i, all) => b !== all[i - 1]);
+  assert.ok(names.filter((b) => b === "shies").length <= 1, names.join(" "));
+});
+
 test("horse will not go near elephants", () => {
   const { track, recording } = field({ id: "horse", side: 0, kind: "cavalry", at: v(400, 200) }, { id: "beast", side: 1, kind: "elephants", men: 20, at: v(400, 380), path: [v(400, 100)] });
   assert.ok(track("horse").some((s) => s.because === "shies"));
