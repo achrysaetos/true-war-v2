@@ -74,7 +74,7 @@ export class Battle {
     this.lastHit = new Float64Array(n * n * 3).fill(-Infinity);
     this.harmBy = new Float64Array(n * n);
     this.frights = this.bodies.map(() => 0);
-    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false, turns: false, spot: null }));
+    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false, turns: false, mate: -1, halts: false, spot: null }));
     [this.xs, this.ys, this.rounds] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
     // Each list begins with how long it is.
     this.beside = this.bodies.map(() => new Int32Array(n + 1));
@@ -140,6 +140,11 @@ export class Battle {
     return b.unit.side === 0 ? [this.home.x, this.home.y] : [-this.home.x, -this.home.y];
   }
 
+  /** Whether a wall stands between a unit and an enemy, nearer to the unit. Whoever comes to storm it has it nearer to the enemy. */
+  mans(b: Body, foe: Body) {
+    return this.ways !== null && this.ways.walled(b, { x: (b.x + foe.x) / 2, y: (b.y + foe.y) / 2 });
+  }
+
   /** Whether a unit holds its place with a wall between it and an enemy. */
   shelters(b: Body, foe: Body) {
     return b.next >= b.route.length && length(b.post.x - b.x, b.post.y - b.y) < 10 && this.ways!.walled(b, foe);
@@ -156,6 +161,10 @@ export interface Claim {
   pinned: boolean;
   /** It turns to face an enemy where it stands. */
   turns: boolean;
+  /** The friend it stands behind, or -1. */
+  mate: number;
+  /** It is part of a column that has halted or formed a line. */
+  halts: boolean;
   spot: Spot | null;
 }
 
