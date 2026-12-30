@@ -44,26 +44,27 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   /** Who acts together with this unit, by name and number. */
   const who = (id: string): Name => {
     const orders = id in enemy ? enemy : sheet.orders;
-    const { name, group, side } = unitOf(id);
     const together = hand.together(orders, id);
     const all = sheet.picked.includes(id) ? together.filter((one) => sheet.picked.includes(one)) : together;
     const men = all.reduce((sum, one) => sum + heads(scenario, unitOf(one)), 0);
-    return { side, name: all.length > 1 && group ? scenario.groups?.[group]?.name ?? name : name, men: men.toLocaleString("en") };
+    return { side: unitOf(id).side, name: hand.called(all), men: men.toLocaleString("en") };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** Who ends their way before they get where their arrow leads. */
-  const met = (id: string): (string | Name)[] | undefined => {
+  const met = (id: string, after = ""): (string | Name)[] | undefined => {
     const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(id))!;
     const guide = hand.guide(piece);
     const move = foresight?.moves.find((m) => m.id === guide);
     if (!move?.foe || hand.walked(piece, sheet.orders[guide], move) === undefined) return undefined;
     const foe = { ...who(move.foe.id), men: undefined };
-    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [foe, ` will meet them on the way, ${when(move.until)}. If they win, they march on.`];
+    return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [foe, ` will meet them on the way, ${when(move.until)}.${after}`];
   };
   /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
   const words = (): (string | Name)[] => {
     const grip = grab?.grip ?? hover;
     const many = sheet.picked.length > 1;
+    const [lead] = sheet.picked.map((id) => sheet.orders[id]);
+    if (grab && grip.on === "end" && givesGround(lead.start, lead.path)) return ["Their arrow leads behind them now: they hold until struck, then give ground."];
     if (grip.on === "end") return [many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them."];
     if (grip.on === "middle") return ["Pull to bow the line forward or back."];
     if (grip.on === "ground") {
@@ -79,7 +80,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
       if (midway && hand.isFighting(grip.unit) && order.path.length) return [givesGround(order.start, order.path) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go."];
       if (!midway && givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
-      const surprise = met(grip.unit);
+      const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
       if (order.target) return ["They attack ", { ...who(order.target), men: undefined }, "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
