@@ -60,13 +60,13 @@ const pausanias = plan(0, {
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = plan(1, {
-  "persians-west": [[495, -1010]],
-  picked: [[632, -860]],
+  "persians-west": [[487, -1010]],
+  picked: [[628, -840]],
   "persians-east": [[769, -1010]],
   "persian-horse": [[850, -700], [960, -1000], [860, -1180]],
   "saka-horse": [[790, -640], [900, -940], [800, -1120]],
-  "medes-left": [[370, -900]],
-  "medes-right": [[235, -900]],
+  "medes-left": [[373, -920]],
+  "medes-right": [[228, -920]],
   artabazus: [[330, 120]],
   "thebans-left": [[-250, -520], [100, -800], [330, -1040]],
   "thebans-right": [[-340, -550], [10, -830], [240, -1070]],
