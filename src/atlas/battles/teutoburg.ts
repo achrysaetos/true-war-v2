@@ -5,6 +5,7 @@ export default {
   ...spot(8.13, 52.41),
   id: "teutoburg",
   where: "Northern Germany, between the hills and the Great Bog",
+  lure: "Three legions on a forest road, and you wait among the trees.",
   sheets: ["teutoburg", "teutoburg-near"],
   look: spot(7.85, 51.9),
   span: 7,
