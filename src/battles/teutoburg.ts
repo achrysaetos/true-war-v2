@@ -1,4 +1,4 @@
-import type { Plan, Scenario, Unit } from "../shared/types.ts";
+import type { Plan, Scenario, Unit, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
 import { cut, deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
@@ -48,10 +48,12 @@ const prey: Record<string, string> = {
   companions: "seventeen-3", "cherusci-west-1": "seventeen-1", "cherusci-west-2": "seventeen-2", "cherusci-east-1": "eighteen-1", "cherusci-east-2": "eighteen-2",
   "youths-1": "seventeen-2", "youths-2": "eighteen-1", "chatti-1": "horse", "chatti-2": "cohort", "bructeri-1": "eighteen-3", "bructeri-2": "baggage", "marsi-1": "nineteen-1", "marsi-2": "nineteen-2",
 };
-export const arminius: Plan = plan(0, (id, at) => {
-  const to = placed.find((p) => p.unit.id === prey[id])!.at;
-  return { path: [v(at.x + (to.x - at.x) * 0.7, at.y + (to.y - at.y) * 0.7)], target: prey[id] };
-});
+const outOfTheWood = (arrow: (at: Vec, to: Vec) => Vec): Plan =>
+  plan(0, (id, at) => ({ path: [arrow(at, placed.find((p) => p.unit.id === prey[id])!.at)], target: prey[id] }));
+/** Straight out, a little ahead of men who are marching on. */
+export const arminius = outOfTheWood((at, to) => v(to.x - 40, at.y + (to.y - at.y) * 0.4));
+/** Against a player who leads Varus: everyone by the shortest way, which gives a line that is ready its chance. */
+const shortest = outOfTheWood((at, to) => v(at.x + (to.x - at.x) * 0.7, at.y + (to.y - at.y) * 0.7));
 
 /** Every step along the road is a step toward the Rhine. */
 const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
@@ -65,7 +67,7 @@ export const teutoburg: Scenario = {
   goal: { holds: 1, until: 300 },
   // Against a player, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
   other: {
-    plan: arminius.map((o) =>
+    plan: shortest.map((o) =>
       /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
       : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 25) } }
       : o),
