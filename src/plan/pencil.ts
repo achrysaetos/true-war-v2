@@ -27,34 +27,38 @@ export class Pencil {
     const { on, hand } = this;
     const grip = s.held ?? s.hover;
     if (s.held?.on === "body") this.edge();
-    for (const move of s.foresight.moves) this.track(move.track, LOOK.sides[move.side], move.side ? 0.38 : 0.5);
-    for (const [id, order] of Object.entries(s.sheet.orders)) {
-      const strong = s.sheet.picked.includes(id) || (grip.on !== "ground" && grip.on !== "end" && grip.unit === id);
-      if (order.path.length) this.arrow(leaving(hand.block(order), order.path), LOOK.sides[0], strong ? 0.92 : 0.5, strong ? 9 : 5, givesGround(order));
-      else this.stub(hand.block(order), hand.tip(order), strong);
-      if (order.target) {
-        const enemy = hand.enemy[order.target];
-        this.outline(this.grown(hand.block(enemy), 5), LOOK.sides[1], 2.5, strong ? 1 : 0.55);
+    const { orders, picked } = s.sheet;
+    const pieces = hand.pieces(orders);
+    const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
+    // One dotted way for each line, that of the unit nearest its middle.
+    const guides = new Set([...pieces, ...hand.enemies].map((piece) => hand.guide(piece)));
+    for (const move of s.foresight.moves) if (guides.has(move.id)) this.track(move.track, LOOK.sides[move.side], move.side ? 0.45 : 0.5);
+    const foes = new Map<string, boolean>();
+    for (const piece of pieces) {
+      const strong = piece.units.some((id) => picked.includes(id) || own.includes(id));
+      if (piece.path.length) this.arrow(leaving(piece.frame, piece.path), LOOK.sides[0], strong ? 0.92 : 0.6, strong ? 10 : 7, givesGround(piece.frame, piece.path));
+      else this.stub(piece.frame, hand.tip(piece), strong);
+      for (const id of piece.units) {
+        const { target } = orders[id];
+        if (target) foes.set(target, foes.get(target) || strong);
       }
     }
+    for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), LOOK.sides[1], 2.5, strong ? 1 : 0.55);
     if (s.seconds > 0) for (const move of s.foresight.moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, LOOK.sides[move.side]);
     }
     for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
 
-    const holding = new Set(s.sheet.picked);
-    if (grip.on === "body") holding.add(grip.unit);
-    for (const id of holding) if (!s.sheet.orders[id].path.length) this.ring(hand.block(s.sheet.orders[id]), hand.ring(s.sheet.orders[id]));
-    if (grip.on === "body" && !s.sheet.picked.includes(grip.unit))
-      this.outline(this.grown(hand.block(s.sheet.orders[grip.unit]), 4), LOOK.ink, 1.2, 0.5);
-    for (const id of s.sheet.picked)
-      this.outline(this.grown(hand.block(s.sheet.orders[id]), 4), LOOK.ink, 1.6, 0.9);
-    const frame = hand.frame(s.sheet);
-    if (frame) {
-      const ends = hand.ends(frame);
-      for (const right of [false, true])
-        this.knob(right ? ends.right : ends.left, grip.on === "end" && grip.right === right);
+    const near = grip.on === "body" && !picked.includes(grip.unit) ? own : [];
+    const held = [...picked, ...near].map((id) => orders[id]);
+    this.rings(held.filter((o) => !o.path.length).map((o) => [hand.block(o), hand.ring(o)]));
+    for (const id of near) this.outline(this.grown(hand.block(orders[id]), 3), LOOK.ink, 1.2, 0.5);
+    for (const id of picked) this.outline(this.grown(hand.block(orders[id]), 3), LOOK.ink, 1.5, 0.9);
+    const handles = hand.handles(s.sheet);
+    if (handles) {
+      for (const right of [false, true]) this.knob(right ? handles.right : handles.left, grip.on === "end" && grip.right === right);
+      if (handles.middle) this.knob(handles.middle, grip.on === "middle");
     }
     if (s.box) this.boxed(...s.box);
     on.globalAlpha = 1;
@@ -155,17 +159,20 @@ export class Pencil {
     this.arrow([add(b.at, heading(b.facing), b.depth / 2 + 5 * this.hand.metres), tip], LOOK.sides[0], strong ? 0.95 : 0.55, 6);
   }
 
-  /** Everything within `reach` metres of the body: four sides with round corners. */
-  private ring(b: Block, reach: number) {
-    const points = corners(b).flatMap((corner, i) => {
-      const from = b.facing + Math.PI / 2 - (i * Math.PI) / 2;
-      return [0, 1, 2, 3, 4, 5, 6].map((k) => add(corner, heading(from - (k * Math.PI) / 12), reach));
-    });
-    this.path(points, true);
-    Object.assign(this.on, { fillStyle: LOOK.sides[0], strokeStyle: LOOK.sides[0], lineWidth: 1.3, globalAlpha: 0.06 });
+  /** Everything within reach of those who hold: one stain, so that units side by side do not darken each other. */
+  private rings(held: [Block, number][]) {
+    if (!held.length) return;
+    this.on.beginPath();
+    for (const [b, reach] of held) {
+      const points = corners(b).flatMap((corner, i) => {
+        const from = b.facing + Math.PI / 2 - (i * Math.PI) / 2;
+        return [0, 1, 2, 3, 4, 5, 6].map((k) => add(corner, heading(from - (k * Math.PI) / 12), reach));
+      });
+      points.map((p) => this.field.toScreen(p)).forEach(({ x, y }, i) => (i ? this.on.lineTo(x, y) : this.on.moveTo(x, y)));
+      this.on.closePath();
+    }
+    Object.assign(this.on, { fillStyle: LOOK.sides[0], globalAlpha: 0.09 });
     this.on.fill();
-    this.on.globalAlpha = 0.45;
-    this.on.stroke();
   }
 
   private knob(at: Vec, hot: boolean) {

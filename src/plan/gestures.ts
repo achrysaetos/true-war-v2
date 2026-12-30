@@ -14,9 +14,12 @@ export type Grip =
   | { on: "body"; unit: string }
   | { on: "arrow"; unit: string; kept: Vec[] }
   | { on: "end"; right: boolean }
+  | { on: "middle" }
   | { on: "ground" };
 
 export type Sheet = { orders: Orders; picked: string[] };
+/** Units that act as one: a wing, a line, or a unit that was taken out. They share one arrow. */
+export type Piece = { units: string[]; places: Vec[]; frame: Block; path: Vec[] };
 
 /** Within four degrees counts as straight. */
 const STRAIGHT = Math.PI / 45;
@@ -29,7 +32,7 @@ export class Hand {
   private readonly units: Map<string, Unit>;
   private readonly field: Area;
   readonly ours: Area;
-  readonly enemy: Orders;
+  private readonly enemy: Orders;
   private readonly rivers: Vec[][];
   constructor(scenario: Scenario, metres: number, reach = 14) {
     this.metres = metres;
@@ -43,6 +46,19 @@ export class Hand {
 
   block(order: Order): Block {
     return { ...order.start, depth: layout(this.units.get(order.unit)!, order.start.width).depth };
+  }
+
+  get enemies() {
+    return this.pieces(this.enemy);
+  }
+
+  foe(id: string) {
+    return this.block(this.enemy[id]);
+  }
+
+  /** Whoever stands nearest the middle of a piece. */
+  guide({ units, frame, places }: Piece) {
+    return units.reduce((a, b, i) => (apart(places[i], frame.at) < apart(places[units.indexOf(a)], frame.at) ? b : a));
   }
 
   /** How far from its body a unit that holds its ground reaches out, by blade or by missile. */
@@ -61,16 +77,50 @@ export class Hand {
     return widths(this.units.get(id)!);
   }
 
-  /** Where a body's arrow ends; a body without orders shows a short one, waiting to be pulled. */
-  tip(order: Order): Vec {
-    return order.path.at(-1)
-      ?? add(order.start.at, heading(order.start.facing), this.block(order).depth / 2 + 24 * this.metres);
+  /** Everyone who acts with this unit, itself included. */
+  together(orders: Orders, unit: string): string[] {
+    const name = this.groupOf(orders[unit]);
+    return Object.keys(orders).filter((id) => this.groupOf(orders[id]) === name);
   }
 
-  /** One frame around everyone picked: its two ends are what widens and turns the line. */
-  frame({ orders, picked }: Sheet): Block | undefined {
-    if (!picked.length) return undefined;
-    const blocks = picked.map((id) => this.block(orders[id]));
+  private groupOf(order: Order) {
+    return order.group ?? this.units.get(order.unit)!.group ?? order.unit;
+  }
+
+  private readonly known = new WeakMap<Orders, Piece[]>();
+  pieces(orders: Orders): Piece[] {
+    let found = this.known.get(orders);
+    if (!found) {
+      const groups = new Map<string, Order[]>();
+      for (const o of Object.values(orders)) groups.set(this.groupOf(o), [...(groups.get(this.groupOf(o)) ?? []), o]);
+      found = [...groups.values()].map((all) => this.piece(all));
+      this.known.set(orders, found);
+    }
+    return found;
+  }
+
+  piece(all: Order[]): Piece {
+    const frame = this.frame(all);
+    const steps = all[0].path.length;
+    const path = all.every((o) => o.path.length === steps)
+      ? all[0].path.map((_, i) => middle(all.map((o) => o.path[i])))
+      // Someone had to go round water: the arrow is that of whoever stands nearest the middle.
+      : all.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) ? b : a)).path;
+    return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path };
+  }
+
+  private pieceOf(orders: Orders, unit: string) {
+    return this.pieces(orders).find((p) => p.units.includes(unit))!;
+  }
+
+  /** Where a piece's arrow ends; one without orders shows a short one, waiting to be pulled. */
+  tip({ frame, path }: Piece): Vec {
+    return path.at(-1) ?? add(frame.at, heading(frame.facing), frame.depth / 2 + 24 * this.metres);
+  }
+
+  /** One frame round several units. */
+  private frame(orders: Order[]): Block {
+    const blocks = orders.map((o) => this.block(o));
     const sum = blocks.reduce((all, b) => add(all, heading(b.facing)), point(0, 0));
     const facing = blocks.length === 1 || Math.hypot(sum.x, sum.y) < 1e-6 ? blocks[0].facing : angleOf(sum);
     const [ahead, right] = [heading(facing), rightOf(facing)];
@@ -85,23 +135,34 @@ export class Hand {
     return { at, facing, width: r - l, depth: front - back };
   }
 
-  ends(frame: Block): { left: Vec; right: Vec } {
+  /** The handles of whoever is picked: the two ends widen and turn the line, the one behind its middle bows it. */
+  handles({ orders, picked }: Sheet): { left: Vec; right: Vec; middle?: Vec } | undefined {
+    if (!picked.length) return undefined;
+    const all = picked.map((id) => orders[id]);
+    const frame = this.frame(all);
+    const [ahead, right] = [heading(frame.facing), rightOf(frame.facing)];
     const out = frame.width / 2 + 12 * this.metres;
-    return { left: add(frame.at, rightOf(frame.facing), -out), right: add(frame.at, rightOf(frame.facing), out) };
+    const ends = { left: add(frame.at, right, -out), right: add(frame.at, right, out) };
+    const lanes = all.map((o) => ({ from: minus(o.start.at, frame.at), block: this.block(o) }));
+    if (lanes.filter(({ from }) => Math.abs(dot(from, right)) > frame.width / 8).length < 2 || all.length < 3) return ends;
+    const central = lanes.filter(({ from, block }) => Math.abs(dot(from, right)) <= block.width);
+    const back = Math.min(frame.depth / 2, ...central.map(({ from, block }) => dot(from, ahead) - block.depth / 2));
+    return { ...ends, middle: add(frame.at, ahead, back - 14 * this.metres) };
   }
 
   /** What lies under the hand, smallest things first. */
   feel(sheet: Sheet, p: Vec): Grip {
     const near = this.reach * this.metres;
-    const frame = this.frame(sheet);
+    const handles = this.handles(sheet);
+    const pieces = this.pieces(sheet.orders);
     const spots: { grip: Grip; off: number }[] = [];
-    if (frame) {
-      const ends = this.ends(frame);
-      spots.push({ grip: { on: "end", right: false }, off: apart(p, ends.left) });
-      spots.push({ grip: { on: "end", right: true }, off: apart(p, ends.right) });
+    if (handles) {
+      spots.push({ grip: { on: "end", right: false }, off: apart(p, handles.left) });
+      spots.push({ grip: { on: "end", right: true }, off: apart(p, handles.right) });
+      if (handles.middle) spots.push({ grip: { on: "middle" }, off: apart(p, handles.middle) });
     }
-    for (const [id, order] of Object.entries(sheet.orders))
-      spots.push({ grip: { on: "arrow", unit: id, kept: [order.start.at, ...order.path] }, off: apart(p, this.tip(order)) });
+    for (const piece of pieces)
+      spots.push({ grip: { on: "arrow", unit: piece.units[0], kept: [piece.frame.at, ...piece.path] }, off: apart(p, this.tip(piece)) });
     const spot = spots.sort((a, b) => a.off - b.off)[0];
     if (spot && spot.off <= near) return spot.grip;
 
@@ -111,34 +172,52 @@ export class Hand {
 
     let best: Grip = { on: "ground" };
     let least = near * 0.7;
-    for (const [id, order] of Object.entries(sheet.orders)) {
-      const line = [order.start.at, ...order.path];
+    for (const { units, frame, path } of pieces) {
+      const line = [frame.at, ...path];
       for (let i = 1; i < line.length; i++) {
         const spotOn = nearestOn(p, line[i - 1], line[i]);
         if (apart(p, spotOn) >= least) continue;
         least = apart(p, spotOn);
-        best = { on: "arrow", unit: id, kept: [...line.slice(0, i), spotOn] };
+        best = { on: "arrow", unit: units[0], kept: [...line.slice(0, i), spotOn] };
       }
     }
     return best;
   }
 
-  /** Pressing a body that is not among those picked picks it alone. */
+  /** Pressing someone who is not among those picked picks everyone who acts with him. */
   press({ orders, picked }: Sheet, grip: Grip): Sheet {
-    if (grip.on === "end") return { orders, picked };
+    if (grip.on === "end" || grip.on === "middle") return { orders, picked };
     if (grip.on === "ground") return { orders, picked: [] };
-    return { orders, picked: picked.includes(grip.unit) ? picked : [grip.unit] };
+    return { orders, picked: picked.includes(grip.unit) ? picked : this.together(orders, grip.unit) };
+  }
+
+  /** A click without a drag: the first picks the whole line, the next takes out the one unit, the next goes back. */
+  click({ orders, picked }: Sheet, unit: string): Sheet {
+    const alone = picked.includes(unit) && picked.length > 1;
+    return { orders, picked: alone ? [unit] : this.together(orders, unit) };
   }
 
   /** The whole gesture so far, from the sheet as it was at the press. The first point of `way` is the press itself. */
   drag(sheet: Sheet, grip: Grip, way: Vec[]): Sheet {
     const hand = way.map((p) => held(p, this.field));
+    if (grip.on === "ground") return { ...sheet, picked: this.boxed(sheet.orders, hand[0], hand.at(-1)!) };
+    const own = this.takenOut(sheet);
     switch (grip.on) {
-      case "ground": return { ...sheet, picked: this.boxed(sheet.orders, hand[0], hand.at(-1)!) };
-      case "end": return { ...sheet, orders: this.stretch(sheet, grip.right, hand) };
-      case "arrow": return { ...sheet, orders: this.send(sheet, grip.unit, grip.kept, hand.slice(1)) };
-      case "body": return { ...sheet, orders: this.place(sheet, grip.unit, hand) };
+      case "end": return { ...own, orders: this.stretch(own, grip.right, hand) };
+      case "middle": return { ...own, orders: this.bow(own, hand) };
+      case "arrow": return { ...own, orders: this.send(own, grip.unit, grip.kept, hand.slice(1)) };
+      case "body": return { ...own, orders: this.place(own, grip.unit, hand) };
     }
+  }
+
+  /** Whoever is picked without the rest of his line is a piece of his own from now on. */
+  private takenOut({ orders, picked }: Sheet): Sheet {
+    const next: Record<string, Order> = { ...orders };
+    for (const { units } of this.pieces(orders)) {
+      const part = units.filter((id) => picked.includes(id));
+      if (part.length && part.length < units.length) for (const id of part) next[id] = { ...orders[id], group: part.join("+") };
+    }
+    return { orders: next, picked };
   }
 
   private boxed(orders: Orders, a: Vec, b: Vec) {
@@ -149,26 +228,32 @@ export class Hand {
     });
   }
 
-  /** Inside our ground the body itself moves. Pulled past the edge, it stays home and an arrow follows the hand. */
+  /** Inside our ground they move. Pulled past the edge, they stay home and an arrow follows the hand. */
   private place(sheet: Sheet, unit: string, hand: Vec[]): Orders {
-    const { ours } = this;
+    const { orders } = sheet;
     const by = minus(hand.at(-1)!, hand[0]);
-    const wanted = add(sheet.orders[unit].start.at, by);
-    if (apart(wanted, held(wanted, ours)) > 22 * this.metres)
-      return this.send(sheet, unit, [sheet.orders[unit].start.at], hand.slice(1));
-    return this.settle(sheet, this.beside(sheet, unit, by)) ?? sheet.orders;
+    const wanted = add(orders[unit].start.at, by);
+    if (apart(wanted, held(wanted, this.ours)) > 22 * this.metres)
+      return this.send(sheet, unit, [this.pieceOf(orders, unit).frame.at], hand.slice(1));
+    // Where there is no room, they wait at the last spot on the way that had some.
+    const back = Math.ceil(hand.length / 40);
+    for (let i = hand.length - 1; i > 0; i -= back) {
+      const placed = this.settle(sheet, this.beside(sheet, minus(hand[i], hand[0])));
+      if (placed) return placed;
+    }
+    return orders;
   }
 
-  /** Lines a body's front up with a neighbour's when it is nearly so already. */
-  private beside({ orders, picked }: Sheet, unit: string, by: Vec): Vec {
-    const order = orders[unit];
-    const ahead = heading(order.start.facing);
-    const front = dot(add(order.start.at, by), ahead) + this.block(order).depth / 2;
+  /** Lines the front of those picked up with a neighbour's when it is nearly so already. */
+  private beside({ orders, picked }: Sheet, by: Vec): Vec {
+    const own = this.frame(picked.map((id) => orders[id]));
+    const ahead = heading(own.facing);
+    const front = dot(add(own.at, by), ahead) + own.depth / 2;
     let slip = 7 * this.metres;
     let found = 0;
-    for (const [id, other] of Object.entries(orders)) {
-      if (picked.includes(id) || Math.abs(wrap(other.start.facing - order.start.facing)) > STRAIGHT) continue;
-      const off = dot(other.start.at, ahead) + this.block(other).depth / 2 - front;
+    for (const { units, frame } of this.pieces(orders)) {
+      if (picked.includes(units[0]) || Math.abs(wrap(frame.facing - own.facing)) > STRAIGHT) continue;
+      const off = dot(frame.at, ahead) + frame.depth / 2 - front;
       if (Math.abs(off) < slip) [slip, found] = [Math.abs(off), off];
     }
     return add(by, ahead, found);
@@ -176,20 +261,27 @@ export class Hand {
 
   /** Moves everyone picked, kept on our ground and off each other's feet. */
   private settle({ orders, picked }: Sheet, wanted: Vec): Orders | undefined {
-    const { ours } = this;
-    const others = Object.keys(orders).filter((id) => !picked.includes(id));
-    const moved = (by: Vec) => picked.map((id) => stand(orders[id], add(orders[id].start.at, by)));
+    const own = new Set(picked);
+    const others = Object.keys(orders).filter((id) => !own.has(id)).map((id) => this.block(orders[id]));
+    const mine = picked.map((id) => this.block(orders[id]));
     const keep = (by: Vec) => picked.reduce((all, id) => {
       const to = add(orders[id].start.at, all);
-      return add(all, minus(this.land(held(to, ours)), to));
+      return add(all, minus(this.land(held(to, this.ours)), to));
     }, by);
     let by = keep(wanted);
-    for (let tries = 0; tries < 12; tries++) {
+    for (let tries = 0; tries < 16; tries++) {
       let push: Vec | undefined;
-      const now = moved(by);
-      for (let i = 0; i < picked.length && !push; i++)
-        for (const id of others) if ((push = parting(this.block(now[i]), this.block(orders[id])))) break;
-      if (!push) return { ...orders, ...Object.fromEntries(picked.map((id, i) => [id, now[i]])) };
+      let most = 0;
+      for (const block of mine) {
+        const now = { ...block, at: add(block.at, by) };
+        const far = Math.hypot(now.width, now.depth) / 2;
+        for (const other of others) {
+          if (apart(now.at, other.at) > far + Math.hypot(other.width, other.depth) / 2) continue;
+          const off = parting(now, other);
+          if (off && Math.hypot(off.x, off.y) > most) [push, most] = [off, Math.hypot(off.x, off.y)];
+        }
+      }
+      if (!push) return { ...orders, ...Object.fromEntries(picked.map((id) => [id, stand(orders[id], add(orders[id].start.at, by))])) };
       by = keep(add(by, push, 1.001));
     }
     return undefined;
@@ -198,7 +290,7 @@ export class Hand {
   /** One end goes with the hand, the other stays where it is. Everyone picked widens and turns together. */
   private stretch(sheet: Sheet, right: boolean, hand: Vec[]): Orders {
     const { orders, picked } = sheet;
-    const frame = this.frame(sheet)!;
+    const frame = this.frame(picked.map((id) => orders[id]));
     const side = right ? 1 : -1;
     const along = rightOf(frame.facing);
     const anchor = add(frame.at, along, (-side * frame.width) / 2);
@@ -212,56 +304,125 @@ export class Hand {
     const share = (id: string) => orders[id].start.width;
     const tightest = Math.max(...picked.map((id) => this.limits(id).min / share(id)));
     const alone = picked.length === 1;
-    const widest = alone ? this.limits(picked[0]).max / share(picked[0]) : Infinity;
+    const widest = Math.min(...picked.map((id) => this.limits(id).max / share(id)));
     const scale = Math.min(widest, Math.max(tightest, Math.hypot(line.x, line.y) / frame.width));
 
     const next: Record<string, Order> = { ...orders };
+        // Narrower units are deeper, so the lines behind move back to keep clear of those in front.
+    const deeper = Math.max(1, ...picked.map((id) => {
+      const wide = { ...orders[id], start: { ...orders[id].start, width: share(id) * scale } };
+      return this.block(wide).depth / this.block(orders[id]).depth;
+    }));
     for (const id of picked) {
       const old = orders[id].start;
       const from = minus(old.at, anchor);
       const across = dot(from, along) * scale;
-      const back = dot(from, heading(frame.facing));
+      const back = dot(from, heading(frame.facing)) * (alone ? 1 : deeper);
       const spot = turn(add(add(point(0, 0), along, across), heading(frame.facing), back), by);
       next[id] = {
         ...orders[id],
-        start: {
-          at: held(add(anchor, spot), this.ours),
-          facing: wrap(old.facing + by),
-          width: Math.min(this.limits(id).max, old.width * scale),
-        },
+        start: { at: add(anchor, spot), facing: wrap(old.facing + by), width: share(id) * scale },
       };
     }
     return this.settle({ orders: next, picked }, point(0, 0)) ?? orders;
   }
 
-  /** Draws the arrow of one body; everyone else picked gets the same arrow from where he stands. */
+  /** The middle of the line goes with the hand, forward or back, and its ends stay. */
+  private bow(sheet: Sheet, hand: Vec[]): Orders {
+    const { orders, picked } = sheet;
+    const frame = this.frame(picked.map((id) => orders[id]));
+    const ahead = heading(frame.facing);
+    const by = dot(minus(hand.at(-1)!, hand[0]), ahead);
+    const reach = Math.max(...picked.map((id) => Math.abs(dot(minus(orders[id].start.at, frame.at), rightOf(frame.facing)))));
+    const next: Record<string, Order> = { ...orders };
+    for (const id of picked) {
+      const { at } = orders[id].start;
+      const share = dot(minus(at, frame.at), rightOf(frame.facing)) / reach;
+      next[id] = stand(orders[id], add(at, ahead, by * (1 - share * share)));
+    }
+    return this.settle({ orders: next, picked }, point(0, 0)) ?? orders;
+  }
+
+  /** Draws the arrow of one piece. Everyone picked goes along, wheeling where it bends, so that the line stays a line. */
   private send({ orders, picked }: Sheet, unit: string, kept: Vec[], hand: Vec[]): Orders {
-    const led = orders[unit];
-    const home = this.block(led);
+    const { frame } = this.pieceOf(orders, unit);
     const draw = (from: Vec[], way: Vec[]) => steady(trace(from, way, 6 * this.metres, this.land), 4 * this.metres).slice(1);
     const drawn = draw(kept, hand);
-    const back = !drawn.length || inside(drawn.at(-1)!, home, 8 * this.metres);
+    const going = picked.includes(unit) ? picked : this.together(orders, unit);
+    const turns = this.wheel(frame, drawn, going.map((id) => minus(orders[id].start.at, frame.at)));
+    const foe = drawn.length ? this.enemyAt(drawn.at(-1)!) : undefined;
+
     const next: Record<string, Order> = { ...orders };
-    for (const id of picked.includes(unit) ? picked : [unit]) {
-      const { unit: name, start } = orders[id];
-      const order: Order = { unit: name, start, path: [] };
-      const shift = minus(start.at, led.start.at);
-      const path = back ? [] : id === unit ? drawn : draw([start.at], drawn.map((p) => held(add(p, shift), this.field)));
-      const target = path.length ? this.enemyAt(path.at(-1)!) : undefined;
-      next[id] = target ? { ...order, path, target } : { ...order, path };
+    for (const id of going) {
+      const { unit: name, start, group } = orders[id];
+      const order: Order = { unit: name, start, path: [], ...(group && { group }) };
+      if (this.isHome(frame, drawn.at(-1))) {
+        next[id] = order;
+        continue;
+      }
+      const from = minus(start.at, frame.at);
+      const line = drawn.map((p, i) => this.land(held(add(p, turn(from, turns[i])), this.field)));
+      const path = this.isDry([start.at, ...line]) ? line : draw([start.at], line);
+      const target = foe && nearest(path.at(-1) ?? start.at, foe);
+      next[id] = target ? { ...order, path, target: target.unit } : { ...order, path };
     }
     return next;
   }
 
-  enemyAt(p: Vec): string | undefined {
-    return Object.keys(this.enemy).find((id) => inside(p, this.block(this.enemy[id]), 6 * this.metres));
+  /** How far the line has turned at every point of its arrow. */
+  private wheel(frame: Block, path: Vec[], places: Vec[]): number[] {
+    const straight = path.map(() => 0);
+    const line = [frame.at, ...path];
+    if (path.length === 0 || givesGround(frame, path)) return straight;
+    const ways = path.map((p, i) => angleOf(minus(p, line[i])));
+    // The last twitch of the hand should not swing a whole line about.
+    let last = line.length - 2;
+    while (last > 0 && apart(line[last], line.at(-1)!) < 40 * this.metres) last--;
+    ways[ways.length - 1] = angleOf(minus(line.at(-1)!, line[last]));
+    const turns = ways.map((way, i) => {
+      const next = ways[Math.min(i + 1, ways.length - 1)];
+      const by = wrap(way + wrap(next - way) / 2 - frame.facing);
+      return Math.abs(by) < STRAIGHT * 2 ? 0 : by;
+    });
+    // A wide line on a short, sharp turn: the inner end would have to walk backwards, which means something else.
+    const backwards = places.some((from) => {
+      const to = add(path[0], turn(from, turns[0]));
+      return givesGround({ ...frame, at: add(frame.at, from) }, [to]);
+    });
+    return backwards ? straight : turns;
+  }
+
+  /** Whether an arrow was pulled back to where it came from. */
+  private isHome(frame: Block, end: Vec | undefined) {
+    if (!end) return true;
+    const from = minus(end, frame.at);
+    return Math.abs(dot(from, heading(frame.facing))) < Math.min(frame.depth / 2, 24 * this.metres) + 8 * this.metres
+      && Math.abs(dot(from, rightOf(frame.facing))) < Math.min(frame.width / 2, 30 * this.metres) + 8 * this.metres;
+  }
+
+  private isDry(line: Vec[]) {
+    if (!this.rivers.length) return true;
+    return line.every((p, i) => {
+      if (!i) return true;
+      const pieces = Math.ceil(apart(p, line[i - 1]) / 4);
+      return Array.from({ length: pieces }, (_, k) => add(line[i - 1], minus(p, line[i - 1]), k / pieces)).every((q) => !this.wet(q));
+    });
+  }
+
+  /** The enemies an arrow ending here is drawn onto: the whole line of whoever stands there. */
+  private enemyAt(p: Vec): Order[] | undefined {
+    const hit = this.pieces(this.enemy).find(({ units }) => units.some((id) => inside(p, this.block(this.enemy[id]), 6 * this.metres)));
+    return hit?.units.map((id) => this.enemy[id]);
   }
 }
 
+const middle = (points: Vec[]) => points.reduce((sum, p) => add(sum, p, 1 / points.length), point(0, 0));
+const nearest = (p: Vec, orders: Order[]) =>
+  orders.reduce((best, o) => (apart(p, o.start.at) < apart(p, best.start.at) ? o : best));
 const held = (p: Vec, a: Area) => point(Math.max(a.min.x, Math.min(a.max.x, p.x)), Math.max(a.min.y, Math.min(a.max.y, p.y)));
 const stand = (order: Order, to: Vec): Order => ({ ...order, start: { ...order.start, at: to } });
 export const byUnit = (plan: readonly Order[]): Orders => Object.fromEntries(plan.map((o) => [o.unit, o]));
 
 /** An arrow that starts backwards: they hold until struck, then give ground along it. The rules read it the same way. */
-export const givesGround = ({ start, path }: Order) =>
-  path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], start.at)) - start.facing)) > (Math.PI * 2) / 3;
+export const givesGround = ({ at, facing }: Pick<Block, "at" | "facing">, path: Vec[]) =>
+  path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3;

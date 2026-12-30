@@ -23,6 +23,7 @@ const drag = (sheet: Sheet, ...way: Vec[]) => {
   const grip = hand.feel(sheet, way[0]);
   return hand.drag(hand.press(sheet, grip), grip, way);
 };
+const tip = ({ orders }: Sheet, id: string, by = hand) => by.tip(by.pieces(orders).find((p) => p.units.includes(id))!);
 const near = (p: Vec, q: Vec, far = 6) => assert.ok(Math.hypot(p.x - q.x, p.y - q.y) <= far, `${JSON.stringify(p)} is not near ${JSON.stringify(q)}`);
 
 test("dragging a unit inside our ground places it and nothing else", () => {
@@ -40,8 +41,8 @@ test("a unit dragged onto the enemy stays home and attacks him", () => {
 });
 
 test("pulling the short arrow draws a march, and pulling it home strikes it out", () => {
-  const tip = hand.tip(fresh.orders.c);
-  const sent = drag(fresh, tip, v(700, 250), v(900, 250));
+  const own = tip(fresh, "c");
+  const sent = drag(fresh, own, v(700, 250), v(900, 250));
   near(sent.orders.c.path.at(-1)!, v(900, 250));
   assert.ok(sent.orders.c.path.length >= 2, "keeps the bend");
   const home = drag(sent, v(900, 250), v(700, 250), v(700, 105));
@@ -49,13 +50,13 @@ test("pulling the short arrow draws a march, and pulling it home strikes it out"
 });
 
 test("going back over the line rubs it out", () => {
-  const { orders } = drag(fresh, hand.tip(fresh.orders.c), v(700, 450), v(700, 300));
+  const { orders } = drag(fresh, tip(fresh, "c"), v(700, 450), v(700, 300));
   assert.equal(orders.c.path.length, 1);
   near(orders.c.path[0], v(700, 300));
 });
 
 test("an arrow grabbed in the middle is drawn anew from there", () => {
-  const sent = drag(fresh, hand.tip(fresh.orders.c), v(700, 600));
+  const sent = drag(fresh, tip(fresh, "c"), v(700, 600));
   const bent = drag(sent, v(700, 350), v(850, 350));
   near(bent.orders.c.path[0], v(700, 350));
   near(bent.orders.c.path.at(-1)!, v(850, 350));
@@ -81,10 +82,10 @@ test("a box picks units, and what is done to one is done to all", () => {
   assert.deepEqual(boxed.picked, ["a", "b"]);
   const moved = drag(boxed, v(200, 200), v(250, 150));
   near(moved.orders.b.start.at, v(350, 150), 0.01);
-  const sent = drag(boxed, hand.tip(boxed.orders.a), v(200, 500));
+  const sent = drag(boxed, tip(boxed, "a"), v(200, 500));
   near(sent.orders.b.path.at(-1)!, v(300, 500));
   assert.equal(sent.orders.a.target, "foe");
-  assert.equal(sent.orders.b.target, undefined);
+  assert.equal(sent.orders.b.target, "foe");
 });
 
 test("units never stand on each other or outside our ground", () => {
@@ -95,9 +96,9 @@ test("units never stand on each other or outside our ground", () => {
 
 test("only an arrow that starts backwards gives ground", () => {
   const c = fresh.orders.c;
-  assert.equal(givesGround({ ...c, path: [v(700, 40)] }), true);
-  assert.equal(givesGround({ ...c, path: [v(800, 100)] }), false);
-  assert.equal(givesGround(c), false);
+  assert.equal(givesGround(c.start, [v(700, 40)]), true);
+  assert.equal(givesGround(c.start, [v(800, 100)]), false);
+  assert.equal(givesGround(c.start, []), false);
 });
 
 test("an arrow drawn into or across a river stays on its own bank", () => {
@@ -123,4 +124,87 @@ test("an arrow drawn into or across a river stays on its own bank", () => {
   const { a, c } = pull(v(700, 130), v(360, 300), v(360, 500));
   dry([a.start.at, ...a.path]);
   dry([c.start.at, ...c.path]);
+});
+
+/** A line of five with gaps and a bowed middle, a second line behind it, and an enemy line of three. */
+const rank = [0, 1, 2, 3, 4];
+const drawnUp: Scenario = {
+  ...scenario,
+  units: [...rank.map((i) => ({ ...unit(`front-${i}`, 0), group: "line" })), ...rank.map((i) => ({ ...unit(`rear-${i}`, 0), group: "line" })), unit("rider", 0, "cavalry"),
+    ...[0, 1, 2].map((i) => ({ ...unit(`foe-${i}`, 1), group: "foes" }))],
+  armies: [
+    { ...scenario.armies[0], plan: [...rank.map((i) => order(`front-${i}`, 400 + i * 50, 200 + 10 * (2 - Math.abs(i - 2)))), ...rank.map((i) => order(`rear-${i}`, 400 + i * 50, 170)), order("rider", 100, 100)] },
+    { ...scenario.armies[1], plan: [0, 1, 2].map((i) => order(`foe-${i}`, 450 + i * 50, 600, -UP)) },
+  ],
+};
+const general = new Hand(drawnUp, 1);
+const start: Sheet = { orders: byUnit(drawnUp.armies[0].plan), picked: [] };
+const line = [...rank.map((i) => `front-${i}`), ...rank.map((i) => `rear-${i}`)];
+const pull = (sheet: Sheet, ...way: Vec[]) => {
+  const grip = general.feel(sheet, way[0]);
+  return general.drag(general.press(sheet, grip), grip, way);
+};
+const offsets = ({ orders }: Sheet, ids = line) => ids.map((id) => [orders[id].start.at.x - orders[ids[0]].start.at.x, orders[id].start.at.y - orders[ids[0]].start.at.y].map(Math.round));
+
+test("one drag moves a whole line with its gaps, its bow and its second line", () => {
+  const moved = pull(start, v(500, 220), v(600, 170));
+  assert.deepEqual(moved.picked, line);
+  assert.deepEqual(offsets(moved), offsets(start));
+  near(moved.orders["front-2"].start.at, v(600, 170), 8);
+  assert.equal(moved.orders.rider, start.orders.rider);
+});
+
+test("a second click takes out one unit, which then acts alone while the rest stay a line", () => {
+  const all = general.click(start, "front-0");
+  assert.deepEqual(all.picked, line);
+  const one = general.click(all, "front-0");
+  assert.deepEqual(one.picked, ["front-0"]);
+  assert.deepEqual(general.click(one, "front-0").picked, line);
+  const sent = pull(one, v(400, 200), v(300, 200));
+  near(sent.orders["front-0"].start.at, v(300, 200), 8);
+  near(sent.orders["front-1"].start.at, start.orders["front-1"].start.at, 0);
+  assert.deepEqual(general.together(sent.orders, "front-0"), ["front-0"]);
+  assert.equal(general.together(sent.orders, "front-1").length, 9);
+});
+
+test("a line sent round a bend wheels, and arrives as the same line facing the new way", () => {
+  const sent = pull(start, tip(start, "front-2", general), v(500, 450), v(850, 450));
+  const end = (id: string) => sent.orders[id].path.at(-1)!;
+  assert.ok(end("front-0").y - end("front-4").y > 190, "the left end is now the upper end");
+  assert.ok(Math.abs(end("front-0").x - end("front-4").x) < 12);
+  assert.ok(end("front-1").x > end("rear-1").x + 25, "the second line is still behind");
+  assert.ok(line.every((id) => !givesGround(sent.orders[id].start, sent.orders[id].path)));
+});
+
+test("a line pulled backwards gives ground side by side, without wheeling", () => {
+  const { orders } = pull(start, tip(start, "front-2", general), v(500, 80));
+  for (const id of line) {
+    assert.ok(givesGround(orders[id].start, orders[id].path), id);
+    assert.ok(Math.abs(orders[id].path.at(-1)!.x - orders[id].start.at.x) < 1);
+  }
+});
+
+test("a line drawn onto an enemy line attacks along all of it", () => {
+  const { orders } = pull(start, tip(start, "front-2", general), v(500, 600));
+  assert.deepEqual(["front-0", "front-2", "front-4"].map((id) => orders[id].target), ["foe-0", "foe-1", "foe-2"]);
+});
+
+test("the handle behind the middle bows a line and leaves its ends", () => {
+  const picked = general.press(start, { on: "body", unit: "front-2" });
+  const { middle } = general.handles(picked)!;
+  const { orders } = pull(picked, middle!, v(middle!.x, middle!.y - 40));
+  near(orders["front-0"].start.at, start.orders["front-0"].start.at, 0.01);
+  near(orders["front-4"].start.at, start.orders["front-4"].start.at, 0.01);
+  near(orders["front-2"].start.at, v(500, 180), 0.01);
+});
+
+test("a line pulled narrow keeps its order and its second line clear of the first", () => {
+  const picked = general.press(start, { on: "body", unit: "front-2" });
+  const { right } = general.handles(picked)!;
+  const { orders } = pull(picked, right, v(right.x - 90, right.y));
+  const clear = (a: string, b: string) => orders[a].start.at.y - orders[b].start.at.y - general.block(orders[a]).depth / 2 - general.block(orders[b]).depth / 2;
+  assert.ok(orders["front-0"].start.width < 30);
+  for (const i of rank) assert.ok(clear(`front-${i}`, `rear-${i}`) > 0, `front-${i}`);
+  const xs = rank.map((i) => orders[`front-${i}`].start.at.x);
+  assert.deepEqual(xs, [...xs].sort((a, b) => a - b));
 });

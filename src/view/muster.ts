@@ -1,6 +1,6 @@
 import { moment } from "../shared/moment.ts";
-import type { Recording as Course, Scenario, UnitState } from "../shared/types.ts";
-import { Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
+import type { Recording as Course, Scenario, Unit, UnitState } from "../shared/types.ts";
+import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { clamp, hash } from "./math.ts";
 import { dressFor, mannerOf } from "./people.ts";
@@ -60,14 +60,16 @@ export class Muster implements Recording {
       this.alone(String(e));
     }
     const kinds: Kind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
+    const kindOf = (u: Unit): number => {
+      const id = dressFor(u), manner = mannerOf(u), known = kinds.findIndex((k) => k.id === id);
+      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run }) - 1;
+    };
     const units = scenario.units.map((u, unit) => {
-      const dress = dressFor(u), manner = mannerOf(u), { first, count } = roll[unit];
-      let kind = kinds.findIndex((k) => k.id === dress);
-      if (kind < 0) kind = kinds.push({ id: dress, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run }) - 1;
-      for (let i = first; i < first + count; i++) {
-        // the leader, the standard and the trumpet, for whom `Drill` finds the middle of the front
-        const role = manner.mounted || i > first + 2 ? 0 : i - first + 1;
-        men.set([Math.floor(hash(i * 7 + 3) * 2 ** 31), unit | (kind << 16), 0, u.side | (role << 8)], i * 4);
+      const { first, count, each } = roll[unit], kind = kindOf(u);
+      for (let c = 0; c * each < count; c++) {
+        const own = kindOf(companyOf(u, c)), { mounted } = kinds[own];
+        // the leader, the standard and the trumpet of each company, for whom `Drill` finds the middle of the front
+        for (let k = 0, i = first + c * each; k < each; k++, i++) men.set([Math.floor(hash(i * 7 + 3) * 2 ** 31), unit | (own << 16), 0, u.side | ((mounted || k > 2 ? 0 : k + 1) << 8)], i * 4);
       }
       return { side: u.side, kind, first, count };
     });
