@@ -51,6 +51,8 @@ export const RULES = {
   thinks: 2,
   /** Farther from an enemy than this, body to body, it goes straight at him and picks a side later. */
   round: 40,
+  /** A side of an enemy is taken when a friend who fights reaches this many metres into the place there. */
+  crowd: 6,
   /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
   press: 1.4,
   /** How fast friends who stand or fight on the same ground sort themselves out. */

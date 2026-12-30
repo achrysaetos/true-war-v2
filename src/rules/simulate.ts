@@ -650,10 +650,24 @@ class Battle {
       const [nx, ny] = normal(foe, f);
       const out = (f === 0 || f === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
       const beyond = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
+      if (this.crowded(i, b, foe, f, before)) continue;
       const way = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
       if (way < least) [best, least] = [f, way];
     }
     return best;
+  }
+
+  /** Whether a friend who fights already stands where the unit would have to. */
+  crowded(i: number, b: Body, foe: Body, face: Face, before: Claim[]): boolean {
+    const [nx, ny] = normal(foe, face);
+    const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+    const place = { ...b, x: foe.x + nx * out, y: foe.y + ny * out, fx: -nx, fy: -ny };
+    return this.sides[b.unit.side].some((k) => {
+      const f = this.bodies[k];
+      if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned) return false;
+      const o = overlap(place, f);
+      return o !== null && o.deep > RULES.crowd;
+    });
   }
 
   /** How far a unit stands from its place at one side of an enemy. */
