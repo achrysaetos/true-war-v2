@@ -32,13 +32,22 @@ export const trials: Trial[] = [
 
 const his = redrawn(pydna);
 const stay = () => ({}), on = (by: number) => (from: Vec) => ({ path: [v(from.x, from.y - by)] }), go = (target: string, ...path: Vec[]) => () => at(target, ...path);
+const near = (x: number, y: number, target: string) => () => ({ at: v(x, y), path: [], target });
+/** The King's horse stands on the left, behind the Thracian horse. */
+const horse = { "kings-horse-1": near(760, 640, "horse-right"), "kings-horse-2": near(760, 680, "numidians") };
+/** The Guard changes places with the Thracians, to meet the elephants with pikes. */
+const guard = { guard: near(700, 470, "elephants-1"), thracians: () => ({ at: v(700, 510), path: [] }) };
+const cretans = { cretans: () => ({ at: v(700, 560), path: [v(700, 480)] }) };
 
 /** For a player who leads Perseus. */
 export const others: Trial[] = [
   { name: "Perseus's plan", wins: false, plan: his({}) },
-  { name: "Everyone stays beyond the stream", wins: null, plan: his({ "": stay }) },
+  { name: "The Guard meets the elephants, with Gauls, Cretans and the King's horse beside it", wins: true, plan: his({ ...guard, ...horse, ...cretans, gauls: () => ({ at: v(640, 560), path: [v(660, 470)] }), white: on(265) }) },
+  { name: "The first Bronze-shields turn on the allies, the rest wait by the stream", wins: true, plan: his({ ...horse, ...cretans, guard: go("elephants-1"), bronze: on(80), white: on(130), gauls: on(130), "bronze-1": go("allies-right-front", v(600, 440)), "bronze-2": go("allies-right-second", v(580, 440)) }) },
+  { name: "The whole phalanx crosses farther left, on the open ground", wins: true, plan: his({ ...guard, ...horse, bronze: (f) => ({ at: v(f.x + 60, 480), path: [v(f.x + 100, f.y - 200)] }), white: (f) => ({ at: v(f.x + 60, 500), path: [v(f.x + 80, f.y - 200)] }) }) },
+  { name: "The Guard meets the elephants, the rest as it was", wins: null, plan: his(guard) },
   { name: "The Guard and the Bronze-shields wait for the White-shields", wins: null, plan: his({ guard: on(40), bronze: on(60), white: on(120) }) },
   { name: "The King's horse rides round the left wing", wins: null, plan: his({ "kings-horse-1": go("allies-left-front", v(60, 300)), "kings-horse-2": go("second-triarii", v(30, 300), v(60, 60)) }) },
-  { name: "The Paeonians and the Thracian horse guard the side of the Guard", wins: null, plan: his({ "thracian-horse": go("greeks"), thracians: on(100), paeonians: on(60) }) },
-  { name: "Everyone straight ahead", wins: null, plan: his({ "": on(300) }) },
+  { name: "Everyone stays beyond the stream", wins: false, plan: his({ "": stay }) },
+  { name: "Everyone straight ahead", wins: false, plan: his({ "": on(300) }) },
 ];

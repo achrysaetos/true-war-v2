@@ -33,10 +33,10 @@ const armies: Division[] = [
   division(0, "allies-right", 235, -197, "ally-168", ALLIES, 20, ["allies-right-second", "Allies, right, second line", 3]),
   division(0, "allies-left", -285, -240, "ally-168", ALLIES, 20, ["allies-left-front", "Allies, left", 3]),
   division(0, "allies-left", -285, -272, "ally-168", ALLIES, 20, ["allies-left-second", "Allies, left, second line", 3]),
-  division(0, "elephants", 235, -110, "elephant-168", { files: 5, ranks: 3 }, 4, ...several("elephants", "Elephants", 1, 1)),
+  division(0, "elephants", 235, -106, "elephant-168", { files: 5, ranks: 3 }, 4, ...several("elephants", "Elephants", 1, 1)),
   division(0, "elephants", 235, -128, "numidian-foot", { files: 32, ranks: 13 }, 6, ["numidian-foot", "Numidian foot", 3]),
   division(0, "greeks", 165, -215, "ally-greek-168", { files: 36, ranks: 22 }, 3, ["greeks", "Pergamenes and Achaeans", 4]),
-  division(0, "horse-right", 350, -190, "numidian-ally", HORSE, 6, ["numidians", "Numidian horse", 4]),
+  division(0, "horse-right", 356, -190, "numidian-ally", HORSE, 6, ["numidians", "Numidian horse", 4]),
   division(0, "horse-right", 340, -250, "roman-horse-168", HORSE, 6, ["horse-right", "Horse, right", 3]),
   division(0, "horse-left", -400, -260, "roman-horse-168", HORSE, 6, ["horse-left", "Horse, left", 3]),
 
@@ -75,12 +75,12 @@ const orders: Record<string, Partial<Order>> = {
   "velites-1": { path: [v(150, 190)] },
   "velites-2": { path: [v(560, 160)] },
 };
-export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 50)] } : id === "cohorts" ? { path: [v(at.x, at.y - 60)] } : {}));
+export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : id === "cohorts" ? { path: [v(at.x, at.y - 60)] } : {}));
 
 /** Each body goes at the Romans as it comes from the camp: the Guard first, the Bronze-shields next, the White-shields last. */
 const perseus = plan(1, (id, at) => {
-  const far = { guard: 280, bronze: 300, white: 400, thracians: 240, paeonians: 230, gauls: 380, cretans: 380 }[id.split("-")[0]];
-  return far ? { path: [v(at.x, at.y - far)] } : {};
+  const far = { guard: 280, bronze: 300, white: 400, thracians: 240, paeonians: 230, gauls: 330, cretans: 330 }[id.split("-")[0]];
+  return far ? { path: [v(at.x, at.y - far)], ...(/gauls|cretans/.test(id) && { target: "allies-left-front" }) } : {};
 });
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
@@ -91,18 +91,20 @@ export const pydna: Scenario = {
   date: "22 June, 168 BC",
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
+  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope.
+  other: { plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : o)) },
   armies: [
     {
       name: "Rome", general: "Paullus",
       story: 
         "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right.",
-      strength: men(0), zone: { min: v(20, 20), max: v(880, 400) }, plan: paullus,
+      strength: men(0), zone: { min: v(20, 20), max: v(898, 400) }, plan: paullus,
     },
     {
       name: "Macedon", general: "Perseus",
       story: 
         "You are Perseus, king of Macedon. A fight over a runaway animal has brought both armies down to the stream. Your phalanx sweeps away whatever stands before its pikes, but struck in the side it is helpless. Beyond the stream the hills will pull it apart, and Rome has elephants on your left.",
-      strength: men(1), zone: { min: v(20, 445), max: v(880, 740) }, plan: perseus,
+      strength: men(1), zone: { min: v(20, 445), max: v(898, 740) }, plan: perseus,
     },
   ],
   units,
