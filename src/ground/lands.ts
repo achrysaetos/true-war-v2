@@ -1,7 +1,20 @@
 import type { Land } from "./land.ts";
+import { alesia } from "./lands/alesia.ts";
 import { cannae } from "./lands/cannae.ts";
 import { carrhae } from "./lands/carrhae.ts";
+import { gaugamela } from "./lands/gaugamela.ts";
+import { hydaspes } from "./lands/hydaspes.ts";
+import { issus } from "./lands/issus.ts";
+import { leuctra } from "./lands/leuctra.ts";
+import { marathon } from "./lands/marathon.ts";
+import { pharsalus } from "./lands/pharsalus.ts";
+import { plataea } from "./lands/plataea.ts";
+import { pydna } from "./lands/pydna.ts";
+import { teutoburg } from "./lands/teutoburg.ts";
 import { thermopylae } from "./lands/thermopylae.ts";
+import { trasimene } from "./lands/trasimene.ts";
+import { trebia } from "./lands/trebia.ts";
+import { zama } from "./lands/zama.ts";
 
-export type LandName = "cannae" | "thermopylae" | "carrhae";
-export const LANDS: Record<LandName, Land> = { cannae, thermopylae, carrhae };
+export const LANDS = { cannae, thermopylae, carrhae, marathon, leuctra, plataea, issus, gaugamela, hydaspes, trebia, trasimene, zama, pydna, pharsalus, alesia, teutoburg } satisfies Record<string, Land>;
+export type LandName = keyof typeof LANDS;

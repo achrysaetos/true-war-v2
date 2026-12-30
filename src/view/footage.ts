@@ -3,6 +3,8 @@
  * that draws or sounds reads it.
  */
 
+import type { Drives } from "./dress.ts";
+import type { Land } from "../ground/land.ts";
 import type { LandName } from "../ground/lands.ts";
 
 export const NOBODY = 0xffffffff;
@@ -14,10 +16,10 @@ export type Point = [number, number];
 
 /** Codes the shaders know by number. */
 export const Action = {
-  Stand: 0, Walk: 1, Run: 2, Guard: 3, Strike: 4, Block: 5, Recoil: 6, Stagger: 7, Throw: 8, Shoot: 9, Backstep: 10, Flee: 11, Pinned: 12, Fall: 13, Lie: 14, Shout: 15, Signal: 16, Yield: 17, Parry: 18, LeanBack: 19, SideStep: 20, Rise: 21, Refuse: 22, Rear: 23, HorseFall: 24, Crouch: 25,
+  Stand: 0, Walk: 1, Run: 2, Guard: 3, Strike: 4, Block: 5, Recoil: 6, Stagger: 7, Throw: 8, Shoot: 9, Backstep: 10, Flee: 11, Pinned: 12, Fall: 13, Lie: 14, Shout: 15, Signal: 16, Yield: 17, Parry: 18, LeanBack: 19, SideStep: 20, Rise: 21, Refuse: 22, Rear: 23, HorseFall: 24, Crouch: 25, Rampage: 32,
 } as const;
 export const Result = { Missed: 0, Shield: 1, Armour: 2, Wound: 3, Kill: 4, LeanedBack: 5, SideStepped: 6, Parried: 7, Moved: 8, Knocked: 9 } as const;
-export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Overhand: 8 } as const;
+export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Overhand: 8, Tusk: 10 } as const;
 /** Seconds for which the longest shot may fly. */
 export const ALOFT = 8;
 /** Hand blows also carry a flight: the time from the start of the swing to its landing. */
@@ -39,7 +41,7 @@ export interface Roster {
 export interface UnitCard { side: number; kind: number; first: number; count: number }
 
 /** The kind of soldier as far as he can be seen or heard. */
-export interface SoldierKind { id: string; people: string; mounted: boolean; missiles: number; walk: number; run: number;
+export interface SoldierKind { id: string; people: string; mounted: boolean; drives?: Drives; missiles: number; walk: number; run: number;
   /** Fights scattered, with room to run back. */
   loose: boolean;
 }
@@ -53,23 +55,9 @@ export interface Scenery {
   longest: number;
   /** Where units stand in both armies' own plans. Farms and trees keep clear of them. */
   posts: Point[];
-  ground: {
-    size: Point;
+  ground: Pick<Land, "size" | "grown" | "walls" | "works" | "cover" | "springs"> & Partial<Pick<Land, "river" | "sea" | "fog" | "north" | "dust" | "wet" | "latitude" | "season" | "wind">> & {
     /** Whose looks it has, from land/places. */
     land?: LandName;
-    /** Its bends, and how deep it is at each. */
-    river?: { course: Point[]; width: number; depths: number[] };
-    /** Everything lower than this is sea. */
-    sea?: number;
-    walls: { line: Point[]; thick: number; height: number }[];
-    north?: number;
-    /** How dusty the soil is, and how much water stands in it, 0 to 1. */
-    dust?: number;
-    wet?: number;
-    latitude?: number | null;
-    season?: number | null;
-    /** Metres a second toward x and y. */
-    wind?: Point;
   };
 }
 

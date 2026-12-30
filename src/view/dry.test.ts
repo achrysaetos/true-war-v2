@@ -11,8 +11,8 @@ import { inksOf } from "./inks.ts";
 import { WORDS } from "./footage.ts";
 
 test("men who flee keep out of the sea, whether watched all along or taken up in the middle", () => {
-  const { scale, ground, armies, units } = thermopylae, course = simulate(thermopylae, [armies[0].plan, armies[1].plan]);
-  const dry = new Dry(ground, scale), drill = new Drill(thermopylae), roll = musterRoll(thermopylae), words = new Uint32Array(drill.people * WORDS), places = new Float32Array(words.buffer);
+  const { scale, armies, units } = thermopylae, course = simulate(thermopylae, [armies[0].plan, armies[1].plan]);
+  const dry = new Dry(thermopylae), drill = new Drill(thermopylae), roll = musterRoll(thermopylae), words = new Uint32Array(drill.people * WORDS), places = new Float32Array(words.buffer);
   drill.take(course);
   const first = course.happenings.find((h) => h.kind === "break")!.time * scale;
   const broke = new Map(course.happenings.filter((h) => h.kind === "break").map((h) => [h.unit, h.time * scale]));

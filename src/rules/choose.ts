@@ -1,7 +1,7 @@
 import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
-import { type Body, gap, gapTo, normal, overlap } from "./body.ts";
+import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
@@ -226,9 +226,9 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   say("stand", "hold");
 }
 
-/** Whether an enemy is horse and free to ride off. Foot does not leave its place for him. */
+/** Whether an enemy is horse or a beast and free to run on. Foot does not leave its place for him. */
 function outruns(foe: Body, b: Body, { pinned }: Claim) {
-  return foe.kind.mounted && !b.kind.mounted && !pinned;
+  return (foe.kind.mounted || foe.kind.beast) && !b.kind.mounted && !pinned;
 }
 
 /** Whether an enemy walks straight at this unit with nobody else to fight. Then it is better met standing. */
@@ -238,5 +238,5 @@ function comesAt(war: Battle, b: Body, j: number, before: Claim[]) {
   if (pinned || doing === "stand" || doing === "shoot" || doing === "fallBack" || doing === "support") return false;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const ahead = dx * foe.fx + dy * foe.fy;
-  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + RULES.lap;
+  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + lapOf(b, foe);
 }

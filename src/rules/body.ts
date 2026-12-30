@@ -1,6 +1,6 @@
 import { layout } from "../shared/formation.ts";
 import type { Cause, Doing, Order, Unit, Vec } from "../shared/types.ts";
-import { KINDS, type Strength } from "./kinds.ts";
+import { KINDS, RULES, type Strength } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
 
 /** Front, left, right, rear. */
@@ -233,3 +233,6 @@ export function normal(b: Body, face: Face): [number, number] {
   if (face === 3) return [-b.fx, -b.fy];
   return face === 1 ? [-b.fy, b.fx] : [b.fy, -b.fx];
 }
+
+/** How far to the side of a front its enemy is still in reach. Nobody laps round a beast, and it runs on past whoever stands beside its way. */
+export const lapOf = (a: Body, b: Body) => (a.kind.beast || b.kind.beast ? RULES.reach : RULES.lap);

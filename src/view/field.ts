@@ -4,6 +4,7 @@ import { DOWN, FASTEST, FOV, speedAt } from "./camera.ts";
 import { Captions } from "./captions.ts";
 import { Chronicle } from "./chronicle.ts";
 import { Closer, whole } from "./closer.ts";
+import { cornerOf } from "./corner.ts";
 import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
 import { inksOf } from "./inks.ts";
@@ -23,7 +24,7 @@ export const createField: CreateField = paint;
 /** The same, with its workings within reach of `dev/view`. */
 export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; direct?: () => Director | null }> {
   // the rules and the plan have metres of their own; everything the stage draws is in real ones
-  const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, { scenario: scenery, ground } = scene(scenario);
+  const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, corner = cornerOf(scenario), { scenario: scenery, ground } = scene(scenario);
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
@@ -41,7 +42,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     const middle = closer.back({ x: w / 2, y: h / 2 }), distance = tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)) / closer.times;
     // looking back while a battle is watched may end nearer than this
     camera.limits.far = Math.max(camera.limits.far, distance);
-    return { x: (middle.x - w / 2) / scale, y: (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
+    return { x: corner.x + width / 2 + (middle.x - w / 2) / scale, y: corner.y + height / 2 + (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
   };
   const speed = speedometer(host, () => stage.pace);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
@@ -59,11 +60,11 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     return director;
   };
 
-  /** Places along the front of every unit at the start, in real metres from the middle of the field. */
+  /** Places along the front of every unit at the start, in real metres. */
   const posts = ({ frames }: Recording): [number, number][] =>
     frames[0].flatMap((s) => Array.from({ length: Math.ceil((s.width * K) / 80) }, (_, i, n = Math.ceil((s.width * K) / 80)): [number, number] => {
       const along = ((i + 0.5) / n - 0.5) * s.width;
-      return [(s.at.x + along * Math.sin(s.facing)) * K - width / 2, (s.at.y - along * Math.cos(s.facing)) * K - height / 2];
+      return [(s.at.x + along * Math.sin(s.facing)) * K + corner.x, (s.at.y - along * Math.cos(s.facing)) * K + corner.y];
     }));
   const steered = (): boolean => performance.now() - touched <= RETURNS * 1000;
 
@@ -105,9 +106,9 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       if (mode === "plan") captions.clear();
       else if (drawn) captions.draw(time * K, dt, stage, steered() ? null : director);
       const { x, y, distance, pitch, heading } = camera.now;
-      sound.update({ recording, time, mode, ear: { x: (x + width / 2) / K, y: (y + height / 2) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
+      sound.update({ recording, time, mode, ear: { x: (x - corner.x) / K, y: (y - corner.y) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
     },
-    pace: () => (mode === "plan" ? 1 : Math.min(FASTEST, director && !steered() ? director.speed(speedAt(camera.now.distance)) : speedAt(camera.now.distance)) / K),
+    pace: () => (mode === "plan" ? 1 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
     look(how) {
       mode = how;
       closer.whole();
@@ -115,12 +116,12 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     },
     sound: (on) => sound.on(on),
     toScreen(p: Vec) {
-      const at = stage.project(p.x * K - width / 2, p.y * K - height / 2);
+      const at = stage.project(p.x * K + corner.x, p.y * K + corner.y);
       return at ? { x: at[0], y: at[1] } : { x: -1e4, y: -1e4 };
     },
     toGround(p: Vec) {
       const at = stage.ground(p.x, p.y);
-      return at ? { x: (at[0] + width / 2) / K, y: (at[1] + height / 2) / K } : { x: -1e4, y: -1e4 };
+      return at ? { x: (at[0] - corner.x) / K, y: (at[1] - corner.y) / K } : { x: -1e4, y: -1e4 };
     },
     zoom(at, factor, to) {
       if (mode !== "plan") return;

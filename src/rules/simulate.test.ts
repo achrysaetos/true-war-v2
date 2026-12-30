@@ -392,7 +392,7 @@ test("horse will not go near elephants", () => {
 });
 
 test("broken elephants trample the friends behind them", () => {
-  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 40, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 900 }, { id: "far", side: 1, at: v(780, 580), men: 20 });
+  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 3, width: 6, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 3000 }, { id: "far", side: 1, at: v(780, 580), men: 20 });
   const broke = when("beast", "break");
   assert.ok(at(recording, track("friend"), broke + 1).morale - at(recording, track("friend"), broke + 25).morale > 0.03);
 });

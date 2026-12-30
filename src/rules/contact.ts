@@ -1,5 +1,5 @@
 import { type Battle, clamp, TICK } from "./battle.ts";
-import { type Face, overlap, trim } from "./body.ts";
+import { type Face, lapOf, overlap, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 
 /** Who is near whom, who touches whom, and the harm done hand to hand. */
@@ -93,6 +93,7 @@ function strike(war: Battle, i: number, j: number) {
   const [u0, v0] = [x * b.fx + y * b.fy, y * b.fx - x * b.fy];
   const facing = a.fx * b.fx + a.fy * b.fy;
   const turned = a.fy * b.fx - a.fx * b.fy;
+  const lap = lapOf(a, b);
   const on = war.on;
   on[0] = on[1] = on[2] = on[3] = 0;
   for (let k = 0; k < FILES; k++) {
@@ -101,7 +102,7 @@ function strike(war: Battle, i: number, j: number) {
     const v = v0 + facing * aside;
     const ahead = Math.abs(u) - b.halfDepth;
     const beside = Math.abs(v) - b.halfWidth;
-    if (Math.min(ahead, beside) > RULES.reach || Math.max(ahead, beside) > RULES.lap) continue;
+    if (Math.min(ahead, beside) > RULES.reach || Math.max(ahead, beside) > lap) continue;
     // The enemy must lie before this file and not behind its back.
     const cu = clamp(u, -b.halfDepth, b.halfDepth) - u;
     const cv = clamp(v, -b.halfWidth, b.halfWidth) - v;
