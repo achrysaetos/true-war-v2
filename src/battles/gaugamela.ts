@@ -90,7 +90,7 @@ const darius = plan(1, (id) => sallies[id] ?? {});
 export const gaugamela: Scenario = {
   id: "gaugamela",
   title: "Gaugamela",
-  date: "1 October, 331 BC",
+  date: "1 October 331 BC",
   scale: SCALE,
   ground: groundOf("gaugamela", SCALE, WIDTH, HEIGHT),
   armies: [

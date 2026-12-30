@@ -56,6 +56,13 @@ test("going back over the line rubs it out", () => {
   near(orders.c.path[0], v(700, 300));
 });
 
+test("a hand that goes back a little beside a bent line rubs it out too", () => {
+  const sent = drag(fresh, tip(fresh, "c"), v(700, 300), v(850, 450), v(850, 650));
+  const { orders } = drag(sent, v(850, 650), v(830, 470), v(700, 320), v(500, 330));
+  assert.ok(orders.c.path.every((p) => p.x <= 712), JSON.stringify(orders.c.path));
+  near(orders.c.path.at(-1)!, v(500, 330));
+});
+
 test("an arrow pulled by its middle bends there and still ends where it did", () => {
   const sent = drag(fresh, tip(fresh, "c"), v(700, 600));
   const bent = drag(sent, v(700, 350), v(850, 340), v(850, 350));
@@ -299,6 +306,8 @@ test("a line goes by its own name, and a unit taken out of it by his", () => {
   const named = new Hand({ ...drawnUp, groups: { line: { name: "The line" } } }, 1);
   assert.equal(named.called(line), "The line");
   assert.equal(named.called(["front-0"]), "front-0");
+  const alone = new Hand({ ...drawnUp, units: drawnUp.units.map((u) => (u.id === "front-0" ? { ...u, group: "guard" } : u)), groups: { guard: { name: "The guard" } } }, 1);
+  assert.equal(alone.called(["front-0"]), "The guard");
 });
 
 test("engines are placed but never sent, alone or among others", () => {

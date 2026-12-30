@@ -97,13 +97,22 @@ export const across = (a: Vec, b: Vec, { outlines }: Barred): Vec | undefined =>
 
 const NOTHING: Barred = { outlines: [], margin: 0 };
 
+/** In steps of the hand: how far beside its line it may go back and still rub it out. A hand never finds the same line twice. */
+const RUB = 4;
+
 /**
- * Follows the hand. Going back over the line rubs it out, so a stroke is corrected without letting go. Where the ground is
+ * Follows the hand. Going back along the line rubs it out, so a stroke is corrected without letting go. Where the ground is
  * barred the line slides along its edge, on its own side.
  */
 export const trace = (from: Vec[], hand: Vec[], step: number, barred = NOTHING): Vec[] => {
   const line = [...from];
   const reach = (to: Vec) => {
+    for (let i = 1; i < line.length - 1; i++) {
+      const spot = nearestOn(to, line[i - 1], line[i]);
+      if (apart(to, spot) >= RUB * step || dot(minus(to, line.at(-1)!), minus(line[i], line[i - 1])) >= 0 || across(spot, to, barred)) continue;
+      line.splice(i, Infinity, spot);
+      break;
+    }
     while (line.length > 1 && apart(to, line.at(-2)!) < apart(line.at(-1)!, line.at(-2)!)
       && dot(minus(to, line.at(-1)!), minus(line.at(-2)!, line.at(-1)!)) > 0) line.pop();
     if (apart(to, line.at(-1)!) >= step) line.push(to);

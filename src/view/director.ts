@@ -96,6 +96,8 @@ const LOW = 60, ASTRAY = 90, STALE = 75;
 const BEFORE = 16, AFTER = 20, SOLEMN = 4;
 /** Battle seconds before a body's first blow at which the camera is beside it. */
 const FIRST = 5;
+/** Battle seconds that a ride along with men on a long way takes, there and back. */
+const BESIDE = 30;
 /** Guessed: the seconds of film that the camera needs to leave one place and be at another. */
 const NOTICE = 7;
 /** By how much news must outweigh what is told less than a minute before it for the camera to skip the earlier. */
@@ -506,6 +508,9 @@ export class Director {
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
+    // men on a long way are ridden along with, unless something as great is close at hand
+    const along = m.rides && !this.turnings.some((o) => o.tick > m.tick && o.tick < m.tick + BESIDE * this.tps && o.weight >= m.weight) ? this.closest(m, m.about) : undefined;
+    if (along !== undefined) return [{ ...this.beside(along), of: m.tick, yields: false, until: at + 6 }];
     // men who come up fresh, or behind the enemy, are met on their way, and then seen from above as they arrive; late in a long day only from above
     const division = this.arriving(m), coming = division !== undefined && (m.first !== undefined || this.sated < 0.5) ? this.closest(m, division) : undefined;
     const leader = this.leads(m) ? this.closest(m, m.about) : undefined;
