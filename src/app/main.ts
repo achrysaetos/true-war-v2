@@ -74,7 +74,6 @@ function planning() {
 
 function watching(from = 0) {
   field.look("watch");
-  field.sound(true);
   const end = duration(recording);
   let time = from;
   let paused = false;
@@ -118,11 +117,37 @@ addEventListener("keydown", (e) => {
   if (pause) (e.preventDefault(), pause.click());
 });
 
+/** Sound wakes at the first press by itself. The choice to go without it is kept. */
+function soundButton() {
+  const read = () => {
+    try {
+      return localStorage.getItem("silent") !== "yes";
+    } catch {
+      return true;
+    }
+  };
+  let on = read();
+  const button = element("button", { className: "sound", onclick: () => ((on = !on), tell()) });
+  const tell = () => {
+    button.textContent = on ? "Sound on" : "Sound off";
+    button.setAttribute("aria-pressed", String(on));
+    field.sound(on);
+    try {
+      localStorage.setItem("silent", on ? "no" : "yes");
+    } catch {
+      // A page without storage still plays.
+    }
+  };
+  tell();
+  document.body.append(button);
+}
+
 let last = performance.now();
 function frame(now: number) {
   tick(Math.min(0.1, (now - last) / 1000));
   last = now;
   requestAnimationFrame(frame);
 }
+soundButton();
 planning();
 requestAnimationFrame(frame);
