@@ -1,4 +1,4 @@
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import type { Order, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
 import { type Division, drawUp, type Soldier } from "./drawn-up.ts";
 
@@ -39,7 +39,8 @@ const armies: Division[] = [
   ...legion(540, "nineteen", "Nineteenth Legion"),
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
+/** The woods hide the bands. Whatever is on the road is a column on the march, which forms a line once it sees an enemy near. */
+const units = placed.map(({ unit }): Unit => (unit.side === 1 ? { ...unit, column: true } : unit));
 
 const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
@@ -49,7 +50,7 @@ export const drawnUp = plan(0, () => ({}));
 /** Arminius's plan: wait among the trees until the column is in the narrows, then fall on all of it at once. */
 const prey: Record<string, string> = {
   companions: "seventeen-3", "cherusci-west-1": "seventeen-1", "cherusci-west-2": "seventeen-2", "cherusci-east-1": "eighteen-1", "cherusci-east-2": "eighteen-2",
-  "youths-1": "seventeen-2", "youths-2": "eighteen-1", "chatti-1": "cohort", "chatti-2": "cohort", "bructeri-1": "eighteen-3", "bructeri-2": "baggage", "marsi-1": "nineteen-1", "marsi-2": "nineteen-2",
+  "youths-1": "seventeen-2", "youths-2": "eighteen-1", "chatti-1": "horse", "chatti-2": "cohort", "bructeri-1": "eighteen-3", "bructeri-2": "baggage", "marsi-1": "nineteen-1", "marsi-2": "nineteen-2",
 };
 export const arminius: Plan = plan(0, (id) => ({ target: prey[id] }));
 
@@ -65,6 +66,8 @@ export const teutoburg: Scenario = {
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 300 },
+  // Against a player, half the Chatti and the Bructeri wait among the trees until they see how it goes.
+  other: { plan: arminius.map((o) => (/(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] } : o)) },
   armies: [
     {
       name: "The Germans", general: "Arminius",
