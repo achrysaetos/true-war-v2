@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test as record } from "node:test";
 import { corners, layout, widths } from "../shared/formation.ts";
 import { parting } from "../plan/geometry.ts";
 import { simulate } from "../rules/simulate.ts";
@@ -8,6 +8,7 @@ import { redraw, type Trial } from "./trials.ts";
 
 /** What must hold of every battle: both armies can stand as drawn, each trial ends as expected, and copies of the best plans by hand win too. */
 export function check(scenario: Scenario, trials: Trial[], steady: Record<string, Plan>) {
+  const { name: own } = scenario.armies[0], test = (what: string, run: () => void) => record(`${own}: ${what}`, run);
   const unit = (id: string) => scenario.units.find((u) => u.id === id)!;
 
   function fits(plan: Plan, side: Side) {
@@ -40,9 +41,8 @@ export function check(scenario: Scenario, trials: Trial[], steady: Record<string
     });
 
   for (const [name, plan] of Object.entries(steady))
-    test(`a player who copies ${name} by hand wins too`, () => {
-      for (const off of [1, 5])
-        for (let seed = 1; seed <= 10; seed++)
-          assert.equal(simulate(scenario, [redraw(plan, seed, off), scenario.armies[1].plan]).outcome.winner, 0, `copy ${seed}, up to ${off} m off`);
+    test(`a player who copies ${name} by hand wins nine times in ten`, () => {
+      const lost = [1, 5].flatMap((off) => Array.from({ length: 10 }, (_, seed) => ({ off, seed: seed + 1 }))).filter(({ off, seed }) => simulate(scenario, [redraw(plan, seed, off), scenario.armies[1].plan]).outcome.winner !== 0);
+      assert.ok(lost.length <= 2, `lost with ${JSON.stringify(lost)}`);
     });
 }

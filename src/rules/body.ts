@@ -6,6 +6,9 @@ import { cos, length, sin } from "./trig.ts";
 /** Front, left, right, rear. */
 export type Face = 0 | 1 | 2 | 3;
 
+/** A place a unit has picked for itself, and since when. */
+export interface Spot { x: number; y: number; fx: number; fy: number; since: number; row: number }
+
 /** Everything the rules keep about one unit while the battle runs. */
 export interface Body {
   unit: Unit;
@@ -75,6 +78,10 @@ export interface Body {
   /** Seconds since it broke, or -1. */
   fled: number;
   wavered: boolean;
+  /** Until when its close order is lost, on rough ground or just after it. */
+  ragged: number;
+  /** It has made the one charge it had. */
+  done: boolean;
   /** It has nowhere left to step back to. */
   cornered: boolean;
   /** It marched off by order, and counts nowhere any more. */
@@ -106,6 +113,12 @@ export interface Body {
   rate: number;
 }
 
+/** The ground a body covers. */
+export type Box = Pick<Body, "x" | "y" | "fx" | "fy" | "halfWidth" | "halfDepth" | "round">;
+
+/** The ground it would cover somewhere else. */
+export const boxAt = ({ halfWidth, halfDepth, round }: Body, { x, y, fx, fy }: Spot): Box => ({ x, y, fx, fy, halfWidth, halfDepth, round });
+
 /** Rounds alike above and below zero, so that a mirrored battle stays mirrored to the last digit. */
 const even = (n: number, parts: number) => (n < 0 ? -Math.round(-n * parts) : Math.round(n * parts)) / parts;
 /** For metres and men. */
@@ -132,15 +145,15 @@ export function muster(unit: Unit, order: Order): Body {
   const { facing, width } = order.start;
   const at = { x: tidy(order.start.at.x), y: tidy(order.start.at.y) };
   const [fx, fy] = [trim(cos(facing)), trim(sin(facing))];
-  const health = tidy(unit.men * kind.stay * quality);
+  const fresh = tidy(unit.men * kind.stay * quality);
   const body: Body = {
     unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
-    men: unit.men, health, fresh: health,
+    men: unit.men, health: tidy(fresh * (unit.fresh ?? 1)), fresh,
     order, came: at, route: order.path, next: 0,
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0,
-    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, cornered: false, left: false,
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, done: false, cornered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };
@@ -149,7 +162,7 @@ export function muster(unit: Unit, order: Order): Body {
 }
 
 /** How far a point is from a body: 0 inside it. */
-export function gapTo(b: Body, x: number, y: number): number {
+export function gapTo(b: Box, x: number, y: number): number {
   const dx = x - b.x;
   const dy = y - b.y;
   const ahead = Math.abs(dx * b.fx + dy * b.fy) - b.halfDepth;
@@ -158,7 +171,7 @@ export function gapTo(b: Body, x: number, y: number): number {
   return aside <= 0 ? ahead : length(ahead, aside);
 }
 
-function cornerGap(a: Body, b: Body): number {
+function cornerGap(a: Box, b: Box): number {
   const ux = a.fx * a.halfDepth;
   const uy = a.fy * a.halfDepth;
   const vx = -a.fy * a.halfWidth;
@@ -167,7 +180,7 @@ function cornerGap(a: Body, b: Body): number {
 }
 
 /** Whether the circles round two bodies come within `room` of each other. Everything finer asks this first. */
-export function near(a: Body, b: Body, room: number): boolean {
+export function near(a: Box, b: Box, room: number): boolean {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   const far = a.round + b.round + room;
@@ -175,14 +188,14 @@ export function near(a: Body, b: Body, room: number): boolean {
 }
 
 /** How far apart two bodies are, or Infinity once that is more than `within`. */
-export function gap(a: Body, b: Body, within: number): number {
+export function gap(a: Box, b: Box, within: number): number {
   if (!near(a, b, within)) return Infinity;
   const g = Math.min(cornerGap(a, b), cornerGap(b, a));
   return g > within ? Infinity : g;
 }
 
 /** The shortest push that parts two bodies, pointing from `b` to `a`, or null when they are apart. */
-export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; deep: number } | null {
+export function overlap(a: Box, b: Box, room = 0): { x: number; y: number; deep: number } | null {
   if (!near(a, b, room)) return null;
   const dx = a.x - b.x;
   const dy = a.y - b.y;
