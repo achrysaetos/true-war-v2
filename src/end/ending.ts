@@ -1,4 +1,5 @@
 import "./ending.css";
+import { called, capital } from "../shared/called.ts";
 import { corners } from "../shared/formation.ts";
 import { stands, type FieldView, type Recording, type Scenario, type Vec } from "../shared/types.ts";
 import { type Moment, moments, tell, type Words } from "./moments.ts";
@@ -30,6 +31,15 @@ const STAND = 6;
 const PACE = 10;
 /** Pixels of the arrow for a unit that struck from where it stood. */
 const STUB = 46;
+/** More arrows than this in one picture say nothing. */
+const ARROWS = 4;
+/** A way is drawn back from its end for as long as it is no longer than this many times the straight line. A half circle is 1.57. */
+const WINDING = 1.6;
+/** Points at the tail of a way among which a sharp turn is left out. */
+const HOOK = 6;
+/** How far the arc of a shot rises, as a share of its length, and how near its mark it comes down. */
+const ARC = 0.18;
+const SHORT = 0.88;
 
 const svg = (tag: string, name: string) => {
   const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -65,11 +75,12 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   again.onclick = () => ways.watch(from(told[shown]));
 
   const words = (parts: Words) =>
-    parts.map((part) => {
+    parts.map((part, i) => {
       if (typeof part === "string") return part;
       const name = document.createElement("span");
       name.className = `side-${units[part].side}`;
-      name.textContent = units[part].name;
+      const said = called(units[part].name);
+      name.textContent = i ? said : capital(said);
       return name;
     });
   const choices = told.map((moment, i) => {
@@ -118,7 +129,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   };
 }
 
-/** Ink over the field: the way the strikers came, a ring where the blow fell, their names, and paper over the rest. */
+/** Ink over the field: the last stretch of the way the strikers came or the arc of their shots, a ring where the blow fell, their names, and paper over the rest. */
 function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { frames, step }: Recording, moment: Moment) {
   const last = Math.round(moment.time / step);
   const veil = svg("rect", "veil");
@@ -138,7 +149,8 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     label.textContent = units[unit].name;
     return label;
   };
-  const routes = moment.strikers.map((unit) => ({ unit, shape: svg("path", `route side-${units[unit].side}`), label: name(unit), track: track(frames.map((f) => f[unit].at)) }));
+  const shot = moment.blow === "volley";
+  const routes = moment.strikers.slice(0, ARROWS).map((unit) => ({ unit, shape: svg("path", `${shot ? "shot" : "route"} side-${units[unit].side}`), label: name(unit), track: stretch(track(frames.slice(0, last + 1).map((f) => f[unit].at))) }));
   const struck = name(moment.struck[0]);
   sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.slice(0, routes.length === 2 ? 2 : 1).map((r) => r.label));
 
@@ -155,7 +167,10 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     sheet.classList.toggle("struck", frame === last);
     for (const { unit, shape } of outlines) set(shape, { points: line(corners(now[unit], now[unit].depth).map(field.toScreen)) });
     const spots = frames[last].filter((u) => u.doing !== "gone").map((u) => field.toScreen(u.at));
-    const crowd = (y: number) => spots.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
+    const near = (list: Vec[], y: number) => list.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
+    // a name may lie over men, but not over an arrow
+    const inked = routes.flatMap(({ unit, track }) => (shot ? arc(field.toScreen(frames[last][unit].at), at) : track.map((p) => field.toScreen(p.at))));
+    const crowd = (y: number) => near(spots, y) + 3 * near(inked, y);
     const [over, under] = [-radius - 14, radius + 26];
     const fuller = crowd(at.y + under) - crowd(at.y + over);
     const fromBelow = field.toScreen(frames[last][moment.strikers[0] ?? moment.struck[0]].at).y > at.y;
@@ -165,10 +180,12 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     write(struck, at.x, at.y + lift, width);
     written.push(struck.getBoundingClientRect());
     for (const { unit, shape, label, track } of routes) {
+      const foe = moment.struck.includes(now[unit].foe) ? now[unit].foe : moment.struck[0];
+      const [here, aim] = [now[unit].at, now[foe].at].map(field.toScreen);
+      const end = field.toScreen(frames[last][unit].at);
       let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
-      const here = way[way.length - 1];
-      if (way.every((p) => Math.hypot(p.x - here.x, p.y - here.y) < STUB)) {
-        const aim = field.toScreen(now[moment.struck.includes(now[unit].foe) ? now[unit].foe : moment.struck[0]].at);
+      if (shot) way = now[unit].doing === "shoot" || frame === last ? arc(here, aim) : [here];
+      else if (track.every((p) => { const at = field.toScreen(p.at); return Math.hypot(at.x - end.x, at.y - end.y) < STUB; })) {
         const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
         way = [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
       }
@@ -179,7 +196,9 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
       write(label, way[0].x, y, width);
       let box = label.getBoundingClientRect();
       const free = down > 0 && y + box.height > bottom ? -1 : down;
-      for (let n = 1; n < 4 && written.some((b) => box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom); n++) {
+      const sheetAt = sheet.getBoundingClientRect();
+      const taken = () => written.some((b) => box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom) || inked.some((p) => p.x > box.left - sheetAt.left && p.x < box.right - sheetAt.left && p.y > box.top - sheetAt.top + 6 && p.y < box.bottom - sheetAt.top - 6);
+      for (let n = 1; n < 4 && taken(); n++) {
         write(label, way[0].x, y + free * n * box.height, width);
         box = label.getBoundingClientRect();
       }
@@ -202,6 +221,34 @@ function track(places: Vec[]) {
     if (Math.hypot(at.x - before.x, at.y - before.y) >= PACE) kept.push({ frame, at });
   });
   return kept;
+}
+
+/** The last part of a track, back to where the unit rode about or came from somewhere else. */
+function stretch(way: ReturnType<typeof track>) {
+  const end = way[way.length - 1].at;
+  let long = 0;
+  for (let i = way.length - 2; i >= 0; i--) {
+    long += Math.hypot(way[i].at.x - way[i + 1].at.x, way[i].at.y - way[i + 1].at.y);
+    if (long > WINDING * Math.hypot(way[i].at.x - end.x, way[i].at.y - end.y) + PACE * 3) return straight(way.slice(i + 1));
+  }
+  return straight(way);
+}
+
+/** The same without a turn on the spot before it set out, which would only be a hook at the tail. */
+function straight(way: ReturnType<typeof track>) {
+  const bend = (i: number) => {
+    const [a, b, c] = [way[i].at, way[i + 1].at, way[Math.min(way.length - 1, i + HOOK)].at];
+    return (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0.5 * Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
+  };
+  const start = Array.from({ length: Math.min(HOOK, way.length - 2) }, (_, i) => i).findLast(bend);
+  return start === undefined ? way : way.slice(start + 1);
+}
+
+/** The way of an arrow through the air, which always rises towards the top of the page. */
+function arc(from: Vec, to: Vec): Vec[] {
+  const [x, y] = [(to.x - from.x) * SHORT, (to.y - from.y) * SHORT];
+  const rise = Math.hypot(x, y) * ARC;
+  return Array.from({ length: 17 }, (_, i) => i / 16).map((t) => ({ x: from.x + x * t, y: from.y + y * t - rise * 4 * t * (1 - t) }));
 }
 
 /** The same way without its corners. */
