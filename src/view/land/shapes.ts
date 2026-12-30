@@ -303,7 +303,8 @@ function rampart(seed: number, cut: Cut): Folder {
   }
   return f;
 }
-export const LOPPED = 3;/** A roofless timber tower with a floor to throw from. *//** A light bolt-thrower on its stand, at breast height on a tower's floor and pointing at the enemy, who is at -y. *//** Three metres of one row of forked boughs, sunk in the ground with their sharpened ends out. *//** Bundles of brushwood and a hurdle, thrown down in a ditch. *//** Four metres of dressed stone wall along x, one metre high and one thick, stretched to fit. */
+
+/** Four metres of dressed stone wall along x, one metre high and one thick, stretched to fit. */
 function masonry(seed: number, cut: Cut): Folder {
   const f = new Folder(seed * 29), L = 2.02;
   f.quad([-L, -0.5, -1], [L, -0.5, -1], [L, -0.5, 1], [-L, -0.5, 1], Stuff.Ashlar);

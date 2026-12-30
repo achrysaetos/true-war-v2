@@ -7,8 +7,8 @@ type Areas = Land["areas"];
 const STEEP = 0.07, SHEER = 0.42;
 /** Water deeper than this stops men in ranks. */
 const DEEP = 0.6;
-/** Smallest patch worth a mark, in square metres, and how far an outline may stray from the real edge. */
-const LEAST = 2500, STRAYS = 2.5;
+/** Smallest patch worth a mark, in square metres, how many metres wide it must be, and how far an outline may stray from the real edge. */
+const LEAST = 2500, WIDE = 24, STRAYS = 4;
 
 /** Works out from heights and water what the rules know of a land. */
 export function areasOf(land: Drawn, height: (x: number, y: number) => number): Areas {
@@ -85,7 +85,7 @@ function regions(over: (x: number, y: number) => number, size: Point, step: numb
     }
     loops.push(loop);
   }
-  const big = loops.filter((l) => Math.abs(extent(l)) > LEAST).map((l) => simple([...l, l[0]], STRAYS).slice(0, -1)), turned = Math.sign(extent(big.reduce((a, b) => (Math.abs(extent(a)) > Math.abs(extent(b)) ? a : b), big[0] ?? [])));
+  const big = loops.filter((l) => Math.abs(extent(l)) > Math.max(LEAST, (WIDE / 2) * around(l))).map((l) => simple([...l, l[0]], STRAYS).slice(0, -1)), turned = Math.sign(extent(big.reduce((a, b) => (Math.abs(extent(a)) > Math.abs(extent(b)) ? a : b), big[0] ?? [])));
   const outer = big.filter((l) => Math.sign(extent(l)) === turned), holes = big.filter((l) => Math.sign(extent(l)) !== turned);
   for (const hole of holes) {
     const round = outer.filter((o) => within(o, hole[0])).sort((a, b) => Math.abs(extent(a)) - Math.abs(extent(b)))[0];
@@ -98,6 +98,7 @@ function regions(over: (x: number, y: number) => number, size: Point, step: numb
   return outer;
 }
 
+const around = (loop: Point[]): number => loop.reduce((sum, [x, y], i) => { const [X, Y] = loop[(i + 1) % loop.length]; return sum + Math.hypot(X - x, Y - y); }, 0);
 const extent = (loop: Point[]): number => loop.reduce((sum, [x, y], i) => { const [X, Y] = loop[(i + 1) % loop.length]; return sum + (x * Y - X * y) / 2; }, 0);
 
 export function within(edge: Point[], [x, y]: Point): boolean {

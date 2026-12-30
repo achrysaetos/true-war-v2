@@ -69,7 +69,6 @@ export interface Order {
 /** One order for every unit of a side, in the order the player drew them. */
 export type Plan = Order[];
 
-/** Nobody enters a river, the sea, a cliff or a wall. The rest slows whoever crosses it. */
 export interface Area {
   /** Nobody crosses a river, the sea, a cliff or a wall. A ford slows. A wall shelters those who hold it, and is at most 3 m thick. */
   kind: "river" | "hill" | "woods" | "marsh" | "cliff" | "sea" | "wall" | "ford";

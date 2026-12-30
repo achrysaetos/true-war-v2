@@ -1,6 +1,6 @@
 // Carries the ground of version 1's battles over: reads its scenarios and writes src/ground/lands/NAME.ts, with what the
 // rules know of each worked out anew. Run it again after a change to src/ground/areas.ts.
-//   node --experimental-strip-types dev/ground/carry.ts ../true-war/data/scenarios cannae-full:cannae thermopylae carrhae
+//   npm run carry -- ../true-war/data/scenarios cannae-full:cannae thermopylae carrhae
 // A new land also needs its line in src/ground/lands.ts, and src/view/land/places/NAME.ts from version 1's viewer.
 import { readFileSync, writeFileSync } from "node:fs";
 import { areasOf } from "../../src/ground/areas.ts";

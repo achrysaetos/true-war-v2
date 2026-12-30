@@ -51,8 +51,8 @@ export const cannae: Scenario = {
   scale: SCALE,
   ground: groundOf("cannae", SCALE, 1000, 700),
   armies: [
-    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(120, 40), max: v(920, 340) }, plan: straightAhead },
-    { name: "Rome", general: "Varro", strength: 75_160, zone: { min: v(120, 385), max: v(920, 680) }, plan: varro },
+    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: straightAhead },
+    { name: "Rome", general: "Varro", strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro },
   ],
   units,
   groups: {
