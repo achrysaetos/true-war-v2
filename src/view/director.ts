@@ -284,6 +284,9 @@ export class Director {
     const there = !elsewhere && news.some((o) => o.weight >= DECISIVE);
     if (this.spot.of === tick && !elsewhere) return this.flown < 0.75;
     if (there) return false;
+    // nor is it told on the way there, over the men the camera is leaving
+    const far = (at: Pose): number => Math.min(...news.map((o) => Math.hypot(o.x - at.x, o.y - at.y)));
+    if (this.goal && this.flown < 0.75 && far(this.goal) < far(this.camera.now) / 2) return true;
     if (this.spot.yields || this.owed?.tick === tick) return true;
     if (!elsewhere && !(m && this.strangers(m.side))) return false;
     const since = this.waiting.get(tick) ?? this.filmed;
