@@ -34,6 +34,8 @@ const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 const OUT = 60;
 /** How many metres a second a company's front moves to meet the enemy. */
 const HEAVE = 2.2;
+/** Battle seconds in which a marching column becomes a line: as long as the rules hold it for ragged. Its companies set off one after another, at so many times their walk. */
+const FORMING = 6, AFTER = 0.5, BRISK = 1.6;
 /** Ranks that level their pikes, and metres within which they pick out an enemy. */
 const LEVEL = 5, PICK = 13;
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
@@ -114,6 +116,7 @@ export class Drill {
       b.broke = b.left = Infinity;
       b.cheers = -1;
       b.slotted = t;
+      b.formed = -Infinity;
       b.settled = false;
       b.companies.forEach((c) => ((c.living = b.each), (c.ahead = 0)));
       for (let i = b.first; i < b.first + b.count; i++) {
@@ -223,6 +226,8 @@ export class Drill {
       this.ranks.dress(u, now, HEAVE * this.dt);
       if (b.settled && same && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
       b.low = low;
+      // the rules have the whole column in line at once, and the men need time to get there
+      if (b.unit.column && s.width > before[u].width * 1.2 && t > b.formed + FORMING * this.scenario.scale) b.formed = t;
       if (this.ranks.draw(b, s)) this.ranks.reform(b, s, t);
       this.keep(b, now[u], vx, vy, t, this.out(u, now));
       if (!same) b.settled = false;
@@ -239,7 +244,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. */
   private keep(b: Body, s: UnitState, ux: number, uy: number, t: number, out: number): void {
-    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), cheers = b.cheers > t;
+    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     let astray = 0, worst = 0;
@@ -247,6 +252,7 @@ export class Drill {
       const [tx, ty] = this.ranks.post(b, s, i, out), dx = tx - this.men.x[i], dy = ty - this.men.y[i], off = Math.sqrt(dx * dx + dy * dy);
       astray += off;
       if (off > worst) worst = off;
+      const haste = forming && !this.nearby.hot[i] ? (t < b.formed + this.men.in[i] * AFTER ? 0 : m.walk * BRISK) : run;
       const watched = this.men.foe[i];
       let wx = ux + dx * pull, wy = uy + dy * pull, face = foot, act: number = Action.Stand, foe = NOBODY;
       if (this.nearby.hot[i]) {
