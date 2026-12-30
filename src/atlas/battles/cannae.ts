@@ -2,13 +2,14 @@ import { spot } from "../globe.ts";
 import { stop, type BattlePlace } from "../place.ts";
 
 export default {
-  ...spot(16.1444, 41.2951),
+  ...spot(16.15332, 41.31562),
   id: "cannae",
   where: "Apulia, by the river Aufidus",
   sheets: ["cannae", "cannae-near"],
   look: spot(4.6, 39.6),
   span: 26,
   top: 38,
+  strays: true,
   marches: [
     {
       ink: "woad",

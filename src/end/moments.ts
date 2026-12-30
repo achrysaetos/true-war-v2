@@ -1,8 +1,8 @@
 import { mounted as rides } from "../shared/formation.ts";
 import type { Happening, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 
-/** How a blow landed. "near" is a battle in which nobody broke: the unit that came closest to it. */
-export type Blow = "rear" | "flank" | "charge" | "volley" | "contact" | "near";
+/** How a blow landed. "near" is a battle in which nobody broke: the unit that came closest to it. "unseen" is known only from the rules, which say who hurt the unit most. */
+export type Blow = "rear" | "flank" | "charge" | "volley" | "contact" | "unseen" | "near";
 
 /** A blow that decided the battle, with everyone who broke because of it. Numbers are indexes in `scenario.units`. */
 export interface Moment {
@@ -20,7 +20,7 @@ export interface Moment {
 }
 
 /** What a moment under each blow counts for when a unit's end is laid to one of its enemies. */
-const WEIGHS: Record<Blow, number> = { rear: 5, flank: 3, charge: 1, contact: 1, volley: 0.4, near: 0 };
+const WEIGHS: Record<Blow, number> = { rear: 5, flank: 3, charge: 1, contact: 1, volley: 0.4, unseen: 0, near: 0 };
 /** Beating skirmishers, or being beaten by them, decides less. */
 const SKIRMISHER = 0.3;
 const share = (u: Unit) => (u.kind === "skirmisher" ? SKIRMISHER : 1);
@@ -32,6 +32,8 @@ const LAST = 30;
 const PAUSE = 5;
 /** A unit that breaks this soon after a charge from the front was broken by the charge. */
 const SHOCK = 12;
+/** A charge still running this shortly before a unit broke is what broke it. */
+const IMPACT = 2;
 /** Blows this close together are one attack. Those from the side and from behind belong to the same one. */
 const TOGETHER = { seconds: 45, metres: 220 };
 /** The fight of the horse on a wing is told apart from what befalls the foot beside it. */
@@ -87,7 +89,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     moment.ended = time;
     fallen.set(unit, { fall, moment });
   }
-  if (!found.length) return nearest(scenario, recording);
+  if (!found.length) return happenings.some((h) => h.kind === "break" && beaten(units[h.unit].side)) ? [] : nearest(scenario, recording);
 
   for (const m of found) {
     m.struck.sort((a, b) => share(units[b]) - share(units[a]));
@@ -111,14 +113,23 @@ function pose(m: Moment, { frames, step }: Recording) {
   m.strikers.sort((a, b) => Number(working.includes(b)) - Number(working.includes(a)) || Number(frames[best][b].foe === m.struck[0]) - Number(frames[best][a].foe === m.struck[0]));
 }
 
-/** The enemy who did most to break a unit in its last seconds, from which side, and since when. */
-function cause({ units }: Scenario, { frames, step, happenings }: Recording, { unit, time }: Happening) {
+/**
+ * The enemy who did most to break a unit in its last seconds, from which side, and since when. Going for a unit is not yet
+ * hurting it. Where nobody is seen to strike, the word of the rules on who hurt it most stands.
+ */
+function cause({ units }: Scenario, { frames, step, happenings }: Recording, { unit, time, foe }: Pick<Happening, "unit" | "time" | "foe">) {
   const end = Math.min(frames.length - 1, Math.round(time / step));
   const from = Math.max(0, end - Math.round(LAST / step));
   const blow = (striker: number, f: number): Blow | null => {
     const s = frames[f][striker];
     if (s.foe !== unit) return null;
-    return s.doing === "shoot" ? "volley" : s.doing === "fight" ? sideOf(frames[f][unit], s.at) : null;
+    if (s.doing === "shoot") return "volley";
+    if (s.doing === "fight") return sideOf(frames[f][unit], s.at);
+    // riders who shoot over their shoulders, and a charge that broke its enemy as it struck
+    if (s.doing === "fallBack") return striker === foe && !touching(frames[f][unit], s) ? "volley" : null;
+    if (s.doing !== "charge" || (end - f) * step > IMPACT) return null;
+    const from = sideOf(frames[f][unit], s.at);
+    return from === "contact" ? "charge" : from;
   };
   let best: { striker: number; blow: Blow; score: number; last: number } | null = null;
   units.forEach((u, striker) => {
@@ -133,7 +144,13 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
       if (!best || weighed > best.score) best = { striker, blow: kind, score: weighed, last };
     }
   });
-  if (!best) return null;
+  if (!best) {
+    if (foe < 0) return null;
+    // a charge can break a unit between two frames, and then only the news tells of it
+    const news = happenings.filter((h) => h.unit === foe && h.foe === unit && h.time <= time && time - h.time <= PAUSE);
+    const kind = (["rear", "flank", "charge", "contact", "volley"] as const).find((k) => news.some((h) => h.kind === k));
+    return { striker: foe, blow: kind ?? ("unseen" as const), began: kind ? news.find((h) => h.kind === kind)!.time : time };
+  }
   const { striker, blow: kind, last } = best as { striker: number; blow: Blow; last: number };
   let first = last;
   for (let f = last; f >= 0 && (first - f) * step <= PAUSE; f--) if (blow(striker, f) === kind) first = f;
@@ -141,6 +158,8 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
   const charged = kind === "contact" && time - began <= SHOCK && happenings.some((h) => h.kind === "charge" && h.unit === striker && h.foe === unit && Math.abs(h.time - began) <= PAUSE);
   return { striker, blow: charged ? ("charge" as const) : kind, began };
 }
+
+const touching = (a: UnitState, b: UnitState) => apart(a.at, b.at) < (Math.max(a.width, a.depth) + Math.max(b.width, b.depth)) / 2;
 
 /** Which side of a body a place lies on. */
 function sideOf(body: UnitState, p: Vec): "contact" | "flank" | "rear" {
@@ -153,17 +172,19 @@ function sideOf(body: UnitState, p: Vec): "contact" | "flank" | "rear" {
 }
 
 /** Nobody broke, so the enemy who came closest to it shows where to press next time. */
-function nearest({ units }: Scenario, { frames, step }: Recording): Moment[] {
-  let best: Moment | null = null;
-  let low = 1;
+function nearest(scenario: Scenario, recording: Recording): Moment[] {
+  const { frames, step, happenings } = recording;
+  let [unit, at, low] = [-1, 0, 1];
   frames.forEach((frame, f) =>
-    frame.forEach((s, unit) => {
-      if (units[unit].side === 0 || s.morale >= low || s.foe < 0) return;
-      low = s.morale;
-      best = { blow: "near", time: f * step, began: f * step, at: s.at, strikers: [s.foe], struck: [unit], broken: [], ended: f * step };
+    frame.forEach((s, u) => {
+      if (scenario.units[u].side === 1 && s.morale < low) [unit, at, low] = [u, f, s.morale];
     }),
   );
-  return best ? [best] : [];
+  if (unit < 0) return [];
+  const time = at * step;
+  const foe = happenings.findLast((h) => h.kind === "waver" && h.unit === unit && h.time <= time)?.foe ?? -1;
+  const by = cause(scenario, recording, { unit, time, foe });
+  return [{ blow: "near", time, began: time, at: frames[at][unit].at, strikers: by ? [by.striker] : [], struck: [unit], broken: [], ended: time }];
 }
 
 /** A sentence in which numbers stand for the names of units, so that a screen can colour them. */
@@ -171,18 +192,23 @@ export type Words = (string | number)[];
 
 export function tell(scenario: Scenario, moment: Moment): { what: Words; then: Words } {
   const { blow, strikers, struck, broken, began, ended } = moment;
-  const names = (list: number[]): Words =>
-    list.length === 1 ? [list[0]] : list.length === 2 ? [list[0], " and ", list[1]] : [list[0], ` and ${list.length - 1} other units`];
+  /** Units may share a name, which is then said once. */
+  const names = (list: number[]): Words => {
+    const [first, second, ...more] = list.filter((u, i) => list.findIndex((o) => scenario.units[o].name === scenario.units[u].name) === i);
+    return second === undefined ? [first] : more.length ? [first, ` and ${list.length - 1} other units`] : [first, " and ", second];
+  };
   const done: Record<Blow, [string, string]> = {
     rear: [" struck ", " from behind."],
     flank: [" struck ", " in the flank."],
     charge: [" charged ", " head on."],
     volley: [" shot down ", "."],
     contact: [" beat ", " face to face."],
+    unseen: [" broke ", "."],
     near: [" came close to breaking ", "."],
   };
+  if (!strikers.length) return { what: [...names(struck), " came close to breaking."], then: [] };
   const what = [...names(strikers), done[blow][0], ...names(struck), done[blow][1]];
-  if (!broken.length) return { what, then: [] };
+  if (!broken.length || (blow === "unseen" && broken.length === 1)) return { what, then: [] };
 
   const side = scenario.units[broken[0]].side;
   const army = scenario.units.filter((u) => u.side === side).length;

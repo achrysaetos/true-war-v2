@@ -17,7 +17,7 @@ uniform vec2 uHalf, uAt;
 uniform vec4 uSheet[3], uFacts[3], uGrain;
 uniform vec2 uSize[3];
 uniform sampler2D uHeight0, uHeight1, uHeight2;
-uniform float uSpan, uPoint, uMetre, uTaller, uTime;
+uniform float uSpan, uPoint, uMetre, uTaller, uTime, uLand;
 vec2 on(int i, vec2 p) { return uSheet[i].xy + p * uSheet[i].zw; }
 float inside(int i, vec2 p) { vec2 q = on(i, p); vec2 e = min(q, 1. - q); return smoothstep(.02, .16, min(e.x, e.y)) * uFacts[i].z * (1. - smoothstep(1.6, 3., uPoint / uFacts[i].y)); }
 // How far the broad sheet reaches. Beyond its edge lies blank paper, unless a finer sheet covers the place.
@@ -120,6 +120,7 @@ void main() {
 
   c *= 1. + fibre * .075;
   float away = max(1. - max(broad, max(a, b)), smoothstep(1.5, 3.4, vFar / length(uEye)));
+  away = max(away, 1. - uLand);
   // the field below lies in morning light
   o = vec4(mix(c, paper, away) * mix(vec3(1.), vec3(.97, .94, .885), smoothstep(.35, .03, uSpan)), 1.);
 }`;
