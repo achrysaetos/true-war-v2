@@ -158,7 +158,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     lookAt(war, b, foe);
     b.rate = RULES.wheel;
     // It closes with him as it turns, or he would slip out of reach and it would turn back.
-    if (!b.gives && !overlap(b, foe, RULES.reach - 1) && !barred(b)) {
+    if (!b.gives && !overlap(b, foe, RULES.reach - 1) && !barred(b) && !screened(war, i, b, facing, before)) {
       const pace = b.fx * b.wx + b.fy * b.wy > 0.9 ? b.kind.speed : RULES.press;
       [b.vx, b.vy] = [b.wx * pace, b.wy * pace];
     }
