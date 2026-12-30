@@ -13,7 +13,7 @@ import type { Ways } from "./ways.ts";
 export function stops(war: Battle, b: Body, j: number) {
   const foe = war.bodies[j];
   const ahead = (b.x - foe.x) * foe.fx + (b.y - foe.y) * foe.fy;
-  return b.kind.mounted && !foe.kind.mounted && ahead > 0 && !war.before[j].pinned && foe.health >= foe.fresh * RULES.shaken;
+  return b.kind.mounted && !foe.kind.mounted && foe.kind.speed > 0 && ahead > 0 && !war.before[j].pinned && foe.health >= foe.fresh * RULES.shaken;
 }
 
 /** The enemy it can reach soonest on a side that no friend has taken. */

@@ -1,5 +1,5 @@
 import type { Cause, Vec } from "../shared/types.ts";
-import { type Battle, TICK } from "./battle.ts";
+import { type Battle, clamp, TICK } from "./battle.ts";
 import { type Body, gap, gapTo, tidy, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
@@ -9,6 +9,9 @@ import { REACHED } from "./ways.ts";
 
 /** Turns a fleeing unit tries, one after the other. */
 const ESCAPES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7];
+
+/** Directions off the field, as turns from the straight way home, for whoever leaves it in good order. */
+const WAYS_HOME = [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1, -1, 1.3, -1.3, 1.6, -1.6, 2, -2];
 
 export function hurt(war: Battle) {
   trample(war);
@@ -73,6 +76,7 @@ export function rout(war: Battle, i: number, because: Cause) {
   b.because = because;
   b.foe = -1;
   b.behind = -1;
+  b.exit = null;
   b.fighting = false;
   if (because === "broken") war.tell("break", i, worst(war, i));
   if (because === "broken" && war.generals.has(b.unit.id)) war.tell("general", i, worst(war, i));
@@ -123,24 +127,46 @@ export function flee(war: Battle, b: Body) {
   if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20 || b.fled - b.got.time > RULES.caught.seconds) b.doing = "gone";
 }
 
+/** How many enemies stand on the straight way from a unit to a place. */
+function enemiesOn(war: Battle, b: Body, p: Vec) {
+  const [dx, dy] = [p.x - b.x, p.y - b.y];
+  const far = length(dx, dy) || 1;
+  return war.sides[1 - b.unit.side].filter((j) => {
+    const foe = war.bodies[j];
+    const [x, y] = [foe.x - b.x, foe.y - b.y];
+    const along = (x * dx + y * dy) / far;
+    return foe.fled < 0 && along > 0 && along < far && Math.abs(x * dy - y * dx) / far < foe.round + b.halfDepth;
+  }).length;
+}
+
+/** Where a unit in good order leaves the field: straight home, or as little aside as takes it past the enemies on its way. */
+export function wayHome(war: Battle, b: Body): Vec {
+  if (b.exit && (war.time < b.thinks || !enemiesOn(war, b, b.exit))) return b.exit;
+  b.thinks = war.time + RULES.thinks;
+  const { width, height } = war.scenario.ground;
+  const [hx, hy] = war.homeOf(b);
+  let least = Infinity;
+  // In good order it goes farther out of its way than the beaten do.
+  for (const turn of WAYS_HOME) {
+    const [c, s] = [cos(turn), sin(turn)];
+    const [x, y] = [hx * c - hy * s, hy * c + hx * s];
+    const far = Math.min(x ? ((x > 0 ? width : 0) - b.x) / x : Infinity, y ? ((y > 0 ? height : 0) - b.y) / y : Infinity);
+    const p = { x: clamp(b.x + x * far, 1, width - 1), y: clamp(b.y + y * far, 1, height - 1) };
+    if (!war.footing(p.x, p.y, b.kind.mounted)) continue;
+    const cost = RULES.barred * 3 * enemiesOn(war, b, p) + (b.ways ? b.ways.reach(b, p) : length(p.x - b.x, p.y - b.y)) * (1 + Math.abs(turn));
+    if (cost < least - 1e-6) [b.exit, least] = [p, cost];
+  }
+  return (b.exit ??= { x: b.x, y: b.y });
+}
+
 /** The place at the edge of the field a beaten unit makes for: homeward, not far to walk, and not through the enemy. */
 function wayOut(war: Battle, b: Body): Vec {
   const { width, height } = war.scenario.ground;
   const [hx, hy] = war.homeOf(b);
   let best = { x: b.x + hx * (width + height), y: b.y + hy * (width + height) };
   let least = Infinity;
-  const barred = (p: Vec) => {
-    const [dx, dy] = [p.x - b.x, p.y - b.y];
-    const far = length(dx, dy) || 1;
-    return war.sides[1 - b.unit.side].filter((j) => {
-      const foe = war.bodies[j];
-      const [x, y] = [foe.x - b.x, foe.y - b.y];
-      const along = (x * dx + y * dy) / far;
-      return foe.fled < 0 && along > 0 && along < far && Math.abs(x * dy - y * dx) / far < foe.round + b.halfDepth;
-    }).length;
-  };
   for (const p of b.ways!.edge) {
-    const cost = RULES.barred * barred(p) + b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
+    const cost = RULES.barred * enemiesOn(war, b, p) + b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
     if (cost < least - 1e-6) [best, least] = [p, cost];
   }
   return best;

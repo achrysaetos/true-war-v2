@@ -6,10 +6,10 @@ import { closedUp, formUp } from "./column.ts";
 import { hold } from "./hold.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
-import { flee, leave } from "./rout.ts";
+import { flee, leave, wayHome } from "./rout.ts";
 import { backUp, crowdedBy, friendAhead, screened } from "./support.ts";
 import { length } from "./trig.ts";
-import { barred, follow, gait, go, hasRoom, lookAt, reshape } from "./walk.ts";
+import { barred, follow, gait, go, lookAt, reshape } from "./walk.ts";
 
 /** What each unit does about what it meets: its order, and the fixed reflexes, in a fixed order. */
 
@@ -124,9 +124,9 @@ function choose(war: Battle, i: number, b: Body) {
 function goHome(war: Battle, b: Body, say: Say) {
   if (!b.done && !(b.kind.shy && b.kind.missile && b.missiles <= 0)) return false;
   const because = b.done ? "done" : "spent";
-  const [hx, hy] = war.homeOf(b);
-  go(war, b, b.x + hx * 50, b.y + hy * 50, b.kind.speed);
-  if (hasRoom(war, b, b.x + hx * 11, b.y + hy * 11)) return say("fallBack", because);
+  const exit = wayHome(war, b);
+  go(war, b, exit.x, exit.y, b.kind.speed);
+  if (length(exit.x - b.x, exit.y - b.y) > 20) return say("fallBack", because);
   leave(b, because);
   return true;
 }
