@@ -104,7 +104,7 @@ export class Pencil {
     }
   }
 
-  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody. */
+  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody or leave the page. */
   private names(orders: Orders, crosses: Foresight["meetings"]) {
     const { on, hand } = this;
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
@@ -126,14 +126,17 @@ export class Pencil {
       const [x, y] = [(room.l + room.r) / 2, (room.t + room.b) / 2];
       const half = on.measureText(name).width / 2 + 4;
       const [near, far] = [half + 14, Math.max(half + 14, (room.r - room.l) / 4)];
-      const row = (y: number) => [x, x - near, x + near, x - far, x + far].map((at) => ({ x: at, y }));
+      const { clientWidth: wide, clientHeight: high } = on.canvas;
+      const inner = Math.max(half + 4, Math.min(wide - half - 4, x));
+      const row = (y: number) => [x, inner, x - near, x + near, x - far, x + far].map((at) => ({ x: at, y }));
       const [below, above] = [row(room.b + 13), row(room.t - 13)];
       const spots = [...(Math.sin(frame.facing) > 0 ? [...below, ...above] : [...above, ...below]), { x: room.l - half - 6, y }, { x: room.r + half + 6, y }];
       const lies = (p: Vec): Room => ({ l: p.x - half, r: p.x + half, t: p.y - 9, b: p.y + 9 });
       const own = bodies[side][i];
       const others = bodies.flat().filter((all) => all !== own).flat();
       const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
-      const free = spots.filter((p) => taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
+      const shown = ({ l, r, t, b }: Room) => l >= 4 && r <= wide - 4 && t >= 4 && b <= high - 4;
+      const free = spots.filter((p) => shown(lies(p)) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
       const spot = free.find((p) => drawn.every((other) => !touches(lies(p), other))) ?? free[0];
       if (!spot) continue;
       taken.push(lies(spot));

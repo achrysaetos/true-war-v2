@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { battles } from "../battles/all.ts";
+import { every } from "../battles/all.ts";
 import { simulate } from "../rules/simulate.ts";
 import { led } from "./led.ts";
 
-for (const battle of battles)
+for (const battle of every)
   test(`${battle.title} runs the same whichever side the player leads`, () => {
     const fight = (s: typeof battle) => simulate(s, [s.armies[0].plan, s.armies[1].plan]);
     const [one, two] = [fight(battle), fight(led({ ...battle, other: undefined }, 1))];

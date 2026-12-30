@@ -8,3 +8,6 @@ export function called(name: string): string {
 
 /** The same words at the start of a sentence. */
 export const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
+
+/** Whose something is, inside a sentence: "Rome's", "the Greeks'". */
+export const whose = (army: string): string => army.replace(/^The /, "the ") + (/^The .*s$/.test(army) ? "'" : "'s");
