@@ -1,22 +1,22 @@
-// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`, or `zama/other` for the battle as the other side leads it.
+// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`, or battle/army for the other side, as in an address of the game.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
 // STARE marks a near shot of twenty seconds or more.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { battles } from "../../src/battles/all.ts";
+import { addressOf, led } from "../../src/shared/led.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
 import { Chronicle } from "../../src/view/chronicle.ts";
 import { Director } from "../../src/view/director.ts";
-import { led } from "../../src/shared/led.ts";
 import type { BattleStage } from "../../src/view/stage.ts";
 import { Muster } from "../../src/view/muster.ts";
 import { WORDS } from "../../src/view/footage.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
-const [asked = "cannae", number] = process.argv.slice(2), [name, other] = asked.split("/"), first = battles.find((b) => b.id === name)!, scenario = other ? led(first, 1) : first;
-const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[other ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
+const [address = "cannae", number] = process.argv.slice(2), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address === addressOf(battle, 1) ? 1 : 0, scenario = led(battle, side);
+const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
 muster.watch(course, 0, false);
