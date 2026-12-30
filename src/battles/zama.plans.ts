@@ -38,6 +38,8 @@ const carthage = redrawn(zama);
 const stay = () => ({ path: [] });
 /** Down the field to this height, from where a unit stands. */
 const down = (y: number) => (p: Vec) => ({ path: [v(p.x, place(0, y).y)] });
+/** One arrow for everybody, this long. */
+const ahead = (metres: number) => (p: Vec) => ({ path: [v(p.x, p.y + metres)] });
 /** The herds aim at the blocks of maniples and not at the lanes between them. */
 const herds = { "elephants-1": () => ({ path: [place(-77, 130), place(-77, 290)] }), "elephants-2": () => ({ path: [place(-10, 130), place(-10, 290)] }), "elephants-3": () => ({ path: [place(10, 130), place(10, 290)] }), "elephants-4": () => ({ path: [place(77, 130), place(77, 290)] }) };
 
@@ -45,10 +47,12 @@ const herds = { "elephants-1": () => ({ path: [place(-77, 130), place(-77, 290)]
 export const others: Trial[] = [
   { name: "Hannibal's plan", wins: false, plan: carthage({}) },
   { name: "Nobody moves", wins: false, plan: carthage({ "": stay }) },
-  { name: "Everyone straight ahead, the elephants stop among the maniples", wins: true, plan: carthage({ "": down(200) }) },
-  { name: "Everyone straight ahead, the elephants run on", wins: null, plan: carthage({ "": down(200), elephants: down(320) }) },
+  { name: "Everyone 150 m straight ahead", wins: false, plan: carthage({ "": ahead(150) }) },
+  { name: "Everyone 300 m straight ahead", wins: false, plan: carthage({ "": ahead(300) }) },
+  { name: "Everyone up to the Roman line, the elephants stop among the maniples", wins: true, plan: carthage({ "": down(200) }) },
+  { name: "Everyone up to the Roman line, the elephants run on", wins: null, plan: carthage({ "": down(200), elephants: down(320) }) },
   { name: "The elephants aim at the maniples", wins: null, plan: carthage(herds) },
-  { name: "The veterans guard the rear", wins: null, plan: carthage({ veterans: down(-60) }) },
+  { name: "The veterans guard the rear", wins: true, plan: carthage({ veterans: down(-60) }) },
   { name: "Elephants at the maniples, veterans at the rear", wins: true, plan: carthage({ ...herds, veterans: down(-60) }) },
   { name: "The elephants go for the horse", wins: true, plan: carthage({ "elephants-1": () => ({ target: "masinissa-2" }), "elephants-2": () => ({ target: "masinissa-1" }), "elephants-3": () => ({ target: "laelius" }), "elephants-4": () => ({ target: "laelius" }) }) },
 ];

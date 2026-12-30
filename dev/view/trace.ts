@@ -1,6 +1,7 @@
-// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
+// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`, or `zama/other` for the battle as the other side leads it.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
+// STARE marks a near shot of twenty seconds or more.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { battles } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
@@ -8,13 +9,14 @@ import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
 import { Chronicle } from "../../src/view/chronicle.ts";
 import { Director } from "../../src/view/director.ts";
+import { led } from "../../src/shared/led.ts";
 import type { BattleStage } from "../../src/view/stage.ts";
 import { Muster } from "../../src/view/muster.ts";
 import { WORDS } from "../../src/view/footage.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
-const [name = "cannae", number] = process.argv.slice(2), scenario = battles.find((b) => b.id === name)!;
-const plan = number ? (await import(`../../src/battles/${name}.plans.ts`)).trials[Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
+const [asked = "cannae", number] = process.argv.slice(2), [name, other] = asked.split("/"), first = battles.find((b) => b.id === name)!, scenario = other ? led(first, 1) : first;
+const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[other ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
 muster.watch(course, 0, false);
@@ -50,7 +52,7 @@ const bare = (at: number): boolean => {
   return true;
 };
 const FPS = 15, end = told.units.length - 1, close = [0, 0, 0, 0];
-let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0;
+let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0, stare = 0;
 for (; second < end; film += 1 / FPS) {
   muster.watch(course, second * 10, false);
   while (!muster.around(second * 10)) await new Promise((r) => (waits++, setTimeout(r, 1)));
@@ -60,6 +62,11 @@ for (; second < end; film += 1 / FPS) {
   const speed = director.speed(speedAt(camera.now.distance)), then = second, { distance, x, y } = camera.now;
   close[distance < 40 ? 0 : distance < 200 ? 1 : distance < 900 ? 2 : 3]++;
   second = Math.min(end, second + speed / FPS);
+  if (distance < 40) stare += 1 / FPS;
+  else {
+    if (stare >= 20) console.log(`STARE ${stare.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
+    stare = 0;
+  }
   for (const n of news) if (n.tick > then * 10 && n.tick <= second * 10) console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  * ${n.weight} ${n.title}`);
   const said = line.textContent;
   words.draw(second, 1 / FPS, blind, director);

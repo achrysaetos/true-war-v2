@@ -1,4 +1,4 @@
-import { called, capital, whose } from "../shared/called.ts";
+import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle, Division } from "./chronicle.ts";
@@ -22,8 +22,6 @@ const SOUGHT: readonly Cause[] = ["path", "target", "strikes", "next"];
 const ROUND = -0.6;
 /** Metres and seconds within which one blow to a side or a back is told, and not the answer to it. */
 const NEAR = 300, SOON = 40;
-/** Metres behind a body of foot and beside it within which beasts have just run past it. */
-const THROUGH = 40;
 /** Seconds for which a line of news is read. */
 const SAID = 10;
 /** Seconds after the first foot have met within which the lines must follow, to be told as one meeting. */
@@ -157,6 +155,22 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       }
     }
   }
+  // beasts and chariots that find open lanes and strike nobody are what the other army made room for
+  divisions.forEach((d, i) => {
+    if (!rec.roster.kinds[cards[d.first].kind].drives || divisions.some((o, k) => o.side === d.side && o.name === d.name && told.has(`charge ${k}`))) return;
+    /** How far a unit has come towards where the other army drew up. */
+    const along = ({ x, y }: { x: number; y: number }): number => ((x * (theirs.x - mine.x) + y * (theirs.y - mine.y)) / apart) * (d.side === 0 ? 1 : -1);
+    for (let s = 0; s < rec.units.length; s++) {
+      const row = rec.units[s], lines = row.filter((u) => cards[u.unit].side !== d.side && foot(u.unit) && u.standing && !u.broken);
+      const through = row.slice(d.first, d.first + d.units).filter((u) => u.standing && !u.broken).flatMap((u) => {
+        const [one, other] = lines.toSorted((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
+        return other && along(u) > along(one) && along(u) > along(other) ? [{ u, by: divisions[cards[one.unit].division] }] : [];
+      })[0];
+      if (!through) continue;
+      add(s, through.u, d.side, BEASTS, `${called(d.name)} ${verb(d.name, "run")} through the lanes between ${called(through.by.name)}`, { about: i, first: i, tale: 0.9 });
+      return;
+    }
+  });
   // the greatest blow of all: men who went round an army and fall on its foot from behind
   for (const side of [0, 1]) for (let k = Math.ceil(began / K / course.step); k < course.frames.length; k++) {
     const row = course.frames[k], s = k * course.step * K, one = row.findIndex((u, i) => cards[i].side !== side && !loose(i) && u.doing === "fight" && u.foe >= 0 && foot(u.foe) && SOUGHT.includes(u.because) && behind(s, i, u.foe));
@@ -176,19 +190,6 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     if (bent >= 0 && once(`bent ${d.side}`)) add(bent, spot(bent, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "give")} ground, step by step`, { about: i, tale: 0.4 });
     const s = rec.breaks(i);
     if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${stands(d, s + SAID) ? "Most of " : ""}${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true, breaks: true });
-  });
-  // beasts that find gaps in the enemy's line and run through them have struck nobody, and that is what the gaps were left for
-  divisions.forEach((d, i) => {
-    if (!rec.roster.kinds[cards[d.first].kind].drives || divisions.some((o, k) => o.side === d.side && o.name === d.name && told.has(`charge ${k}`))) return;
-    const row = course.frames.findIndex((f) => {
-      const past = f.slice(d.first, d.first + d.units).filter(({ at, doing }) => doing !== "rout" && doing !== "gone" && f.some((u, k) => {
-        const dx = at.x - u.at.x, dy = at.y - u.at.y, ahead = dx * Math.cos(u.facing) + dy * Math.sin(u.facing), aside = Math.abs(dx * Math.sin(u.facing) - dy * Math.cos(u.facing));
-        return cards[k].side !== d.side && foot(k) && u.doing !== "rout" && u.doing !== "gone" && ahead < 0 && ahead > -THROUGH && aside < u.width / 2 + THROUGH;
-      }));
-      return past.length > d.units / 2;
-    });
-    const s = row * course.step * K;
-    if (row > 0) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, BEASTS, `${called(d.name)} ${verb(d.name, "run")} through the gaps in ${whose(armies[1 - d.side].name)} line`, { about: i, first: i, tale: 0.9 });
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
@@ -252,5 +253,5 @@ const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^Th
 /** "strike" for the horse, and "strikes" for the left side of the square. */
 export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open" | "run"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|middle|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens", run: "runs" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|legion|square|guard|line|band|left|middle|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens", run: "runs" }[many];
 }

@@ -48,9 +48,11 @@ fn aerialAt(c: vec3f, world: vec3f, least: f32) -> vec3f {
   return mix(fogWhite(F.haze.rgb, aboveFog(F.eye.z - F.shadowSize.w), d), far, clear);
 }
 /** How far men are lost in fog, 0 to 1: so much sooner do they settle into the pigment of their people. */
-fn veiled(world: vec3f) -> f32 { return smoothstep(0.0, 0.4, 1.0 - throughFog(world, distance(world, F.eye))) * mix(0.5, 1.0, smoothstep(4.0, 24.0, F.height)); }
+fn veiled(world: vec3f) -> f32 { let d = distance(world, F.eye); return smoothstep(0.0, 0.4, 1.0 - max(throughFog(world, d), nearby(d))) * mix(0.5, 1.0, smoothstep(4.0, 24.0, F.height)); }
 /** The share of their colour that fog leaves to men: most of it from above, some of it to those near by on the ground. */
-fn kept(world: vec3f) -> f32 { return mix(0.55 * exp(-distance(world, F.eye) / 120.0), 0.74, smoothstep(4.0, 24.0, F.height)); }
+fn kept(world: vec3f) -> f32 { let d = distance(world, F.eye); return max(nearby(d), mix(0.55 * exp(-d / 120.0), 0.74, smoothstep(4.0, 24.0, F.height))); }
+/** Fog closes in some way off: whoever stands before the eye is seen in full colour. */
+fn nearby(d: f32) -> f32 { return exp(-d * d / 2000.0); }
 /** Share of light that comes through a bank of fog on low ground: thin seen from above, white seen along the ground. */
 fn throughFog(world: vec3f, d: f32) -> f32 {
   let thick = F.shadowSize.z; if (thick <= 0.0) { return 1.0; }

@@ -22,9 +22,9 @@ const newsOf = async (battle: Scenario): Promise<string[]> => {
   return titles;
 };
 
-test("beasts that strike nobody are told of as they run through the gaps left for them", async () => {
-  assert.ok((await newsOf(zama)).includes("The elephants run through the gaps in Rome's line"));
-  assert.ok(!(await newsOf(hydaspes)).some((words) => words.includes("gaps")));
+test("beasts that strike nobody are told of as they run through the lanes left for them", async () => {
+  assert.ok((await newsOf(zama)).includes("The elephants run through the lanes between the legions"));
+  assert.ok(!(await newsOf(hydaspes)).some((words) => words.includes("lanes")));
 });
 
 test("a body of which some still stand is not said to have broken", async () => {
