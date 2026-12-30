@@ -50,14 +50,14 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Scipio's plan, with which the player starts: the lanes stand open until the elephants are through, then the legions go forward and close them. Both wings of horse ride at the horse before them, and come back behind Hannibal. */
 const scipio = plan(0, (id, here) => {
-  if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(110, -330), at(90, -130)] };
-  if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-90, -130)] };
-  if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-60, -330), at(0, -130)] };
+  if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(110, -330), at(80, 40)] };
+  if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-80, 40)] };
+  if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-60, -330), at(0, 40)] };
   if (id === "velites-rear-1") return { path: [at(200, 200)] };
   if (id === "velites-rear-2") return { path: [at(-200, 230)] };
-  if (id.startsWith("numidian-foot")) return { path: [v(here.x, here.y - 50)] };
-  if (id === "triarii-right") return { path: [at(-165, 190), at(-165, 50)] };
-  if (id === "triarii-left") return { path: [at(165, 190), at(165, 50)] };
+  if (id.startsWith("numidian-foot")) return { path: [v(here.x, at(0, 30).y), v(here.x + 60, at(0, 0).y)] };
+  if (id === "triarii-right") return { path: [at(-175, 200), at(-160, 95)] };
+  if (id === "triarii-left") return { path: [at(175, 200), at(160, 95)] };
   return {};
 });
 
@@ -66,7 +66,9 @@ const hannibal = plan(1, (id, here) => {
   if (id.startsWith("elephants")) return { path: [v(here.x, HEIGHT)] };
   if (id.startsWith("hirelings")) return { path: [v(here.x, at(0, 200).y)] };
   if (id.startsWith("citizens")) return { path: [v(here.x, at(0, 170).y)] };
-  if (id.startsWith("veterans")) return { path: [v(here.x, at(0, 0).y)] };
+  if (id === "veterans-1") return { path: [at(-100, -100), at(-125, 130)] };
+  if (id === "veterans-4") return { path: [at(100, -100), at(125, 130)] };
+  if (id.startsWith("veterans")) return { path: [v(here.x, at(0, 130).y)] };
   if (id.startsWith("light")) return { path: [v(here.x, at(0, 0).y)] };
   if (id === "punic-horse") return { target: "laelius" };
   if (id === "numidians-1") return { target: "masinissa-1" };
