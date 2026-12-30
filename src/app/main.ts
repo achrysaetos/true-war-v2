@@ -16,7 +16,8 @@ async function show() {
   const wanted = placeAt(location.hash);
   corner.hidden = true;
   const sheet = !wanted || "leaf" in wanted;
-  if (sheet) atlas.lay(wanted?.leaf((id) => atlas.turn(id)) ?? null);
+  let country = "";
+  if (sheet) atlas.lay(wanted?.leaf((id) => atlas.turn((country = id))) ?? null);
   if (sheet && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
@@ -25,7 +26,11 @@ async function show() {
   open?.dispose();
   open = null;
   for (const m of marks) m.hidden = false;
-  if (sheet) return atlas.shown || atlas.show();
+  if (sheet) {
+    if (!atlas.shown) atlas.show();
+    // The atlas rises over the battle just fought, which need not be where the new page belongs.
+    return atlas.turn(country);
+  }
   const opening = wanted.open().then((page) => (open = { ...page, over: wanted.over }).sound(sound));
   try {
     await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening, wanted.part) : opening);

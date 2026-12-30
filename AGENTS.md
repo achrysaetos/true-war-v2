@@ -21,6 +21,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/friends` | Challenges and sealed plans between two players, all of it in links. `plans.ts` and `letters.ts` pack a plan into the 128 characters that an address inside claude.ai hands on. `build.ts` puts the rules and battles of each build into `rules/NAME.js`, which the published page must keep for ever: an old link is fought by its old file | Challenge a friend |
 | `src/own` | Battles of the player's own: the armies and soldiers of every battle in `all.ts`, raised to equal worth, and a general who fights out the plans he knows and picks one. A new battle's soldiers need a line in `soldiers.ts` (the type check asks for it). An open battlefield can be lent to others by a line in `fields.ts` | Let players build battles |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
+| `src/war` | One army led through several battles: what its bodies keep, the screen between two battles, and `hannibal.ts`, which names the units each body fights as | Lead one army through a war |
 | `src/battles` | One file per battle: ground, armies, both plans. `all.ts` lists the ones that can be played; the address opens one by its id, as in `#cannae` | Make Cannae a battle worth winning |
 
 - The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
