@@ -660,9 +660,8 @@ export class Director {
             const s = this.witness.sight(i, t);
             if (!s?.up) continue;
             const ahead = (s.x - u.x) * fx + (s.y - u.y) * fy, aside = (s.x - u.x) * fy - (s.y - u.y) * fx;
-            // a man who has strayed from the others shows nothing but himself
-            if (ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4) continue;
-            const score = ahead + side * 0.6 * aside;
+            // a man who has strayed from the others shows nothing but himself, so he is the last choice
+            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside;
             if (score > top) (top = score), (leader = i);
           }
         }
@@ -715,7 +714,12 @@ export class Director {
       const hold = whole ? 0 : (one ? 1 : 0.6) * smooth(at - BEFORE / 2, at, t);
       return (last = [lerp(cx, m.x, hold), lerp(cy, m.y, hold), 3.5 * Math.sqrt(Math.max(sxx / n - cx * cx, (syy / n - cy * cy) * 3, 0))]);
     };
-    let [x, y, across] = box(m.weight >= 1 ? Math.min(at, Math.max(this.last, this.ending!.from)) : at, m.x, m.y);
+    // those who have yet to come are met where they are, not awaited on empty ground
+    const comes = this.closest(m), place = (t: number, then: number, x: number, y: number): [number, number, number] => {
+      const there = box(then, x, y), u = comes === undefined ? undefined : this.lookout.unit(t, comes);
+      return !u || m.weight >= 1 || t >= at - 2 || this.lookout.row(t).some((o) => o.standing >= 12 && Math.hypot(o.x - there[0], o.y - there[1]) < 40 + Math.max(o.width, o.depth) / 2) ? there : [u.x, u.y, Math.max(u.width, u.depth)];
+    };
+    let [x, y, across] = place(this.last, m.weight >= 1 ? Math.min(at, Math.max(this.last, this.ending!.from)) : at, m.x, m.y);
     return {
       why: "a turning point",
       of: m.tick,
@@ -723,7 +727,7 @@ export class Director {
       until: at + AFTER * (whole ? 1.5 : 1),
       dwells: true,
       pose: (t, held, dt) => {
-        const k = ease(dt, 0.7), [bx, by, bw] = box(m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
+        const k = ease(dt, 0.7), [bx, by, bw] = place(t, m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
         (x = lerp(x, bx, k)), (y = lerp(y, by, k)), (across = lerp(across, bw, k));
         const distance = clamp((across + 80) * 1.2, 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
         return { x, y, lift: 0, distance, heading: heading + 0.008 * held, pitch: easyPitch(distance) };
@@ -1149,12 +1153,13 @@ export class Director {
     };
     const quiet = (t: number, p: { x: number; y: number }, reach: number): number => (shooters ? this.lookout.heat(t - 2, ...ends.to, 50, 7) : this.lookout.heat(t - 2, p.x, p.y, reach, 7));
     let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0;
+    const deserted = this.deserted();
     const far = hash(this.count + 3), side = far > 0.5 ? 1 : -1, near = 4.6 + 3.4 * hash(this.count + 5);
     return [
       {
         why: "the men",
         stay: (12 + 4 * far) * this.brief,
-        spent: () => misses > 2,
+        spent: () => misses > 2 || (last !== undefined && deserted(last.x, last.y, 15)),
         pose: (t, held, dt) => {
           const c = middle(t), meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };
           if (!pair && t > next) {

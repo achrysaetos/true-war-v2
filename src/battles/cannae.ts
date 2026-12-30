@@ -38,11 +38,11 @@ const { units, plan } = deploy(armies, SCALE, CORNER);
  */
 const trap: Record<string, Vec[]> = {
   "hasdrubal-1": [v(223, 500), v(360, 545), v(399, 503)],
-  "hasdrubal-2": [v(280, 510), v(340, 560), v(478, 491)],
+  "hasdrubal-2": [v(280, 510), v(340, 560), v(498, 491)],
   "libyans-1": [v(296, 249)],
-  "libyans-2": [v(424, 195)],
-  "libyans-3": [v(677, 249)],
-  "libyans-4": [v(696, 229)],
+  "libyans-2": [v(424, 204)],
+  "libyans-3": [v(675, 249)],
+  "libyans-4": [v(696, 228)],
   "numidians-1": [v(809, 385)],
   "numidians-2": [v(907, 383)],
 };

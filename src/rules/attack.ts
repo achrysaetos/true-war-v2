@@ -82,6 +82,18 @@ function toFace(war: Battle, b: Body, foe: Body, face: Face) {
   return length(foe.x + nx * out - b.x, foe.y + ny * out - b.y);
 }
 
+/** Whether a unit can get at a side of an enemy past the friends who fight him. Horse rides round them if that side lies open, and foot falls in behind. */
+export function opens(war: Battle, i: number, b: Body, j: number, before: Claim[]): boolean {
+  const foe = war.bodies[j];
+  const face = freeFace(war, i, b, j, before);
+  if (face === -1) return false;
+  if (!screened(war, i, b, foe, before)) return true;
+  if (!b.kind.mounted) return false;
+  const [nx, ny] = normal(foe, face);
+  const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+  return !screened(war, i, b, { x: foe.x + nx * out, y: foe.y + ny * out }, before);
+}
+
 export function attack(war: Battle, i: number, b: Body, j: number, because: Cause, before: Claim[]) {
   const foe = war.bodies[j];
   const keeps = b.prey === j && war.time < b.thinks;
@@ -89,7 +101,7 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   if (!keeps) b.thinks = war.time + RULES.thinks;
   const ahead = friendAhead(war, i, b, before);
   const face: Face = free === -1 ? b.face : free;
-  if (ahead >= 0 && (free < 0 || screened(war, i, b, j, before) || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, i, b, ahead);
+  if (ahead >= 0 && (free < 0 || screened(war, i, b, foe, before) || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, i, b, ahead);
   if (b.prey !== j || b.face !== face) b.since = war.time;
   if (b.prey !== j) b.nears = false;
   b.nears = length(foe.x - b.x, foe.y - b.y) - foe.round - b.round < RULES.round * (b.nears ? 2 : 1);

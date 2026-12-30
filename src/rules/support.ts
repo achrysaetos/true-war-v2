@@ -95,11 +95,10 @@ function settleBehind(war: Battle, b: Body, j: number) {
   b.foe = war.before[j].foe;
 }
 
-/** Whether a unit stands behind a friend who fights with his front to an enemy, so that it would have to run through him. */
-export function screened(war: Battle, i: number, b: Body, j: number, before: Claim[]): boolean {
-  const foe = war.bodies[j];
-  const far = length(foe.x - b.x, foe.y - b.y) || 1;
-  const [nx, ny] = [(foe.x - b.x) / far, (foe.y - b.y) / far];
+/** Whether a friend who fights with his front that way stands between a unit and a place, or an enemy, so that it would have to run through him. */
+export function screened(war: Battle, i: number, b: Body, to: { x: number; y: number }, before: Claim[]): boolean {
+  const far = length(to.x - b.x, to.y - b.y) || 1;
+  const [nx, ny] = [(to.x - b.x) / far, (to.y - b.y) / far];
   return war.sides[b.unit.side].some((k) => {
     const f = war.bodies[k];
     if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned || f.fx * nx + f.fy * ny < 0.6) return false;

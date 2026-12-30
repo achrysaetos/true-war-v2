@@ -6,7 +6,7 @@ import { every } from "../../src/battles/all.ts";
 
 const asked = process.argv.slice(2), names = asked.length ? asked : every.map((b) => b.id);
 const trace = (name: string): Promise<void> => new Promise((done) => execFile(process.execPath, [new URL("./trace.ts", import.meta.url).pathname, name], { maxBuffer: 1e8 }, (error, out) => {
-  const bad = out.split("\n").filter((l) => /^UNSEEN|^UNTOLD|ELSEWHERE$/.test(l)), length = /the film takes [\d.]+ min/.exec(out)?.[0];
+  const bad = out.split("\n").filter((l) => /^BARE|^UNSEEN|^UNTOLD|ELSEWHERE$/.test(l)), length = /the film takes [\d.]+ min/.exec(out)?.[0];
   if (error || !length || bad.length) process.exitCode = 1;
   console.log(`${name}: ${length ?? `no film, ${error?.message}`}${bad.map((l) => `\n  ${l.trim()}`).join("")}`);
   done();

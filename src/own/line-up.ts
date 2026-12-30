@@ -5,7 +5,7 @@ import type { Formation, Kind, Side, Unit, Vec } from "../shared/types.ts";
 import type { Going } from "./going.ts";
 import { SOLDIERS, titled } from "./soldiers.ts";
 import type { Host } from "./own.ts";
-import { ARMIES, BODY, type End, type Field, TROOPS } from "./stock.ts";
+import { ARMIES, bodyFor, type End, type Field, TROOPS } from "./stock.ts";
 
 /** What a body of men is for. */
 export type Role = "line" | "screen" | "horse" | "archers" | "beasts" | "train";
@@ -32,7 +32,7 @@ const STEP = 4;
 
 /** How many companies of a troop make a body on this field, side by side and in lines, and how wide it stands. */
 function bodyOf(people: string, { battle: { scale } }: Field) {
-  const troop = TROOPS.get(people)!, { files, ranks, gap } = troop, { men, front } = BODY[troop.kind], { spacing, worth = 1 }: { spacing: [number, number]; worth?: number } = MEN[troop.people], [strong, wide] = [(men * scale ** 2) / worth, front * scale];
+  const troop = TROOPS.get(people)!, { files, ranks, gap } = troop, { men, front } = bodyFor(troop.people), { spacing, worth = 1 }: { spacing: [number, number]; worth?: number } = MEN[troop.people], [strong, wide] = [(men * scale ** 2) / worth, front * scale];
   const off = ([abreast, lines]: number[]) => 2 * Math.abs(Math.log((abreast * lines * files * ranks) / strong)) + Math.abs(Math.log((abreast * (files * spacing[0] + gap) - gap) / wide));
   const [abreast, lines] = Array.from({ length: 8 }, (_, l) => Array.from({ length: 40 }, (_, a) => [a + 1, l + 1])).flat().reduce((best, shape) => (off(shape) < off(best) ? shape : best));
   return { troop, abreast, lines };

@@ -220,7 +220,7 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
     // Nowhere left to go: it turns while there is time, and stays with that until he is gone.
     if (b.metres > 0 || b.striker >= 0) return false;
     lookAt(war, b, foe);
-    say("stand", "hold", close);
+    say("stand", "cornered", close);
     return true;
   }
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
