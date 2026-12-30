@@ -84,6 +84,8 @@ export interface Body {
   wavered: boolean;
   /** Until when its close order is lost, on rough ground or just after it. */
   ragged: number;
+  /** It has formed a line out of its marching column. */
+  formed: boolean;
   /** Its ways round what it cannot cross. */
   ways: Ways | null;
   /** No enemy has seen it yet. */
@@ -163,7 +165,7 @@ export function muster(unit: Unit, order: Order): Body {
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
-    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, hidden: false, ways: null, surprise: 0, done: false, cornered: false, left: false,
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, hidden: false, ways: null, formed: false, surprise: 0, done: false, cornered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };

@@ -23,6 +23,10 @@ export class Battle {
   /** Which places hide men, and which armies have let those who lie in wait loose. */
   wooded: Footing;
   loose = [false, false];
+  /** Which army's marching column has halted, because a part of it had to form a line. */
+  halted = [false, false];
+  /** How fast each army's marching column goes: as fast as its slowest part. */
+  march: number[];
   footing: Footing;
   time = 0;
   still = 0;
@@ -83,6 +87,7 @@ export class Battle {
     this.pushY = new Float64Array(n);
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
+    this.march = this.sides.map((side) => Math.min(...side.flatMap((i) => (this.bodies[i].unit.column ? [this.bodies[i].kind.speed] : []))));
     this.home = homeward(scenario, this.bodies);
     this.middles = this.sides.map((side) => middle(side.map((i) => this.bodies[i])));
     const leaders = Object.values(scenario.groups ?? {}).flatMap(({ leader }) => leader ?? []);

@@ -2,7 +2,7 @@ import type { Battle } from "./battle.ts";
 import { type Body, gapTo } from "./body.ts";
 import { RULES } from "./kinds.ts";
 
-/** Who has been seen. Nobody who has is forgotten again. */
+/** What an army knows: whom it has seen, and that a part of it has met the enemy. */
 
 const lurks = (war: Battle, b: Body) => !!b.unit.ambush && !war.loose[b.unit.side];
 
@@ -12,6 +12,7 @@ export function seenFrom(war: Battle, b: Body): number {
   return war.scenario.ground.fog?.sight ?? Infinity;
 }
 
+/** Nobody who has been seen is forgotten again. */
 export function watch(war: Battle) {
   for (const b of war.bodies) {
     if (!b.hidden) continue;
@@ -25,5 +26,6 @@ export function watch(war: Battle) {
   }
   war.sides.forEach((side, of) => {
     if (side.some((i) => war.bodies[i].metres > 0)) war.loose[of] = true;
+    if (side.some((i) => war.bodies[i].formed)) war.halted[of] = true;
   });
 }

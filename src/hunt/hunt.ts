@@ -21,8 +21,8 @@ const { values: ask } = parseArgs({ options: { battles: { type: "string", defaul
 const load = (file: string) => import(pathToFileURL(resolve(ask.rules, file)).href);
 const { simulate } = (await load("rules/simulate.ts")) as { simulate: Simulate };
 const { battles } = (await load("battles/all.ts")) as { battles: Scenario[] };
-const reals = ask.battle ? battles.filter((b) => b.id === ask.battle) : battles;
-if (!reals.length) throw new Error(`No battle ${ask.battle}: there are ${battles.map((b) => b.id).join(", ")}`);
+/** A battle can be hunted by its id before it is offered to players. */
+const reals = ask.battle ? [((await load(`battles/${ask.battle}.ts`)) as Record<string, Scenario>)[ask.battle]] : battles;
 const pick = (n: number) => draw(n, reals, Boolean(ask.battle));
 
 /** Faults that look alike are counted together. */

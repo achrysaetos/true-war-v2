@@ -31,6 +31,8 @@ export interface Unit {
   /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */
   /** It lies hidden, keeps still, and follows its order once the first unit of its side fights or the enemy finds one of them. */
   ambush?: boolean;
+  /** On the march, one part behind the other. It becomes a line where it stands once an enemy is near, and marches no farther. */
+  column?: boolean;
   wedge?: boolean;
   /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
   group?: string;
@@ -158,7 +160,7 @@ export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot"
 
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
-  | "hold" | "path" | "lurks" | "target"
+  | "hold" | "path" | "lurks" | "forms" | "halts" | "target"
   | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "done" | "shies" | "refills" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */

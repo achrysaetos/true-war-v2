@@ -1,4 +1,5 @@
 import { corners, forward } from "../shared/formation.ts";
+import { KINDS } from "../rules/kinds.ts";
 import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
 import { type Case, MADE_UP } from "./cases.ts";
 
@@ -13,6 +14,7 @@ export const FAULTS = {
   waits: "stands about for a minute while the battle goes on without it",
   slides: "walks sideways or backwards without being pressed",
   bystander: "stands and watches a friend fight close by",
+  foresees: "aims at an enemy who lies hidden",
   ghost: "walks through an enemy without fighting",
   stacked: "stands inside a friend",
   unexplained: "chases somebody, and nothing in the recording says why",
@@ -53,7 +55,8 @@ const LIMIT = {
 const LOOSE: ReadonlySet<Kind> = new Set(["skirmisher", "horseArcher", "camels"]);
 
 const fit = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone" && s.men > 0;
-const idle = (s: UnitState) => s.because !== "refills" && (s.doing === "stand" || s.doing === "march") && s.hit === null && s.foe < 0;
+/** Doing nothing. One that only stands and looks at an enemy does nothing either. */
+const idle = (s: UnitState) => s.because !== "refills" && s.because !== "done" && s.because !== "lurks" && (s.doing === "stand" || s.doing === "march") && s.hit === null && (s.foe < 0 || (s.doing === "stand" && s.because === "hold"));
 const apart = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const turned = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -216,10 +219,11 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     const fightNear = (f: number) => units.findIndex((o, j) => o.side !== u.side && frames[f][j].doing === "fight" && frames[f][j].foe >= 0 && frames[f][j].foe !== i && gap(s(f), frames[f][j]) < LIMIT.near);
     stretches(LIMIT.watch, (f) => f >= arrived && fit(s(f)) && idle(s(f)) && still(f) && fightNear(f) >= 0, (f, t) => say("bystander", i, f, t, `${units[fightNear(f)].id} fights a friend within ${LIMIT.near} m for ${t.toFixed(0)} s`));
 
-    // A player who sends a unit to a quiet place wants it there. One we sent ourselves, or one that has fought, looks forgotten. Skirmishers without javelins may rest.
+    // A player who sends a unit to a quiet place wants it there. One we sent ourselves, or one that has fought, looks forgotten. So does everyone once the whole enemy is taken up with a friend.
     const ours = scenario.id !== MADE_UP && (u.side === 1 || JSON.stringify(scenario.armies[0].plan.find((o) => o.unit === u.id)?.path) === JSON.stringify(order.path));
-    const idler = (f: number) => f > begun && goal && u.kind !== "camels" && u.kind !== "skirmisher" && (ours || f > free) && fit(s(f)) && idle(s(f)) && still(f);
-    stretches(LIMIT.waits, (f) => Boolean(idler(f)), (f, t) => say("waits", i, f, t, `does nothing for ${t.toFixed(0)} s at ${s(f).at.x.toFixed(0)}, ${s(f).at.y.toFixed(0)}`, f > free ? "after a fight" : "never met anyone"));
+    const taken = (f: number) => units.every((o, j) => o.side === u.side || !KINDS[o.kind].counts || !fit(frames[f][j]) || frames[f][j].doing === "fight" || frames[f][j].because === "supports");
+    const idler = (f: number) => f > begun && goal && KINDS[u.kind].counts && (ours || f > free || taken(f)) && fit(s(f)) && idle(s(f)) && still(f);
+    stretches(LIMIT.waits, (f) => Boolean(idler(f)), (f, t) => say("waits", i, f, t, `does nothing for ${t.toFixed(0)} s at ${s(f).at.x.toFixed(0)}, ${s(f).at.y.toFixed(0)}`, f > free ? "after a fight" : ours ? "never met anyone" : "while a friend fights the whole enemy"));
 
     const slides = (f: number) => {
       if (f < span || s(f).doing !== "march" || s(f - span).doing !== "march" || moved(f) < 2) return false;
@@ -240,6 +244,9 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       return ![n.at.x, n.at.y, n.facing, n.width, n.depth, n.men, n.morale].every(Number.isFinite) || n.men < 0 || n.morale < 0 || n.morale > 1 || (f > 0 && n.men > s(f - 1).men + 1e-9) || (f > 0 && fit(n) && !fit(s(f - 1)));
     });
     if (wrong >= 0) say("nonsense", i, wrong, 1, JSON.stringify(s(wrong)));
+
+    const knows = frames.findIndex((_, f) => fit(s(f)) && s(f).foe >= 0 && frames[f][s(f).foe].hidden);
+    if (knows >= 0) say("foresees", i, knows, 1, `${units[s(knows).foe].id}, which nobody has found`);
 
     for (let j = i + 1; j < units.length; j++) {
       const both = (f: number) => fit(s(f)) && fit(frames[f][j]);
