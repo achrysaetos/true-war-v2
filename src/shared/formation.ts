@@ -4,10 +4,16 @@ import type { Formation, Kind, Unit, Vec } from "./types.ts";
 export const SPACING: Record<Kind, { file: number; rank: number }> = {
   heavy: { file: 1, rank: 1.2 },
   light: { file: 1.2, rank: 1.4 },
+  spears: { file: 1, rank: 1.2 },
   skirmisher: { file: 2.4, rank: 2.4 },
   cavalry: { file: 1.6, rank: 3 },
   lightCavalry: { file: 2.4, rank: 3.6 },
+  horseArcher: { file: 2.4, rank: 3.6 },
+  lancer: { file: 1.6, rank: 3 },
+  camels: { file: 3, rank: 4 },
 };
+
+export const mounted = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry" || kind === "horseArcher" || kind === "lancer" || kind === "camels";
 
 type Ranked = Pick<Unit, "kind" | "men" | "companies">;
 

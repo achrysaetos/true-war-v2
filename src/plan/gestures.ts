@@ -1,4 +1,4 @@
-import { KINDS } from "../rules/kinds.ts";
+import { KINDS, PACE } from "../rules/kinds.ts";
 import { layout, widths } from "../shared/formation.ts";
 import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
 import {
@@ -40,7 +40,7 @@ export class Hand {
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.ours = scenario.armies[0].zone;
-    this.rivers = scenario.ground.areas.filter((a) => a.kind === "river").map((a) => a.outline);
+    this.rivers = scenario.ground.areas.filter((a) => !PACE[a.kind].foot).map((a) => a.outline);
     this.enemy = byUnit(scenario.armies[1].plan);
   }
 

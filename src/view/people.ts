@@ -21,12 +21,12 @@ export interface Manner {
   volley?: boolean;
 }
 
-const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, loose: 0.5, room: 0.62, reach: 1.25, strikes: [Means.Thrust, Means.Cut] };
-const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.55, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand] };
+export const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, loose: 0.5, room: 0.62, reach: 1.25, strikes: [Means.Thrust, Means.Cut] };
+export const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.55, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand] };
 
 /** What a unit's men do with what they wear and carry. */
 export function mannerOf(u: Pick<Unit, "kind" | "people">): Manner {
-  const { horse, weapon, bow, missile, figures: [figure] } = DRESS[dressFor(u)], open = u.kind === "skirmisher" || u.kind === "lightCavalry";
+  const { horse, weapon, bow, missile, figures: [figure] } = DRESS[dressFor(u)], open = u.kind === "skirmisher" || u.kind === "lightCavalry" || u.kind === "horseArcher";
   const throws = !missile ? undefined : bow || figure === "horse_archer" ? Means.Arrow : weapon === SLING ? Means.Stone : Means.Javelin;
   const own: Partial<Manner> = weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
   if (horse !== undefined) return { ...HORSE, ...own, throws, ...(open && { loose: 0.9, room: 1.8 }) };

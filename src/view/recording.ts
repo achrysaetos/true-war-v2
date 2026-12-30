@@ -3,6 +3,8 @@
  * that draws or sounds reads it.
  */
 
+import type { LandName } from "../ground/lands.ts";
+
 export const NOBODY = 0xffffffff;
 
 /** 32-bit words per man in a frame. */
@@ -47,10 +49,17 @@ export interface Scenery {
   starts: number;
   /** Minutes the battle may last. */
   longest: number;
+  /** Where units stand in both armies' own plans. Farms and trees keep clear of them. */
+  posts: Point[];
   ground: {
     size: Point;
-    /** Outlines of the water. */
-    rivers?: Point[][];
+    /** Whose looks it has, from land/places. */
+    land?: LandName;
+    /** Its bends, and how deep it is at each. */
+    river?: { course: Point[]; width: number; depths: number[] };
+    /** Everything lower than this is sea. */
+    sea?: number;
+    walls: { line: Point[]; thick: number; height: number }[];
     cover?: { kind: "wood" | "scrub" | "reeds" | "crop"; edge: Point[]; height: number; dense: number; trees?: { spacing: number; trunk: number } | null }[];
     north?: number;
     /** How dusty the soil is, and how much water stands in it, 0 to 1. */

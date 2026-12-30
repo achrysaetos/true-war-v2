@@ -1,4 +1,5 @@
-import type { Happening, Kind, Recording, Scenario, Side, Unit, UnitState, Vec } from "../../shared/types.ts";
+import { mounted as ridden } from "../../shared/formation.ts";
+import type { Happening, Recording, Scenario, Side, Unit, UnitState, Vec } from "../../shared/types.ts";
 import { peopleOf } from "./peoples.ts";
 import type { Armies, LoopName, SoundName, Wanted } from "./synth/bank.ts";
 import type { Call } from "./synth/brass.ts";
@@ -31,7 +32,6 @@ const RANK = { small: 0, faint: 1, contact: 2, charge: 3, turned: 4, waver: 4, t
 const FLIGHT = 0.7;
 
 const other = (side: Side): Side => (side === 0 ? 1 : 0);
-const ridden = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry";
 const standing = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone";
 
 /** The player's men sound a little higher than the enemy's, whoever they are. */

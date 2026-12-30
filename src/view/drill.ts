@@ -3,7 +3,7 @@ import { duration } from "../shared/moment.ts";
 import { heads, type Recording as Course, type Scenario, type Unit, type UnitState } from "../shared/types.ts";
 import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
-import { mannerOf, RANGE, type Manner } from "./people.ts";
+import { FOOT, HORSE, mannerOf, RANGE, type Manner } from "./people.ts";
 import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type HorseLost } from "./recording.ts";
 import { Staff } from "./staff.ts";
 
@@ -105,6 +105,8 @@ export class Drill {
   tick = 0;
   /** Seconds of one pace. */
   private dt = 0;
+  /** The share of a change of speed that a man on foot and a rider make in one pace. */
+  private gathers = [0, 0];
   private readonly bodies: Body[];
   private readonly of: Uint16Array;
   /** Each man's place: his company, metres to the right of its middle, and his rank in it as he stands now. */
@@ -457,6 +459,7 @@ export class Drill {
     this.harm = [];
     this.horses = [];
     this.dt = ticks / RATE / PACES;
+    this.gathers = [FOOT, HORSE].map(({ quick }) => 1 - Math.exp(-this.dt * quick));
     for (let p = 0; p < PACES; p++) this.pace((this.tick + ((p + 1) * ticks) / PACES) / RATE);
     this.tick += ticks;
     return this.news(this.tick / RATE >= this.lasts);
@@ -651,7 +654,7 @@ export class Drill {
     }
     const rides = m.mounted && !this.afoot[i];
     if (!rides && most > AFOOT * 1.4) most = AFOOT * 1.4;
-    const want = Math.sqrt(wx * wx + wy * wy), cap = want > most ? most / want : 1, k = 1 - Math.exp(-this.dt * m.quick);
+    const want = Math.sqrt(wx * wx + wy * wy), cap = want > most ? most / want : 1, k = m.mounted ? this.gathers[1] : this.gathers[0];
     this.vx[i] += (wx * cap - this.vx[i]) * k;
     this.vy[i] += (wy * cap - this.vy[i]) * k;
     let v = Math.sqrt(this.vx[i] ** 2 + this.vy[i] ** 2);
@@ -660,7 +663,9 @@ export class Drill {
     this.y[i] += this.vy[i] * this.dt;
     // a horse goes where it looks, a man may side-step
     const look = face === null || (rides && v > 2 && act !== Action.Guard) ? (v > 0.6 ? Math.atan2(this.vx[i], this.vy[i]) : this.yaw[i]) : face;
-    this.yaw[i] += clamp(turn(this.yaw[i], look), -m.turns * this.dt, m.turns * this.dt);
+    let by = look - this.yaw[i];
+    if (by > Math.PI || by < -Math.PI) by = turn(this.yaw[i], look);
+    this.yaw[i] += clamp(by, -m.turns * this.dt, m.turns * this.dt);
     const seen = (act === Action.Stand || act === Action.Pinned) && v > 0.3 ? (v > m.walk * 1.7 ? Action.Run : Action.Walk) : act;
     if (seen !== this.action[i]) (this.action[i] = seen), (this.since[i] = Math.round(t * RATE));
   }

@@ -79,7 +79,7 @@ export class BattleStage {
     this.shots = new Shots(gpu, rec, this.land);
     this.rain = new Rain(gpu, this.land.survey.place.rain, this.land.survey.wind);
     const [w, h] = this.land.field;
-    this.camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, (x, y) => this.land.height(x, y), { x: w * 0.6, y: h * 0.6, far: Math.max(w, h) * 4 });
+    this.camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, (x, y) => this.land.height(x, y), { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
     const plain = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     [this.frameGroup, this.castGroup] = [shadow, blank].map((map) => device.createBindGroup({ layout: gpu.frameLayout, entries: [{ buffer: this.frame }, map.createView({ dimension: "2d-array" }), compare, this.land.shade, plain].map((resource, binding) => ({ binding, resource })) })) as [GPUBindGroup, GPUBindGroup];
     const f = GPUShaderStage.FRAGMENT;
@@ -147,6 +147,10 @@ export class BattleStage {
   /** Metres of field from the left of the view to the right, at its middle. */
   across(): number {
     return 2 * this.camera.now.distance * Math.tan(FOV / 2) * (this.canvas.clientWidth / this.canvas.clientHeight);
+  }
+  /** Takes farms and trees away from where units stand. */
+  clear(posts: [number, number][]): void {
+    this.land.clear(posts);
   }
   /** The ground's height at a place, in metres. */
   height(x: number, y: number): number {

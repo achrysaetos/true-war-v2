@@ -1,6 +1,7 @@
 import type { Cause, Doing, Happening, Recording, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
 import { type Body, type Face, gap, gapTo, muster, near, overlap, resize, tidy, trim } from "./body.ts";
 import { PACE, RULES } from "./kinds.ts";
+import { type Ways, waysOf } from "./ways.ts";
 import { atan2, cos, length, sin } from "./trig.ts";
 
 const TICK = 0.2;
@@ -9,6 +10,8 @@ const TICKS_A_FRAME = 2;
 const FILES = 9;
 /** How near another unit must be to matter this tick, and how near an enemy to be watched. */
 const NEXT = 14;
+/** Turns a fleeing unit tries, one after the other. */
+const ESCAPES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7];
 const WATCH = 82;
 /** How far before its front a unit looks for an enemy to charge. */
 const AHEAD = [5, 20];
@@ -31,6 +34,7 @@ class Battle {
   bodies: Body[];
   sides: [number[], number[]];
   home: { x: number; y: number };
+  ways: Ways | null;
   slow: { foot: number; horse: number; outline: { x: number; y: number }[]; box: [number, number, number, number] }[];
   time = 0;
   still = 0;
@@ -79,6 +83,7 @@ class Battle {
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
     this.home = homeward(scenario, this.bodies);
+    this.ways = waysOf(scenario.ground);
     this.slow = scenario.ground.areas.map(({ kind, outline }) => {
       const [xs, ys] = [outline.map((p) => p.x), outline.map((p) => p.y)];
       return { ...PACE[kind], outline, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
@@ -248,14 +253,16 @@ class Battle {
     if (!b.kind.shy && this.beats(a, wide, a.wide, j, a.frontFoe)) [a.frontFoe, a.frontFace, a.metres, a.wide] = [j, face, metres, wide];
 
     let harm = 0;
+    const wall = this.ways && face === 0 && this.shelters(b, a) ? RULES.wall : 1;
+    const barred = a.kind.mounted && !b.kind.mounted && b.health >= b.fresh * RULES.shaken;
     for (const f of [0, 1, 2, 3] as const) {
-      const poor = f === 0 && a.kind.mounted && !b.kind.mounted ? RULES.horseOnFront : 1;
+      const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * b.kind.guard * wall : 1;
       harm += on[f] * each * HARM[f] * poor;
     }
     let done = harm * a.kind.attack * TICK;
     if ((a.gives && a.struck) || (b.gives && b.struck)) done *= RULES.givingGround;
     if (!a.fighting && a.run >= RULES.run && a.kind.charge > 0) {
-      const stopped = face === 0 && a.kind.mounted && !b.kind.mounted;
+      const stopped = face === 0 && barred;
       if (!stopped) {
         done += harm * a.kind.charge;
         this.tell("charge", i, j);
@@ -302,7 +309,7 @@ class Battle {
   reflex(i: number, b: Body) {
     const what: Partial<Record<Cause, string>> = {
       faces: "turns to face", strikes: "strikes from its place", returns: "goes back to its place", next: "goes for the next enemy",
-      supports: "backs up a friend", gives: "gives ground", evades: "steps back", spent: "goes home, out of missiles", horn: "answers the horn",
+      supports: "backs up a friend", gives: "gives ground", evades: "steps back", spent: "goes home, out of missiles", refills: "rides for more arrows", horn: "answers the horn",
     };
     if (!what[b.because]) return;
     const key = `${i} ${b.because}`;
@@ -319,7 +326,8 @@ class Battle {
     if (b.fled >= 0) return this.flee(b);
     if (this.over >= 0) return say("stand", "over");
 
-    if (b.kind.shy && b.missiles <= 0) {
+    if (b.kind.refill && b.missiles <= 0 && this.refill(i, b, before, say)) return;
+    if (b.kind.shy && b.kind.missile && b.missiles <= 0) {
       const [hx, hy] = this.homeOf(b);
       this.go(b, b.x + hx * 50, b.y + hy * 50, b.kind.speed);
       if (!this.inside(b, b.x + hx * 11, b.y + hy * 11)) this.leave(b);
@@ -327,7 +335,7 @@ class Battle {
       return;
     }
     const waits = b.next >= b.route.length && this.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
-    if (b.missiles > 0 && !this.horn && (b.kind.shy || waits) && this.evade(b, before, say)) {
+    if ((b.missiles > 0 || b.kind.carries) && (!this.horn || b.kind.carries) && (b.kind.shy || waits) && this.evade(b, before, say)) {
       this.aim(i, b);
       return;
     }
@@ -374,29 +382,69 @@ class Battle {
 
     const shot = this.aim(i, b);
     if (b.gives && b.next < b.route.length) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
-    if (b.next < b.route.length && b.kind.shy && shot >= 0) {
+    // Horse shoots as it rides.
+    if (b.next < b.route.length && b.kind.shy && !b.kind.mounted && shot >= 0) {
       this.lookAt(b, this.bodies[shot]);
       return say("shoot", "path", shot);
     }
     if (b.next < b.route.length) {
       const ahead = this.friendAhead(i, b, before);
       if (ahead >= 0) return this.support(b, ahead);
-      if (this.step(b, b.kind.speed, true)) return say(this.pace(i, b), "path", shot);
+      if (this.step(b, b.kind.speed, true)) return b.left ? undefined : say(this.pace(i, b), "path", shot);
     }
     if (this.reshape(b)) return say("march", "path", shot);
 
     if (b.quarry >= 0) {
+      if (this.bodies[b.quarry].fled < 0 && b.kind.shy) return this.stalk(b, b.quarry, shot, say);
       if (this.bodies[b.quarry].fled < 0) return this.attack(i, b, b.quarry, "target", before);
       b.quarry = -1;
       b.hunts = true;
     }
-    if (this.horn || b.hunts) {
+    if ((this.horn || b.hunts) && !b.kind.carries) {
       const near = this.nearest(i, b, before);
       // Light horse looks for an enemy who is busy, and otherwise keeps to its missiles.
+      if (near >= 0 && b.kind.shy && b.kind.counts) return this.stalk(b, near, shot, say);
       if (near >= 0 && (this.horn || b.missiles <= 0 || before[near].pinned)) return this.attack(i, b, near, this.horn ? "horn" : "next", before);
       b.prey = -1;
     }
     this.hold(i, b, shot, before, say);
+  }
+
+  /** Rides to the nearest friend who carries missiles and takes new ones there. False when there is none. */
+  refill(i: number, b: Body, before: Claim[], say: (doing: Doing, because: Cause, foe?: number) => void): boolean {
+    let store: Body | null = null;
+    let least = Infinity;
+    for (const j of this.sides[b.unit.side]) {
+      const f = this.bodies[j];
+      if (!f.kind.carries || f.fled >= 0) continue;
+      const far = length(f.x - b.x, f.y - b.y);
+      if (far < least) [store, least] = [f, far];
+    }
+    if (!store) return false;
+    if (gap(b, store, 5) < Infinity) {
+      b.filled += TICK;
+      if (b.filled >= b.kind.refill) [b.missiles, b.filled] = [b.kind.missile!.lasts, 0];
+      say("stand", "refills");
+      return true;
+    }
+    b.filled = 0;
+    if (this.evade(b, before, say)) return true;
+    this.go(b, store.x, store.y, b.kind.speed);
+    say("march", "refills");
+    return true;
+  }
+
+  /** Goes near enough to an enemy to shoot well, and stays there. */
+  stalk(b: Body, j: number, shot: number, say: (doing: Doing, because: Cause, foe?: number) => void) {
+    const foe = this.bodies[j];
+    const range = b.kind.missile!.range;
+    const because = this.horn ? "horn" : b.quarry === j ? "target" : "next";
+    if (gapTo(foe, b.x, b.y) > range * (b.doing === "shoot" ? 1 : RULES.stalk)) {
+      this.go(b, foe.x, foe.y, b.kind.speed);
+      return say("march", because, j);
+    }
+    this.lookAt(b, foe);
+    say("shoot", because, shot >= 0 ? shot : j);
   }
 
   /** How near an enemy may come before missile troops step back. */
@@ -469,7 +517,8 @@ class Battle {
       const foe = this.bodies[b.prey];
       if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return this.attack(i, b, b.prey, "strikes", before);
     }
-    if (close >= 0 && closest <= b.kind.ring && (b.missiles <= 0 || before[close].pinned) && !this.bodies[close].kind.shy && !this.comesAt(b, close, before) && this.freeFace(i, b, close, before) >= 0) {
+    // Nobody leaves the shelter of a wall for an enemy beyond it.
+    if (close >= 0 && closest <= b.kind.ring && !this.ways?.walled(b, this.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !this.bodies[close].kind.shy && !this.comesAt(b, close, before) && this.freeFace(i, b, close, before) >= 0) {
       return this.attack(i, b, close, "strikes", before);
     }
     b.prey = -1;
@@ -543,6 +592,12 @@ class Battle {
       b.stuck = 0;
       b.next++;
       if (!last) continue;
+      const { width, height } = this.scenario.ground;
+      if (Math.min(b.x, b.y, width - b.x, height - b.y) < RULES.edge + 1 && Math.min(to.x, to.y, width - to.x, height - to.y) <= RULES.edge) {
+        this.leave(b, "path");
+        b.left = true;
+        return true;
+      }
       const { end } = b.order;
       b.post = { x: b.x, y: b.y, fx: end ? cos(end.facing) : b.post.fx, fy: end ? sin(end.facing) : b.post.fy };
       this.tell("arrive", this.bodies.indexOf(b), -1);
@@ -554,15 +609,22 @@ class Battle {
   reshape(b: Body): boolean {
     const width = b.order.end?.width;
     if (width === undefined || !b.route.length) return false;
-    const now = b.halfWidth * 2;
-    if (Math.abs(width - now) < 0.01) return false;
-    resize(b, now + clamp(width - now, -8 * TICK, 8 * TICK));
+    if (Math.abs(width - b.full) < 0.01) return false;
+    b.full += clamp(width - b.full, -8 * TICK, 8 * TICK);
+    if (!this.ways) resize(b, b.full);
     b.wx = b.post.fx;
     b.wy = b.post.fy;
     return true;
   }
 
   go(b: Body, x: number, y: number, speed: number, turning = true) {
+    if (this.ways) {
+      if (this.time >= b.looks || (b.via && length(b.via.x - b.x, b.via.y - b.y) < 2)) {
+        b.via = this.ways.way(b, { x, y });
+        b.looks = this.time + 1;
+      }
+      if (b.via) ({ x, y } = b.via);
+    }
     const [dx, dy] = [x - b.x, y - b.y];
     const far = length(dx, dy);
     if (far < 1e-3) return;
@@ -575,6 +637,20 @@ class Battle {
       b.wx = nx;
       b.wy = ny;
     }
+  }
+
+  /** Takes the front that the ground leaves room for, and its own again where it can. */
+  fit(b: Body, ways: Ways) {
+    const most = b.full / 2 + 1;
+    const room = Math.min(ways.room(b, -b.fy, b.fx, most), ways.room(b, b.fy, -b.fx, most)) - 1;
+    const width = Math.min(b.full, Math.max(RULES.narrow, room * 2));
+    const now = b.halfWidth * 2;
+    if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
+  }
+
+  /** Whether a unit holds its place with a wall between it and an enemy. */
+  shelters(b: Body, foe: Body) {
+    return b.next >= b.route.length && length(b.post.x - b.x, b.post.y - b.y) < 10 && this.ways!.walled(b, foe);
   }
 
   /** A friend in the way who is fighting, or waiting behind one who is. */
@@ -625,7 +701,8 @@ class Battle {
     let anyLeast = Infinity;
     for (const j of this.sides[1 - b.unit.side]) {
       const foe = this.bodies[j];
-      if (foe.fled >= 0 || foe.kind.shy) continue;
+      // Foot could never catch horse archers.
+      if (foe.fled >= 0 || (foe.kind.shy && !(foe.kind.counts && (b.kind.mounted || b.kind.shy)))) continue;
       const far = length(foe.x - b.x, foe.y - b.y) - (j === b.prey ? 25 : 0);
       if (far < anyLeast) [any, anyLeast] = [j, far];
       if (far < least && this.freeFace(i, b, j, before) >= 0) [best, least] = [j, far];
@@ -740,21 +817,26 @@ class Battle {
       if (foe.fled >= 0) continue;
       // From its middle, so that turning never brings an enemy into range or out of it.
       const g = gapTo(foe, b.x, b.y) * (b.doing === "shoot" && j === b.foe ? 0.8 : 1);
+      if (j === b.quarry && g < missile.range) {
+        best = j;
+        break;
+      }
       if (g < least) [best, least] = [j, g];
     }
     if (best < 0) return -1;
     if (b.missiles === missile.lasts) this.tell("volley", i, best);
     b.missiles -= TICK;
     const done = b.men * missile.attack * b.quality * TICK;
-    this.bodies[best].harm += done;
-    this.harmBy[best * this.bodies.length + i] += done;
+    const through = done * this.bodies[best].kind.cover;
+    this.bodies[best].harm += through;
+    this.harmBy[best * this.bodies.length + i] += through;
     return best;
   }
 
   /** Walks off the field unbroken. */
-  leave(b: Body) {
+  leave(b: Body, because: Cause = "spent") {
     b.doing = "gone";
-    b.because = "spent";
+    b.because = because;
     b.foe = -1;
     b.fled = 0;
   }
@@ -782,6 +864,7 @@ class Battle {
     const far = length(x, y);
     if (far < 0.1) [x, y] = [hx, hy];
     else [x, y] = [x / far, y / far];
+    if (this.ways) [x, y] = this.escape(b, x, y);
     b.wx = x;
     b.wy = y;
     b.rate = 3;
@@ -792,6 +875,20 @@ class Battle {
     b.foe = -1;
     const { width, height } = this.scenario.ground;
     if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20) b.doing = "gone";
+  }
+
+  /** The way nearest to the one a fleeing unit wants on which it does not run into water or a wall. */
+  escape(b: Body, x: number, y: number): [number, number] {
+    let best: [number, number] = [x, y];
+    let most = -1;
+    for (const turn of ESCAPES) {
+      const [c, s] = [cos(turn), sin(turn)];
+      const [tx, ty] = [x * c - y * s, y * c + x * s];
+      const room = this.ways!.room(b, tx, ty, 30);
+      if (room >= 30) return [tx, ty];
+      if (room > most) [best, most] = [[tx, ty], room];
+    }
+    return best;
   }
 
   inside(b: Body, x: number, y: number) {
@@ -829,6 +926,7 @@ class Battle {
         b.fx = trim(x / size);
         b.fy = trim(y / size);
       }
+      if (this.ways && b.fled < 0 && !b.metres) this.fit(b, this.ways);
       const wish = length(b.vx, b.vy) * TICK;
       if (!wish) continue;
       const pace = b.fled >= 0 ? 1 : this.footing(b, b.x, b.y) || 1;
@@ -836,7 +934,7 @@ class Battle {
       this.shift(b, b.vx * TICK * pace, b.vy * TICK * pace);
       const moved = length(b.x - ox, b.y - oy);
       b.run += moved;
-      if (b.doing === "march" && moved < wish * 0.05) b.stuck += TICK;
+      if ((b.doing === "march" || b.doing === "charge") && moved < wish * 0.05) b.stuck += TICK;
       else b.stuck = 0;
     }
     const { bodies, pushX, pushY } = this;
@@ -856,7 +954,8 @@ class Battle {
         if (friends && !(settled(a) && settled(b))) continue;
         const o = overlap(a, b, friends ? 0 : 1);
         if (!o || (friends && o.deep < 2)) continue;
-        const share = !friends ? b.weight / (a.weight + b.weight) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
+        const firm = !friends && this.ways ? [this.shelters(a, b), this.shelters(b, a)] : null;
+        const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
         // Half at a time, or a unit between two enemies would be thrown to and fro.
         const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
         const to = friends ? [this.within(a, o.x, o.y), this.within(b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
@@ -934,7 +1033,7 @@ class Battle {
       for (const j of this.sides[b.unit.side]) {
         const f = this.bodies[j];
         if (f.fled >= 0 || gap(b, f, RULES.fright.within) === Infinity) continue;
-        const loss = f.fresh * RULES.fright.share;
+        const loss = (f.fresh * RULES.fright.share * b.unit.men) / RULES.fright.men;
         this.frights[j] += loss;
         this.harmBy[j * this.bodies.length + j] += loss;
       }
@@ -944,13 +1043,13 @@ class Battle {
 
     const broken = this.sides.map((side) => {
       let [all, gone] = [0, 0];
-      const only = side.every((i) => this.bodies[i].kind.shy);
+      const only = side.every((i) => !this.bodies[i].kind.counts);
       for (const i of side) {
-        if (this.bodies[i].kind.shy && !only) continue;
+        if (this.bodies[i].left || (!this.bodies[i].kind.counts && !only)) continue;
         all += this.bodies[i].unit.men;
         if (this.bodies[i].fled >= 0) gone += this.bodies[i].unit.men;
       }
-      return gone / all;
+      return all ? gone / all : 1;
     });
     const name = (side: number) => this.scenario.armies[side].name;
     if (Math.max(...broken) >= RULES.armyBreaks) {
@@ -963,14 +1062,14 @@ class Battle {
     if (this.time >= RULES.evening) {
       const left = this.sides.map((side) => {
         let [all, now] = [0, 0];
-        for (const i of side) [all, now] = [all + this.bodies[i].fresh, now + this.bodies[i].health * (this.bodies[i].fled < 0 ? 1 : 0)];
+        for (const i of side) if (!this.bodies[i].left) [all, now] = [all + this.bodies[i].fresh, now + this.bodies[i].health * (this.bodies[i].fled < 0 ? 1 : 0)];
         return now / all;
       });
       if (Math.abs(left[0] - left[1]) < 0.02) return this.end(null, "Evening came with neither army ahead.");
       const best = left[0] > left[1] ? 0 : 1;
       return this.end(best, `Evening came, and ${name(best)} had more of its army left.`);
     }
-    const busy = this.bodies.some((b) => b.fled < 0 && b.doing !== "gone" && (b.fighting || !(b.doing === "stand" || b.because === "spent")));
+    const busy = this.bodies.some((b) => b.fled < 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
     this.still = busy ? 0 : this.still + TICK;
     if (this.still >= RULES.quiet) this.horn = true;
   }

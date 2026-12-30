@@ -1,3 +1,5 @@
+import type { LandName } from "../ground/lands.ts";
+
 /**
  * What the parts of the game say to each other. Positions are metres on the field, x to the right and y up the map,
  * from its lower left corner. Angles are radians, 0 to the right and growing anticlockwise. Time is seconds as watched.
@@ -11,7 +13,7 @@ export interface Vec {
 export type Side = 0 | 1;
 
 /** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
-export type Kind = "heavy" | "light" | "skirmisher" | "cavalry" | "lightCavalry";
+export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels";
 
 export interface Unit {
   id: string;
@@ -70,13 +72,16 @@ export interface Order {
 export type Plan = Order[];
 
 export interface Area {
-  kind: "river" | "hill" | "woods" | "marsh";
+  /** Nobody crosses a river, the sea, a cliff or a wall. A ford slows. A wall shelters those who hold it, and is at most 3 m thick. */
+  kind: "river" | "hill" | "woods" | "marsh" | "cliff" | "sea" | "wall" | "ford";
   outline: Vec[];
 }
 
 export interface Ground {
   width: number;
   height: number;
+  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
+  land?: LandName;
   areas: Area[];
 }
 
@@ -124,7 +129,7 @@ export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot"
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
   | "hold" | "path" | "target"
-  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "horn" | "broken" | "over";
+  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "refills" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */
 export interface UnitState extends Formation {
