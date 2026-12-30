@@ -140,13 +140,17 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     const s = rec.breaks(i);
     if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
   });
-  // men who lay hidden rise all at once, and that is what the battle was planned for
+  // men who lay hidden rise all at once, and that is what the battle was planned for: a whole army is told of as it rises, and a single body once it strikes
   for (const side of [0, 1]) {
     const hid = units.flatMap((u, i) => (u.side === side && u.ambush ? [i] : [])), row = course.frames.findIndex((f, k) => k > 0 && hid.some((i) => course.frames[k - 1][i].because === "lurks" && f[i].because !== "lurks"));
     if (row < 0) continue;
     const enemies = course.frames[row].filter((_, i) => cards[i].side !== side), gap = (i: number): number => Math.min(...enemies.map((e) => Math.hypot(e.at.x - course.frames[row][i].at.x, e.at.y - course.frames[row][i].at.y)));
-    const s = row * course.step * K, unit = hid.reduce((a, b) => (gap(b) < gap(a) ? b : a)), about = cards[unit].division, own = hid.every((i) => cards[i].division === about) ? divisions[about].name : armyOf(armies[side].name);
-    add(s, spot(s, (u) => u.unit === unit), side, BEASTS, `${called(own)} ${own === divisions[about].name ? verb(own, "spring") : "springs"} the ambush`, { about, man: unit, tale: 1.1 });
+    const s = row * course.step * K, unit = hid.reduce((a, b) => (gap(b) < gap(a) ? b : a)), about = cards[unit].division, d = divisions[about];
+    if (hid.some((i) => cards[i].division !== about)) add(s, spot(s, (u) => u.unit === unit), side, BEASTS, `${armyOf(armies[side].name)} springs the ambush`, { about, man: unit, tale: 1.1 });
+    else {
+      const blow = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && h.time >= row * course.step && [h.unit, h.foe].some((u) => hid.includes(u))), foe = blow && (hid.includes(blow.unit) ? blow.foe : blow.unit);
+      if (blow) add(blow.time * K, spot(blow.time * K, (u) => u.unit === foe), side, TRAP, `${called(d.name)} ${verb(d.name, "strike")} ${called(divisions[cards[foe!].division].name)}`, { about, fresh: about, tale: 0.9 });
+    }
   }
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
@@ -204,7 +208,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
-export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open" | "spring"): string {
+export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens", spring: "springs" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
 }
