@@ -133,7 +133,7 @@ export const SOLDIERS: Record<Soldier, { name: string; quality?: number }> = {
   "taxila-foot": { name: "foot of Taxila", quality: 0.8 },
   "taxila-archer": { name: "archers of Taxila" },
   "indian-foot": { name: "Indian foot" },
-  "indian-archer": { name: "Indian archers" },
+  "indian-archer": { name: "Indian archers", quality: 0.8 },
   "indian-horse": { name: "Indian cavalry", quality: 0.8 },
   "indian-chariot": { name: "Indian chariots" },
   "indian-elephant": { name: "Indian elephants" },

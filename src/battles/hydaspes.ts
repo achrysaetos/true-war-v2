@@ -21,7 +21,7 @@ const armies: Division[] = [
   division(0, "coenus", -300, -340, 0, { of: ["companion"], wedge: true, abreast: 4, files: 14, ranks: 16, gap: 6, units: cut("coenus", "Horse of Coenus", 4) }),
   division(0, "shield-bearers", 120, -400, 0, { of: ["hypaspist"], abreast: 4, files: 46, ranks: 16, gap: 2, units: cut("shield-bearers", "Shield-bearers", 2, 2) }),
   division(0, "phalanx", -20, -400, 0, { ...PIKES, units: cut("phalanx", "Pikes of Clitus and Coenus", 2, 2) }),
-  division(0, "light", 225, -385, 0, { of: ["macedonian-archer"], abreast: 4, files: 32, ranks: 8, gap: 4, units: cut("archers", "Archers", 4) }),
+  division(0, "light", 217, -385, 0, { of: ["macedonian-archer"], abreast: 4, files: 32, ranks: 8, gap: 4, units: cut("archers", "Archers", 4) }),
   division(0, "light", -125, -385, 0, { of: ["agrianian", "thracian"], abreast: 4, files: 32, ranks: 8, gap: 4, units: cut("agrianians", "Agrianians and Thracians", 4) }),
   division(0, "craterus", 830, 420, 270, { ...PIKES, units: cut("craterus", "Pikes of Craterus", 2, 2) }),
   division(0, "craterus", 830, 320, 270, { of: ["companion", "eastern-horse"], abreast: 4, files: 22, ranks: 10, gap: 5, units: cut("craterus-horse", "Horse of Craterus", 4) }),
@@ -46,28 +46,32 @@ const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** Alexander's plan: he goes for the horse on the Indian left himself, Coenus rides round behind it, the foot waits for the elephants with javelins before it, and Craterus wades over behind Porus. */
+/** Alexander's plan: he goes for the horse on the Indian left himself, Coenus rides round the far end of the line into its back, the pikes wait for the elephants with javelins before them, and Craterus wades over behind Porus. */
 const orders: Record<string, Partial<Order>> = {
   dahae: { target: "horse-left-1" },
-  "companions-1": { path: [v(1400, 400)], target: "horse-left-2" },
-  "companions-2": { path: [v(1450, 450)], target: "horse-left-1" },
-  "eastern-horse-1": { path: [v(1250, 420)], target: "chariots-left" },
-  "eastern-horse-2": { path: [v(1300, 420)], target: "chariots-left" },
-  coenus: { path: [v(620, 110), v(1000, 100), v(1500, 250), v(1530, 600), v(1450, 800)], target: "horse-left-1" },
-  archers: { path: [v(1080, 330)], target: "elephants-left" },
-  agrianians: { path: [v(810, 330)], target: "elephants-centre" },
-  "craterus-1": { path: [v(1500, 1030), v(1300, 900)] },
-  "craterus-2": { path: [v(1500, 1060), v(1200, 900)] },
-  "craterus-horse": { path: [v(1560, 1000)], target: "camp-elephants" },
-  "taxilans-1": { path: [v(1560, 1040)], target: "camp-foot" },
-  "taxilans-2": { path: [v(1560, 1040), v(1300, 1000)] },
+  "companions-1": { path: [v(1421, 318)], target: "horse-left-2" },
+  "companions-2": { path: [v(1468, 473)], target: "horse-left-1" },
+  "eastern-horse-1": { path: [v(1315, 488)], target: "chariots-left" },
+  "eastern-horse-2": { path: [v(1300, 420)], target: "archers-left-1" },
+  coenus: { path: [v(283, 334), v(295, 571), v(503, 636), v(638, 637)], target: "archers-centre-2" },
+  archers: { path: [v(1007, 428)], target: "elephants-left" },
+  agrianians: { path: [v(908, 133)], target: "elephants-centre" },
+  "shield-bearers-1": { path: [v(1068, 290)], target: "elephants-left" },
+  "craterus-1": { path: [v(1493, 1010), v(1338, 861)], target: "archers-left-1" },
+  "craterus-2": { path: [v(1445, 1078), v(1239, 920)], target: "archers-left-2" },
+  "craterus-horse": { path: [v(1640, 1010), v(1500, 930)], target: "camp-foot" },
+  "taxilans-1": { path: [v(1560, 1040)], target: "camp-elephants" },
+  "taxilans-2": { path: [v(1560, 1060)], target: "camp-foot" },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
 /** The elephants go forward in one long line with the foot behind them. The horse of the left goes for Alexander, and that of the right rides over to help it. */
 const sallies = (id: string, at: Vec): Partial<Order> => {
-  if (id.startsWith("elephants")) return { path: [v(at.x, at.y - 330)] };
-  if (id.startsWith("foot") || id.startsWith("archers")) return { path: [v(at.x, at.y - 330)] };
+  if (id === "elephants-right" || id === "foot-right-1") return { path: [v(at.x, at.y - 250)], target: "phalanx-1" };
+  if (id === "foot-right-2") return { path: [v(at.x, at.y - 250), v(560, 300)], target: "phalanx-1" };
+  if (id === "archers-right-1") return { path: [v(at.x, at.y - 250)], target: "agrianians" };
+  if (id.startsWith("elephants")) return { path: [v(at.x, at.y - 460)] };
+  if (id.startsWith("foot") || id.startsWith("archers")) return { path: [v(at.x, at.y - 460)] };
   if (id === "horse-left-1") return { target: "companions-2" };
   if (id === "horse-left-2") return { target: "companions-1" };
   if (id === "chariots-left") return { target: "dahae" };
@@ -88,9 +92,11 @@ export const hydaspes: Scenario = {
   ground: groundOf("hydaspes", SCALE, WIDTH, HEIGHT),
   armies: [
     { name: "Macedon", general: "Alexander", story: "You are Alexander. In the night you crossed the river upstream in a thunderstorm, and now Porus turns to meet you with his elephants in one long line. Horses will not face them. He has left a few at the ford, because Craterus still waits on the far side.", strength: men(0), zone: { min: v(180, 40), max: v(1780, 1240) }, plan: alexander },
-    { name: "India", general: "Porus", story: "Alexander has crossed the river by night and comes along your bank. You are Porus. Your elephants stand before the foot like towers of a wall, but your horse is weaker than his, and he will try to come round it.", strength: men(1), zone: { min: v(180, 560), max: v(1560, 1200) }, plan: porus },
+    { name: "India", general: "Porus", story: "Alexander has crossed the river by night and comes along your bank. You are Porus. Your elephants stand before the foot like towers of a wall, but your horse is weaker than his, and he will try to come round it. Break him before evening, for more of his men are wading over behind you.", strength: men(1), zone: { min: v(20, 560), max: v(1560, 1200) }, plan: porus },
   ],
   units,
+  // Every hour brings more of Alexander's men over the river, so whoever leads Porus has to break him and not only stand.
+  other: { goal: { holds: 0, until: 300 } },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     dahae: { name: "Dahan horse archers" },
