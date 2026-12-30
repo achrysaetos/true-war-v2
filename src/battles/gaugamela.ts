@@ -58,15 +58,18 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he rides off to the right behind his guards, the Persian horse beside Darius rides after him, and he turns back through the hole it leaves. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(895, 25), v(1016, 57), v(801, 46), v(635, 160), v(690, 300), v(609, 581)], target: "darius" },
-  "companions-2": { path: [v(884, 94), v(930, 80), v(855, 55), v(760, 70), v(657, 168), v(616, 360), v(650, 580), v(693, 758)], target: "darius" },
+  "companions-1": { path: [v(895, 25), v(1016, 57), v(801, 46), v(635, 160), v(690, 300), v(616, 581)], target: "darius" },
+  "companions-2": { path: [v(902, 79), v(930, 80), v(855, 55), v(760, 70), v(657, 168), v(609, 326), v(669, 596), v(693, 758)], target: "darius" },
   hypaspists: { path: [v(548, 634)], target: "darius" },
-  "phalanx-right-1": { path: [v(562, 624)] },
-  "phalanx-right-2": { path: [v(608, 627)] },
-  "right-guard-horse": { path: [v(964, 185)] },
-  "second-line-1": { path: [v(254, 271)] },
-  "second-line-2": { path: [v(787, 196)] },
-  "second-line-3": { path: [v(877, 206)] },
+  "phalanx-right-1": { path: [v(567, 672)] },
+  "phalanx-right-2": { path: [v(575, 606)] },
+  "phalanx-left-1": { path: [v(490, 330)] },
+  "phalanx-left-2": { path: [v(523, 330)] },
+  agrianians: { path: [v(770, 240)] },
+  "right-guard-horse": { path: [v(940, 216)] },
+  "second-line-1": { path: [v(228, 240)] },
+  "second-line-2": { path: [v(793, 183)] },
+  "second-line-3": { path: [v(865, 174)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
@@ -80,13 +83,13 @@ const sallies: Record<string, Partial<Order>> = {
   kinsmen: { path: [v(690, 810)], target: "companions-1" },
   scythians: { path: [v(980, 400)], target: "right-guard-horse" },
   bactrians: { path: [v(1010, 400)], target: "right-guard-foot" },
-  "bessus-1": { path: [v(930, 500)], target: "right-guard-horse" },
-  "bessus-2": { path: [v(880, 500)], target: "right-guard-foot" },
-  "mazaeus-1": { target: "allied-horse" },
+  "bessus-1": { path: [v(1010, 480)], target: "right-guard-horse" },
+  "bessus-2": { path: [v(820, 430)], target: "second-line-3" },
+  "mazaeus-1": { target: "thessalians-2" },
   "mazaeus-2": { target: "thessalians-1" },
-  "mazaeus-3": { target: "left-guard-foot" },
+  "mazaeus-3": { target: "allied-horse" },
   "cappadocians-1": { path: [v(270, 400)], target: "left-guard-horse" },
-  "cappadocians-2": { path: [v(200, 400), v(190, 180)], target: "left-guard-foot" },
+  "cappadocians-2": { path: [v(180, 400), v(180, 120)], target: "left-guard-foot" },
   "right-foot-1": { path: [v(512, 500)], target: "phalanx-right-1" },
   "right-foot-2": { path: [v(438, 500)], target: "phalanx-left-1" },
 };
