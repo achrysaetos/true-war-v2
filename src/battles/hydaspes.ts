@@ -58,6 +58,16 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
+/** Against a player who leads Porus, the shield-bearers wait with the pikes while horse and horse archers go for the elephants nearest him. A mere rush seldom beats that. */
+const waits: Record<string, Partial<Order>> = {
+  dahae: { target: "elephants-left" },
+  "eastern-horse-2": { path: [v(1300, 420)], target: "elephants-left" },
+  "shield-bearers-1": {},
+  "shield-bearers-2": {},
+  archers: { path: [v(1001, 453)], target: "archers-left-1" },
+};
+const patient: Plan = drawnUp.map((o) => ({ ...o, ...(waits[o.unit] ?? orders[o.unit]) }));
+
 /** The elephants go forward in one long line with the foot behind them. The horse of the left goes for Alexander, and that of the right rides over to help it. */
 const sallies = (id: string, at: Vec): Partial<Order> => {
   if (id === "elephants-right" || id === "foot-right-1") return { path: [v(at.x, at.y - 250)], target: "phalanx-1" };
@@ -92,7 +102,7 @@ export const hydaspes: Scenario = {
   ],
   units,
   // Every hour brings more of Alexander's men over the river, so whoever leads Porus has to break him and not only stand.
-  other: { goal: { holds: 0, until: 300 } },
+  other: { goal: { holds: 0, until: 300 }, plan: patient },
   groups: {
     companions: { name: "Companion cavalry", zone: BANK, leader: { name: "Alexander", with: "companions-1" } },
     dahae: { name: "Dahan horse archers", zone: BANK },
