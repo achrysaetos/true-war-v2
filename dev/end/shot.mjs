@@ -1,5 +1,5 @@
 // Stills of the ending over the painted field, without a graphics chip. `npx vite --port 5199` first, then
-//   node dev/end/shot.mjs OUT_DIR [--size=1280x800] PLAN...     (numbers of the trials in cannae.plans.ts)
+//   node dev/end/shot.mjs OUT_DIR [--size=1280x800] PLAN...     (numbers of the trials in cannae.plans.ts, about two minutes each)
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -28,9 +28,14 @@ try {
       window.stop = async (i) => {
         choices[i].click();
         ending.tick(10);
+        const tick = time * cannae.scale * field.muster.roster.ticks_per_second;
+        field.look("plan");
+        do {
+          field.muster.watch(recording, tick, true);
+          await new Promise((r) => setTimeout(r, 20));
+        } while (!field.muster.around(tick));
         // the first picture after a jump can come out empty
-        await window.shoot("plan", 0);
-        while (!field.muster.around(time * 10)) field.muster.work(time * 10);
+        await window.shoot("plan", time);
         still.src = await window.shoot("plan", time);
         await still.decode();
         ending.tick(0.01);

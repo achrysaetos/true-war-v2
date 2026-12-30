@@ -5,7 +5,7 @@ import { moments, tell, type Words } from "./moments.ts";
 
 /** Two horse and two foot against three foot and a horse, 80 metres apart in a row. */
 const names: [Side, string][] = [[0, "Horse"], [0, "Gauls"], [1, "Legion 1"], [1, "Legion 2"], [1, "Legion 3"], [1, "Roman horse"]];
-const units = names.map(([side, name]) => ({ id: name, side, name, kind: "heavy" as const, people: "", men: name.endsWith("orse") ? 200 : 600 }));
+const units = names.map(([side, name]) => ({ id: name, side, name, kind: name.endsWith("orse") ? ("cavalry" as const) : ("heavy" as const), people: "", men: name.endsWith("orse") ? 200 : 600 }));
 const scenario = { units, armies: [{ name: "Carthage" }, { name: "Rome" }] } as unknown as Scenario;
 const at = (unit: number) => ({ x: unit * 80, y: 0 });
 const happen = (time: number, kind: Happening["kind"], unit: number, foe = -1): Happening => ({ time, kind, unit, foe, at: at(unit) });
@@ -46,6 +46,11 @@ test("the fight that set the striker free is told first", () => {
 test("a ring that closes slowly is one moment, shown when most of those who closed it are at work", () => {
   const r = battle(0, [[0, 2, "rear", 60, 90], [1, 3, "rear", 80, 110]], [happen(90, "break", 2), happen(110, "break", 3)]);
   assert.deepEqual(story(r), [[80, "Horse and Gauls struck Legion 1 and Legion 2 from behind. 2 of the 4 units of Rome broke within 50 seconds."]]);
+});
+
+test("horse beaten on a wing are not mixed with the foot struck soon after", () => {
+  const r = battle(0, [[0, 5, "flank", 60, 70], [1, 4, "flank", 75, 90]], [happen(70, "break", 5), happen(90, "break", 4)]);
+  assert.deepEqual(story(r), [[75, "Gauls struck Legion 3 in the flank. Legion 3 broke after 15 seconds."]]);
 });
 
 test("a side attack beaten off long before is not what broke a unit", () => {
