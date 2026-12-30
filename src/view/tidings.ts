@@ -79,7 +79,9 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     if (h.kind === "contact" && other && foot(h.unit) && rides(h.foe) && sought(h.unit, h.time) && once(`stop ${me.division} ${foe.division}`)) {
       const soon = course.frames[Math.min(course.frames.length - 1, Math.round((s + SOON) / K / course.step))], turned = soon.slice(own.first, own.first + own.units).filter((u) => u.foe >= other.first && u.foe < other.first + other.units).length;
       const words = `${called(own.name)} ${verb(own.name, "meet")} ${called(other.name)}`;
-      if (turned > own.units / 2) add(s, at, me.side, SIDE, words, { about: me.division, tale: 0.7 });
+      // men who were kept for it while others fought are what the battle was planned for
+      const fought = course.happenings.filter((o) => o.kind === "contact"), lay = s > fought[0].time * K + SOON && !fought.some((o) => o.time < h.time && cards[o.unit].division === me.division);
+      if (turned > own.units / 2) add(s, at, me.side, lay ? TRAP : SIDE, words, { about: me.division, tale: lay ? 0.9 : 0.7, ...(lay && { fresh: me.division }) });
       else lesser.push({ tick: Math.round(s * tps), ...at, side: me.side, weight: 0.8, title: capital(words), about: me.division, tale: 0.4 });
     }
     // long before the lines meet, those who throw and shoot have begun
