@@ -8,11 +8,19 @@ const STRIP = 8;
 export type Footing = (x: number, y: number, mounted: boolean) => number;
 
 const known = new WeakMap<Ground, Footing>();
+const woods = new WeakMap<Ground, Footing>();
 
 /** Worked out once for each battlefield. */
 export function footingOf(ground: Ground): Footing {
   let footing = known.get(ground);
   if (!footing) known.set(ground, (footing = survey(ground)));
+  return footing;
+}
+
+/** Less than 1 in the woods, and 1 everywhere else. */
+export function woodsOf(ground: Ground): Footing {
+  let footing = woods.get(ground);
+  if (!footing) woods.set(ground, (footing = survey({ ...ground, areas: ground.areas.filter(({ kind }) => kind === "woods") })));
   return footing;
 }
 
