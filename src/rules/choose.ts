@@ -59,6 +59,8 @@ function grip(war: Battle, b: Body) {
     else b.chose = war.time;
   }
   b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
+  // Drawn out from behind a friend into a fight, it stays in it.
+  if (b.held && war.time < b.alone) b.alone = war.time + RULES.minds;
   const lately = war.time - b.fought;
   // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.
   const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe && lately >= 3) ? null : war.bodies[b.lastFoe];
