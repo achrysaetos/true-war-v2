@@ -8,10 +8,10 @@ import type { Point, Roster } from "./footage.ts";
 const CELL = 10;
 
 /** The battle's ground as the land painter wants it: in real metres, with the middle of the land as its origin. A battle without a land of its own is fought on a bare plain. */
-export function scene(scenario: Scenario): Pick<Roster, "scenario" | "ground"> {
+export async function scene(scenario: Scenario): Promise<Pick<Roster, "scenario" | "ground">> {
   const { id, ground, scale, armies } = scenario, corner = cornerOf(scenario);
   const { land: name, width, height } = ground, land = name && LANDS[name], size: Point = land?.size ?? [width * scale, height * scale];
-  const [cols, rows] = size.map((m) => Math.floor(m / CELL) + 1), high = land ? heightsOf(land) : () => 0;
+  const [cols, rows] = size.map((m) => Math.floor(m / CELL) + 1), high = land ? heightsOf(land, (await land.heights()).heights) : () => 0;
   const { starts = 9 * 60, grown = 1, river, sea, walls = [], works = [], cover = [], springs = [], fog, north, dust, wet, latitude, season, wind } = land ?? {};
   return {
     scenario: {

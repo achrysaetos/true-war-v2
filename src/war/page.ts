@@ -1,5 +1,6 @@
 import "./page.css";
-import type { Match, Page } from "../app/battle.ts";
+import type { Match } from "../app/battle.ts";
+import type { Leaf } from "../atlas/atlas.ts";
 import { h, svg } from "../atlas/dom.ts";
 import { type Chapter, count, field, marchOn, MOST_MARKS, muster, survivors, type Progress, type Row, rollBefore, spelled, after, type War } from "./war.ts";
 
@@ -59,10 +60,10 @@ export function matchOf(war: War, at: number): Match {
 }
 
 /** The army between two battles: who is left, what they have done, and where the new men go. */
-export function openArmy(war: War, at: number): Page {
+export function army(war: War, at: number, turn: (id: string) => void): Leaf {
   const progress = kept(war);
   const chapter: Chapter | undefined = war.chapters[at];
-  const el = h("main", { class: chapter ? "army" : "army over" });
+  const el = h("div", { class: chapter ? "army" : "army over" });
   const reached = progress.rolls.length;
 
   const nav = h(
@@ -70,6 +71,7 @@ export function openArmy(war: War, at: number): Page {
     { "aria-label": "Battles of the war" },
     h("small", {}, war.title),
     ...war.chapters.map((c, i) => h("button", { disabled: i > reached, "aria-current": i === at ? "true" : undefined, onclick: go(address(war, i)) }, c.battle.title)),
+    h("button", { class: "away", onclick: go("") }, "Back to the atlas"),
   );
 
   function draw() {
@@ -95,8 +97,10 @@ export function openArmy(war: War, at: number): Page {
     );
   }
   draw();
-  document.body.append(el);
-  return { tick() {}, sound() {}, dispose: () => el.remove() };
+  const places = war.chapters.map((c) => c.battle.id);
+  turn(places[at] ?? places[reached - 1]);
+  const pick = (id: string) => places.indexOf(id) <= reached && go(address(war, places.indexOf(id)))();
+  return { el, places, pick };
 }
 
 /** A name as it stands inside a sentence. */

@@ -1,4 +1,4 @@
-import type { Gpu } from "./gpu.ts";
+import type { Gpu, Program } from "./gpu.ts";
 import type { At } from "./land/place.ts";
 import { OVER, opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
@@ -50,7 +50,7 @@ class Puffs {
 
 /** Dust raised by feet, hooves and wind, and smoke from the camps. All of it is worked out from the record, so it runs backward too. */
 export class Air {
-  private readonly dustPipe: GPURenderPipeline;
+  private readonly dustPipe: Program<GPURenderPipeline>;
   private readonly dust: GPUBuffer;
   private readonly puff = new Float32Array(PUFFS * 8);
   private readonly gathered = new Puffs();
@@ -161,7 +161,7 @@ export class Air {
 
   draw(p: GPURenderPassEncoder): void {
     if (!this.puffs || !this.group) return;
-    p.setPipeline(this.dustPipe);
+    p.setPipeline(this.dustPipe.it);
     p.setBindGroup(1, this.group);
     p.setVertexBuffer(0, this.dust);
     p.draw(4, this.puffs);

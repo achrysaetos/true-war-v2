@@ -25,8 +25,8 @@ export type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; 
 export const drawer = (scenario: Scenario, plan = scenario.armies[0].plan) => (changes: Record<string, Change>): Plan => {
   for (const id in changes) if (!plan.some((o) => o.unit === id)) throw new Error(`No unit ${id}`);
   return plan.map((o): Order => {
-    const { path = o.path, target, ...start } = changes[o.unit] ?? {};
-    return { ...o, start: { ...o.start, ...start }, path, ...(target && { target }) };
+    const { target: aim, ...rest } = o, { path, target = path ? undefined : aim, ...start } = changes[o.unit] ?? {}; // a new arrow replaces the old one, with whomever it was drawn onto
+    return { ...rest, start: { ...o.start, ...start }, path: path ?? o.path, ...(target && { target }) };
   });
 };
 

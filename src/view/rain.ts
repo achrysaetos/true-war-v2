@@ -1,4 +1,4 @@
-import { opaque, OVER, type Gpu } from "./gpu.ts";
+import { opaque, OVER, type Gpu, type Program } from "./gpu.ts";
 import { RAIN } from "./wgsl/rain.ts";
 
 /** Streaks at the heaviest. */
@@ -6,7 +6,7 @@ const DROPS = 9000;
 
 /** Falling rain, in a box of air that goes with the eye. It hangs on the battle's own clock, so it stands still when the battle does. */
 export class Rain {
-  private readonly pipe?: GPURenderPipeline;
+  private readonly pipe?: Program<GPURenderPipeline>;
   private readonly group?: GPUBindGroup;
   private readonly drops: number;
 
@@ -20,7 +20,7 @@ export class Rain {
   /** Needs the picture's own depth, so that no drop falls in front of what stands before it. */
   draw(p: GPURenderPassEncoder): void {
     if (!this.pipe) return;
-    p.setPipeline(this.pipe);
+    p.setPipeline(this.pipe.it);
     p.setBindGroup(1, this.group!);
     p.draw(4, this.drops);
   }

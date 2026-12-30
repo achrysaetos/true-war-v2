@@ -33,4 +33,8 @@ for (const kind in KIN) PEOPLES[kind] = PEOPLES[KIN[kind]];
 const STRANGER: People = { cry: "roman", horn: () => "tuba" };
 
 export const isKnown = (people: string) => Object.hasOwn(PEOPLES, people);
-export const peopleOf = (people: string): People => (isKnown(people) ? PEOPLES[people] : STRANGER);
+/** The color they wear, as in `gaul~red`, makes no sound. */
+export function peopleOf(name: string): People {
+  const [people] = name.split("~");
+  return isKnown(people) ? PEOPLES[people] : STRANGER;
+}

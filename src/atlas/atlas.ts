@@ -1,6 +1,6 @@
 import "./atlas.css";
 import { addressOf } from "../shared/led.ts";
-import type { Scenario } from "../shared/types.ts";
+import type { Ground, Scenario } from "../shared/types.ts";
 import { h } from "./dom.ts";
 import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
 import { crosses, Ink, type Box } from "./ink.ts";
@@ -35,6 +35,15 @@ export interface Door {
   address: string;
 }
 
+/** Something else than a battle that lies on the atlas: what is written, and the battles whose fields can be picked for it. */
+export interface Leaf {
+  el: HTMLElement;
+  places: string[];
+  pick(id: string): void;
+}
+
+type Size = Pick<Ground, "width" | "height">;
+
 /** The opening: the ancient world on one sheet, a war crossing it, and the way down to a battlefield. */
 export class Atlas {
   readonly el = h("main", { class: "atlas" });
@@ -62,6 +71,10 @@ export class Atlas {
   private through = 0;
   private ready = false;
   private uncovered: (() => void) | null = null;
+  /** What lies there in place of the battle and the list of battles. */
+  private laid: Leaf | null = null;
+  /** How much of the battlefield the way down leads to, when that is not all of it. */
+  private part: Size | undefined;
   shown = false;
   private open: (address: string) => void;
 
@@ -102,12 +115,12 @@ export class Atlas {
 
   /** A battle's name. Pointing at it tells of the battle and pressing it goes there. The map only travels when the name itself is not on it. */
   private button(p: Site, travels: boolean, props: Record<string, unknown>, ...children: (Node | string)[]) {
-    const look = () => p !== this.place && this.choose(p, false, travels);
+    const look = () => p !== this.place && !this.laid && this.choose(p, false, travels);
     return h(
       "button",
       {
         ...props,
-        onclick: () => this.open(p.id),
+        onclick: () => (this.laid ? this.laid.pick(p.id) : this.open(p.id)),
         // A name that slides under a resting pointer has not been pointed at.
         onpointermove: (e: PointerEvent) => {
           if (e.pointerType === "touch" || !(e.movementX || e.movementY)) return;
@@ -130,8 +143,8 @@ export class Atlas {
   }
 
   /** The plan of the battlefield, as `src/view/field.ts` lays it on the screen. */
-  private field({ scenario: { ground, scale }, ...p }: Site): View {
-    const [w, height] = [ground.width * scale, ground.height * scale];
+  private field({ scenario: { ground, scale }, ...p }: Site, { width, height: high } = this.part ?? ground): View {
+    const [w, height] = [width * scale, high * scale];
     const tall = innerHeight / Math.min((innerWidth - FREE.wide) / w, (innerHeight - FREE.high) / height);
     return { x: p.x, y: p.y, span: tall / metres(p.y), heading: (p.top * Math.PI) / 180, tilt: 0 };
   }
@@ -143,7 +156,7 @@ export class Atlas {
     for (const [q, pin] of this.pins) pin.classList.toggle("now", q === p);
     for (const [q, line] of this.lines) q === p ? line.setAttribute("aria-current", "true") : line.removeAttribute("aria-current");
     this.wide.clear();
-    this.ink.show(p);
+    this.ink.show(this.laid ? { ...p, marches: [] } : p);
     this.drawn = still() ? 1 : 0;
     void this.relief?.load(p.sheets[0]).catch(console.warn);
     if (atOnce) this.view = this.over(p);
@@ -152,17 +165,34 @@ export class Atlas {
     if (!again) this.leaf.scrollTop = 0;
   }
 
+  /** Lays something else on the atlas, or with nothing the battle it is open at. */
+  lay(leaf: Leaf | null) {
+    if (!leaf && !this.laid) return;
+    this.laid = leaf;
+    this.el.classList.toggle("laid", !!leaf);
+    this.choose(this.place, true);
+    this.leaf.scrollTop = 0;
+  }
+
+  /** Turns to a battle's country. */
+  turn(id: string) {
+    const p = this.sites.find((q) => q.id === id);
+    if (p && p !== this.place) this.choose(p, !this.shown);
+  }
+
   private write(trouble?: string) {
     const p = this.place;
     const { title, date, armies: [own, other] } = p.scenario;
-    this.page.replaceChildren(
+    const note = trouble ? [h("p", { class: "note", role: "alert" }, trouble)] : [];
+    if (this.laid) this.page.replaceChildren(this.laid.el, ...note);
+    else this.page.replaceChildren(
       h("h2", {}, title),
       h("p", { class: "date" }, `${date}. ${p.where}.`),
       h("p", {}, own.story),
       h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name}`),
         h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`),
         h("button", { class: "across", onclick: () => this.open(addressOf(p.scenario, 1)) }, `Or lead ${other.name} as ${other.general}`)),
-      ...(trouble ? [h("p", { class: "note", role: "alert" }, trouble)] : []),
+      ...note,
     );
     const out = (href: string, words: string) => h("a", { href, target: "_blank", rel: "noopener" }, words);
     this.credit.replaceChildren(
@@ -197,7 +227,8 @@ export class Atlas {
   }
 
   /** Falls to a battle's field, and lies over it until `opened`. */
-  async fall(id: string, opened: Promise<unknown>): Promise<void> {
+  async fall(id: string, opened: Promise<unknown>, part?: Size): Promise<void> {
+    this.part = part;
     if (this.place.id !== id) this.choose(this.sites.find((p) => p.id === id) ?? this.place);
     clearTimeout(this.resting);
     const place = this.place;
@@ -217,18 +248,14 @@ export class Atlas {
     this.close();
   }
 
-  /** Lends the map to a page that lies on it, and puts its own words away meanwhile. */
-  lend(out: boolean) {
-    this.el.classList.toggle("lent", out);
-  }
-
   close() {
     this.shown = false;
     this.el.hidden = true;
   }
 
   /** Rises from a battle's field back to the atlas. */
-  async rise(id: string): Promise<void> {
+  async rise(id: string, part?: Size): Promise<void> {
+    this.part = part;
     if (this.place.id !== id) this.choose(this.sites.find((p) => p.id === id) ?? this.place, true);
     this.view = this.field(this.place);
     this.through = 1;
@@ -277,7 +304,7 @@ export class Atlas {
   private name(l: Lens, v: View, w: number, height: number) {
     const dots = [...this.pins].flatMap(([p, pin]) => {
       const at = project(l, v, p);
-      pin.hidden = !at || at[0] < -0.1 || at[0] > 1.1;
+      pin.hidden = !at || at[0] < -0.1 || at[0] > 1.1 || !(this.laid?.places.includes(p.id) ?? true);
       return at && !pin.hidden ? [{ p, pin, x: at[0] * w, y: at[1] * height }] : [];
     });
     for (const { p, pin } of dots) if (!this.wide.has(p)) this.wide.set(p, pin.offsetWidth - 20);

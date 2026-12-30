@@ -1,11 +1,12 @@
 import "./style.css";
 import { Atlas } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
+import type { Ground } from "../shared/types.ts";
 import type { Page } from "./battle.ts";
 import { element, find } from "./dom.ts";
 import { doors, placeAt } from "./ways.ts";
 
-let open: (Page & { over?: string }) | null = null;
+let open: (Page & { over?: string; part?: Ground }) | null = null;
 const atlas = new Atlas(battles, doors, (address) => (location.hash = address));
 /** What a screen writes over the field. */
 const marks = [find("page"), find("plan")];
@@ -14,34 +15,37 @@ const marks = [find("page"), find("plan")];
 async function show() {
   const wanted = placeAt(location.hash);
   corner.hidden = true;
-  const map = !wanted || !!wanted.behind;
-  if (map && open) {
+  const sheet = !wanted || "leaf" in wanted;
+  let country = "";
+  if (sheet) atlas.lay(wanted?.leaf((id) => atlas.turn((country = id))) ?? null);
+  if (sheet && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
-    if (open.over) await atlas.rise(open.over);
+    if (open.over) await atlas.rise(open.over, open.part);
   }
   open?.dispose();
   open = null;
   for (const m of marks) m.hidden = false;
-  atlas.lend(!!wanted?.behind);
-  if (map) atlas.show(wanted?.behind);
-  if (!wanted) return;
+  if (sheet) {
+    if (!atlas.shown) atlas.show();
+    // The atlas rises over the battle just fought, which need not be where the new page belongs.
+    return atlas.turn(country);
+  }
   const opening = wanted.open().then((page) => (open = { ...page, over: wanted.over }).sound(sound));
   try {
-    await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening) : opening);
-    if (!map) atlas.close();
+    await (atlas.shown && wanted.over ? atlas.fall(wanted.over, opening, wanted.part) : opening);
+    atlas.close();
     corner.hidden = false;
-    button.hidden = map;
   } catch (why) {
     console.error(why);
     history.replaceState(null, "", "#");
-    atlas.lend(false);
     atlas.show(wanted.over, "The battlefield could not be drawn. Try again, or reload the page.");
   }
 }
 
 addEventListener("keydown", (e) => {
-  if (e.code !== "Space" || e.target instanceof HTMLButtonElement) return;
+  // A button pressed with the mouse keeps the focus, but whoever then presses Space means the battle.
+  if (e.code !== "Space" || (e.target instanceof HTMLButtonElement && e.target.matches(":focus-visible"))) return;
   const pause = find("page").querySelector<HTMLButtonElement>(".pause");
   if (pause) (e.preventDefault(), pause.click());
 });

@@ -5,11 +5,11 @@ import { type Division, drawUp } from "./drawn-up.ts";
 const v = (x: number, y: number): Vec => ({ x, y });
 
 /** Version 1 fought Lake Trasimene with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
-const SCALE = Math.sqrt(5), WIDTH = 1100, HEIGHT = 1020;
+const SCALE = Math.sqrt(5), WIDTH = 1200, HEIGHT = 1080;
 /** The field's middle on version 1's map. */
 const MIDDLE = v(0, -150), LOW = v(MIDDLE.x - WIDTH / 2, MIDDLE.y - HEIGHT / 2), CORNER = v(LOW.x * SCALE, LOW.y * SCALE);
 /** A place on version 1's map. */
-const at = (x: number, y: number) => v(x - LOW.x, y - LOW.y);
+export const at = (x: number, y: number) => v(x - LOW.x, y - LOW.y);
 
 /** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
 const division = (side: Side, group: string, x: number, y: number, heading: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
@@ -43,7 +43,8 @@ const armies: Division[] = [
   division(1, "horse", -413, -590, 66, { of: ["allied-horse"], abreast: 2, files: 11, ranks: 27, gap: 3, lines: 3, back: 46, units: cut("allied-horse", "Allied horse", 2) }),
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
+/** Rome marches in column, and all of Hannibal's men but the Africans lie hidden above the road. */
+const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.3 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
 
 const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
@@ -51,18 +52,19 @@ const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Pla
 export const drawnUp = plan(0, () => ({}));
 
 /** Hannibal's plan: the Africans bar the way below the camp. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
-const ambush: Record<string, Vec[]> = {
-  "iberians-1": [at(110, 10)], "iberians-2": [at(80, 40)],
-  "gauls-north-1": [at(20, -90)], "gauls-north-2": [at(-20, -130)],
-  "gauls-south-1": [at(-70, -190)], "gauls-south-2": [at(-120, -240)],
-  "light-1": [at(270, 20)], "light-2": [at(290, -30)],
-  "heavy-front": [at(-300, -430), at(-280, -500)], "heavy-rear": [at(-370, -540)],
-  "numidians-1": [at(60, 0)], "numidians-2": [at(30, -40)],
+const paths: Record<string, Vec[]> = {
+  "iberians-1": [at(180, 0), at(230, -120)], "iberians-2": [at(150, -60), at(220, -170)],
+  "light-1": [at(320, 0)], "light-2": [at(290, 40)],
+  "numidians-1": [at(-250, -350), at(-150, -330)], "numidians-2": [at(-250, -350), at(-180, -400)],
+  "heavy-front": [at(-200, -430), at(60, -260)], "heavy-rear": [at(-330, -470), at(-250, -560), at(-60, -420), at(100, -300)],
 };
-const hannibal = plan(0, (id) => ({ path: ambush[id] ?? [] }));
+const targets: Record<string, string> = {
+  "gauls-north-1": "allies-right", "gauls-north-2": "first-legion", "gauls-south-1": "second-legion", "gauls-south-2": "allies-left",
+};
+const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
 /** Flaminius's march: through the narrows and along the shore toward the camp on the hill, with nobody looking into the hills. */
-const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60)];
+const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60), at(270, 250)];
 const flaminius = plan(1, (_, here) => ({ path: ROAD.filter((p) => p.x > here.x + 10) }));
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
@@ -73,18 +75,20 @@ export const trasimene: Scenario = {
   date: "June, 217 BC",
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
+  goal: { holds: 1, until: 420 },
+  other: { goal: { holds: 0, until: 420 }, plan: hannibal.map((o) => (o.unit === "numidians-1" ? { ...o, path: [], target: "second-legion" } : o.unit === "numidians-2" ? { ...o, path: [], target: "allies-left" } : o)) },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Africans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight.",
-      strength: men(0), zone: { min: at(-540, -330), max: at(540, 350) }, plan: hannibal,
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Africans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before evening, 7:00 from now, or he slips away.",
+      strength: men(0), zone: { min: at(-590, -330), max: at(590, 380) }, plan: hannibal,
     },
     {
       name: "Rome", general: "Flaminius",
       story:
-        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left.",
-      strength: men(1), zone: { min: at(-540, -650), max: at(540, 350) }, plan: flaminius,
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him before evening, 7:00 from now.",
+      strength: men(1), zone: { min: at(-590, -680), max: at(590, 380) }, plan: flaminius,
     },
   ],
   units,

@@ -36,7 +36,6 @@
 .pin.now::before { top: 9px; outline: 1.5px solid; outline-offset: 4px; animation: beat 3.4s ease-in-out infinite; }
 @keyframes beat { 50% { outline-offset: 9px; outline-color: #a5352b30; } }
 .margin { position: absolute; inset: 0 auto 0 0; width: min(760px, 62vw); background: linear-gradient(90deg, #f7f3ea 38%, #f7f3eaf0 52%, #f7f3ea00); pointer-events: none; transition: opacity 0.7s; }
-.lent .leaf, .lent .margin, .lent .marks-on-map { display: none; }
 .map-credit { position: absolute; right: 14px; bottom: 10px; font-size: 13px; color: var(--ink); text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper); }
 .map-credit a { color: inherit; }
 @media (max-width: 760px) { .map-credit { top: 8px; bottom: auto; left: 14px; text-align: right; } }
@@ -65,7 +64,12 @@
 .leaf nav.many small { font-size: 14px; }
 .leaf nav [aria-current] { color: var(--madder); }
 .falling .margin, .falling .leaf, .falling .map-credit, .falling .marks-on-map { opacity: 0; pointer-events: none; }
+.laid .leaf > nav { display: none; }
+.laid .leaf { width: min(700px, calc(100vw - 40px)); }
+.laid .margin { width: 960px; background: linear-gradient(90deg, #f7f3ea 680px, #f7f3ead0 780px, #f7f3ea00); }
 @media (max-width: 760px) {
+  .laid .margin { width: auto; inset: 26vh 0 0; }
+  .laid .leaf { top: 34vh; }
   .margin { inset: 40vh 0 0; width: auto; background: linear-gradient(#f7f3ea00, #f7f3ea 16%); }
   .leaf { top: 50vh; padding-top: 0; gap: 14px; }
   .leaf h1 { font-size: 34px; }
