@@ -240,11 +240,10 @@ export class Land {
   }
 
   /** Before anything is drawn: which cut of every tree, which tufts of grass, and where hills stand before the sun. */
-  prepare(enc: GPUCommandEncoder, frame: GPUBindGroup, view: Omit<View, "height">, tick: number, sun: V3): void {
-    const eye = view.eye, now = this.rec.around(tick);
+  prepare(enc: GPUCommandEncoder, frame: GPUBindGroup, view: View, sun: V3): void {
+    const { eye } = view;
     this.height0 = eye[2] - this.height(eye[0], eye[1]);
-    if (now) this.props.reveal(now.a, this.field);
-    this.props.sort({ ...view, height: this.height0 });
+    this.props.sort(view);
     if (this.height0 < GRASS_SEEN) {
       this.gpu.device.queue.writeBuffer(this.tuftDraw, 0, new Uint32Array([36, 0, 0, 0]));
       const p = enc.beginComputePass({ label: "sow" });

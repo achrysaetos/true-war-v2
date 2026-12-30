@@ -172,7 +172,7 @@ export class BattleStage {
     this.crowd.share = QUALITY[this.pace.level]!.men;
     this.last = clock;
     this.sway += dt;
-    const tps = this.rec.roster.ticks_per_second, tick = t * tps, now = this.crowd.seek(t);
+    const now = this.crowd.seek(t);
     if (!now) return false;
     const longest = this.rec.roster.scenario.longest * 60;
     this.land.remember(t + 30, longest);
@@ -211,7 +211,7 @@ export class BattleStage {
     const enc = this.device.createCommandEncoder();
     this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone);
     this.crowd.countShadows(enc);
-    this.land.prepare(enc, this.frameGroup, { eye: e.eye, target: e.target, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, tick, day.sun);
+    this.land.prepare(enc, this.frameGroup, { eye: e.eye, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, day.sun);
     this.shadowViews.forEach((v, k) => {
       const p = enc.beginRenderPass({ label: "from the sun", colorAttachments: [], depthStencilAttachment: { view: v, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
       p.setBindGroup(0, this.castGroup);

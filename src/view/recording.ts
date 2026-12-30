@@ -29,8 +29,8 @@ export interface Roster {
   scenario: Scenery;
   kinds: Kind[];
   units: UnitCard[];
-  /** Heights in metres, row by row from the bottom left; the grid is centred on the origin. `trunks` holds four numbers a tree: x, y, radius in metres, and which entry of `cover` it belongs to. */
-  ground: { cell: number; cols: number; rows: number; height: ArrayLike<number>; trunks?: number[] };
+  /** Heights in metres, row by row from the bottom left; the grid is centred on the origin. */
+  ground: { cell: number; cols: number; rows: number; height: ArrayLike<number> };
   /** Four numbers a man: look, unit + kind << 16, file + rank << 16, side + role << 8. */
   men: Uint32Array;
   names: { role: string[] };
@@ -62,7 +62,6 @@ export interface Scenery {
     /** Everything lower than this is sea. */
     sea?: number;
     walls: { line: Point[]; thick: number; height: number }[];
-    cover?: { kind: "wood" | "scrub" | "reeds" | "crop"; edge: Point[]; height: number; dense: number; trees?: { spacing: number; trunk: number } | null }[];
     north?: number;
     /** How dusty the soil is, and how much water stands in it, 0 to 1. */
     dust?: number;
