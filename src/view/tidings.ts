@@ -76,7 +76,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       const name = generals.get(king), wing = divisions[one.division], bold = generals.get(i);
       if (name && !loose(i) && sought(i, h.time) && once(`reach ${him.side}`)) add(s, at, one.side, COMMANDER, `${bold ?? called(wing.name)} ${bold ? "reaches" : verb(wing.name, "reach")} ${name}`, { about: one.division, tale: 0.9, fresh: one.division });
     }
-    if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, `${generals.get(h.unit)} takes flight, and his army loses heart`, { about: me.division, tale: 0.9, lasts: true });
+    if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, course.outcome.winner === 1 - me.side && over - s < SOON ? `${generals.get(h.unit)} takes flight, and his army loses heart` : `${generals.get(h.unit)} is driven back`, { about: me.division, tale: 0.9, lasts: true });
     // beasts and chariots strike once, and that is what everyone waits for
     if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
       const mine = divisions[one.division];
@@ -130,8 +130,8 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     const units = Array.from({ length: d.units }, (_, k) => d.first + k), going = units.filter((u) => course.frames.at(-1)![u].because === "path" && wentHome(course.frames.at(-1)![u]));
     // an arrow that leads through the enemy and out behind him is no retreat
     if (going.length * 2 <= d.units || course.frames.some((f) => going.some((u) => f[u].doing === "charge" || f[u].doing === "fight"))) return;
-    // they may set out at once, and then the generals are named first
-    const s = Math.max(PRESENTED[1] + SOON / 2, course.frames.findIndex((f) => going.some((u) => f[u].doing === "march")) * course.step * K);
+    // they may set out at once, and then the generals are named first; nor does it cut into the meeting of the lines
+    const sets = Math.max(PRESENTED[1] + SOON / 2, course.frames.findIndex((f) => going.some((u) => f[u].doing === "march")) * course.step * K), s = Math.abs(sets - began) < SOON ? began + SOON : sets;
     add(s, spot(s, (u) => going.includes(u.unit)), d.side, SIDE, `${called(d.name)} ${verb(d.name, "march")} off the field, as ordered`, { about: i, tale: 0.7 });
   });
   for (const { name, unit, second } of rec.falls) {
