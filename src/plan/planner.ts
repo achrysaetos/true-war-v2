@@ -67,6 +67,12 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const foe = { ...who(move.foe.id), about: undefined };
     return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [foe, ` will meet them on the way, ${when(move.until)}.${after}`];
   };
+  /** What a fight makes of the orders of those who are in it. */
+  const bound = (id: string): string | undefined => {
+    const { start, path, target } = sheet.orders[id];
+    if (!midway || !path.length || !hand.isFighting(id)) return undefined;
+    return givesGround(start, path, target) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go.";
+  };
   /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
   const words = (): (string | Name)[] => {
     const grip = grab?.grip ?? hover;
@@ -86,18 +92,19 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const order = sheet.orders[grip.unit];
     if (grab && marching()) {
       if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
-      if (midway && hand.isFighting(grip.unit) && order.path.length) return [givesGround(order.start, order.path, order.target) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go."];
+      const held = bound(grip.unit);
+      if (held) return [held];
       if (!midway && givesGround(order.start, order.path, order.target)) return ["They hold until struck, then give ground to here."];
       const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
       if (order.target) return ["They attack ", { ...who(order.target), about: undefined }, "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
     }
-    if (grip.on === "arrow") return [who(grip.unit), ...met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."]];
+    if (grip.on === "arrow") return [who(grip.unit), ...met(grip.unit) ?? [bound(grip.unit) ?? (grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march.")]];
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = !hand.moves(grip.unit) ? (midway ? "They can't move." : "They can't march. Drag to place them, and they shoot from there.")
       : alone ? `Drag to move them together. ${hand.touch ? "Tap" : "Click"} to take out one unit.`
-      : midway ? "Drag them to where they should go now."
+      : midway ? bound(grip.unit) ?? "Drag them to where they should go now."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
     return [who(grip.unit), ...(met(grip.unit) ?? [next])];
   };
