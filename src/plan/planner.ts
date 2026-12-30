@@ -1,5 +1,5 @@
 import "./planner.css";
-import { heads, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
+import { heads, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
@@ -11,7 +11,13 @@ const LOOP = 7;
 const REST = 1.6;
 
 /** Some of the men, as the line at the foot of the map names them. */
-type Name = { side: Side; name: string; men?: string };
+type Name = { side: Side; name: string; about?: string };
+
+/** What a player calls each kind. Those left out are plain from their names. */
+const KIND: Partial<Record<Kind, string>> = {
+  heavy: "heavy foot", light: "light foot", spears: "spearmen", skirmisher: "skirmishers", cavalry: "horse", lightCavalry: "light horse",
+  horseArcher: "horse archers", lancer: "lancers", bowmen: "archers", pikes: "pikemen",
+};
 
 export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
   host.classList.add("planner");
@@ -41,13 +47,19 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   let since = performance.now();
   let told = sheet.orders;
 
-  /** Who acts together with this unit, by name and number. */
+  /** Who acts together with this unit: name, number, kind and leader. */
   const who = (id: string): Name => {
     const orders = id in enemy ? enemy : sheet.orders;
     const together = hand.together(orders, id);
     const all = sheet.picked.includes(id) ? together.filter((one) => sheet.picked.includes(one)) : together;
     const men = all.reduce((sum, one) => sum + heads(scenario, unitOf(one)), 0);
-    return { side: unitOf(id).side, name: hand.called(all), men: men.toLocaleString("en") };
+    const name = hand.called(all);
+    const kinds = new Set(all.map((one) => KIND[unitOf(one).kind]));
+    const [kind] = kinds;
+    const arms = kinds.size === 1 && kind && !name.toLowerCase().includes(kind) ? kind : "men";
+    const leader = scenario.groups?.[unitOf(id).group ?? ""]?.leader;
+    const under = leader && all.includes(leader.with) && !name.includes(leader.name) ? ` under ${leader.name}` : "";
+    return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}` };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** Who ends their way before they get where their arrow leads. */
@@ -56,7 +68,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const guide = hand.guide(piece);
     const move = foresight?.moves.find((m) => m.id === guide);
     if (!move?.foe || hand.walked(piece, sheet.orders[guide], move) === undefined) return undefined;
-    const foe = { ...who(move.foe.id), men: undefined };
+    const foe = { ...who(move.foe.id), about: undefined };
     return move.foe.shunned ? ["They will turn aside to keep away from ", foe, ` ${when(move.until)}.`] : [foe, ` will meet them on the way, ${when(move.until)}.${after}`];
   };
   /** What the thing under the hand does, in one line. Names are written in the ink of their army. */
@@ -82,7 +94,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (!midway && givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
       const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
-      if (order.target) return ["They attack ", { ...who(order.target), men: undefined }, "."];
+      if (order.target) return ["They attack ", { ...who(order.target), about: undefined }, "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
     }
     if (grip.on === "arrow") return met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."];
@@ -109,7 +121,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     hint.replaceChildren(...words().flatMap((word) => {
       if (typeof word === "string") return [word];
       const name = Object.assign(document.createElement("b"), { className: `side-${word.side}`, textContent: word.name });
-      return word.men ? [name, `, ${word.men} men. `] : [name];
+      return word.about ? [name, `. ${word.about}. `] : [name];
     }));
     undo.disabled = !past.length;
     over.disabled = same(sheet.orders, first);
