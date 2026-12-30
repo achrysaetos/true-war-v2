@@ -1,16 +1,19 @@
-import type { Gpu } from "../gpu.ts";
+import type { Gpu, Program } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
 import { clamp, cloud, hash, smooth, type V3 } from "../math.ts";
-import { WORDS, type Footage, type Frame } from "../footage.ts";
+import { WORDS, type Frame } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
+import type { Site } from "./country.ts";
 import { growing } from "./forest.ts";
 import { spread } from "./spread.ts";
 import type { At, Plant } from "./place.ts";
-import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes.ts";
+import { CORNER, FORMS, HIGH, MODELS, roughest, type Cut, type Model } from "./shapes.ts";
 import type { Survey } from "./survey.ts";
 import { beside, fenceOf, reachOf, THICK, towersOf } from "./works.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90, UNDERGROWTH = 30000;
+/** Cuts of each model, and points of height below which the last will do. */
+const CUTS = 4, DOZEN = 12;
 /** Metres on each side of the edge of a wood or a scrub over which its colour fades. */
 const FRINGE = 45;
 /** Metres along the side of a square in the map of where men stand among trees. */
@@ -22,9 +25,9 @@ export interface Thing { model: Model; shape: number; x: number; y: number; z: n
 export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
-export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
+export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
-  const { posts, trees, ground: { walls, cover, grown } } = rec.roster.scenario, [mx, my] = [0, 1].map((k) => posts.reduce((sum, at) => sum + at[k]!, 0) / posts.length) as At;
+  const { posts, trees, ground: { walls, cover, grown, sea: level = 0, springs: wells } } = scenario, [mx, my] = [0, 1].map((k) => posts.reduce((sum, at) => sum + at[k]!, 0) / posts.length) as At;
   const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(Math.abs(x - mx) < 230 && Math.abs(y - my) < 260);
   const fires: At[] = [];
   let k = 1;
@@ -53,7 +56,7 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
   const built: [number, number, number][] = [], free = (x: number, y: number, room: number): boolean => !s.works.some((p) => Math.hypot(x - p.x, y - p.y) < 14 + room) && built.every(([a, b, c]) => Math.hypot(x - a, y - b) > c + room);
 
   const covers = cover.map((c) => ({ ...c, box: [0, 1].flatMap((q) => [Math.min(...c.edge.map((p) => p[q]!)), Math.max(...c.edge.map((p) => p[q]!))]) }));
-  const runsOn = growing(rec.roster.scenario.ground);
+  const runsOn = growing(scenario.ground);
   // the forest first: a stouter tree is a taller one
   for (let i = 0; i < trees.length; i += 3) {
     const [x, y, radius] = trees.subarray(i, i + 3), size = radius / HIGH, model = pickFrom(P.woods(x / grown, y / grown), r());
@@ -140,7 +143,7 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
   }
 
   if (P.ships) {
-    const { row, sea, count } = P.ships, [a, b] = row.map((p) => s.at(p)) as [At, At], level = rec.roster.scenario.ground.sea ?? 0, way = Math.atan2(sea[1], sea[0]);
+    const { row, sea, count } = P.ships, [a, b] = row.map((p) => s.at(p)) as [At, At], way = Math.atan2(sea[1], sea[0]);
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1), [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], on = (d: number): At => [x + Math.cos(way) * d, y + Math.sin(way) * d];
       let out = 0;
@@ -222,7 +225,7 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
     }
   }
   // a cold spring has old dressed stone about its basin, reeds, and a few trees that show from far off where it is
-  for (const [x, y] of rec.roster.scenario.ground.springs)
+  for (const [x, y] of wells)
     for (let i = 0; i < 30; i++) {
       const a = r(0, 6.283), [kind, near] = i < 14 ? ["rock", 8] as const : i < 27 ? ["reed", 7] as const : ["poplar", 14] as const, d = near + r(0, 4);
       put(kind, x + Math.cos(a) * d, y + Math.sin(a) * d, kind === "rock" ? { size: r(0.3, 0.8) } : {});
@@ -242,8 +245,8 @@ function pickFrom(list: [Plant, number][], chance: number): Plant {
 
 /** Draws every standing thing, in the simplest cut that will do for its size on the screen. */
 export class Props {
-  private readonly pipe: GPURenderPipeline;
-  private readonly cast: GPURenderPipeline;
+  private readonly pipe: Program<GPURenderPipeline>;
+  private readonly cast: Program<GPURenderPipeline>;
   private readonly mesh: GPUBuffer;
   private readonly instances: GPUBuffer;
   private readonly cascades: GPUBindGroup[];
@@ -278,10 +281,14 @@ export class Props {
     const used = [...new Set(things.map((t) => t.model))], packs: Uint8Array[] = [], first = new Map<Model, number>();
     let corner = 0;
     for (const m of used) {
-      first.set(m, this.parts.length / 3);
+      first.set(m, this.parts.length / CUTS);
       for (let shape = 0; shape < FORMS[m].shapes; shape++)
-        for (const cut of [0, 1, 2] as Cut[]) {
-          const f = MODELS[m](shape + 1, cut), p = f.pack();
+        for (let cut = 0; cut < CUTS; cut++) {
+          if (cut > roughest(m)) {
+            this.parts.push(this.parts.at(-1)!);
+            continue;
+          }
+          const f = MODELS[m](shape + 1, cut as Cut), p = f.pack();
           this.parts.push([corner, f.count]);
           corner += f.count;
           packs.push(p);
@@ -291,7 +298,7 @@ export class Props {
     let at = 0;
     for (const p of packs) (all.set(p, at), (at += p.length));
     this.mesh = gpu.filled("paper models", all, GPUBufferUsage.VERTEX);
-    this.slot = Uint16Array.from(things, (t) => (first.get(t.model)! + t.shape) * 3);
+    this.slot = Uint16Array.from(things, (t) => (first.get(t.model)! + t.shape) * CUTS);
     this.tall = Float32Array.from(things, (t) => FORMS[t.model].tall * t.size * Math.max(1, t.model === "masonry" ? 1 : t.up));
     this.near = Float32Array.from(things, (t) => 34 * Math.max(1, FORMS[t.model].tall / 7.5));
     this.rows = new Float32Array(things.length * NUMBERS);
@@ -360,7 +367,7 @@ export class Props {
       const j = i * NUMBERS, dx = rows[j]! - eye[0], dy = rows[j + 1]! - eye[1], dz = rows[j + 2]! - eye[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz), high = tall[i]! / (d * pixel);
       // trees out of the picture still throw shadows into it, so they are only left out beyond the reach of one
       const ahead = dx * fx + dy * fy + dz * fz, unseen = Math.sqrt(Math.max(0, d * d - ahead * ahead)) * cos - ahead * sin > 45;
-      bin[i] = high < 1.3 || unseen || this.hidden[i] ? 0xffff : slot[i]! + (high > near[i]! * 5 ? 0 : high > near[i]! ? 1 : 2);
+      bin[i] = high < 1.3 || unseen || this.hidden[i] ? 0xffff : slot[i]! + (high > near[i]! * 5 ? 0 : high > near[i]! ? 1 : high > DOZEN ? 2 : 3);
       if (bin[i] !== 0xffff) count[bin[i]!]!++;
     }
     let sum = 0;
@@ -374,11 +381,11 @@ export class Props {
     if (sum) this.gpu.device.queue.writeBuffer(this.instances, 0, data, 0, sum * NUMBERS);
   }
   draw(p: GPURenderPassEncoder): void {
-    p.setPipeline(this.pipe);
+    p.setPipeline(this.pipe.it);
     this.each(p);
   }
   shadow(p: GPURenderPassEncoder, k: number): void {
-    p.setPipeline(this.cast);
+    p.setPipeline(this.cast.it);
     p.setBindGroup(2, this.cascades[k]!);
     this.each(p);
   }

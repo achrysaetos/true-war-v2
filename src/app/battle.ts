@@ -241,6 +241,8 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     attempts.draft = scenario.armies[0].plan;
     watching(attempts.fight(attempts.draft, []));
   } else planning();
+  tick(0);
+  await field.shown?.();
   return {
     tick: (seconds) => tick(seconds),
     sound: (on) => field.sound(on),

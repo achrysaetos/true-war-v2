@@ -12,7 +12,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/app` | The page, the loop from plan to battle and back, the common style | Build the first playable battle |
 | `src/atlas` | `Atlas`: the map a battle is chosen from, and the way down to its field and back. A battle needs `battles/ID.ts` here and its two sheets, both ready for sixteen battles in version 1 | Bring back the atlas |
 | `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
-| `src/ground` | The country each of the sixteen battles was fought in, from version 1 in real metres: heights, water, walls, field works, woods, springs and fog, and the areas the rules read. `groundOf` cuts a battle's field from it, round any place. Files in `lands` are written by `npm run carry`; how a land looks is in `src/view/land/places` | Bring back the original battlefields |
+| `src/ground` | The country each of the sixteen battles was fought in, from version 1 in real metres: heights, water, walls, field works, woods, springs and fog, and the areas the rules read. `groundOf` cuts a battle's field from it, round any place. Files in `lands` and `heights` are written by `npm run carry`, and a land's heights are fetched only when its battle opens; how a land looks is in `src/view/land/places` | Bring back the original battlefields |
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |
@@ -52,3 +52,7 @@ soldier-by-soldier combat, chance or written orders. If a part you copy needs on
 - Before handing work over, run `npm run unused`. It lists files, exports and packages nobody uses, and should list none.
 
 `npm install`, then `npm run dev`, `npm run check`, `npm run unused`, `npm test`, `npm run build`.
+
+After changing how something is drawn, `npm run build` and `npm run bench` time every picture of a battle in a real browser;
+its choices stand at the top of `dev/bench/bench.mjs`. Pressing F in the game shows the same report. New or changed figures go
+through `npm run pack`. A battle's ground is made in a worker (`src/view/land/country.ts`), so nothing there may touch the page.

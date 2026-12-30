@@ -357,6 +357,16 @@ fn crouched(p0: Pose, long: bool, s0: f32) -> Pose {
   return p;
 }
 
+/** Up a bank or over a palisade: chest to the slope, a knee and a hand at a time, the shield hung out of the way. */
+fn climbing(p0: Pose, phase: f32, s0: f32) -> Pose {
+  var p = p0; let beat = sin(phase * 2.0 * PI); let l = max(beat, 0.0); let r = max(-beat, 0.0);
+  p.hip = vec3f(0.03 * beat, 0.02, 0.84); p.hipYaw = 0.12 * beat; p.lean = 0.52 + 0.08 * s0; p.twist = 0.22 * beat; p.tilt = 0.08 * beat; p.look = vec2f(0.0, -0.42);
+  p.footL = vec4f(-0.15, 0.10 + 0.26 * l, ANKLE.z + 0.40 * l, -0.15); p.footR = vec4f(0.15, 0.10 + 0.26 * r, ANKLE.z + 0.40 * r, 0.15); p.heel = vec2f(0.55, 0.55);
+  p.hand = vec3f(0.24, 0.40, 0.05 + 0.26 * l); p.aim = normalize(vec3f(0.35, 0.25, 1.0));
+  p.shield = vec3f(-0.30, 0.20 + 0.10 * r, 0.02 + 0.16 * r); p.shieldTurn = 1.0; p.shieldTip = 0.30;
+  return p;
+}
+
 fn riding(p0: Pose, w: u32, phase: f32, v: f32, s0: f32, s1: f32) -> Pose {
   var p = p0; let beat = cos(phase * 2.0 * PI);
   p.hip = vec3f(0.0, 0.0, 0.925 + 0.03 * beat * ramp(1.0, 5.0, v)); p.hipYaw = 0.0; p.heel = vec2f(-0.2, -0.2);
@@ -556,6 +566,9 @@ fn poseMan(i: u32, slot: u32) {
   }
   let action = (P.flags >> 8u) & 255u; let held = P.mood.w;
   if (!mounted && action == 25u) { p = blendPose(p, crouched(p, long, s0), ramp(0.0, 0.35, held)); }
+  if (!mounted && P.fallen < 0.0 && action == 30u) {
+    p = blendPose(p, climbing(p, F.time * 0.75 + s0, s1), ramp(0.0, 0.25, held));
+  }
   if (action == 7u) {                                   // off balance: arms out, feet searching
     let k = ramp(0.0, 0.12, held) * (1.0 - ramp(0.45, 0.85, held)); let reel = sin(held * 9.0 + s0 * 6.0);
     p.lean -= 0.22 * k; p.tilt += 0.22 * reel * k; p.hand += vec3f(0.18, 0.02, 0.22) * k; p.shield += vec3f(-0.16, -0.10, 0.08) * k; p.hip += vec3f(0.05 * reel, -0.08, -0.06) * k;
