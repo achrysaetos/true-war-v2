@@ -14,9 +14,13 @@ export interface Job {
 }
 
 const buffers: Buffers = new Map();
+let stocked = "";
+/** Milliseconds it took. A battle already in store takes none. */
 function made(scenario: Scenario, names?: SoundName[]) {
+  if (!names && stocked === scenario.id) return 0;
   const wanted = soundsFor(scenario), start = performance.now();
   for (const m of renderBank(names ? { ...wanted, names } : wanted)) if (m) buffers.set(m[0], toBuffers(m[1]));
+  if (!names) stocked = scenario.id;
   return performance.now() - start;
 }
 
