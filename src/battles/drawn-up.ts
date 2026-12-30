@@ -39,6 +39,17 @@ const MEN = {
   "persian-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.8 },
   "cissian-490": { kind: "bowmen", spacing: [0.95, 1.4], quality: 1.3 },
   "persian-horse-490": { kind: "horseArcher", spacing: [1.8, 3.4] },
+  "theban-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.3 },
+  "sacred-band-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.5 },
+  "boeotian-371": { kind: "spears", spacing: [0.92, 1.3] },
+  "theban-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.2 },
+  "spartiate-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.5 },
+  "lacedaemonian-371": { kind: "spears", spacing: [0.92, 1.3], quality: 1.2 },
+  "peloponnesian-371": { kind: "spears", spacing: [0.92, 1.3], quality: 0.9 },
+  "laconian-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.6 },
+  "allied-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.8 },
+  "peltast-371": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "hired-peltast-371": { kind: "skirmisher", spacing: [1.8, 2.2] },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
 } satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
 export type Soldier = keyof typeof MEN;
