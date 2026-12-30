@@ -280,9 +280,8 @@ function byHand(scenario: Scenario, d: Dice): Case {
       sheet = hand.drag({ ...sheet, picked: [alone] }, { on: "arrow", unit: alone, kept: [sheet.orders[alone].start.at] }, line([sheet.orders[alone].start.at, shaky(foe.frame.at)]));
     } else {
       const picked = hand.press({ ...sheet, picked: [] }, { on: "body", unit });
-      const by = idea === "place" ? shaky(piece.frame.at, 60) : undefined;
-      const end = hand.handles(picked)!.right;
-      sheet = by ? hand.drag(picked, { on: "body", unit }, line([piece.frame.at, by])) : hand.drag(picked, { on: "end", right: true }, line([end, shaky(end, 40)]));
+      const front = add(piece.frame.at, ahead, piece.frame.depth / 2), half = add(front, rightOf(piece.frame.facing), piece.frame.width / 2);
+      sheet = hand.drag(picked, { on: "front" }, idea === "place" ? [shaky(add(piece.frame.at, ahead, piece.frame.depth), 60)] : line([shaky(add(front, minus(half, front), -1)), shaky(half, 40)]));
     }
   }
   return { name: `${scenario.title}, drawn by hand: ${drawn.join(", ")}`, scenario, plans: [Object.values(sheet.orders), scenario.armies[1].plan] };
