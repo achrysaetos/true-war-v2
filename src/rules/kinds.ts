@@ -24,11 +24,11 @@ export interface Strength {
 }
 
 export const KINDS: Record<Kind, Strength> = {
-  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.048, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null },
-  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.045, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null },
-  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.03, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 } },
-  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.072, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null },
-  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.048, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 } },
+  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.08, stay: 1.43, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null },
+  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.075, stay: 1.17, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null },
+  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.05, stay: 0.78, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 } },
+  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.12, stay: 1.43, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null },
+  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.08, stay: 1.17, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 } },
 };
 
 /** The rules that hold for everybody. */
