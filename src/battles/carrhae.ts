@@ -89,7 +89,7 @@ const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.comp
 export const carrhae: Scenario = {
   id: "carrhae",
   title: "Carrhae",
-  date: "June, 53 BC",
+  date: "June 53 BC",
   scale: SCALE,
   goal: { holds: 1, until: 285 },
   ground: groundOf("carrhae", SCALE, 1300, 1300),
