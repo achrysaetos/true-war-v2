@@ -42,10 +42,10 @@ const cretans = { cretans: () => ({ at: v(700, 560), path: [v(700, 480)] }) };
 /** For a player who leads Perseus. */
 export const others: Trial[] = [
   { name: "Perseus's plan", wins: false, plan: his({}) },
-  { name: "The Guard meets the elephants, with Gauls, Cretans and the King's horse beside it", wins: true, plan: his({ ...guard, ...horse, ...cretans, gauls: () => ({ at: v(640, 560), path: [v(660, 470)] }), white: on(265) }) },
-  { name: "The first Bronze-shields turn on the allies, the rest wait by the stream", wins: null, plan: his({ ...horse, ...cretans, guard: go("elephants-1"), bronze: on(80), white: on(130), gauls: on(130), "bronze-1": go("allies-right-front", v(600, 440)), "bronze-2": go("allies-right-second", v(580, 440)) }) },
+  { name: "The Guard meets the elephants, with Gauls, Cretans and the King's horse beside it", wins: null, plan: his({ ...guard, ...horse, ...cretans, gauls: () => ({ at: v(640, 560), path: [v(660, 470)] }), white: on(265) }) },
+  { name: "The first Bronze-shields turn on the allies, the rest wait by the stream", wins: true, plan: his({ ...horse, ...cretans, guard: go("elephants-1"), bronze: on(80), white: on(130), gauls: on(130), "bronze-1": go("allies-right-front", v(600, 440)), "bronze-2": go("allies-right-second", v(580, 440)) }) },
   { name: "The whole phalanx crosses farther left, on the open ground", wins: true, plan: his({ ...guard, ...horse, bronze: (f) => ({ at: v(f.x + 60, 480), path: [v(f.x + 100, f.y - 200)] }), white: (f) => ({ at: v(f.x + 60, 500), path: [v(f.x + 80, f.y - 200)] }) }) },
-  { name: "The Guard meets the elephants, the rest as it was", wins: true, plan: his(guard) },
+  { name: "The Guard meets the elephants, the rest as it was", wins: null, plan: his(guard) },
   { name: "The Guard and the Bronze-shields wait for the White-shields", wins: null, plan: his({ guard: on(40), bronze: on(60), white: on(120) }) },
   { name: "The King's horse rides round the left wing", wins: null, plan: his({ "kings-horse-1": go("allies-left-front", v(60, 300)), "kings-horse-2": go("second-triarii", v(30, 300), v(60, 60)) }) },
   { name: "Everyone stays beyond the stream", wins: false, plan: his({ "": stay }) },
