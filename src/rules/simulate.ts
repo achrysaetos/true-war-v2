@@ -412,19 +412,28 @@ class Battle {
       return this.attack(i, b, close, "strikes", before);
     }
     b.prey = -1;
-    const coming = close >= 0 && closest < (b.because === "returns" ? 30 : 60);
+    // Whom it watches is judged from its middle, so that turning to him changes nothing, and it keeps to him.
+    let watched = -1;
+    let least = b.because === "returns" ? 45 : 75;
+    for (const j of this.sides[1 - b.unit.side]) {
+      const foe = this.bodies[j];
+      if (foe.fled >= 0) continue;
+      const g = gapTo(foe, b.x, b.y) * (j === b.foe && b.because !== "returns" ? 0.75 : 1);
+      if (g < least) [least, watched] = [g, j];
+    }
+    const coming = watched >= 0;
     if (away > 4 && !coming) {
       this.go(b, post.x, post.y, b.kind.speed);
       return say("march", "returns");
     }
     if (coming) {
-      const foe = this.bodies[close];
+      const foe = this.bodies[watched];
       const [dx, dy] = [foe.x - b.x, foe.y - b.y];
-      if (dx * b.fx + dy * b.fy < 0.6 * length(dx, dy) && this.comesAt(b, close, before)) {
+      if (dx * b.fx + dy * b.fy < (b.because === "faces" ? 0.98 : 0.6) * length(dx, dy) && this.comesAt(b, watched, before)) {
         this.lookAt(b, foe);
-        return say("march", "faces", close);
+        return say("march", "faces", watched);
       }
-      return say("stand", "hold", close);
+      return say("stand", "hold", watched);
     }
     b.wx = post.fx;
     b.wy = post.fy;
@@ -463,7 +472,7 @@ class Battle {
       const to = b.route[b.next];
       const last = b.next === b.route.length - 1;
       const near = length(to.x - b.x, to.y - b.y);
-      if (near > (last ? 0.5 : 4) && b.stuck < 3) {
+      if (near > (last ? 1 : 4) && b.stuck < 3) {
         this.go(b, to.x, to.y, speed, turning);
         if (last) b.post = { x: to.x, y: to.y, fx: b.wx, fy: b.wy };
         return true;
