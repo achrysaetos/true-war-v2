@@ -13,7 +13,7 @@ export interface Vec {
 export type Side = 0 | 1;
 
 /** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
-export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels";
+export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels" | "elephants";
 
 export interface Unit {
   id: string;
@@ -89,8 +89,10 @@ export interface Area {
 export interface Ground {
   width: number;
   height: number;
-  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
+  /** The country the field is part of, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
+  middle?: Vec;
   areas: Area[];
 }
 

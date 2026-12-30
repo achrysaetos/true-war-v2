@@ -42,6 +42,7 @@ export const KINDS: Record<Kind, Strength> = {
   horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.024, lasts: 90 }, guard: 1, cover: 1, refill: 8, carries: false, counts: true },
   lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.085, stay: 1.7, mass: 2, charge: 1, ring: 60, shy: false, missile: null, guard: 1, cover: 0.35, refill: 0, carries: false, counts: true },
   camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: true, counts: false },
+  elephants: { mounted: false, speed: 7, turn: 0.5, attack: 0.3, stay: 12, mass: 40, charge: 2, ring: 0, shy: false, missile: null, guard: 1, cover: 3, refill: 0, carries: false, counts: false },
 };
 
 /** The rules that hold for everybody. */

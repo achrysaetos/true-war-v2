@@ -18,6 +18,14 @@ export interface Land {
   /** Height of the water. Everything lower is sea. */
   sea?: number;
   walls: { line: Point[]; thick: number; height: number }[];
+  /** Lines of field works: the bank lies left of the line with a fence on it, the ditch right of it, and stakes beyond. Widths, depths and heights in metres, rows of stakes, and metres from tower to tower. */
+  works: { line: Point[]; ditch?: Point; bank?: Point; fence?: number; boughs?: number; stakes?: Point; towers?: number }[];
+  /** What grows so thick that it matters, and how high. Where two overlap, the later one grows. Trees stand `spacing` metres apart. */
+  cover: { kind: "wood" | "scrub" | "reeds"; edge: Point[]; height: number; trees?: { spacing: number; trunk: number } }[];
+  /** Cold springs that armies drank from. */
+  springs: Point[];
+  /** Metres at which a man can just be made out, the height it reaches, and the minutes after the start when it thins and is gone. */
+  fog?: { sight: number; top: number; lifts: Point };
   /** Minutes after midnight when the battle begins. */
   starts: number;
   /** Degrees true north lies clockwise from map up. */
@@ -34,10 +42,10 @@ export interface Land {
 /** How far outside the field its areas still reach, in the field's metres. */
 const BEYOND = 40;
 
-/** The middle of a land as a battle's field: `scale` real metres to each of its metres, and `width` by `height` of them. */
-export function groundOf(name: LandName, scale: number, width: number, height: number): Ground {
-  const areas = LANDS[name].areas.map(({ kind, outline }) => ({ kind, outline: clipped(outline.map(([x, y]) => ({ x: x / scale + width / 2, y: y / scale + height / 2 })), width, height) }));
-  return { width, height, land: name, areas: areas.filter((a) => a.outline.length > 2) };
+/** Part of a land as a battle's field: `scale` real metres to each of its metres, `width` by `height` of them, round a place on the land in real metres. */
+export function groundOf(name: LandName, scale: number, width: number, height: number, middle: Vec = { x: 0, y: 0 }): Ground {
+  const areas = LANDS[name].areas.map(({ kind, outline }) => ({ kind, outline: clipped(outline.map(([x, y]) => ({ x: (x - middle.x) / scale + width / 2, y: (y - middle.y) / scale + height / 2 })), width, height) }));
+  return { width, height, land: name, middle, areas: areas.filter((a) => a.outline.length > 2) };
 }
 
 /** What of an outline lies on the field or just outside it. */
