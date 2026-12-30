@@ -1,4 +1,5 @@
 import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
@@ -79,7 +80,7 @@ export const pharsalus: Scenario = {
   story:
     "Romans face Romans. You are Caesar, with half as many legionaries as Pompey and one rider to his seven. All his horse stands on one wing, and it will come for your open side. Take six cohorts out of your line and have them waiting there.",
   scale: SCALE,
-  ground: { width: WIDTH, height: HEIGHT, areas: [] },
+  ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT),
   armies: [
     { name: "Caesar", general: "Caesar", strength: men(0), zone: { min: v(205, 30), max: v(960, 345) }, plan: caesar },
     { name: "Pompey", general: "Pompey", strength: men(1), zone: { min: v(205, 415), max: v(960, 740) }, plan: pompey },
