@@ -23,6 +23,8 @@ export type Sheet = { orders: Orders; picked: string[] };
 /** Units that act as one: a wing, a line, or a unit that was taken out. They share one arrow. */
 export type Piece = { units: string[]; places: Vec[]; frame: Block; path: Vec[]; target?: string };
 
+/** Metres between men who still belong to one body. */
+const CLOSE = 45;
 /** Within four degrees counts as straight. */
 const STRAIGHT = Math.PI / 45;
 
@@ -190,10 +192,10 @@ export class Hand {
   }
 
   /** One frame round several units. */
-  private frame(orders: Order[]): Block {
+  private frame(orders: Order[], towards?: number): Block {
     const blocks = orders.map((o) => this.block(o));
     const sum = blocks.reduce((all, b) => add(all, heading(b.facing)), point(0, 0));
-    const facing = blocks.length === 1 || Math.hypot(sum.x, sum.y) < 1e-6 ? blocks[0].facing : angleOf(sum);
+    const facing = towards ?? (blocks.length === 1 || Math.hypot(sum.x, sum.y) < 1e-6 ? blocks[0].facing : angleOf(sum));
     const [ahead, right] = [heading(facing), rightOf(facing)];
     const span = (axis: Vec) => {
       const reach = blocks.map((b) => [dot(b.at, axis),
@@ -411,10 +413,56 @@ export class Hand {
   }
 
   /**
+   * The frame of men who stand close together but look different ways, as a hollow square does, and nothing for a line. Its
+   * front is where most of them look, and the first of them when as many look elsewhere. Men in a fight look at their enemy,
+   * which makes no such body of them.
+   */
+  private shape(orders: Orders, ids: string[]): Block | undefined {
+    const blocks = ids.map((id) => this.block(orders[id]));
+    const off = (a: Block, b: Block) => Math.abs(wrap(a.facing - b.facing));
+    const much = blocks.map((b) => blocks.reduce((sum, o) => sum + (off(b, o) < Math.PI / 12 ? o.width : 0), 0));
+    const front = blocks[much.findIndex((n) => n > Math.max(...much) - 1)];
+    if (blocks.every((b) => off(b, front) < Math.PI / 4) || ids.some((id) => this.isFighting(id))) return undefined;
+    const wide = blocks.map((b) => ({ ...b, width: b.width + CLOSE, depth: b.depth + CLOSE }));
+    const near = new Set([wide[0]]);
+    for (const a of near) for (const b of wide) if (!near.has(b) && parting(a, b)) near.add(b);
+    return near.size === wide.length ? this.frame(ids.map((id) => orders[id]), front.facing) : undefined;
+  }
+
+  /** The same body with its front laid elsewhere. It grows or shrinks as a whole, as far as nobody comes to stand on another. */
+  private turned(orders: Orders, ids: string[], frame: Block, from: Vec, to: Vec): Map<string, Order["start"]> {
+    const facing = this.facing(from, to), by = wrap(facing - frame.facing);
+    const at = (size: number) => {
+      const middle = add(add(from, rightOf(facing), ((this.down ? -1 : 1) * frame.width * size) / 2), heading(facing), (-frame.depth * size) / 2);
+      return new Map(ids.map((id) => {
+        const { start } = orders[id];
+        return [id, { at: add(middle, turn(minus(start.at, frame.at), by), size), facing: wrap(start.facing + by), width: start.width * size }];
+      }));
+    };
+    const limits = ids.map((id) => ({ min: this.limits(id).min / orders[id].start.width, max: this.limits(id).max / orders[id].start.width }));
+    const wanted = Math.min(...limits.map((l) => l.max), Math.max(apart(from, to) / frame.width, ...limits.map((l) => l.min)));
+    const presses = (a: Block, b: Block) => {
+      const off = parting(a, b);
+      return off ? Math.hypot(off.x, off.y) : 0;
+    };
+    const fits = (places: Map<string, Order["start"]>) => {
+      const now = ids.map((id) => this.block({ ...orders[id], start: places.get(id)! })), before = ids.map((id) => this.block(orders[id]));
+      return now.every((a, i) => now.slice(0, i).every((b, k) => presses(a, b) <= presses(before[i], before[k]) + 1));
+    };
+    for (let step = 0; step < 10; step++) {
+      const places = at(wanted + ((1 - wanted) * step) / 10);
+      if (fits(places)) return places;
+    }
+    return at(1);
+  }
+
+  /**
    * Where everyone stands when their front runs from one place towards another. They keep their order from left to right and
    * their lines behind each other. Lines that were picked together come up beside each other.
    */
   private abreast(orders: Orders, ids: string[], from: Vec, to: Vec): Map<string, Order["start"]> {
+    const shape = this.shape(orders, ids);
+    if (shape) return this.turned(orders, ids, shape, from, to);
     const all = this.frame(ids.map((id) => orders[id]));
     const facing = this.facing(from, to);
     const [ahead, right] = [heading(facing), rightOf(facing)];
