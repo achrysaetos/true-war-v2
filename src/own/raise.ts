@@ -30,7 +30,7 @@ export function raise({ ground, hosts, enemy = [] }: Own): { scenario: Scenario;
   for (const [side, { posted }] of drawn.entries()) for (const p of posted) if (wears(DRESS[p.unit.people]) !== hues[side]) p.unit = { ...p.unit, people: `${p.unit.people}~${hues[side]}` };
   const units = drawn.flatMap((d) => d.posted.map((p) => p.unit));
   const scenario: Scenario = {
-    id: "own", title: battle.title, date: `${names[0].name} against ${names[1].name.replace(/^The /, "the ")}`, scale: battle.scale, ground: field.ground,
+    id: "own", title: battle.title, date: `${one} against ${two.replace(/^The /, "the ")}`, scale: battle.scale, ground: field.ground,
     armies: [0, 1].map((side): Army => ({
       name: [one, two][side], general: names[side].general, story: "", strength: 0, zone: field.ends[side].zone, plan: plain(drawn[side].posted),
     })) as [Army, Army],
