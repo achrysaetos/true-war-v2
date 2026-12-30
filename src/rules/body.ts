@@ -1,4 +1,4 @@
-import { ranks } from "../shared/formation.ts";
+import { layout } from "../shared/formation.ts";
 import type { Cause, Doing, Order, Unit, Vec } from "../shared/types.ts";
 import { KINDS, type Strength } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
@@ -98,7 +98,7 @@ export const trim = (n: number) => even(n, 2 ** 30);
 
 export function resize(b: Body, width: number) {
   b.halfWidth = width / 2;
-  b.halfDepth = ranks(b.unit.kind, b.unit.men, width).depth / 2;
+  b.halfDepth = layout(b.unit, width).depth / 2;
   b.round = length(b.halfWidth, b.halfDepth);
 }
 

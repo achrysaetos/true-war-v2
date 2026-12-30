@@ -1,5 +1,5 @@
 import { KINDS } from "../rules/kinds.ts";
-import { ranks, widths } from "../shared/formation.ts";
+import { layout, widths } from "../shared/formation.ts";
 import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
 import {
   add, angleOf, apart, ashore, dot, heading, inside, minus, nearestOn, parting, point, rightOf, steady, trace, turn, wrap,
@@ -42,8 +42,7 @@ export class Hand {
   }
 
   block(order: Order): Block {
-    const { kind, men } = this.units.get(order.unit)!;
-    return { ...order.start, depth: ranks(kind, men, order.start.width).depth };
+    return { ...order.start, depth: layout(this.units.get(order.unit)!, order.start.width).depth };
   }
 
   /** How far from its body a unit that holds its ground reaches out, by blade or by missile. */
@@ -59,8 +58,7 @@ export class Hand {
   }
 
   private limits(id: string) {
-    const { kind, men } = this.units.get(id)!;
-    return widths(kind, men);
+    return widths(this.units.get(id)!);
   }
 
   /** Where a body's arrow ends; a body without orders shows a short one, waiting to be pulled. */
