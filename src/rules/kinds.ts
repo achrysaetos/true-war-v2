@@ -90,8 +90,10 @@ export const RULES = {
   support: 0.5,
   /** Metres a unit must run for its charge to count. */
   run: 25,
-  /** A break takes this share of the morale of every friend this near, in metres. */
-  fright: { share: 0.08, within: 40 },
+  /** A break takes this share of the morale of every friend this near, in metres, when `men` men break, and more when more do. */
+  fright: { share: 0.08, men: 400, within: 40 },
+  /** An arrow that ends this near to the edge of the field, in metres, sends the unit away. */
+  edge: 5,
   /** Share of a unit's men down when its morale is gone. */
   fallen: 0.35,
   /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */

@@ -390,7 +390,7 @@ class Battle {
     if (b.next < b.route.length) {
       const ahead = this.friendAhead(i, b, before);
       if (ahead >= 0) return this.support(b, ahead);
-      if (this.step(b, b.kind.speed, true)) return say(this.pace(i, b), "path", shot);
+      if (this.step(b, b.kind.speed, true)) return b.left ? undefined : say(this.pace(i, b), "path", shot);
     }
     if (this.reshape(b)) return say("march", "path", shot);
 
@@ -517,7 +517,8 @@ class Battle {
       const foe = this.bodies[b.prey];
       if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return this.attack(i, b, b.prey, "strikes", before);
     }
-    if (close >= 0 && closest <= b.kind.ring && (b.missiles <= 0 || before[close].pinned) && !this.bodies[close].kind.shy && !this.comesAt(b, close, before) && this.freeFace(i, b, close, before) >= 0) {
+    // Nobody leaves the shelter of a wall for an enemy beyond it.
+    if (close >= 0 && closest <= b.kind.ring && !this.ways?.walled(b, this.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !this.bodies[close].kind.shy && !this.comesAt(b, close, before) && this.freeFace(i, b, close, before) >= 0) {
       return this.attack(i, b, close, "strikes", before);
     }
     b.prey = -1;
@@ -591,6 +592,12 @@ class Battle {
       b.stuck = 0;
       b.next++;
       if (!last) continue;
+      const { width, height } = this.scenario.ground;
+      if (Math.min(b.x, b.y, width - b.x, height - b.y) < RULES.edge + 1 && Math.min(to.x, to.y, width - to.x, height - to.y) <= RULES.edge) {
+        this.leave(b, "path");
+        b.left = true;
+        return true;
+      }
       const { end } = b.order;
       b.post = { x: b.x, y: b.y, fx: end ? cos(end.facing) : b.post.fx, fy: end ? sin(end.facing) : b.post.fy };
       this.tell("arrive", this.bodies.indexOf(b), -1);
@@ -827,9 +834,9 @@ class Battle {
   }
 
   /** Walks off the field unbroken. */
-  leave(b: Body) {
+  leave(b: Body, because: Cause = "spent") {
     b.doing = "gone";
-    b.because = "spent";
+    b.because = because;
     b.foe = -1;
     b.fled = 0;
   }
@@ -1026,7 +1033,7 @@ class Battle {
       for (const j of this.sides[b.unit.side]) {
         const f = this.bodies[j];
         if (f.fled >= 0 || gap(b, f, RULES.fright.within) === Infinity) continue;
-        const loss = f.fresh * RULES.fright.share;
+        const loss = (f.fresh * RULES.fright.share * b.unit.men) / RULES.fright.men;
         this.frights[j] += loss;
         this.harmBy[j * this.bodies.length + j] += loss;
       }
@@ -1038,11 +1045,11 @@ class Battle {
       let [all, gone] = [0, 0];
       const only = side.every((i) => !this.bodies[i].kind.counts);
       for (const i of side) {
-        if (!this.bodies[i].kind.counts && !only) continue;
+        if (this.bodies[i].left || (!this.bodies[i].kind.counts && !only)) continue;
         all += this.bodies[i].unit.men;
         if (this.bodies[i].fled >= 0) gone += this.bodies[i].unit.men;
       }
-      return gone / all;
+      return all ? gone / all : 1;
     });
     const name = (side: number) => this.scenario.armies[side].name;
     if (Math.max(...broken) >= RULES.armyBreaks) {
@@ -1055,7 +1062,7 @@ class Battle {
     if (this.time >= RULES.evening) {
       const left = this.sides.map((side) => {
         let [all, now] = [0, 0];
-        for (const i of side) [all, now] = [all + this.bodies[i].fresh, now + this.bodies[i].health * (this.bodies[i].fled < 0 ? 1 : 0)];
+        for (const i of side) if (!this.bodies[i].left) [all, now] = [all + this.bodies[i].fresh, now + this.bodies[i].health * (this.bodies[i].fled < 0 ? 1 : 0)];
         return now / all;
       });
       if (Math.abs(left[0] - left[1]) < 0.02) return this.end(null, "Evening came with neither army ahead.");
