@@ -1,0 +1,62 @@
+import { forward, layout } from "../shared/formation.ts";
+import type { Companies, Kind, Side, Unit, Vec } from "../shared/types.ts";
+
+/** Real metres each man takes in his ranks, as version 1 had them, and what he is to the rules. */
+const MEN = {
+  legionary: { kind: "heavy", spacing: [0.95, 1.3] },
+  triarius: { kind: "heavy", spacing: [0.95, 1.3] },
+  libyan: { kind: "heavy", spacing: [0.95, 1.3] },
+  gaul: { kind: "light", spacing: [0.98, 1.4] },
+  iberian: { kind: "light", spacing: [0.98, 1.4] },
+  veles: { kind: "skirmisher", spacing: [2.4, 2.8] },
+  spearman: { kind: "skirmisher", spacing: [2.6, 3] },
+  balearic: { kind: "skirmisher", spacing: [2.6, 3] },
+  "roman-horse": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "allied-horse": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "punic-horse": { kind: "cavalry", spacing: [1.7, 3.4] },
+  numidian: { kind: "lightCavalry", spacing: [2.8, 4.4] },
+} satisfies Record<string, { kind: Kind; spacing: [number, number] }>;
+export type Soldier = keyof typeof MEN;
+
+/** A division as version 1 drew it up: lines of equal companies behind each other. Lengths are real metres. */
+export interface Division {
+  side: Side;
+  group: string;
+  /** Who stands in the first company of a line, the second and so on, over and over. */
+  of: Soldier[];
+  /** The middle of its front, and the way it faces. */
+  at: Vec;
+  facing: number;
+  abreast: number;
+  files: number;
+  ranks: number;
+  gap: number;
+  /** Lines, and metres from the front of one to the front of the next. */
+  lines?: number;
+  back?: number;
+  /** Metres the middle of the line stands ahead of its ends. */
+  bow?: number;
+  /** The units it is played as, from its left to its right, by how many companies of a line each has. */
+  units: { id: string; name: string; abreast: number }[];
+}
+
+/** Cuts a division into units that together stand exactly as it did, on a field where `scale` real metres are one. `corner` is the real place of the field's lower left corner. */
+export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; at: Vec; facing: number; width: number }[] {
+  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank] } = MEN[of[0]], pitch = files * file + gap;
+  if (d.units.reduce((n, u) => n + u.abreast, 0) !== d.abreast) throw new Error(`The units of ${d.group} are not ${d.abreast} companies wide`);
+  const ahead = forward(d.facing), right = { x: ahead.y, y: -ahead.x };
+  let first = 0;
+  return d.units.map(({ id, name, abreast }) => {
+    const places = Array.from({ length: abreast }, (_, k) => (first + k - (d.abreast - 1) / 2) * pitch), from = first;
+    first += abreast;
+    const mean = (of: number[]) => of.reduce((sum, v) => sum + v, 0) / of.length;
+    const companies: Companies = {
+      count: abreast * lines, files, ranks, spacing: [file / scale, rank / scale], gap: gap / scale, behind: lines > 1 ? (back - ranks * rank) / scale : 0,
+      ...(of.length > 1 && { peoples: places.map((_, k) => of[(from + k) % of.length]) }),
+    };
+    // as many men to the rules as there is room for at their scale
+    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks) / scale ** 2, group: d.group, companies };
+    const width = (abreast * pitch - gap) / scale, across = mean(places) / scale, front = mean(places.map((x) => bow * (1 - ((2 * x) / (pitch * d.abreast)) ** 2))) / scale - layout(unit, width).depth / 2;
+    return { unit, at: { x: (d.at.x - corner.x) / scale + right.x * across + ahead.x * front, y: (d.at.y - corner.y) / scale + right.y * across + ahead.y * front }, facing: d.facing, width };
+  });
+}
