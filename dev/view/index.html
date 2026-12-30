@@ -5,13 +5,14 @@
 <script type="module">
   import "/src/app/style.css";
   import { groundOf } from "/src/ground/land.ts";
+  import { led } from "/src/shared/led.ts";
   import { simulate } from "/src/rules/simulate.ts";
   import { FASTEST, speedAt } from "/src/view/camera.ts";
   import { paint } from "/src/view/field.ts";
-  const asked = new URLSearchParams(location.search), id = asked.get("battle") ?? "cannae", battle = (await import(`/src/battles/${id}.ts`))[id], [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number);
+  const asked = new URLSearchParams(location.search), id = asked.get("battle") ?? "cannae", whole = (await import(`/src/battles/${id}.ts`))[id], battle = asked.has("other") ? led(whole, 1) : whole, [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number);
   // another land under a battle's armies, to look at the ground alone
   const land = asked.get("land"), scale = Number(asked.get("scale") ?? battle.scale), scenario = land ? { ...battle, scale, ground: groundOf(land, scale, width, height) } : battle;
-  const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`)).trials[asked.get("plan")].plan : scenario.armies[0].plan;
+  const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`))[asked.has("other") ? "others" : "trials"][asked.get("plan")].plan : scenario.armies[0].plan;
   const recording = (window.recording = simulate(scenario, [plan, scenario.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, scenario));
   const { muster, stage } = field, K = scenario.scale, tps = muster.roster.ticks_per_second, { camera, device } = stage;
   /** Runs the film up to a second of the battle without drawing it, so that the camera is where a watcher would find it. It only goes on, never back. */
@@ -57,5 +58,6 @@
     }
     return url;
   };
+  window.scenario = scenario;
   window.ready = true;
 </script>
