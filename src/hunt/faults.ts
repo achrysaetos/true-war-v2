@@ -1,7 +1,7 @@
 import { apart } from "../plan/geometry.ts";
 import { corners, forward } from "../shared/formation.ts";
 import { KINDS } from "../rules/kinds.ts";
-import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec, Zone } from "../shared/types.ts";
+import type { Army, Cause, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec, Zone } from "../shared/types.ts";
 import { type Case, MADE_UP } from "./cases.ts";
 
 /** What would make a player ask "why is my army doing this?". */
@@ -56,8 +56,10 @@ const LIMIT = {
 const LOOSE: ReadonlySet<Kind> = new Set(["skirmisher", "horseArcher", "camels"]);
 
 const fit = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone" && s.men > 0;
+/** Reasons to stand that a player understands: fetching arrows, a day's work done, lying hidden, a column that halts to form its line. */
+const BUSY: ReadonlySet<Cause> = new Set<Cause>(["refills", "done", "lurks", "halts", "forms"]);
 /** Doing nothing. One that only stands and looks at an enemy does nothing either. */
-const idle = (s: UnitState) => s.because !== "refills" && s.because !== "done" && s.because !== "lurks" && (s.doing === "stand" || s.doing === "march") && s.hit === null && (s.foe < 0 || (s.doing === "stand" && s.because === "hold"));
+const idle = (s: UnitState) => !BUSY.has(s.because) && (s.doing === "stand" || s.doing === "march") && s.hit === null && (s.foe < 0 || (s.doing === "stand" && s.because === "hold"));
 const turned = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 function fromLine(p: Vec, line: Vec[]): number {

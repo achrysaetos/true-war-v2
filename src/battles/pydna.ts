@@ -63,7 +63,7 @@ const orders: Record<string, Partial<Order>> = {
   "numidian-foot": { target: "paeonians" },
   numidians: { target: "thracian-horse" },
   "horse-right": { target: "thracian-horse" },
-  greeks: { path: [v(690, 250)], target: "guard" },
+  greeks: { path: [v(720, 280)], target: "guard" },
   "second-principes-1": { path: [v(420, 200)], target: "white-1" },
   "second-principes-2": { path: [v(420, 200)], target: "bronze-5" },
   "second-principes-3": { path: [v(425, 190)], target: "bronze-5" },

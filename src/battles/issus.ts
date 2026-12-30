@@ -65,6 +65,7 @@ const orders: Record<string, Partial<Order>> = {
   "phalanx-right-2": { target: "greeks-1" },
   "phalanx-left-1": { target: "cardaces-right" },
   "phalanx-left-2": { target: "greeks-3" },
+  "reserve-2": { target: "greeks-2" },
   "thessalians-1": { path: [v(354, 25), v(230, 70), v(195, 91)], target: "nabarzanes-rear-1" },
   "allied-horse": { target: "nabarzanes-1" },
   "thessalians-2": { path: [v(375, 40), v(185, 36), v(20, 198)] },
