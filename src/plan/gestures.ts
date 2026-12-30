@@ -605,6 +605,7 @@ const held = (p: Vec, a: Zone) => point(Math.max(a.min.x, Math.min(a.max.x, p.x)
 const stand = (order: Order, to: Vec): Order => ({ ...order, start: { ...order.start, at: to } });
 export const byUnit = (plan: readonly Order[]): Orders => Object.fromEntries(plan.map((o) => [o.unit, o]));
 
-/** An arrow that starts backwards: they hold until struck, then give ground along it, unless it ends on an enemy. The rules read it the same way. */
+/** An arrow that starts backwards and ends behind them: they hold until struck, then give ground along it, unless it ends on an enemy. The rules read it the same way. */
 export const givesGround = ({ at, facing }: Pick<Block, "at" | "facing">, path: Vec[], target?: string) =>
-  !target && path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3;
+  !target && path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3 &&
+  Math.abs(wrap(angleOf(minus(path[path.length - 1], at)) - facing)) > Math.PI / 2;
