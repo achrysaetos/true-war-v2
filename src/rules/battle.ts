@@ -74,7 +74,7 @@ export class Battle {
     this.lastHit = new Float64Array(n * n * 3).fill(-Infinity);
     this.harmBy = new Float64Array(n * n);
     this.frights = this.bodies.map(() => 0);
-    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false, turns: false, spot: null }));
+    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false, turns: false, mate: -1, halts: false, spot: null }));
     [this.xs, this.ys, this.rounds] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
     // Each list begins with how long it is.
     this.beside = this.bodies.map(() => new Int32Array(n + 1));
@@ -156,6 +156,10 @@ export interface Claim {
   pinned: boolean;
   /** It turns to face an enemy where it stands. */
   turns: boolean;
+  /** The friend it stands behind, or -1. */
+  mate: number;
+  /** It is part of a column that has halted or formed a line. */
+  halts: boolean;
   spot: Spot | null;
 }
 

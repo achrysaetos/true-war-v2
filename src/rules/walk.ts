@@ -79,7 +79,7 @@ export function reshape(war: Battle, b: Body): boolean {
   b.forms = Math.abs(width - b.full) > 0.01 || b.fx * b.post.fx + b.fy * b.post.fy < 0.9999;
   if (!b.forms) return false;
   b.full += clamp(width - b.full, -8 * TICK, 8 * TICK);
-  if (!b.ways) resize(b, b.full);
+  if (!b.ways) b.recast = { fx: b.fx, fy: b.fy };
   b.wx = b.post.fx;
   b.wy = b.post.fy;
   return true;
@@ -128,6 +128,10 @@ export function gait(war: Battle, i: number, b: Body): Doing {
 export function move(war: Battle) {
   for (const b of war.bodies) {
     if (b.doing === "gone") continue;
+    if (b.recast) {
+      [b.fx, b.fy, b.recast] = [b.recast.fx, b.recast.fy, null];
+      resize(b, b.full);
+    }
     const across = b.fx * b.wy - b.fy * b.wx;
     const along = b.fx * b.wx + b.fy * b.wy;
     if (along < 0 || Math.abs(across) > 1e-4 * along) {

@@ -78,14 +78,14 @@ function settleBehind(war: Battle, b: Body, j: number) {
   b.foe = war.before[j].foe;
 }
 
-/** Whether a friend who fights stands between a unit and an enemy, so that it would have to run through him. */
+/** Whether a unit stands behind a friend who fights with his front to an enemy, so that it would have to run through him. */
 export function screened(war: Battle, i: number, b: Body, j: number, before: Claim[]): boolean {
   const foe = war.bodies[j];
   const far = length(foe.x - b.x, foe.y - b.y) || 1;
   const [nx, ny] = [(foe.x - b.x) / far, (foe.y - b.y) / far];
   return war.sides[b.unit.side].some((k) => {
     const f = war.bodies[k];
-    if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned) return false;
+    if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned || f.fx * nx + f.fy * ny < 0.6) return false;
     const [dx, dy] = [f.x - b.x, f.y - b.y];
     const along = dx * nx + dy * ny;
     return along > 1 && along < far && Math.abs(dy * nx - dx * ny) < RULES.screen * (b.halfWidth + f.halfWidth);
@@ -96,7 +96,7 @@ export function screened(war: Battle, i: number, b: Body, j: number, before: Cla
 export function fightingAhead(war: Battle, i: number, b: Body, before: Claim[]): number {
   const [best] = war.closest(b, war.sides[b.unit.side], (f, j) => {
     if (j === i || f.kind.shy || f.kind.mounted || !before[j].pinned || f.fx * b.fx + f.fy * b.fy < 0.6) return Infinity;
-    if (war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && war.bodies[k].mate === j && war.bodies[k].because === "supports")) return Infinity;
+    if (war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && before[k].mate === j && war.nearer(f, k, i))) return Infinity;
     const [dx, dy] = [f.x - b.x, f.y - b.y];
     const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
     const room = dx * f.fx + dy * f.fy;

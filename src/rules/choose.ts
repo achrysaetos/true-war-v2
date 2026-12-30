@@ -27,10 +27,13 @@ export function decide(war: Battle) {
     claim.since = b.since;
     claim.foe = b.foe;
     claim.turns = b.because === "faces";
+    claim.mate = b.because === "supports" ? b.mate : -1;
+    claim.halts = b.formed || b.because === "halts";
     claim.spot = b.fled >= 0 ? null : (war.berth[i] ?? war.perch[i]);
     if (b.metres > 0) b.fought = war.time;
     claim.pinned = war.time - b.fought < 3;
   });
+  for (const b of war.bodies) if (b.fled < 0) grip(war, b);
   war.bodies.forEach((b, i) => {
     if (b.doing === "gone") return;
     const was = b.because;
@@ -45,6 +48,24 @@ export function decide(war: Battle) {
     if (was === "supports" && b.because !== was) b.alone = war.time + RULES.minds;
     if (b.because !== was) reflex(war, i, b);
   });
+}
+
+/** Whom a unit has before its front, before anybody decides, since friends go by it. */
+function grip(war: Battle, b: Body) {
+  if (b.frontFoe >= 0 && b.lastFoe >= 0 && b.frontFoe !== b.lastFoe) {
+    // Two before its front take turns to reach it as it moves. It keeps to the one it chose for a while.
+    const kept = war.bodies[b.lastFoe];
+    if (war.time - b.chose < RULES.minds && kept.fled < 0 && gap(b, kept, RULES.letGo) < Infinity) [b.frontFoe, b.frontFace] = [b.lastFoe, b.lastFace];
+    else b.chose = war.time;
+  }
+  b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
+  const lately = war.time - b.fought;
+  // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.
+  const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe && lately >= 3) ? null : war.bodies[b.lastFoe];
+  if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
+    // He is out of reach for a moment only: it turns to him and follows him up.
+    [b.frontFoe, b.held] = [b.lastFoe, true];
+  }
 }
 
 function reflex(war: Battle, i: number, b: Body) {
@@ -92,20 +113,6 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     return;
   }
 
-  if (b.frontFoe >= 0 && b.lastFoe >= 0 && b.frontFoe !== b.lastFoe) {
-    // Two before its front take turns to reach it as it moves. It keeps to the one it chose for a while.
-    const kept = war.bodies[b.lastFoe];
-    if (war.time - b.chose < RULES.minds && kept.fled < 0 && gap(b, kept, RULES.letGo) < Infinity) [b.frontFoe, b.frontFace] = [b.lastFoe, b.lastFace];
-    else b.chose = war.time;
-  }
-  b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
-  const lately = war.time - b.fought;
-  // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.
-  const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe && lately >= 3) ? null : war.bodies[b.lastFoe];
-  if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
-    // He is out of reach for a moment only: it turns to him and follows him up.
-    [b.frontFoe, b.held] = [b.lastFoe, true];
-  }
   const mate = b.mate >= 0 && war.time < b.stays ? war.bodies[b.mate] : null;
   if (mate && mate.fled < 0 && (before[b.mate].pinned || before[b.mate].doing === "support") && (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return backUp(war, i, b, b.mate);
   if (b.held && !b.gives) {

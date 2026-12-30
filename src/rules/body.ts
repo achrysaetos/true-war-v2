@@ -39,6 +39,8 @@ export interface Body {
   struck: boolean;
   /** It is taking up the front its order ends with. */
   forms: boolean;
+  /** The way it faces, and at its full width, from the moment everybody has decided. */
+  recast: { fx: number; fy: number } | null;
   /** Where it holds once its path is done. */
   post: { x: number; y: number; fx: number; fy: number };
   /** The friend it backed up last, and until when it stays with him whatever happens. */
@@ -170,7 +172,7 @@ export function muster(unit: Unit, order: Order): Body {
     order, came: at, route: order.path, next: 0,
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
-    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, alone: 0, chose: -Infinity, thinks: 0, nears: false, rounds: false, hunts: false, watches: 0, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
+    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, recast: null, stays: 0, alone: 0, chose: -Infinity, thinks: 0, nears: false, rounds: false, hunts: false, watches: 0, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
     doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, hidden: false, ways: null, formed: false, surprise: 0, done: false, cornered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
