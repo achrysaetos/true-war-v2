@@ -31,7 +31,7 @@ test("the player's army roars higher than the enemy's, whoever they are", () => 
   /** How often the wave crosses the middle, which rises with its pitch. */
   const height = (v: Float32Array) => v.reduce((n, x, i) => n + (i && x > 0 !== v[i - 1] > 0 ? 1 : 0), 0) / v.length;
   const swapped = new Map([...renderBank({ names: ["roarMine", "roarTheirs"], armies: [wanted.armies[1], wanted.armies[0]] })].filter((m) => m !== null));
-  for (const b of [bank, swapped]) assert.ok(height(b.get("roarMine")![0]) > 1.6 * height(b.get("roarTheirs")![0]));
+  for (const b of [bank, swapped]) assert.ok(height(b.get("roarMine")![0]) > 1.3 * height(b.get("roarTheirs")![0]));
 });
 
 test("the bank fits in memory", () => {

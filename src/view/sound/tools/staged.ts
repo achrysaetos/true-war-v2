@@ -19,7 +19,7 @@ export function staged({ seconds = 8, happenings = [], winner = null, changes = 
   const step = 0.2;
   const frames = Array.from({ length: Math.round(seconds / step) + 1 }, (_, f) => field.units.map((u, i): UnitState => {
     const { x, y, facing } = PLACES[i], change = changes[i];
-    return { at: { x, y }, facing, width: 60, depth: 12, men: u.men, morale: 1, doing: "stand", foe: -1, hit: null, ...(typeof change === "function" ? change(f * step) : change) };
+    return { at: { x, y }, facing, width: 60, depth: 12, men: u.men, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null, ...(typeof change === "function" ? change(f * step) : change) };
   }));
   return { step, frames, happenings, outcome: { winner, time: seconds, why: "", lost: [0, 0] } };
 }

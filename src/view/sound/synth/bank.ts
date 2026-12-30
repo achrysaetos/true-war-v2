@@ -94,14 +94,14 @@ function gallop(r: Rng, hooves: readonly Float32Array[], dur: number, horses: nu
   return out;
 }
 
-/** One army's whole throat. Both are made alike; `low` and `high` set how deep it sounds. */
+/** One army's whole throat. Several lanes play it at once, so it is kept thin: too many voices blur into an engine. Both are made alike; `low` and `high` set how deep it sounds. */
 const roar = (styles: readonly v.CryStyle[], low: number, high: number, tone: (b: Float32Array) => Float32Array) =>
-  loop(0.13, (r, shouts, grunts, ...voices) => tone(scatter(r, 10, 44, [[shouts, 45], [grunts, 8], ...voices.map((b): Source => [b, 47 / voices.length])], { uneven: 0.7, swell: 0.45, low, high })), ["shout", "grunt", ...styles.map((s) => `voice.${s}` as const)]);
+  loop(0.13, (r, shouts, grunts, ...voices) => tone(scatter(r, 9, 22, [[shouts, 45], [grunts, 8], ...voices.map((b): Source => [b, 47 / voices.length])], { uneven: 0.7, swell: 0.45, low, high })), ["shout", "grunt", ...styles.map((s) => `voice.${s}` as const)]);
 
 /** Weight driven into weight: a low body under the splinter of wood, with the men who made it heard inside. */
 function crash(r: Rng, body: number, parts: Float32Array[]) {
   const out = seconds(1.7);
-  for (const [k, part] of parts.entries()) mix(out, scaleTo(part, peak, k ? 0.5 : 1), 0);
+  for (const [k, part] of parts.entries()) mix(out, scaleTo(part, peak, k ? 0.8 : 1), 0);
   for (let i = 0; i < 9; i++) mix(out, hit.thud(r, 0.5, [[between(r, 55, 85), 1.1, 0.07, 1], [between(r, 130, 210), 1.2, 0.04, 0.7]], 0.004), Math.abs(gauss(r)) * 0.09, body * between(r, 0.4, 1));
   return soften(scaleTo(fadeEnds(out, 0, 0.4), peak, 1.6), 1);
 }
@@ -138,11 +138,11 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     snort: shot(4, 0.6, v.snort),
 
     clashNear: loop(0.13, (r, blades, wood, boss, helmet, mail, grunt, shout) => scatter(r, 9, 30, [[blades, 26], [wood, 42], [boss, 14], [helmet, 4], [mail, 5], [grunt, 14], [shout, 3]], { uneven: 0.8, swell: 0.25 }), ["blades", "shieldWood", "shieldBoss", "helmet", "mail", "grunt", "shout"]),
-    clashFar: loop(0.13, (r, blades, wood, boss, helmet, flesh) => filterLoop(filterLoop(scatter(r, 9, 190, [[blades, 26], [wood, 44], [boss, 20], [helmet, 6], [flesh, 6]], { uneven: 0.9, swell: 0.5 }), "high", 170), "low", 6500), ["blades", "shieldWood", "shieldBoss", "helmet", "flesh"]),
-    roarMine: roar(armies[0], 1.02, 1.32, (b) => filterLoop(filterLoop(b, "high", 800), "high", 500)),
-    roarTheirs: roar(armies[1], 0.56, 0.74, (b) => filterLoop(filterLoop(b, "low", 620), "low", 900)),
+    clashFar: loop(0.1, (r, blades, wood, boss, helmet, flesh) => filterLoop(filterLoop(scatter(r, 9, 40, [[blades, 26], [wood, 44], [boss, 20], [helmet, 6], [flesh, 6]], { uneven: 1, swell: 0.4 }), "high", 260), "low", 6500), ["blades", "shieldWood", "shieldBoss", "helmet", "flesh"]),
+    roarMine: roar(armies[0], 1, 1.25, (b) => filterLoop(b, "high", 350)),
+    roarTheirs: roar(armies[1], 0.74, 0.94, (b) => filterLoop(b, "low", 1800)),
     alarm: loop(0.13, (r, hurt, shout, wail, pant) => scatter(r, 9, 30, [[hurt, 45], [shout, 25], [wail, 25], [pant, 10]], { uneven: 0.7, swell: 0.35, low: 0.98, high: 1.28 }), ["hurt", "shout", "wail", "pant"]),
-    march: loop(0.12, (r, geared, light) => filterLoop(scatter(r, 9, 240, [[geared, 80], [light, 20]], { uneven: 0.3, swell: 0.4 }), "high", 110), ["footGeared", "footLight"]),
+    march: loop(0.12, (r, geared, light) => filterLoop(scatter(r, 9, 50, [[geared, 80], [light, 20]], { uneven: 0.3, swell: 0.4 }), "high", 110), ["footGeared", "footLight"]),
     rout: loop(0.12, (r, light, geared, pant, hurt, body) => {
       const out = scatter(r, 9, 170, [[light, 70], [geared, 30]], { uneven: 0.4, low: 1, high: 1.25 });
       mix(out, scatter(r, 9, 16, [[pant, 60], [hurt, 12], [body, 4]], { uneven: 0.7 }), 0, 0.8, 1, true);
@@ -155,8 +155,8 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     "tramp.tight": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.022), ["footGeared"]),
     "tramp.loose": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.07), ["footLight"]),
     // Few hard ticks and nearly all wood: dense sharp sounds read as gunfire.
-    "crash.foot": shot(3, 0.95, (r, wood, boss, foot, grunt, shout) => crash(r, 0.6, [burst(r, 1.5, 60, 0.15, [[wood, 50], [boss, 5], [foot, 12]], 0.75, 1.05), burst(r, 1.5, 26, 0.2, [[grunt, 18], [shout, 9]])]), ["shieldWood", "shieldBoss", "footGeared", "grunt", "shout"]),
-    "crash.horse": shot(3, 0.95, (r, hoof, wood, body, grunt, shout, whinny) => crash(r, 0.8, [burst(r, 1.5, 54, 0.18, [[hoof, 30], [wood, 16], [body, 10]], 0.75, 1), burst(r, 1.6, 19, 0.24, [[grunt, 9], [shout, 8], [whinny, 4]])]), ["hoof", "shieldWood", "body", "grunt", "shout", "whinny"]),
+    "crash.foot": shot(3, 0.95, (r, wood, boss, foot, grunt, shout) => crash(r, 0.15, [burst(r, 1.5, 80, 0.3, [[wood, 50], [boss, 5], [foot, 12]], 0.75, 1.05), burst(r, 1.6, 40, 0.4, [[grunt, 12], [shout, 24]])]), ["shieldWood", "shieldBoss", "footGeared", "grunt", "shout"]),
+    "crash.horse": shot(3, 0.95, (r, hoof, wood, body, grunt, shout, whinny) => crash(r, 0.25, [burst(r, 1.5, 70, 0.3, [[hoof, 30], [wood, 16], [body, 10]], 0.75, 1), burst(r, 1.6, 26, 0.4, [[grunt, 9], [shout, 8], [whinny, 4]])]), ["hoof", "shieldWood", "body", "grunt", "shout", "whinny"]),
     "volley.javelin": shot(3, 0.6, (r, pass, grunt) => burst(r, 1.2, 34, 0.17, [[pass, 24], [grunt, 7]], 0.8, 1.15), ["passJavelin", "grunt"]),
     "volley.sling": shot(3, 0.6, (r, pass) => burst(r, 1.1, 34, 0.2, [[pass, 1]], 0.85, 1.2), ["passSling"]),
     "patter.javelin": shot(4, 0.8, (r, stuck, wood, grunt) => burst(r, 1.4, 26, 0.24, [[stuck, 15], [wood, 8], [grunt, 5]], 0.8, 1.05), ["javelinShield", "shieldWood", "grunt"]),
@@ -172,18 +172,21 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
       mix(out, hit.thud(r, 0.4, [[75, 1, 0.05, 1], [160, 1.2, 0.03, 0.6]], 0.004), 0.02, 1.5);
       return out;
     }, ["shieldWood", "footGeared"]),
-    dismay: shot(3, 0.9, (r, wail, hurt) => fadeEnds(burst(r, 2.9, 80, 0.22, [[wail, 85], [hurt, 8]], 0.82, 1.08), 0, 0.5), ["wail", "hurt"]),
+    // Forty throats, each a little late. More of them, or all at once, blur into wind.
+    dismay: shot(3, 0.9, (r, wail, hurt, shout) => fadeEnds(burst(r, 3.6, 42, 0.7, [[wail, 50], [hurt, 25], [shout, 25]], 0.85, 1.15), 0, 0.5), ["wail", "hurt", "shout"]),
   };
   for (const style of Object.keys(CROWD) as v.CryStyle[]) {
     const { men, ragged, length } = CROWD[style];
     all[`voice.${style}`] = shot(10, 0.8, (r) => v.cry(style, Math.floor(r() * 1e9)));
     all[`cry.${style}`] = shot(2, 0.9, (r, voices) => fadeEnds(burst(r, length, men, ragged, [[voices, 1]]), 0, 0.3), [`voice.${style}`]);
     all[`joy.${style}`] = shot(10, 0.8, (r) => v.rejoice(style, r));
-    all[`cheer.${style}`] = shot(2, 0.9, (r, joy, wood) => {
-      const out = burst(r, 3.6, 85, 0.6, [[joy, 1]], 0.88, 1.16);
-      mix(out, burst(r, 3.4, 60, 1.1, [[wood, 1]], 0.8, 1), 0.2, 1.2);
+    // It breaks out at once and thins as men run out of breath.
+    all[`cheer.${style}`] = shot(2, 0.9, (r, joy, shout, wood) => {
+      const out = seconds(4.4);
+      for (let i = 0; i < 170; i++) mix(out, choose(r, [[shout, 2], [joy, 1]]), 0.05 + 3.3 * r() ** 1.5, Math.exp(gauss(r) * 0.6), between(r, 0.85, 1.35));
+      mix(out, burst(r, 3.4, 30, 1.1, [[wood, 1]], 0.8, 1), 0.2, 0.7);
       return fadeEnds(out, 0.05, 0.9);
-    }, [`joy.${style}`, "shieldWood"]);
+    }, [`joy.${style}`, "shout", "shieldWood"]);
   }
   for (const horn of Object.keys(HORN_PLAYERS) as HornName[]) for (const call of CALL_NAMES) all[`horn.${horn}.${call}`] = shot(1, 0.9, (r) => ensemble(horn, call, HORN_PLAYERS[horn], r));
   return all;

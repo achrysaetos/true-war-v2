@@ -139,7 +139,7 @@ export const setDown = ({ units, states }: Scene, unit: number): Cue => ({ sound
 export const pencilTick = (at: Vec): Cue => ({ sound: "pencilTick", voice: "small", side: 0, at, loud: 0.12, rank: RANK.small });
 
 /** Seconds within which the same thing told again is not news. */
-const NEWS = { contact: 2, charge: 8 };
+const NEWS: Partial<Record<Happening["kind"], number>> = { contact: 2, charge: 8, flank: 3, rear: 3 };
 /** A charge is told when it strikes home, but men shout as they start to run. This is the longest run they shout for. */
 const RUN = 4;
 
@@ -147,10 +147,12 @@ const RUN = 4;
 export function heardOnce({ happenings, frames, step }: Recording): Happening[] {
   const told = new Map<string, number>();
   const fresh = [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
-    if (h.kind !== "contact" && h.kind !== "charge") return true;
-    const key = h.kind === "charge" ? `charge ${h.unit}` : `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`, last = told.get(key) ?? -Infinity;
+    const again = NEWS[h.kind];
+    if (again === undefined) return true;
+    const who = h.kind === "charge" ? h.unit : h.kind === "contact" ? `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}` : h.foe;
+    const key = `${h.kind} ${who}`, last = told.get(key) ?? -Infinity;
     told.set(key, h.time);
-    return h.time - last > NEWS[h.kind];
+    return h.time - last > again;
   });
   return fresh.map((h) => {
     if (h.kind !== "charge") return h;

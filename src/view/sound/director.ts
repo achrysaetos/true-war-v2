@@ -21,7 +21,7 @@ export interface Heard {
 
 export const LANES = [-0.9, -0.45, 0, 0.45, 0.9] as const;
 /** How loud each bed may grow. */
-const BEDS = { clashNear: 0.3, clashFar: 0.26, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.13, rout: 0.16, hoovesNear: 0.26, hoovesFar: 0.26, murmur: 0.05 } as const satisfies Partial<Record<LoopName, number>>;
+const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.13, rout: 0.16, hoovesNear: 0.26, hoovesFar: 0.26, murmur: 0.05 } as const satisfies Partial<Record<LoopName, number>>;
 export type BedName = keyof typeof BEDS;
 export const BED_NAMES = Object.keys(BEDS) as BedName[];
 /** Loops with one place. They sound on when the battle is still. */
@@ -78,7 +78,7 @@ const chance = (a: number, b: number, salt: number) => {
 };
 const ridden = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry";
 /** Air takes the treble first. */
-const airCutoff = (metres: number) => Math.max(600, 17000 / (1 + (metres / 260) ** 1.15));
+const airCutoff = (metres: number) => Math.max(600, 17000 / (1 + (metres / 500) ** 1.15));
 
 /** How a unit's fight goes, 0 to 1. Hits from the side and behind weigh more than nerve. */
 function fortune(u: UnitState, foe: UnitState | undefined) {
@@ -198,7 +198,8 @@ export class Director {
     const scene = (at: number): Scene => ({ units, states: recording.frames[clamp(Math.round(at / recording.step), 0, recording.frames.length - 1)] });
     const cues: Cue[] = last === 0 ? startCues(scene(0)) : [];
     for (const h of this.happenings!) if ((h.time > last || (last === 0 && h.time === 0)) && h.time <= time) cues.push(...CUES[h.kind](h, scene(h.time)));
-    if (last < end && time >= end) cues.push(...endCues(scene(end), recording.outcome.winner));
+    const { winner, time: decided } = recording.outcome, over = Math.min(decided, end);
+    if (last < over && time >= over) cues.push(...endCues(scene(over), winner));
     this.sound(cues, near, time, score);
     this.volleys(scene(time), last, near, score);
     if (this.rate < 2.5) this.feet(scene(time), last, near, score);
