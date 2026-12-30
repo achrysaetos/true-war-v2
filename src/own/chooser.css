@@ -16,6 +16,10 @@
 .own p.sum { font-size: 16px; color: var(--soft); }
 .own .ways .main { max-width: 340px; }
 .own .aside { display: flex; flex-wrap: wrap; gap: 0 26px; }
+@media (max-height: 860px) and (hover: hover) {
+  .own li, .own li button { min-height: 32px; }
+  .own .fields { margin: 4px 0 8px; }
+}
 @media (max-width: 760px) {
   .own .hosts { grid-template-columns: 1fr; }
   .own li { min-height: 44px; grid-template-columns: 1fr 44px 24px 44px; }
