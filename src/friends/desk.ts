@@ -212,7 +212,7 @@ function reply(stage: Stage, rules: Rules, battle: Battle, theirs: Side, seal: s
   const side = other(theirs);
   void stage.fight(blind(rules, battle, side, from || "Your friend", "Seal my answer", (drawn) => {
     const here = kept().sealed.find((s) => s.seal === seal);
-    if (here) return settle(stage, rules, battle, here, { from: "", plan: drawn });
+    if (here) return settle(stage, rules, battle, here, { from: "", plan: drawn }, true);
     const mine = { rules: rules.name, battle: nameOf(battle), side, seal, plan: drawn, to: from };
     keepAnswer(mine);
     answered(stage, rules, battle, mine, () => reply(stage, rules, battle, theirs, seal, from));
@@ -239,12 +239,12 @@ function answered(stage: Stage, rules: Rules, battle: Battle, mine: Answered, ch
   stage.lay(paper);
 }
 
-/** Both plans are known to whoever sealed first. The first answer counts, whatever comes later. */
-function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer: NonNullable<Secret["answer"]>) {
+/** Both plans are known to whoever sealed first. The first answer counts, whatever comes later. `here` when both sit at this screen, and nothing needs sending. */
+function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer: NonNullable<Secret["answer"]>, here = false) {
   const late = mine.answer && JSON.stringify(mine.answer.plan) !== JSON.stringify(answer.plan);
   const { from, plan } = mine.answer ?? answer;
   if (!mine.answer) keepSealed({ ...mine, answer });
-  const them = from || "Your friend";
+  const them = from || (here ? "The other player" : "Your friend");
   const make = () => {
     const [name, words] = [kept().name, `The battle of ${battle.title}: both plans are open.`];
     const letter: Duel = { kind: "duel", battle: nameOf(battle), side: mine.side, key: mine.key, plan: mine.plan, other: plan, from: name, to: from };
@@ -256,11 +256,9 @@ function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer
   stage.lay(
     sheet(
       "Both plans are open",
-      [late ? "You have already opened an answer to this plan, and the first one counts." : `${them} has sealed a plan for ${battle.armies[other(mine.side)].name} without seeing yours. Neither can be changed any more.`],
-      row(button("Watch the battle", () => meet(stage, rules, battle, mine.side, mine.plan, plan, them, () => settle(stage, rules, battle, mine, answer)), "main")),
-      element("h2", { textContent: `Let ${from || "your friend"} see it too` }),
-      signature(),
-      sending("Copy the link to the battle", make, `Send it to ${from || "your friend"}.`),
+      [here ? `${battle.armies[0].name} and ${battle.armies[1].name} each have a plan made without seeing the other's. Neither can be changed any more. You watch from the side of ${battle.armies[mine.side].name}.` : late ? "You have already opened an answer to this plan, and the first one counts." : `${them} has sealed a plan for ${battle.armies[other(mine.side)].name} without seeing yours. Neither can be changed any more.`],
+      row(button("Watch the battle", () => meet(stage, rules, battle, mine.side, mine.plan, plan, them, here ? undefined : () => settle(stage, rules, battle, mine, answer)), "main")),
+      ...(here ? [] : [element("h2", { textContent: `Let ${from || "your friend"} see it too` }), signature(), sending("Copy the link to the battle", make, `Send it to ${from || "your friend"}.`)]),
       ...aged(rules),
     ),
   );
@@ -270,7 +268,7 @@ function settle(stage: Stage, rules: Rules, battle: Battle, mine: Secret, answer
 function meet(stage: Stage, rules: Rules, battle: Battle, side: Side, own: Plan, foe: Plan, them: string, share?: () => void) {
   const scenario = between(rules, battle, side);
   const [one, two] = scenario.armies;
-  const met: Scenario = { ...scenario, armies: [one, { ...two, plan: foe }] }, friend = them === "Your friend" ? "your friend" : them;
+  const met: Scenario = { ...scenario, armies: [one, { ...two, plan: foe }] }, friend = /^(Your friend|The other player)$/.test(them) ? them[0].toLowerCase() + them.slice(1) : them;
   const story = fought(rules, met, own).won > 0 ? `Both plans are open, and yours won. See whether another would have beaten ${friend} with fewer men lost.` : `Both plans are open. Try what would have beaten ${friend}.`;
   void stage.fight({
     scenario: { ...met, armies: [{ ...one, plan: own, story }, met.armies[1]] },

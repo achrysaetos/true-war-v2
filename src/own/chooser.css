@@ -25,6 +25,7 @@
 }
 @media (max-width: 760px) {
   .own .hosts { grid-template-columns: 1fr; }
+  .own .ways { position: static; }
   .own li { min-height: 44px; grid-template-columns: 1fr 44px 24px 44px; }
   .own li button { min-height: 44px; }
 }
