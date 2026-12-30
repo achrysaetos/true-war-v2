@@ -1,6 +1,6 @@
 import { corners, forward } from "../shared/formation.ts";
 import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
-import type { Case } from "./cases.ts";
+import { type Case, MADE_UP } from "./cases.ts";
 
 /** What would make a player ask "why is my army doing this?". */
 export const FAULTS = {
@@ -10,6 +10,8 @@ export const FAULTS = {
   jitters: "changes its mind again and again within a few seconds",
   jumps: "moves, turns or changes shape in one instant",
   helpless: "is struck and does nothing about it",
+  waits: "stands about for a minute while the battle goes on without it",
+  slides: "walks sideways or backwards without being pressed",
   bystander: "stands and watches a friend fight close by",
   ghost: "walks through an enemy without fighting",
   stacked: "stands inside a friend",
@@ -43,11 +45,11 @@ export interface Fault {
 
 /** The bounds beyond which a player notices. Metres, seconds and radians. */
 const LIMIT = {
-  stuck: 6, arrived: 8, stray: 15, wander: 30, window: 6, changes: 4, struck: 4, near: 25, watch: 15, ghost: 2, stacked: 12,
+  stuck: 6, arrived: 8, stray: 15, wander: 30, window: 6, changes: 4, struck: 4, near: 25, watch: 15, waits: 60, slides: 3, ghost: 2, stacked: 12,
   lull: 20, speed: 25, spin: 6, unhurt: 0.03, flip: 0.4, same: 0.02,
 };
 
-/** Loose bodies: they may stand among friends, and those that shoot ride up and away again for as long as an enemy is near. */
+/** Loose bodies: they may stand among other friends, and those that shoot ride up and away again for as long as an enemy is near. */
 const LOOSE: ReadonlySet<Kind> = new Set(["skirmisher", "horseArcher", "camels"]);
 
 const fit = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone" && s.men > 0;
@@ -119,6 +121,8 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     }
   };
   const span = Math.max(1, Math.round(1 / step));
+  const fighting = frames.findIndex((f) => f.some((s) => s.doing === "fight"));
+  const begun = fighting < 0 ? Infinity : fighting;
 
   units.forEach((u, i) => {
     const order = plans[u.side].find((o) => o.unit === u.id)!;
@@ -180,7 +184,8 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     for (let f = 1; f < frames.length && fit(s(f)); f++) {
       const [was, is] = [s(f - 1), s(f)];
       if (was.doing !== is.doing) turns.task.push(f);
-      if (was.foe !== is.foe && was.foe >= 0 && is.foe >= 0) turns.enemy.push(f);
+      // Only a unit that is doing something about its enemy shows which one it has.
+      if (was.foe !== is.foe && was.foe >= 0 && is.foe >= 0 && was.doing !== "stand" && is.doing !== "stand") turns.enemy.push(f);
       const by = turned(was.facing, is.facing);
       if (Math.abs(by) > 0.05) {
         if (swing * by < 0) turns.facing.push(f);
@@ -189,7 +194,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       if (f > 1) {
         const [a, b, c] = [s(f - 2).at, was.at, is.at];
         const [one, two] = [apart(a, b), apart(b, c)];
-        if (one > 0.4 * step && two > 0.4 * step && ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (one * two) < -0.5) turns.course.push(f);
+        if (one > 0.35 && two > 0.35 && ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (one * two) < -0.5) turns.course.push(f);
       }
       if (apart(was.at, is.at) > LIMIT.speed * step + 0.5) say("jumps", i, f, apart(was.at, is.at), `moves ${apart(was.at, is.at).toFixed(0)} m in ${step.toFixed(2)} s`);
       else if (Math.abs(by) > LIMIT.spin * step) say("jumps", i, f, Math.abs(by), `turns ${((Math.abs(by) * 180) / Math.PI).toFixed(0)} degrees in ${step.toFixed(2)} s`);
@@ -211,6 +216,18 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     const fightNear = (f: number) => units.findIndex((o, j) => o.side !== u.side && frames[f][j].doing === "fight" && frames[f][j].foe >= 0 && frames[f][j].foe !== i && gap(s(f), frames[f][j]) < LIMIT.near);
     stretches(LIMIT.watch, (f) => f >= arrived && fit(s(f)) && idle(s(f)) && still(f) && fightNear(f) >= 0, (f, t) => say("bystander", i, f, t, `${units[fightNear(f)].id} fights a friend within ${LIMIT.near} m for ${t.toFixed(0)} s`));
 
+    // A player who sends a unit to a quiet place wants it there. One we sent ourselves, or one that has fought, looks forgotten. Skirmishers without javelins may rest.
+    const ours = scenario.id !== MADE_UP && (u.side === 1 || JSON.stringify(scenario.armies[0].plan.find((o) => o.unit === u.id)?.path) === JSON.stringify(order.path));
+    const idler = (f: number) => f > begun && goal && u.kind !== "camels" && u.kind !== "skirmisher" && (ours || f > free) && fit(s(f)) && idle(s(f)) && still(f);
+    stretches(LIMIT.waits, (f) => Boolean(idler(f)), (f, t) => say("waits", i, f, t, `does nothing for ${t.toFixed(0)} s at ${s(f).at.x.toFixed(0)}, ${s(f).at.y.toFixed(0)}`, f > free ? "after a fight" : "never met anyone"));
+
+    const slides = (f: number) => {
+      if (f < span || s(f).doing !== "march" || s(f - span).doing !== "march" || moved(f) < 2) return false;
+      const [a, b] = [s(f - span).at, s(f).at];
+      return Math.abs(turned(s(f).facing, Math.atan2(b.y - a.y, b.x - a.x))) > Math.PI / 3;
+    };
+    stretches(LIMIT.slides, slides, (f, t) => say("slides", i, f, t, `for ${t.toFixed(0)} s`));
+
     for (let f = 1; f < frames.length; f++) {
       if (s(f).doing === "pursue" && s(f - 1).doing !== "pursue" && !happenings.some((h) => h.unit === i && (h.kind === "reflex" || h.kind === "general") && Math.abs(h.time - at(f)) <= 1 + step)) say("unexplained", i, f, 1, "starts a chase");
       if (s(f).doing === "rout" && fit(s(f - 1)) && s(f).men > u.men * (1 - LIMIT.unhurt)) say("panics", i, f, s(f).men / u.men, `breaks with ${s(f).men.toFixed(0)} of ${u.men} men`);
@@ -231,7 +248,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         stretches(LIMIT.ghost, (f) => both(f) && s(f).foe !== j && frames[f][j].foe !== i && sunk(f) > 4, (f, t) => say("ghost", i, f, t, `inside ${units[j].id} for ${t.toFixed(0)} s, and neither fights the other`));
       } else {
         const small = (f: number) => Math.min(s(f).depth, frames[f][j].depth, s(f).width, frames[f][j].width);
-        if (sunk(0) <= 0 && !LOOSE.has(u.kind) && !LOOSE.has(units[j].kind)) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
+        if (sunk(0) <= 0 && LOOSE.has(u.kind) === LOOSE.has(units[j].kind)) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
       }
     }
   });
