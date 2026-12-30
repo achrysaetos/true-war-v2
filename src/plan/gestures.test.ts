@@ -125,6 +125,7 @@ test("only an arrow that starts backwards gives ground", () => {
   assert.equal(givesGround(c.start, [v(700, 40)]), true);
   assert.equal(givesGround(c.start, [v(800, 100)]), false);
   assert.equal(givesGround(c.start, []), false);
+  assert.equal(givesGround(c.start, [v(700, 40), v(700, 900)]), false, "a step back on the way ahead is a march");
 });
 
 test("an arrow drawn into or across a river stays on its own bank", () => {

@@ -152,11 +152,12 @@ export function resize(b: Body, width: number) {
   b.round = length(b.halfWidth, b.halfDepth);
 }
 
-/** Whether its arrow was drawn backwards from where it stands. */
+/** Whether its arrow was drawn backwards from where it stands, and ends behind its front. One that steps back to go round somebody is a march. */
 export function givesWay({ path, target }: Order, { x, y, fx, fy }: Pick<Body, "x" | "y" | "fx" | "fy">) {
   if (target || !path.length) return false;
   const [dx, dy] = [path[0].x - x, path[0].y - y];
-  return dx * fx + dy * fy < -0.5 * length(dx, dy);
+  const last = path[path.length - 1];
+  return dx * fx + dy * fy < -0.5 * length(dx, dy) && (last.x - x) * fx + (last.y - y) * fy < 0;
 }
 
 export function muster(unit: Unit, order: Order): Body {
