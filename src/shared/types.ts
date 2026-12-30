@@ -60,6 +60,8 @@ export interface Order {
   path: Vec[];
   /** The formation taken up where the path ends. Left out, it keeps its width and faces the way it arrived. */
   end?: { facing: number; width: number };
+  /** Set once the player has taken it out of its group. Only the planning screen reads it. */
+  group?: string;
   /** The enemy unit the path was drawn onto. It goes for that unit wherever it has got to. */
   target?: string;
 }
