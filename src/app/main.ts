@@ -50,6 +50,7 @@ function planning() {
   field.look("plan");
   const planner: Planner = createPlanner(find("plan"), field, scenario, plan, (drawn) => {
     plan = drawn;
+    page.querySelector("header p")?.classList.add("read");
     keep();
     recording = fight();
     planner.preview(recording);
