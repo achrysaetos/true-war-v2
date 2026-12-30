@@ -203,5 +203,5 @@ function comesAt(war: Battle, b: Body, j: number, before: Claim[]) {
   if (pinned || doing === "stand" || doing === "shoot" || doing === "fallBack" || doing === "support") return false;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const ahead = dx * foe.fx + dy * foe.fy;
-  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth;
+  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + RULES.lap;
 }
