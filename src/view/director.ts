@@ -321,6 +321,8 @@ export class Director {
   /** Whether the picture shows where news happens, or the men it is about, near enough to be taken for them. */
   holds(m: Turning): boolean {
     if (this.flown > 0.1 && this.flown < 0.75 && this.goal && !this.shows(m, this.goal)) return false;
+    // where the lines have met in two places the picture is of both, and the middle of either may lie outside it
+    if (m.whole && this.spot.of === m.tick && this.flown >= 0.75) return true;
     return this.shows(m, this.camera.now);
   }
   private shows(m: Turning, { x, y, distance }: Pose): boolean {

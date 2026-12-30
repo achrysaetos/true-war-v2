@@ -180,12 +180,12 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   divisions.forEach((d, i) => {
     const track = course.frames.map((f) => f[d.first]);
     if (loose(d.first) || wentHome(track.at(-1)!)) return;
-    // riders whose arrow ends on an enemy may still have the longest part of their way before them when they turn to him
-    for (const marching of rides(d.first) ? [["path", "hold"], ["path", "hold", "target"]] : [["path", "hold"]]) {
+    // riders whose arrow ends on an enemy may still have the longest part of their way before them when they turn to him. That part is ridden in haste, so they are told of sooner
+    for (const [marching, share] of [[["path", "hold"], 1 / 3], ...(rides(d.first) ? [[["path", "hold", "target"], 1 / 4]] : [])] as [string[], number][]) {
       const end = track.findIndex((u) => !marching.includes(u.because) || u.doing === "fight"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
       if (!last || way * K < ROUNDABOUT[0] * apart || way < ROUNDABOUT[1] * Math.hypot(last.x - going[0].x, last.y - going[0].y)) continue;
       let so = 0;
-      const s = gone.findIndex((step) => (so += step) > way / 3) * course.step * K;
+      const s = gone.findIndex((step) => (so += step) > way * share) * course.step * K;
       return add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, SIDE, `${called(d.name)} ${verb(d.name, rides(d.first) ? "ride" : "march")} the long way round, to come behind ${armyOf(armies[1 - d.side].name)}`, { about: i, tale: 0.8, rides: true });
     }
   });
@@ -238,6 +238,6 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
 export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open"): string {
-  const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
+  const head = name.split(/, | of | on | in | by /)[0].split(" ").at(-1)!;
   return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|legion|line|band|left|middle|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
 }
