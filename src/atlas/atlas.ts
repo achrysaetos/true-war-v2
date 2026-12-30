@@ -19,6 +19,9 @@ const DWELL = 140;
 /** Pixels that `src/view/field.ts` keeps free round the map of a plan. */
 const FREE = { wide: 32, high: 160 };
 
+/** Pixels at the left that something laid on the atlas covers. */
+const LAID = 880;
+
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Written under the name of a battle. */
 const when = (s: Scenario) => s.date.match(/\d+ BC|AD \d+/)?.[0] ?? s.date;
@@ -138,6 +141,8 @@ export class Atlas {
   private over(p: Site): View {
     const aspect = innerWidth / innerHeight;
     const narrow = aspect < 1;
+    // What is laid on the atlas covers the usual middle, so the battle goes to the middle of what is left.
+    if (this.laid && !narrow) return { x: p.x - (LAID / 2 / innerHeight) * p.span, y: p.y, span: p.span, heading: 0, tilt: 0.14 };
     // On a tall screen the text lies below, so the map is centred on the battle above it.
     return narrow ? { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 } : { ...p.look, span: Math.min(p.span, 56 / aspect), heading: 0, tilt: 0.14 };
   }
@@ -170,7 +175,7 @@ export class Atlas {
     if (!leaf && !this.laid) return;
     this.laid = leaf;
     this.el.classList.toggle("laid", !!leaf);
-    this.choose(this.place, true);
+    this.choose(this.place, !this.shown);
     this.leaf.scrollTop = 0;
   }
 

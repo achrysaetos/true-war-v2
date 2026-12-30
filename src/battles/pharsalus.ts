@@ -83,7 +83,7 @@ export const pharsalus: Scenario = {
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 330 },
   // Against a player, Caesar keeps the last cohorts of his third line near the open side.
-  other: { plan: caesar.map((o) => (o.unit === "third-3" ? { ...o, path: [v(500, 190)] } : o)) },
+  other: { plan: caesar.map((o) => (o.unit === "third-3" ? { ...o, path: [v(490, 185)] } : o)) },
   armies: [
     {
       name: "Caesar", general: "Caesar",

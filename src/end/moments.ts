@@ -19,6 +19,8 @@ export interface Moment {
   /** All who broke, the struck among them, and when the last of them did. */
   broken: number[];
   ended: number;
+  /** Those of the struck side who had marched off the field as ordered. The rules don't count them, so they are not among the men who might have held. */
+  absent: number[];
 }
 
 /** What a moment under each blow counts for when a unit's end is laid to one of its enemies. */
@@ -62,11 +64,15 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   const led = (u: number) => leads(scenario, u) && units[u].side !== scenario.goal?.holds;
   const weight = (list: number[]) => list.reduce((n, u) => n + units[u].men * share(units[u]) + (led(u) ? (RULES.armyBreaks - RULES.leaderless) * army(units[u].side) : 0), 0);
 
+  const end = recording.frames[Math.round(outcome.time / recording.step)] ?? recording.frames.at(-1)!;
+  const absent = (side: Side) => units.flatMap((u, i) => (u.side === side && end[i].doing === "gone" && end[i].because === "path" ? [i] : []));
   const found: Moment[] = [];
   /** When the newest blow of each moment began, so that a ring closing slowly is still one attack. */
   const latest = new Map<Moment, number>();
   /** How many of those struck in each moment were struck from behind. */
   const behind = new Map<Moment, number>();
+  /** What each of the strikers in a moment broke, in units, skirmishers for less. */
+  const credit = new Map<Moment, Map<number, number>>();
   const fallen = new Map<number, { fall: Happening; moment: Moment }>();
   for (const fall of happenings.filter((h) => (h.kind === "break" || h.kind === "destroyed") && h.time <= outcome.time).sort((a, b) => a.time - b.time)) {
     const { unit, time, at } = fall;
@@ -82,12 +88,14 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     if (!moment) {
       const kind = blow!.blow;
       const sudden = kind === "rear" || kind === "flank" || kind === "charge";
-      moment = { blow: kind, time: sudden ? blow!.began : time, began: blow!.began, at, strikers: [], struck: [], broken: [], ended: time };
+      moment = { blow: kind, time: sudden ? blow!.began : time, began: blow!.began, at, strikers: [], struck: [], broken: [], ended: time, absent: absent(units[unit].side) };
       found.push(moment);
     }
     if (!swept) {
       add(moment.strikers, blow!.striker);
       add(moment.struck, unit);
+      const theirs = credit.get(moment) ?? new Map<number, number>();
+      credit.set(moment, theirs.set(blow!.striker, (theirs.get(blow!.striker) ?? 0) + share(units[unit])));
       moment.began = Math.min(moment.began, blow!.began);
       latest.set(moment, Math.max(latest.get(moment) ?? 0, blow!.began));
       if (blow!.blow === "rear") behind.set(moment, (behind.get(moment) ?? 0) + 1);
@@ -101,6 +109,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
 
   for (const m of found) {
     m.struck.sort((a, b) => share(units[b]) - share(units[a]));
+    m.strikers.sort((a, b) => credit.get(m)!.get(b)! - credit.get(m)!.get(a)!);
     if (around(m.blow) || m.blow === "volley" || m.blow === "contact") pose(m, recording);
   }
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
@@ -114,7 +123,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
 }
 
-/** Stops an attack where the most of its strikers are at work, and names first those seen there. A blow from the side or behind is shown as it falls, and a fight or a shower of arrows as late as it lasts. */
+/** Stops an attack where the most of its strikers are at work, and names first the one there who broke the most, and whom he is at. A blow from the side or behind is shown as it falls, and a fight or a shower of arrows as late as it lasts. */
 function pose(m: Moment, { frames, step }: Recording) {
   const work = m.blow === "volley" ? "shoot" : "fight";
   const at = (f: number) => m.strikers.filter((s) => frames[f][s].doing === work && m.struck.includes(frames[f][s].foe));
@@ -123,8 +132,9 @@ function pose(m: Moment, { frames, step }: Recording) {
   const working = at(best);
   const hits = (unit: number) => working.filter((s) => frames[best][s].foe === unit).length;
   m.time = best * step;
-  m.struck.sort((a, b) => hits(b) - hits(a));
-  m.strikers.sort((a, b) => Number(working.includes(b)) - Number(working.includes(a)) || Number(frames[best][b].foe === m.struck[0]) - Number(frames[best][a].foe === m.struck[0]));
+  m.strikers.sort((a, b) => Number(working.includes(b)) - Number(working.includes(a)));
+  const lead = working.includes(m.strikers[0]) ? frames[best][m.strikers[0]].foe : -1;
+  m.struck.sort((a, b) => Number(b === lead) - Number(a === lead) || hits(b) - hits(a));
 }
 
 /**
@@ -199,7 +209,7 @@ function nearest(scenario: Scenario, recording: Recording): Moment[] {
   const time = at * step;
   const foe = happenings.findLast((h) => h.kind === "waver" && h.unit === unit && h.time <= time)?.foe ?? -1;
   const by = cause(scenario, recording, { unit, time, foe });
-  return [{ blow: "near", time, began: time, at: frames[at][unit].at, strikers: by ? [by.striker] : [], struck: [unit], broken: [], ended: time }];
+  return [{ blow: "near", time, began: time, at: frames[at][unit].at, strikers: by ? [by.striker] : [], struck: [unit], broken: [], ended: time, absent: [] }];
 }
 
 /** A sentence in which numbers stand for units, named by the wing or line they belong to, so that a screen can colour them. */
@@ -212,7 +222,7 @@ export const nameOf = ({ units, groups }: Scenario, unit: number) => called(grou
 const leads = ({ units, groups, armies }: Scenario, unit: number) => Object.values(groups ?? {}).some(({ leader }) => leader?.with === units[unit].id && leader.name === armies[units[unit].side].general);
 
 export function tell(scenario: Scenario, moment: Moment): { what: Words; then: Words } {
-  const { blow, strikers, struck, broken, began, ended } = moment;
+  const { blow, strikers, struck, broken, began, ended, absent } = moment;
   const names = (list: number[]): Words => {
     const [first, ...more] = list.filter((u, i) => list.findIndex((o) => nameOf(scenario, o) === nameOf(scenario, u)) === i);
     if (!more.length) return [first];
@@ -243,8 +253,9 @@ export function tell(scenario: Scenario, moment: Moment): { what: Words; then: W
   }
 
   const side = scenario.units[broken[0]].side, army = scenario.armies[side];
-  const count = broken.length === scenario.units.filter((u) => u.side === side).length ? "All" : `About ${round(men).toLocaleString("en")}`;
-  return { what, then: [`${count} of ${whose(army.name)} ${round(army.strength).toLocaleString("en")} men broke ${seconds < 2 ? "at once" : `within ${span}`}.${general}`] };
+  const all = army.strength - absent.reduce((n, u) => n + heads(scenario, scenario.units[u]), 0);
+  const count = broken.length === scenario.units.filter((u) => u.side === side).length - absent.length ? "All" : `About ${round(men).toLocaleString("en")}`;
+  return { what, then: [`${count} of ${whose(army.name)} ${round(all).toLocaleString("en")} men broke ${seconds < 2 ? "at once" : `within ${span}`}.${general}`] };
 }
 
 /** Men in numbers a reader takes in at a glance. */
