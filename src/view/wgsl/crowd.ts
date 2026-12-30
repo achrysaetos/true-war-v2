@@ -341,7 +341,7 @@ fn painted(o: Out) -> vec4f {
   }
   c = toLinear(c);
   // from afar a man settles into the pigment of his people, as the marks beyond him do
-  let far = smoothstep(45.0, 240.0, dist) * 0.42; if (far > 0.0 && mat < COAT) { c = mix(c, toLinear(L.people.rgb) * mix(0.85, 1.2, s1), far); }
+  let far = max(smoothstep(45.0, 240.0, dist) * 0.42, veiled(P.pos) * 0.9); if (far > 0.0 && mat < COAT) { c = mix(c, toLinear(L.people.rgb) * mix(0.85, 1.2, s1), far); }
   // brush, wash and edge, as on a painted model
   c *= 1.0 + 0.16 * brush * near;
   c *= 1.0 - clamp(-curv, 0.0, 1.0) * wash * 0.62 * vec3f(0.85, 1.0, 1.05);
@@ -363,7 +363,7 @@ fn painted(o: Out) -> vec4f {
     lit = mix(lit, c * env * 1.25 * ao, 0.42 * gloss) + c * F.sunColor * shade * gloss * (pow(nh, 38.0) * 2.6 + pow(nh, 9.0) * 0.35);
   }
   lit += (c + 0.05) * rim * F.skyColor * (0.18 + sheen) * ao;
-  lit = aerial(lit, o.world);
+  lit = aerialAt(lit, o.world, kept(o.world));
   return vec4f(pow(clamp(lit, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
 }
 @fragment fn fs(o: Out) -> @location(0) vec4f { return painted(o); }
@@ -442,7 +442,7 @@ fn frameOf(i: u32) -> mat3x3f { let P = placed[i]; let c = cos(P.yaw); let s = s
   if (beast) { q = p.xyz * mix(1.0, 1.12, high); if (part != 3u && !thrown) { q += vec3f(0.0, 1.16, 1.52); } }
   if ((P.flags & 2u) != 0u && part == 0u) { q *= vec3f(0.3, 0.3, 0.5); color = L.skin.rgb; }
   // far off, every man settles into the pigment of his people
-  let far = smoothstep(130.0, 520.0, d); color = toLinear(color * (1.0 + 0.16 * (s0 - 0.5) * (1.0 - far))); color = mix(color, toLinear(L.people.rgb) * select(1.0, 1.12, part == 2u) * (0.94 + 0.16 * s0), far * 0.90); if (staff) { color *= mix(1.0, 0.30, high); }
+  let far = smoothstep(130.0, 520.0, d); color = toLinear(color * (1.0 + 0.16 * (s0 - 0.5) * (1.0 - far))); color = mix(color, toLinear(L.people.rgb) * select(1.0, 1.12, part == 2u) * (0.94 + 0.16 * s0), max(far, veiled(P.pos)) * 0.90); if (staff) { color *= mix(1.0, 0.30, high); }
   if (thrown) {
     let at = select(P.pos + R * vec3f(select(-2.7, 2.7, seed(M.look, 11u) > 0.5), 1.2, 0.0), unseated(M), F.time > M.drawn);
     o.world = at + vec3f(q.x, q.z - 0.9, 0.12 + 0.5 * q.y); m = vec3f(n.x, n.z, n.y);
@@ -462,7 +462,7 @@ fn frameOf(i: u32) -> mat3x3f { let P = placed[i]; let c = cos(P.yaw); let s = s
 @fragment fn fs(o: Out) -> @location(0) vec4f {
   let n = normalize(o.n); let shade = sunlight(o.world, n) * cloudShade(o.world.xy); let wrap = clamp((dot(n, F.sun) + 0.3) / 1.3, 0.0, 1.0);
   var c = o.color * (F.sunColor * mix(wrap, 0.86, o.far * 0.75) * mix(shade, 1.0, o.far * 0.5) + mix(vec3f(0.34, 0.30, 0.25), F.skyColor, n.z * 0.5 + 0.5) * 0.92);
-  c = aerial(c, o.world); return vec4f(pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
+  c = aerialAt(c, o.world, kept(o.world)); return vec4f(pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)), 1.0);
 }
 struct Shade { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) k: f32 };
 /** His shadow on the paper, laid flat along the sun. */
@@ -470,7 +470,7 @@ struct Shade { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1
   let P = placed[place(who.x)]; var o: Shade; let u = vec2f(f32(vi & 1u), f32(vi >> 1u)); let beast = looks[men[manOf(who.x)].figure].code.w == 3u; let tall = select(1.75, 0.35, P.fallen > 0.5) * select(1.0, 1.7, beast);
   let away = -normalize(F.sun.xy + vec2f(1e-4)); let side = vec2f(-away.y, away.x); let len = min(tall * length(F.sun.xy) / max(F.sun.z, 0.08), 9.0); let w = select(0.34, 0.5, P.fallen > 0.5) * select(1.0, 2.4, beast);
   let at = P.pos + vec3f(side * (u.x - 0.5) * 2.0 * w + away * (u.y * (len + 0.3) - 0.2), 0.03 + 0.0006 * distance(P.pos, F.eye));
-  let far = distance(P.pos, F.eye); o.uv = u; o.k = (1.0 - smoothstep(2600.0, 5200.0, far)); o.at = F.viewProj * vec4f(at, 1.0); return o;
+  let far = distance(P.pos, F.eye); o.uv = u; o.k = (1.0 - smoothstep(2600.0, 5200.0, far)) * straightSun(P.pos) * throughFog(P.pos, far); o.at = F.viewProj * vec4f(at, 1.0); return o;
 }
 @fragment fn fsShade(o: Shade) -> @location(0) vec4f {
   let x = abs(o.uv.x - 0.5) * 2.0; let a = (1.0 - smoothstep(0.55, 1.0, x)) * (1.0 - smoothstep(0.55, 1.0, o.uv.y)) * o.k * 0.46;
