@@ -25,13 +25,15 @@ const NEAR = 300, SOON = 40;
 const TOGETHER = 45;
 /** Seconds after that from which foot that strikes its first blow is news of its own. */
 const LATE = 90;
+/** Seconds after the first foot have met before which it is no news that a general fights. */
+const REACHED = 30;
 /** Seconds before an army breaks in which its wings that run are not told one by one. */
 const LAST = 15;
 /** Units of an army struck from behind while others fight before them, for it to be caught on every side. */
 const CAUGHT = 3;
 
 /** What a viewer is told of a battle, in order. */
-export function tidings({ armies, units }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
+export function tidings({ armies, units, groups = {} }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
   const { divisions, ticks_per_second: tps } = rec.roster, cards = rec.roster.units, K = rec.end / tps / ((course.frames.length - 1) * course.step), told = new Set<string>(), engaged = new Set<number>(), hit = new Map<number, number>(), found: Tiding[] = [];
   const once = (key: string): boolean => !told.has(key) && !!told.add(key);
   const spot = (second: number, of: (u: UnitMoment) => boolean): { x: number; y: number } => {
@@ -52,9 +54,11 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
 
   armies.forEach(({ general, name }, side) => {
     const about = divisions.findIndex((d) => d.side === side && d.leader === general), d = divisions[about];
-    add(PRESENTED[side], spot(PRESENTED[side], (u) => (d ? u.unit >= d.first && u.unit < d.first + d.units : cards[u.unit].side === side)), side, 0.8, `${general} leads ${armyOf(name)}`, { presents: true, spare: true, man: side, ...(d && { about }) });
+    add(PRESENTED[side], spot(PRESENTED[side], (u) => (d ? u.unit >= d.first && u.unit < d.first + d.units : cards[u.unit].side === side)), side, 0.8, `${general} leads ${armyOf(name)}`, { presents: true, spare: true, man: side, lasts: true, ...(d && { about }) });
   });
   const over = course.outcome.winner === null ? Infinity : course.outcome.time * K;
+  /** The unit each general rides with, and his name. */
+  const generals = new Map(armies.flatMap(({ general }) => Object.values(groups).flatMap(({ leader }) => (leader?.name === general ? [[units.findIndex((u) => u.id === leader.with), general] as const] : []))));
   let struck = { s: -Infinity, x: 0, y: 0 };
   const first = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && foot(h.unit) && foot(h.foe)), began = first ? first.time * K : Infinity;
   for (const h of course.happenings) {
@@ -64,6 +68,12 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
       const [first, second] = !own.leader && other.leader ? [other, own] : [own, other];
       if (once(`meet ${[me.division, foe.division].sort().join()}`) && !foot(h.unit)) add(s, at, first.side, 0.82, `${called(first.name)} ${verb(first.name, "meet")} ${called(second.name)}`, { about: divisions.indexOf(first), tale: 0.4 });
     }
+    // whoever has fought his way to the enemy's general has the battle in his hands
+    if (h.kind === "contact" && other && s > began + REACHED) for (const [one, him, i, king] of [[me, foe, h.unit, h.foe], [foe, me, h.foe, h.unit]] as const) {
+      const name = generals.get(king), wing = divisions[one.division], bold = generals.get(i);
+      if (name && !loose(i) && sought(i, h.time) && once(`reach ${him.side}`)) add(s, at, one.side, COMMANDER, `${bold ?? called(wing.name)} ${bold ? "reaches" : verb(wing.name, "reach")} ${name}`, { about: one.division, tale: 0.9, fresh: one.division });
+    }
+    if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, `${generals.get(h.unit)} takes flight, and his army loses heart`, { about: me.division, tale: 0.9, lasts: true });
     // beasts and chariots strike once, and that is what everyone waits for
     if (h.kind === "contact" && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
       const mine = divisions[one.division];

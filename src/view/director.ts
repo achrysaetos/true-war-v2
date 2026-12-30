@@ -396,6 +396,8 @@ export class Director {
   /** Whether news has waited too long to be told: its picture never came, or it is old by now. What befell a whole army or its commander is always told. */
   stale(tick: number): boolean {
     const m = this.great.find((o) => o.tick === tick) ?? this.names.find((o) => o.tick === tick);
+    const over = this.great.find((o) => o.weight >= 1);
+    if (over && over.tick !== tick && this.last > over.tick / this.tps) return true;
     if (!m || m.whole || m.lasts || m.weight >= PRESSES) return false;
     const asked = this.asked.get(tick) ?? this.filmed;
     this.asked.set(tick, asked);
@@ -789,7 +791,7 @@ export class Director {
       }
       const two = !whole && !one && this.last < at - 2 ? this.approach(this.last, at, m.x, m.y) : undefined;
       if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
-      const near = whole ? this.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => m.weight < 1 || Math.hypot(u.x - x, u.y - y) < ENDS) : this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
+      const near = whole ? this.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => m.weight < 1 || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
