@@ -274,9 +274,9 @@ export class Director {
     // on a long day men at grips below are watched at a brisker pace, but never from among them
     return Math.min(natural * lerp(1, 2, smooth(2, 4, natural) * this.sated) * lerp(1, 3.2, (high * Math.max(0, this.fastest - FASTEST)) / (FLYING - FASTEST)), this.fastest, this.most);
   }
-  /** The most that a film may run at: a march over open ground is soon understood, and so is a lull; it slows down before the first arrows. */
+  /** The most that a film may run at: a march over open ground is soon understood, and so is a lull; it slows down before the first arrows. A film that is late hurries too. */
   private get most(): number {
-    return lerp(FASTEST, MARCHING, Math.max(smooth(12, 60, this.starts - this.last), this.spot.rushes ? smooth(5, 25, (this.spot.until ?? 0) - this.last) : 0));
+    return lerp(FASTEST, MARCHING, Math.max(smooth(12, 60, this.starts - this.last), this.spot.rushes ? smooth(5, 25, (this.spot.until ?? 0) - this.last) : 0, 0.6 * this.hurry));
   }
   /** How much of such a day the watcher has seen by now, 0 to 1: the longer the film has lasted, or the longer the battle is known to go on, the less time goes to anything but its great moments. */
   private get sated(): number {
