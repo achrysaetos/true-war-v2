@@ -27,9 +27,10 @@
   "knip": {
     "entry": [
       "src/app/main.ts",
-      "dev/**/*.mjs",
+      "dev/**/*.{mjs,ts}",
       "src/view/sound/tools/render.ts",
-      "src/view/sound/tools/offline.ts"
+      "src/view/sound/tools/offline.ts",
+      "src/battles/*.plans.ts"
     ],
     "ignoreExportsUsedInFile": true,
     "ignoreDependencies": [
