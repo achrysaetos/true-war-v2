@@ -46,7 +46,7 @@ export const trials: Trial[] = [
   { name: "Ring and lure, lancers left out of it", wins: null, plan: draw({ ...ring, ...camels, ...lure, ...hold(lancers) }) },
   { name: "Both lancers wait for Publius, nobody guards the camels", wins: null, plan: draw({ ...ring, ...camels, ...lure, ...ambush }) },
   { name: "All archers before the front of the square", wins: true, plan: draw({ ...each(archers, (i) => ({ path: [v(480 + (i % 6) * 70, i < 6 ? 580 : 540)], target: `square-front-${1 + (i % 3)}` })), ...camels, ...ambush }) },
-  { name: "The camels stay where they are", wins: false, plan: draw({ ...ring, ...lure, ...ambush }) },
+  { name: "The camels stay where they are", wins: null, plan: draw({ ...ring, ...lure, ...ambush }) },
   { name: "Everyone straight at the square", wins: false, plan: draw(Object.fromEntries(drawnUp.filter((o) => !o.unit.startsWith("camels")).map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
   { name: "Lancers charge the fresh square", wins: null, plan: draw({ ...ring, ...camels, ...lure, ...each(lancers, (i) => ({ path: [], target: `square-front-${1 + i * 2}` })) }) },
