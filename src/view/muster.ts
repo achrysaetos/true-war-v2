@@ -10,6 +10,7 @@ import { clamp, hash } from "./math.ts";
 import { closing } from "./meeting.ts";
 import { dressFor, mannerOf } from "./people.ts";
 import { STUCK } from "./shots.ts";
+import { Steady } from "./steady.ts";
 import { marked } from "./witness.ts";
 import { WORDS, type Blow, type Frame, type HorseLost, type SoldierKind, type Footage, type Roster, type UnitMoment } from "./footage.ts";
 
@@ -43,6 +44,7 @@ export class Muster implements Footage {
   private waits = 0;
   private answered = false;
   private course?: Recording;
+  private steady!: Steady;
   /** The course the worker has, the number of its present run, and the first tick of that run. */
   private sent?: Recording;
   private run = 0;
@@ -113,6 +115,7 @@ export class Muster implements Footage {
     this.drill.take(course);
     this.lined = units;
     this.course = course;
+    this.steady = new Steady(course);
     this.passed = [];
     if (!was) {
       this.drill.raise(0);
@@ -134,7 +137,7 @@ export class Muster implements Footage {
   watch(course: Recording, at: number, races: boolean): boolean {
     if (!this.answered && performance.now() - (this.waits ||= performance.now()) > SILENT) this.alone("it does not answer");
     const tick = clamp(at, 0, this.last(course)), stride = races ? RACING : STEP;
-    if (this.course !== course) (this.course = course), (this.passed = []);
+    if (this.course !== course) (this.course = course), (this.steady = new Steady(course)), (this.passed = []);
     const lost = this.planning || this.sent !== course || this.stride !== stride || tick < this.from || tick > this.end + LATE * stride;
     if (lost) {
       this.stop();
@@ -232,7 +235,7 @@ export class Muster implements Footage {
   /** The units by the rules at a second, in real metres from the field's lower left corner. */
   states(second: number): UnitState[] {
     const K = this.scenario.scale;
-    return moment(this.course!, second / K).map((s) => ({ ...s, at: { x: s.at.x * K, y: s.at.y * K }, width: s.width * K, depth: s.depth * K }));
+    return moment(this.course!, second / K).map((s, unit) => ({ ...s, facing: this.steady.at(unit, second / K), at: { x: s.at.x * K, y: s.at.y * K }, width: s.width * K, depth: s.depth * K }));
   }
 
   /** The leaders who are struck down, and the real second of it. */

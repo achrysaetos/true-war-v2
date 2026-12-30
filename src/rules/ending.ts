@@ -16,10 +16,13 @@ export function settle(war: Battle) {
 
 const name = (war: Battle, side: number) => war.scenario.armies[side].name;
 
-/** The share of each army's strength that still stands. */
+/** The share of each army's strength that still stands: its men, and the heart they have left. */
 const strength = (war: Battle) => war.sides.map((side) => {
   let [all, now] = [0, 0];
-  for (const i of side) if (!war.bodies[i].left) [all, now] = [all + war.bodies[i].fresh, now + war.bodies[i].health * (war.bodies[i].fled < 0 ? 1 : 0)];
+  for (const i of side) if (!war.bodies[i].left) {
+    const { unit, men, health, fresh, fled } = war.bodies[i];
+    [all, now] = [all + unit.men, now + (fled < 0 ? (men * health) / fresh : 0)];
+  }
   return now / all;
 });
 
