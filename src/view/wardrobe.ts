@@ -1,4 +1,5 @@
 import type { FigureFile } from "./crowd.ts";
+import { unpack } from "./figure.ts";
 import { dressOf, guise, mountOf } from "./looks.ts";
 import type { Roster } from "./footage.ts";
 
@@ -7,9 +8,9 @@ export interface Assets {
   bin: ArrayBuffer;
 }
 type Mesh = Omit<FigureFile["figures"][number], "name" | "variant">;
-/** Each figure has its own pair of files, brought over from version 1. */
+/** Each figure has its own pair of files, brought over from version 1 and squeezed by `npm run pack`. */
 const MESHES = import.meta.glob<Mesh[]>("./figures/*.json", { eager: true, import: "default" });
-const SHAPES = import.meta.glob<string>("./figures/*.bin", { eager: true, query: "?url", import: "default" });
+const SHAPES = import.meta.glob<string>("./figures/*.fig", { eager: true, query: "?url", import: "default" });
 
 /** Every sculpted figure, fetched when the first battle that has such men or beasts needs it. */
 export class Wardrobe {
@@ -30,11 +31,11 @@ export class Wardrobe {
   }
 
   private async get(name: string): Promise<void> {
-    const url = SHAPES[`./figures/${name}.bin`];
+    const url = SHAPES[`./figures/${name}.fig`];
     if (!url) throw new Error(`There is no sculpted figure called ${name}.`);
     const r = await fetch(url);
     if (!r.ok) throw new Error(`The figure ${name} could not be loaded.`);
-    this.held.set(name, new Uint8Array(await r.arrayBuffer()));
+    this.held.set(name, await unpack(new Uint8Array(await r.arrayBuffer()), MESHES[`./figures/${name}.json`]!.flatMap((f) => f.lods)));
   }
 
   /** The figures of one battle, laid end to end for the graphics chip. */

@@ -38,7 +38,7 @@ try {
         } while (!field.muster.around(tick));
         // the first picture after a jump can come out empty
         await window.shoot("plan", time);
-        still.src = await window.shoot("plan", time);
+        still.src = (await window.shoot("plan", time)).url;
         await still.decode();
         for (let k = 0; k < 40; k++) ending.tick(0.1);
       };

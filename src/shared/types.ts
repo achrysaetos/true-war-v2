@@ -96,7 +96,11 @@ export interface Ground {
   height: number;
   /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
+<<<<<<< HEAD
   /** Where the middle of the field lies on its land, in real metres. Left out, it is the middle of the land. */
+=======
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land\'s own middle. */
+>>>>>>> 8452fcb394bdaccfd4223811f98a3c0918f5acff
   middle?: Vec;
   areas: Area[];
   /** Nobody sees an enemy farther off than this many metres before the two have met. */
@@ -179,6 +183,8 @@ export interface UnitState extends Formation {
   hit: "front" | "flank" | "rear" | null;
   /** How many points of its path lie behind it. */
   passed: number;
+  /** No enemy can see it. */
+  hidden?: true;
 }
 
 /** Something worth showing or explaining. `unit` and `foe` are indexes in `scenario.units`. */
@@ -219,6 +225,8 @@ export type Simulate = (scenario: Scenario, plans: [Plan, Plan], turns?: Turn[])
 export interface FieldView {
   /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. */
   show(recording: Recording, time: number): void;
+  /** Waits until the last picture is really on the page. The first one takes longest, and may be covered until then. */
+  shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
   look(how: "plan" | "watch"): void;
   /** Between the ground and pixels from the upper left corner of the element. */

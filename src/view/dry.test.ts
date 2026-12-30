@@ -15,7 +15,6 @@ test("men who flee keep out of the sea, whether watched all along or taken up in
   const dry = new Dry(thermopylae), drill = new Drill(thermopylae), roll = musterRoll(thermopylae), words = new Uint32Array(drill.people * WORDS), places = new Float32Array(words.buffer);
   drill.take(course);
   const first = course.happenings.find((h) => h.kind === "break")!.time * scale;
-  const broke = new Map(course.happenings.filter((h) => h.kind === "break").map((h) => [h.unit, h.time * scale]));
   let fled = 0;
   for (const from of [first - 2, first + 60]) {
     drill.raise(from);
@@ -24,15 +23,14 @@ test("men who flee keep out of the sea, whether watched all along or taken up in
       if (t % 5) continue;
       drill.write(words);
       moment(course, drill.tick / 10 / scale).forEach((s, u) => {
-        // Whoever was driven to the water's edge in the fight has a moment to come out of it.
-        if (s.doing !== "rout" || drill.tick / 10 < broke.get(u)! + 6) return;
+        if (s.doing !== "rout") return;
         let wet = 0;
         for (let i = roll[u].first; i < roll[u].first + roll[u].count; i++) {
           if (((words[i * WORDS + 2] >>> 24) & 15) !== 0) continue;
           fled++;
           if (!dry.at(places[i * WORDS], places[i * WORDS + 1])) wet++;
         }
-        assert.ok(wet <= Math.ceil(roll[u].count * 0.02), `${wet} of ${units[u].id} in the water at ${drill.tick / 10} s`);
+        assert.ok(wet <= roll[u].count * 0.02, `${wet} of ${units[u].id} in the water at ${drill.tick / 10} s`);
       });
     }
   }

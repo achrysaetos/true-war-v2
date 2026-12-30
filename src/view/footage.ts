@@ -3,8 +3,8 @@
  * that draws or sounds reads it.
  */
 
-import type { Drives } from "./dress.ts";
 import type { Land } from "../ground/land.ts";
+import type { Drives } from "./dress.ts";
 import type { LandName } from "../ground/lands.ts";
 
 export const NOBODY = 0xffffffff;
@@ -16,14 +16,14 @@ export type Point = [number, number];
 
 /** Codes the shaders know by number. */
 export const Action = {
-  Stand: 0, Walk: 1, Run: 2, Guard: 3, Strike: 4, Block: 5, Recoil: 6, Stagger: 7, Throw: 8, Shoot: 9, Backstep: 10, Flee: 11, Pinned: 12, Fall: 13, Lie: 14, Shout: 15, Signal: 16, Yield: 17, Parry: 18, LeanBack: 19, SideStep: 20, Rise: 21, Refuse: 22, Rear: 23, HorseFall: 24, Crouch: 25, Rampage: 32,
+  Stand: 0, Walk: 1, Run: 2, Guard: 3, Strike: 4, Block: 5, Recoil: 6, Stagger: 7, Throw: 8, Shoot: 9, Backstep: 10, Flee: 11, Pinned: 12, Fall: 13, Lie: 14, Shout: 15, Signal: 16, Yield: 17, Parry: 18, LeanBack: 19, SideStep: 20, Rise: 21, Refuse: 22, Rear: 23, HorseFall: 24, Crouch: 25, Climb: 30, Rampage: 32,
 } as const;
 export const Result = { Missed: 0, Shield: 1, Armour: 2, Wound: 3, Kill: 4, LeanedBack: 5, SideStepped: 6, Parried: 7, Moved: 8, Knocked: 9 } as const;
-export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Overhand: 8, Tusk: 10 } as const;
+export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Overhand: 8, Tusk: 10, Bolt: 11 } as const;
 /** Seconds for which the longest shot may fly. */
 export const ALOFT = 8;
 /** Hand blows also carry a flight: the time from the start of the swing to its landing. */
-export const isMissile = (means: number): boolean => means >= Means.Javelin && means <= Means.Stone;
+export const isMissile = (means: number): boolean => means >= Means.Javelin && means <= Means.Stone || means === Means.Bolt;
 
 export interface Roster {
   people: number;
@@ -55,6 +55,8 @@ export interface Scenery {
   longest: number;
   /** Where units stand in both armies' own plans. Farms and trees keep clear of them. */
   posts: Point[];
+  /** The trees of the high forest, three numbers each: x, y and metres from the middle of the trunk to its bark. Men go round them. */
+  trees: Float32Array;
   ground: Pick<Land, "size" | "grown" | "walls" | "works" | "cover" | "springs"> & Partial<Pick<Land, "river" | "sea" | "fog" | "north" | "dust" | "wet" | "latitude" | "season" | "wind">> & {
     /** Whose looks it has, from land/places. */
     land?: LandName;

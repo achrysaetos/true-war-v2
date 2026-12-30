@@ -1,40 +1,21 @@
-import { clamp, hash, lerp, smooth } from "../math.ts";
-import type { Footage, Scenery } from "../footage.ts";
+import { clamp, cloud, inside, lerp, smooth } from "../math.ts";
+import type { Scenery } from "../footage.ts";
+import type { Site } from "./country.ts";
+import { MARGIN } from "./forest.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
+import { spread } from "./spread.ts";
 import { dug, piecesOf, type Piece } from "./works.ts";
 
 const FAR = 4000;
-/** How far the finely drawn sheet reaches past the field on each side, as a share of the field. */
-const MARGIN = 0.28;
 /** Points along a side of the far country. */
 export const COUNTRY = 256;
-
-/** Whether a point lies inside a closed outline. */
-export function inside(edge: At[], x: number, y: number): boolean {
-  let within = false;
-  edge.forEach((a, k) => {
-    const b = edge[(k + 1) % edge.length]!;
-    if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) within = !within;
-  });
-  return within;
-}
 
 /** Measured heights come in whole decimetres, which would draw contours on a flat plain as stairs. Small steps are smoothed over; anything taller is left alone. */
 function eased(from: ArrayLike<number>, cols: number, rows: number, reach: number): Float32Array {
   let soft = Float32Array.from(from);
   if (reach < 1) return soft;
-  const along = (n: number, lines: number, step: number, line: number): void => {
-    const out = new Float32Array(soft.length);
-    for (let l = 0; l < lines; l++) {
-      const at = (k: number): number => soft[l * line + clamp(k, 0, n - 1) * step]!;
-      let sum = 0;
-      for (let k = -reach; k <= reach; k++) sum += at(k);
-      for (let k = 0; k < n; k++) (out[l * line + k * step] = sum / (2 * reach + 1)), (sum += at(k + reach + 1) - at(k - reach));
-    }
-    soft = out;
-  };
-  for (let pass = 0; pass < 3; pass++) (along(cols, rows, 1, cols), along(rows, cols, cols, 1));
+  for (let pass = 0; pass < 3; pass++) soft = spread(soft, cols, rows, reach);
   return soft.map((v, i) => lerp(v, from[i]!, smooth(0.1, 0.35, Math.abs(v - from[i]!))));
 }
 
@@ -69,8 +50,7 @@ export class Survey {
   private readonly rawCols: number;
   private readonly rawRows: number;
 
-  constructor(rec: Footage) {
-    const g = rec.roster.ground, s = rec.roster.scenario;
+  constructor({ ground: g, scenario: s }: Site) {
     this.place = placeOf(s.ground.land);
     const { wind } = s.ground;
     this.wind = wind ? [wind[0] * 0.4, wind[1] * 0.4] : this.place.wind;
@@ -150,34 +130,35 @@ export class Survey {
   /** The recording's points without their hills and hollows narrower than about this many metres. A real shore keeps its shape. */
   private lie(across: number): Float32Array {
     const C = this.rawCols, R = this.rawRows, reach = Math.max(1, Math.round(across / 2 / this.rawCell)), sea = this.sea === undefined ? undefined : this.sea / this.grown, lowest = this.lowest;
-    const blur = (from: ArrayLike<number>): Float32Array => {
-      const pass = (a: ArrayLike<number>, n: number, lines: number, step: number, line: number): Float32Array => {
-        const out = new Float32Array(a.length);
-        for (let l = 0; l < lines; l++) for (let i = 0; i < n; i++) { let sum = 0; for (let k = -reach; k <= reach; k++) sum += a[l * line + clamp(i + k, 0, n - 1) * step]!; out[l * line + i * step] = sum / (2 * reach + 1); }
-        return out;
-      };
-      return pass(pass(from, C, R, 1, C), R, C, C, 1);
-    };
-    const soft = blur(blur(this.raw));
+    const soft = spread(spread(this.raw, C, R, reach), C, R, reach);
     if (sea === undefined || lowest > sea - 1.6) return soft;
     return soft.map((v, i) => lerp(this.raw[i]!, v, Math.max(smooth(sea + 5, sea + 30, this.raw[i]!), smooth(sea + 1, sea + 3, this.raw[i]!) * (1 - smooth(1.5, 5, Math.abs(this.raw[i]! - v))))));
   }
 
   /** Smooth heights through the recording's points, and small unevenness that no rule needs to know about. Beyond the last point the broad lie of the land runs on, and its hummocks are repeated as in a mirror and die away, so that no row of points is drawn out into stripes. */
   private raise(): void {
-    const C = this.rawCols, R = this.rawRows, broad = this.lie(150), vast = this.lie(800), small = broad.map((v, i) => this.raw[i]! - v), sea = this.sea === undefined ? undefined : this.sea / this.grown, rough = 0.09 * this.place.stony ** 2;
+    const C = this.rawCols, R = this.rawRows, sea = this.sea === undefined ? undefined : this.sea / this.grown, rough = 0.09 * this.place.stony ** 2;
     const curve = (a: number, b: number, c: number, d: number, t: number): number => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    const surface = (raw: ArrayLike<number>, u: number, v: number): number => {
-      const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, g = v - r, at = (c: number, r: number): number => raw[clamp(r, 0, R - 1) * C + clamp(c, 0, C - 1)]!;
-      const row = (k: number): number => curve(at(c - 1, k), at(c, k), at(c + 1, k), at(c + 2, k), f);
-      return curve(row(r - 1), row(r), row(r + 1), row(r + 2), g);
+    // millions of points are asked for, so each set of heights has a rim round it, where it runs on as it was going, and no neighbour needs a check
+    const W = C + 2, edged = (from: ArrayLike<number>): Float32Array => {
+      const known = (c: number, r: number): number => from[r * C + c]!;
+      const across = (c: number, r: number): number => (c < 0 ? 2 * known(0, r) - known(1, r) : c >= C ? 2 * known(C - 1, r) - known(C - 2, r) : known(c, r));
+      return Float32Array.from({ length: W * (R + 2) }, (_, i) => {
+        const c = (i % W) - 1, r = Math.floor(i / W) - 1;
+        return r < 0 ? 2 * across(c, 0) - across(c, 1) : r >= R ? 2 * across(c, R - 1) - across(c, R - 2) : across(c, r);
+      });
+    };
+    const surface = (from: Float32Array, u: number, v: number): number => {
+      const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, i = r * W + c, j = i + W, k = j + W, l = k + W;
+      return curve(curve(from[i]!, from[i + 1]!, from[i + 2]!, from[i + 3]!, f), curve(from[j]!, from[j + 1]!, from[j + 2]!, from[j + 3]!, f), curve(from[k]!, from[k + 1]!, from[k + 2]!, from[k + 3]!, f), curve(from[l]!, from[l + 1]!, from[l + 2]!, from[l + 3]!, f), v - r);
     };
     // the same ground turned about the last point, so that a slope runs on over the edge without a fold; `near` bounds how far from the edge it is taken, in points
     const mirror = (a: number, most: number, near = Infinity): number => {
       const past = a < 0 ? -a : a > most ? a - most : 0, d = Math.min(most, near === Infinity ? past : near * (1 - Math.exp(-past / near)));
       return past > 0 ? (a < 0 ? d : most - d) : a;
     };
-    const over = (raw: ArrayLike<number>, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
+    const over = (raw: Float32Array, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
+    const lie = this.lie(150), whole = edged(this.raw), broad = edged(lie), vast = edged(this.lie(800)), small = edged(lie.map((v, i) => this.raw[i]! - v));
     const slack = 220 / this.rawCell, [wide, deep] = this.field.map((m) => m / this.grown) as At;
     for (let j = 0; j < this.rows; j++) {
       const y = (j * this.step - this.sheet[1] / 2) / this.grown;
@@ -186,10 +167,16 @@ export class Survey {
         // a coast or a stream that leaves the map goes on in bends, not dead straight
         const bend = past > 0 ? (160 / this.rawCell) * smooth(0, 400, past) : 0, u = (x / wide + 0.5) * (C - 1) + bend * (cloud(x / 230, y / 230) - 0.5) * 2, v = (y / deep + 0.5) * (R - 1) + bend * (cloud(x / 230 + 50, y / 230) - 0.5) * 2;
         const U = clamp(u, 0, C - 1), V = clamp(v, 0, R - 1), out = Math.max(Math.abs(u - U) / (C - 1), Math.abs(v - V) / (R - 1)) / MARGIN;
-        let h = out > 0 ? lerp(over(broad, u, v, U, V, slack), over(vast, u, v, U, V, slack), smooth(0.2, 1, out)) + lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, past)) * (1 - smooth(0.5, 0.95, out)) : surface(this.raw, U, V);
+        let h = 0;
+        if (out <= 0) h = surface(whole, U, V);
+        else {
+          const wider = smooth(0.2, 1, out), left = 1 - smooth(0.5, 0.95, out);
+          h = wider > 0 ? lerp(over(broad, u, v, U, V, slack), over(vast, u, v, U, V, slack), wider) : over(broad, u, v, U, V, slack);
+          if (left > 0) h += lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, past)) * left;
+        }
         // shallow pools end within the sheet; only a real sea goes on
         if (out > 0 && sea !== undefined && h < sea + 0.4) h = lerp(h, sea + 0.4, smooth(0.45, 0.9, out + (cloud(x / 130, y / 130 + 3) - 0.5) * 0.7 * smooth(0, 0.3, out)) * smooth(sea - 1.6, sea - 0.8, h));
-        this.heights[j * this.cols + i] = h + (cloud(x / 21, y / 21) - 0.5) * rough * 2 + (cloud(x / 7 + 40, y / 7) - 0.5) * rough;
+        this.heights[j * this.cols + i] = rough ? h + (cloud(x / 21, y / 21) - 0.5) * rough * 2 + (cloud(x / 7 + 40, y / 7) - 0.5) * rough : h;
       }
     }
   }
@@ -301,10 +288,4 @@ export class Survey {
         S[i * 4 + 3] = h[i]! - (at(wide, 0) + at(-wide, 0) + at(0, wide) + at(0, -wide)) / 4;
       }
   }
-}
-
-/** Value noise, 0 to 1. */
-export function cloud(x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, F = f * f * (3 - 2 * f), G = g * g * (3 - 2 * g), at = (a: number, b: number): number => hash(a * 7349 + b * 91387);
-  return lerp(lerp(at(i, j), at(i + 1, j), F), lerp(at(i, j + 1), at(i + 1, j + 1), F), G);
 }
