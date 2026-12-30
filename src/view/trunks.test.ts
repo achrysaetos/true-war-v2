@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
 import { groundOf } from "../ground/land.ts";
 import { simulate } from "../rules/simulate.ts";
-import { Drill, RATE, STEP } from "./drill.ts";
+import { Drill } from "./drill.ts";
+import { RATE, STEP } from "./men.ts";
 import { WORDS } from "./footage.ts";
 import { scene } from "./scene.ts";
 
