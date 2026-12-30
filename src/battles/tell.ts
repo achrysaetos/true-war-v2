@@ -1,9 +1,9 @@
-/** Tells one trial battle in words. `npm run tell -- cannae "Hannibal's trap" [seconds between tables]` */
+/** Tells one trial battle in words. `npm run tell -- cannae "Hannibal's trap" [seconds between tables] [--other]` */
 import { simulate } from "../rules/simulate.ts";
 import { trialsOf } from "./trials.ts";
 
-const [battle = "cannae", wanted = "", every = "0"] = process.argv.slice(2);
-const { scenario, trials } = await trialsOf(battle);
+const [battle = "cannae", wanted = "", every = "0"] = process.argv.slice(2).filter((a) => a !== "--other");
+const { scenario, trials } = await trialsOf(battle, process.argv.includes("--other"));
 const trial = trials.find((t) => t.name.toLowerCase().includes(wanted.toLowerCase()));
 if (!trial) throw new Error(`No trial like "${wanted}". There are: ${trials.map((t) => t.name).join("; ")}`);
 const { frames, step, happenings, outcome } = simulate(scenario, [trial.plan, scenario.armies[1].plan]);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test as record } from "node:test";
 import { corners, layout, widths } from "../shared/formation.ts";
 import { parting } from "../plan/geometry.ts";
 import { simulate } from "../rules/simulate.ts";
@@ -8,6 +8,7 @@ import { redraw, type Trial } from "./trials.ts";
 
 /** What must hold of every battle: both armies can stand as drawn, each trial ends as expected, and copies of the best plans by hand win too. */
 export function check(scenario: Scenario, trials: Trial[], steady: Record<string, Plan>) {
+  const { name: own } = scenario.armies[0], test = (what: string, run: () => void) => record(`${own}: ${what}`, run);
   const unit = (id: string) => scenario.units.find((u) => u.id === id)!;
 
   function fits(plan: Plan, side: Side) {
