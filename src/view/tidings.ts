@@ -184,7 +184,8 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
 
   function rides(unit: number): boolean {
-    return rec.roster.kinds[cards[unit].kind].mounted && units[unit].kind !== "camels";
+    const { mounted, drives } = rec.roster.kinds[cards[unit].kind];
+    return mounted && !drives && units[unit].kind !== "camels";
   }
   function loose(unit: number): boolean {
     // camels carry arrows and strike nobody
