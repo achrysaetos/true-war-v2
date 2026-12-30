@@ -199,3 +199,10 @@ export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; dee
   }
   return { x, y, deep };
 }
+
+/** The way out from one side of a body. */
+export function normal(b: Body, face: Face): [number, number] {
+  if (face === 0) return [b.fx, b.fy];
+  if (face === 3) return [-b.fx, -b.fy];
+  return face === 1 ? [-b.fy, b.fx] : [b.fy, -b.fx];
+}
