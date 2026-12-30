@@ -89,7 +89,7 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   if (!keeps) b.thinks = war.time + RULES.thinks;
   const ahead = friendAhead(war, i, b, before);
   const face: Face = free === -1 ? b.face : free;
-  if (ahead >= 0 && (free < 0 || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, b, ahead);
+  if (ahead >= 0 && (free < 0 || (before[ahead].foe === j && toFace(war, b, foe, face) < (b.because === "supports" ? 30 : 15)))) return backUp(war, i, b, ahead);
   if (b.prey !== j || b.face !== face) b.since = war.time;
   if (b.prey !== j) b.nears = false;
   b.nears = length(foe.x - b.x, foe.y - b.y) - foe.round - b.round < RULES.round * (b.nears ? 2 : 1);

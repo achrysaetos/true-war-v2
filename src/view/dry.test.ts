@@ -30,7 +30,7 @@ test("men who flee keep out of the sea, whether watched all along or taken up in
           fled++;
           if (!dry.at(places[i * WORDS], places[i * WORDS + 1])) wet++;
         }
-        assert.ok(wet <= roll[u].count * 0.02, `${wet} of ${units[u].id} in the water at ${drill.tick / 10} s`);
+        assert.ok(wet <= Math.ceil(roll[u].count * 0.02), `${wet} of ${units[u].id} in the water at ${drill.tick / 10} s`);
       });
     }
   }

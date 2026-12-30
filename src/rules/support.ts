@@ -1,6 +1,7 @@
 import { type Battle, type Claim, clamp } from "./battle.ts";
-import type { Body } from "./body.ts";
+import { type Body, gap } from "./body.ts";
 import { RULES } from "./kinds.ts";
+import { go } from "./walk.ts";
 
 /** Standing in line behind a friend who fights. */
 
@@ -21,13 +22,24 @@ export function friendAhead(war: Battle, i: number, b: Body, before: Claim[]): n
     const room = his - b.halfDepth - f.halfDepth;
     const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
     const stays = b.because === "supports";
-    if (room < (stays ? 10 : 4) && beside > (stays ? 0.3 : 0.6) * Math.min(b.halfWidth, f.halfWidth) && (best < 0 || (best !== b.mate && (j === b.mate || war.nearer(b, j, best))))) best = j;
+    if (room >= (stays ? 10 : 4) || beside <= (stays ? -2 : 0.3) || (best >= 0 && (best === b.mate || (j !== b.mate && !war.nearer(b, j, best))))) continue;
+    // Whoever has most of his front clear of the friend, and the ground to use it, goes on beside him.
+    const least = Math.max((stays ? 0.6 : 0.9) * Math.min(b.halfWidth, f.halfWidth), (stays ? 0.5 : 0.8) * b.halfWidth);
+    if (beside > least || closed(war, b, f, dy * f.fx - dx * f.fy, stays)) best = j;
   }
   return best;
 }
 
-export function backUp(war: Battle, b: Body, j: number) {
+/** Whether water, cliffs or walls leave a unit no way past the side of a friend on which it stands. */
+function closed(war: Battle, b: Body, f: Body, aside: number, stays: boolean) {
+  if (!war.ways) return false;
+  const [left, right] = war.ways.beside(f, f.fx, f.fy, f.halfDepth, f.halfDepth, f.halfWidth + b.full);
+  return (aside > 0 ? right : left) - f.halfWidth < b.full * (stays ? 1 : 0.75);
+}
+
+export function backUp(war: Battle, i: number, b: Body, j: number) {
   const f = war.bodies[j];
+  if (war.before[j].doing === "support") return trail(war, i, b, j);
   // It lines up behind him and keeps step.
   const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
   // It steps back only when he is driven into it.
@@ -36,6 +48,26 @@ export function backUp(war: Battle, b: Body, j: number) {
   b.vy = f.fy * pace;
   b.wx = f.fx;
   b.wy = f.fy;
+  settleBehind(war, b, j);
+}
+
+/** Those further back keep their own way and only close up, or the whole queue would swing round with its first. */
+function trail(war: Battle, i: number, b: Body, j: number) {
+  let room = 10;
+  const list = war.beside[i];
+  for (let at = 1; at <= list[0]; at++) {
+    const f = war.bodies[list[at]];
+    if (f.unit.side !== b.unit.side || f.fled >= 0 || f.kind.shy || (f.x - b.x) * b.fx + (f.y - b.y) * b.fy < 1) continue;
+    if (war.before[list[at]].pinned || war.before[list[at]].doing === "support") room = Math.min(room, gap(b, f, room + 1.5) - 1.5);
+  }
+  const pace = Math.max(0, Math.min(RULES.press * 2, room / 2));
+  const to = b.route[b.next];
+  if (to) go(war, b, to.x, to.y, pace);
+  else [b.vx, b.vy] = [b.fx * pace, b.fy * pace];
+  settleBehind(war, b, j);
+}
+
+function settleBehind(war: Battle, b: Body, j: number) {
   b.behind = j;
   // Once behind him it stays a while, or every step he takes would send it off again.
   if (b.mate !== j || war.time > b.stays) [b.mate, b.stays] = [j, war.time + RULES.stays];

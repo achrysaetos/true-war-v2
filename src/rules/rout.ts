@@ -3,6 +3,7 @@ import { type Battle, TICK } from "./battle.ts";
 import { type Body, gap, gapTo, tidy, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
+import { REACHED } from "./ways.ts";
 
 /** Breaking and running, and when an army has had enough. */
 
@@ -87,13 +88,11 @@ export function settle(war: Battle) {
     return;
   }
   const { goal } = war.scenario;
-  // Whoever set out behind the enemy has passed nobody, and marching off the way it came is no way past him.
+  // A unit is past the enemy once it has left the field farther from where it set out than the enemy stood. Marching home or round behind him is no way past.
   const past = ({ x, y, left, unit: { side }, came }: Body) => {
     if (!left || side === goal?.holds) return false;
-    const [hx, hy] = side === 0 ? [war.home.x, war.home.y] : [-war.home.x, -war.home.y];
     const foe = war.middles[1 - side];
-    const behind = (p: Vec) => (p.x - foe.x) * hx + (p.y - foe.y) * hy < 0;
-    return !behind(came) && behind({ x, y });
+    return length(came.x - x, came.y - y) > length(foe.x - x, foe.y - y);
   };
   if (goal?.past && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(goal.holds)} was still standing.`);
@@ -139,6 +138,18 @@ function finish(war: Battle, winner: Side | null, why: string) {
 export function flee(war: Battle, b: Body) {
   const [hx, hy] = war.homeOf(b);
   let [x, y] = [hx, hy];
+  if (war.ways) {
+    b.exit ??= wayOut(war, b);
+    if (war.time >= b.looks || (b.via && length(b.via.x - b.x, b.via.y - b.y) < REACHED)) {
+      b.via = war.ways.way(b, b.exit);
+      b.looks = war.time + 1;
+    }
+    const { width, height } = war.scenario.ground;
+    const out = length(b.exit.x - b.x, b.exit.y - b.y) < 6 || Math.min(b.x, b.y, width - b.x, height - b.y) < 6;
+    const to = out ? { x: b.exit.x + (b.exit.x - width / 2) * 9, y: b.exit.y + (b.exit.y - height / 2) * 9 } : b.via ?? b.exit;
+    const far = length(to.x - b.x, to.y - b.y) || 1;
+    [x, y] = [(to.x - b.x) / far, (to.y - b.y) / far];
+  }
   let chased = false;
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];
@@ -165,7 +176,21 @@ export function flee(war: Battle, b: Body) {
   b.fled += TICK;
   b.foe = -1;
   const { width, height } = war.scenario.ground;
-  if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20) b.doing = "gone";
+  if (length(b.x - b.got.x, b.y - b.got.y) > RULES.caught.metres) b.got = { x: b.x, y: b.y, time: b.fled };
+  if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20 || b.fled - b.got.time > RULES.caught.seconds) b.doing = "gone";
+}
+
+/** The place at the edge of the field a beaten unit makes for: homeward, and not far to walk. */
+function wayOut(war: Battle, b: Body): Vec {
+  const { width, height } = war.scenario.ground;
+  const [hx, hy] = war.homeOf(b);
+  let best = { x: b.x + hx * (width + height), y: b.y + hy * (width + height) };
+  let least = Infinity;
+  for (const p of war.ways!.edge) {
+    const cost = war.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
+    if (cost < least - 1e-6) [best, least] = [p, cost];
+  }
+  return best;
 }
 
 /** The way nearest to the one a fleeing unit wants on which it does not run into water or a wall. */

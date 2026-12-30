@@ -13,6 +13,8 @@ export const REACHED = 2;
 
 /** The ground nobody crosses, and the ways round it. */
 export interface Ways {
+  /** Places along the edge of the field where one can leave it. */
+  edge: Vec[];
   /** Whether nothing bars the straight line. */
   open(a: Vec, b: Vec): boolean;
   /** How far one can go from here along a direction of length 1 before something bars the way, up to `most`. */
@@ -21,6 +23,8 @@ export interface Ways {
   beside(at: Vec, fx: number, fy: number, behind: number, ahead: number, most: number): [number, number];
   /** The next place to walk to on the shortest way, or null when the straight line is open or there is no way. */
   way(a: Vec, b: Vec): Vec | null;
+  /** The length of the shortest way, or Infinity when there is none. */
+  reach(a: Vec, b: Vec): number;
   /** Whether a wall lies between. */
   walled(a: Vec, b: Vec): boolean;
 }
@@ -108,8 +112,29 @@ function survey(ground: Ground): Ways | null {
   for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) if (far[i][k] < Infinity) for (let j = 0; j < n; j++) if (far[i][k] + far[k][j] < far[i][j]) far[i][j] = far[i][k] + far[k][j];
   for (let i = 0; i < n; i++) far[i][i] = 0;
 
+  const rows = new WeakMap<Vec, { x: number; y: number; row: number[] }>();
+  /** How far each corner is from a place, or Infinity when something lies between. Kept until the place moves. */
+  const seen = (p: Vec) => {
+    const old = rows.get(p);
+    if (old && old.x === p.x && old.y === p.y) return old.row;
+    const row = nodes.map((q) => (open(p, q) ? length(p.x - q.x, p.y - q.y) : Infinity));
+    rows.set(p, { x: p.x, y: p.y, row });
+    return row;
+  };
+  const edge: Vec[] = [];
+  for (let x = 1; x < ground.width; x += 20) edge.push({ x, y: 1 }, { x, y: ground.height - 1 });
+  for (let y = 1; y < ground.height; y += 20) edge.push({ x: 1, y }, { x: ground.width - 1, y });
+
   return {
+    edge: edge.filter(free),
     open,
+    reach(a, b) {
+      if (open(a, b)) return length(a.x - b.x, a.y - b.y);
+      const [from, to] = [seen(a), seen(b)];
+      let least = Infinity;
+      for (let i = 0; i < n; i++) if (from[i] < Infinity) for (let j = 0; j < n; j++) least = Math.min(least, from[i] + far[i][j] + to[j]);
+      return least;
+    },
     walled: (a, b) => crosses(a, b, true),
     room(from, x, y, most) {
       let least = 1;
@@ -135,6 +160,9 @@ function survey(ground: Ground): Ways | null {
         [v, t] = [v + (from - u) * slope, t + (to - s) * slope];
         if (v > 0 && t > 0) left = Math.min(left, v, t);
         else if (v < 0 && t < 0) right = Math.min(right, -v, -t);
+        // An edge that runs across the strip counts for the side on which it is met first.
+        else if (Math.abs(from) < Math.abs(to) ? v > 0 : t > 0) left = Math.min(left, Math.max(v, t));
+        else right = Math.min(right, Math.max(-v, -t));
         return false;
       });
       return [left, right];
@@ -145,13 +173,13 @@ function survey(ground: Ground): Ways | null {
       let at = -1;
       for (let i = 0; i < n; i++) if (length(nodes[i].x - a.x, nodes[i].y - a.y) < REACHED && (at < 0 || length(nodes[i].x - a.x, nodes[i].y - a.y) < length(nodes[at].x - a.x, nodes[at].y - a.y))) at = i;
       const from = at < 0 ? a : nodes[at];
-      const seen = nodes.map((p) => (open(p, b) ? length(p.x - b.x, p.y - b.y) : Infinity));
+      const to = seen(b);
       let best: Vec | null = null;
       let least = Infinity;
       for (let i = 0; i < n; i++) {
         if (i === at) continue;
         let rest = Infinity;
-        for (let j = 0; j < n; j++) rest = Math.min(rest, far[i][j] + seen[j]);
+        for (let j = 0; j < n; j++) rest = Math.min(rest, far[i][j] + to[j]);
         const whole = length(nodes[i].x - from.x, nodes[i].y - from.y) + rest;
         if (whole < least - 1e-6 && open(from, nodes[i])) [best, least] = [nodes[i], whole];
       }
