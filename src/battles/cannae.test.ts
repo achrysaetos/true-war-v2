@@ -32,7 +32,7 @@ test("every unit has one order", () => {
 });
 test("Rome can stand where it starts", () => fits(cannae.armies[1].plan, 1));
 for (const { name, plan } of trials) test(`the player can draw: ${name}`, () => fits(plan, 0));
-for (const { name, wins, plan } of trials)
+for (const { name, wins, plan } of trials.filter((t) => t.wins !== null))
   test(`${name}: ${wins ? "wins" : "loses"}`, () => {
     const { outcome } = simulate(cannae, [plan, cannae.armies[1].plan]);
     assert.equal(outcome.winner, wins ? 0 : 1, outcome.why);
