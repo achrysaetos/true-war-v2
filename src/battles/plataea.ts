@@ -38,8 +38,9 @@ const armies: Division[] = [
 ];
 const { units, plan } = deploy(armies, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF });
 
-/** Everyone where he stands, sent along the path of his unit. */
-const march = (side: Side, ways: Record<string, Place[]>) => plan(side, (id) => ({ path: ways[id].map((p) => at(...p)) }));
+/** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
+const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}) =>
+  plan(side, (id) => ({ path: ways[id].map((p) => at(...p)), ...(id in posts && { at: at(...posts[id]) }) }));
 
 /** The Spartans stand under the arrows until the Persians are close, and the other half of the army marches to join them. */
 const pausanias = march(0, {
@@ -58,18 +59,23 @@ const pausanias = march(0, {
 });
 /** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
 const gathered = march(0, {
-  tegeans: [[526, -1206]],
-  perioikoi: [[689, -1175]],
-  spartans: [[825, -1247]],
-  amompharetus: [[863, -1274]],
-  "helots-west": [[626, -1240]],
-  "helots-east": [[649, -1240]],
-  "athenians-left": [[180, -1117]],
-  "athenians-right": [[380, -1101]],
-  archers: [[183, -1119]],
-  "corinthians-left": [[75, -1165], [319, -1014]],
-  "corinthians-right": [[133, -1176], [576, -1012]],
-  megarians: [[-319, -1140], [264, -1143]],
+  tegeans: [[541, -1083]],
+  perioikoi: [[468, -1375]],
+  spartans: [[895, -1287]],
+  amompharetus: [[962, -1099]],
+  "helots-west": [[681, -578]],
+  "helots-east": [[489, -1259]],
+  "athenians-left": [[467, -890]],
+  "athenians-right": [[294, -1166]],
+  archers: [[402, -979]],
+  "corinthians-left": [[306, -1063], [764, -735]],
+  "corinthians-right": [[56, -1241], [392, -733]],
+  megarians: [[-376, -955], [378, -1207]],
+}, {
+  tegeans: [497, -1177], perioikoi: [546, -1157], spartans: [742, -1089],
+  "helots-west": [599, -1252], "helots-east": [755, -1203],
+  "athenians-left": [-444, -537], "athenians-right": [-332, -567], archers: [-408, -609],
+  "corinthians-left": [-1056, -1045], "corinthians-right": [-898, -1253], megarians: [-1123, -967],
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = march(1, {
@@ -96,7 +102,7 @@ export const plataea: Scenario = {
   title: "Plataea",
   date: "479 BC",
   scale: SCALE,
-  other: { plan: gathered },
+  other: { goal: { holds: 0, until: 330 }, plan: gathered },
   ground: groundOf("plataea", SCALE, (SIZE.x * HALF) / SCALE, (SIZE.y * HALF) / SCALE, { x: (CORNER.x + SIZE.x / 2) * HALF, y: (CORNER.y + SIZE.y / 2) * HALF }),
   armies: [
     {
