@@ -58,7 +58,7 @@ export const caesar: Plan = plan(0, (id, at) => {
 /** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides at their open side: half of it round the end, half through the gap beside the Tenth. */
 const ride: Record<string, Partial<Order>> = {
   "labienus-1": { path: [v(600, 300)], target: "right-second-2" },
-  "labienus-2": { path: [v(690, 330), v(660, 190), v(540, 170)], target: "right-second-2" },
+  "labienus-2": { path: [v(690, 330), v(650, 190), v(530, 170)], target: "right-second-2" },
   "labienus-3": { path: [v(560, 380), v(480, 280)], target: "third-3" },
   "labienus-4": { path: [v(560, 400), v(500, 330)], target: "right-second-2" },
   archers: { path: [v(590, 295)] },
@@ -72,7 +72,7 @@ export const pharsalus: Scenario = {
   date: "9 August 48 BC",
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 330 },
+  goal: { holds: 1, until: 420 },
   // Against a player, Caesar keeps the last cohorts of his third line near the open side, and the middle ones a little farther back.
   other: { plan: caesar.map((o) => (o.unit === "third-3" ? { ...o, path: [v(475, 185)] } : o.unit === "third-2" ? { ...o, path: [v(o.start.at.x, 380)] } : o)) },
   armies: [

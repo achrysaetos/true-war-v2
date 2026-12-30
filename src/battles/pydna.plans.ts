@@ -42,15 +42,15 @@ const cretans = { cretans: () => ({ at: v(700, 560), path: [v(700, 480)] }) };
 /** For a player who leads Perseus. */
 export const others: Trial[] = [
   { name: "Perseus's plan", wins: false, plan: his({}) },
-  { name: "The Guard meets the elephants, with Gauls, Cretans and the King's horse beside it", wins: null, plan: his({ ...guard, ...horse, ...cretans, gauls: () => ({ at: v(640, 560), path: [v(660, 470)] }), white: on(265) }) },
+  { name: "The Guard meets the elephants, with Gauls, Cretans and the King's horse beside it", wins: true, plan: his({ ...guard, ...horse, ...cretans, gauls: () => ({ at: v(640, 560), path: [v(660, 470)] }), white: on(265) }) },
   { name: "The first Bronze-shields turn on the allies, the rest wait by the stream", wins: null, plan: his({ ...horse, ...cretans, guard: go("elephants-1"), bronze: on(80), white: on(130), gauls: on(130), "bronze-1": go("allies-right-front", v(600, 440)), "bronze-2": go("allies-right-second", v(580, 440)) }) },
-  { name: "The Guard meets the elephants, the King's horse stands behind it", wins: null, plan: his({ ...guard, ...horse }) },
+  { name: "The Guard meets the elephants, the King's horse stands behind it", wins: true, plan: his({ ...guard, ...horse }) },
   { name: "The Guard meets the elephants, the Bronze-shields stay by the stream", wins: null, plan: his({ ...guard, bronze: on(60) }) },
   { name: "The Guard meets the elephants, with the King's horse and the Cretans", wins: null, plan: his({ ...guard, ...horse, ...cretans }) },
   { name: "The Guard meets the elephants, the rest as it was", wins: null, plan: his(guard) },
   { name: "The Guard meets the elephants, the Gauls stand beside it", wins: true, plan: his({ ...guard, gauls: near(620, 520, "greeks") }) },
   { name: "The Guard meets the elephants, the Paeonians wait", wins: null, plan: his({ ...guard, paeonians: stay }) },
-  { name: "The Guard meets the elephants, the Gauls stand beside it, the Paeonians wait", wins: true, plan: his({ ...guard, gauls: near(620, 520, "greeks"), paeonians: stay }) },
+  { name: "The Guard meets the elephants, the Gauls stand beside it, the Paeonians wait", wins: null, plan: his({ ...guard, gauls: near(620, 520, "greeks"), paeonians: stay }) },
   { name: "The Guard and the Bronze-shields wait for the White-shields", wins: null, plan: his({ guard: on(40), bronze: on(60), white: on(120) }) },
   { name: "The King's horse rides round the left wing", wins: null, plan: his({ "kings-horse-1": go("allies-left-front", v(60, 300)), "kings-horse-2": go("second-triarii", v(30, 300), v(60, 60)) }) },
   { name: "Everyone stays beyond the stream", wins: false, plan: his({ "": stay }) },

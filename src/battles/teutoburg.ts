@@ -64,7 +64,7 @@ export const teutoburg: Scenario = {
   date: "September AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 300 },
+  goal: { holds: 1, until: 330 },
   // Against a player, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
   other: {
     plan: shortest.map((o) =>
