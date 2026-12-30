@@ -58,26 +58,27 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he rides off to the right behind his guards, the Persian horse beside Darius rides after him, and he turns back through the hole it leaves. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(865, 20), v(960, 30), v(770, 45), v(640, 85), v(660, 285), v(643, 580)], target: "darius" },
-  "companions-2": { path: [v(880, 95), v(930, 80), v(862, 40), v(760, 70), v(690, 185), v(616, 360), v(695, 660), v(720, 790)], target: "darius" },
-  hypaspists: { path: [v(578, 582)], target: "darius" },
-  "phalanx-right-1": { path: [v(564, 626)] },
-  "phalanx-right-2": { path: [v(595, 635)] },
-  "right-guard-horse": { path: [v(931, 158)] },
-  "right-guard-foot": { path: [v(1004, 145)] },
-  "second-line-1": { path: [v(234, 272)] },
-  "second-line-2": { path: [v(744, 161)] },
-  "second-line-3": { path: [v(893, 129)] },
+  "companions-1": { path: [v(893, 23), v(1001, 60), v(768, 20), v(633, 160), v(660, 285), v(643, 580)], target: "darius" },
+  "companions-2": { path: [v(880, 95), v(930, 80), v(862, 40), v(760, 70), v(690, 185), v(616, 360), v(675, 614), v(747, 770)], target: "darius" },
+  hypaspists: { path: [v(528, 630)], target: "darius" },
+  "phalanx-right-1": { path: [v(606, 629)] },
+  "phalanx-right-2": { path: [v(706, 662)] },
+  "right-guard-horse": { path: [v(940, 141)] },
+  "right-guard-foot": { path: [v(945, 115)] },
+  "second-line-1": { path: [v(200, 257)] },
+  "second-line-2": { path: [v(752, 168)] },
+  "second-line-3": { path: [v(843, 104)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
-/** The chariots drive straight at the line. The horse beside Darius goes for Alexander wherever he rides, Bessus and Mazaeus ride round both ends, and the foot comes on behind. */
+/** The chariots drive straight at the line. The horse beside Darius goes for Alexander wherever he rides and the king's kinsmen follow it, Bessus and Mazaeus ride round both ends, and the foot comes on behind. */
 const sallies: Record<string, Partial<Order>> = {
   "chariots-left": { path: [v(705, 60)] },
   "chariots-centre": { path: [v(600, 60)] },
   "chariots-right": { path: [v(460, 60)] },
   "left-horse-1": { target: "companions-2" },
   "left-horse-2": { target: "companions-1" },
+  kinsmen: { path: [v(690, 810)], target: "companions-1" },
   scythians: { path: [v(980, 400)], target: "right-guard-horse" },
   bactrians: { path: [v(1010, 400)], target: "right-guard-foot" },
   "bessus-1": { path: [v(930, 500)], target: "right-guard-horse" },
