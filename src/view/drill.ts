@@ -29,6 +29,8 @@ const AFOOT = 5;
 const BULK = 1.6;
 /** Seconds in which a body that has broken becomes a loose crowd. */
 const SCATTER = 12;
+/** Times as far as a round crowd that men who flee are strung out along their way, and to each side of it. */
+const STREAMS = [2, 0.75];
 /** Metres ahead that a fleeing man looks for water and walls, and how far he turns from his way to keep clear of them. */
 const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 /** Metres across which arrows that miss come down around their mark. */
@@ -93,6 +95,8 @@ interface Body {
   slotted: number;
   /** Everybody stands in his place, so there is nothing to work out until the body moves. */
   settled: boolean;
+  /** Its men lie in wait. */
+  low: boolean;
   /** The units that carried on its line at the start, on its left and its right, or -1. */
   beside: [number, number];
 }
@@ -191,7 +195,7 @@ export class Drill {
     this.bodies = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
       const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
-      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, beside: [-1, -1] };
+      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, low: false, beside: [-1, -1] };
     });
     this.scenario = scenario;
     this.dry = new Dry(scenario);
@@ -279,8 +283,9 @@ export class Drill {
       const flies = b.broke < Infinity, since = flies ? t - b.broke : 0, spread = Math.max(s.width, s.depth) / 2 + 6 + since * 1.6;
       for (const i of b.living) {
         const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / SCATTER) : 0;
-        this.x[i] = x + (s.at.x + Math.cos(a) * r - x) * loose;
-        this.y[i] = y + (s.at.y + Math.sin(a) * r - y) * loose;
+        const on = Math.cos(a) * r * STREAMS[0], by = Math.sin(a) * r * STREAMS[1], c = Math.cos(s.facing), n = Math.sin(s.facing);
+        this.x[i] = x + (s.at.x + c * on - n * by - x) * loose;
+        this.y[i] = y + (s.at.y + n * on + c * by - y) * loose;
         if (flies) this.land(i, s.at.x, s.at.y);
         this.yaw[i] = Math.PI / 2 - s.facing;
       }
@@ -341,10 +346,11 @@ export class Drill {
     for (let lost = b.living.length - this.left(b, s); lost > 0; lost--) {
       const at = Math.floor(hash(b.first + b.living.length * 7) * b.living.length), chosen = b.living[at];
       // the leader, the standard and the trumpet last
-      const who = this.leads(b, chosen) ? (b.living.find((o) => !this.leads(b, o)) ?? chosen) : chosen, p = hash(who * 61) - 0.5, q = hash(who * 61 + 1), wide = b.broke < t;
+      const who = this.leads(b, chosen) ? (b.living.find((o) => !this.leads(b, o)) ?? chosen) : chosen, p = (hash(who * 61) + hash(who * 61 + 4) - 1) * 0.7, q = hash(who * 61 + 1), thick = (q + hash(who * 61 + 5) - 1) * 0.7, wide = b.broke < t;
       b.living[b.living.indexOf(who)] = b.living[b.living.length - 1];
       b.living.pop();
-      const ahead = wide ? (q - 0.5) * s.depth * 2 : s.hit === null ? (0.5 - q) * s.depth : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
+      // thinner toward the edges, so that no outline of the unit is left on the ground
+      const ahead = wide ? thick * s.depth * 2 : s.hit === null ? thick * s.depth : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
       const side = !wide && s.hit === "flank" ? (hash(who * 61 + 2) < 0.5 ? -1 : 1) * (s.width / 2 - q * 5) : p * s.width * (wide ? 1.4 : 1);
       this.x[who] = s.at.x + c * ahead + n * side;
       this.y[who] = s.at.y + n * ahead - c * side;
@@ -532,8 +538,9 @@ export class Drill {
         now[u] = { ...s, at: { x: s.at.x + vx * (t - b.left), y: s.at.y + vy * (t - b.left) } };
       }
       if (b.broke < Infinity) return this.run(b, s, vx, vy, t);
-      const same = before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
+      const low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
       if (b.settled && same && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
+      b.low = low;
       this.dress(u, now, HEAVE * this.dt);
       if (this.draw(b, s)) this.reform(b, s, t);
       this.keep(b, u, now[u], vx, vy, t, this.out(u, now));
@@ -612,7 +619,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. */
   private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, out: number): void {
-    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * 1.5), cheers = b.cheers > t;
+    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     let astray = 0, worst = 0;
@@ -649,6 +656,8 @@ export class Drill {
       } else if (s.doing === "shoot" && this.deep[i] < 2 && s.foe >= 0) this.shoot(b, i, s, out, t);
       else if (m.volley && s.foe >= 0 && fighting && this.deep[i] < 2 && foe === NOBODY) this.volley(b, i, s, t);
       if (b.fire >= 0 && foe === NOBODY && act !== Action.Guard && this.deep[i] < 4 && !m.mounted && hash(i * 5 + Math.floor(t / 4)) < 0.6) act = Action.Pinned;
+      // foot that lies in wait keeps low until it moves; a rider stays in the saddle
+      if (b.low && act === Action.Stand && pace < 0.3 && off < 1) act = Action.Crouch;
       if (s.doing === "charge" && foe === NOBODY && hash(i * 3 + Math.floor(t / 2)) < 0.3) act = Action.Shout;
       if (cheers && foe === NOBODY && hash(i * 3 + Math.floor(t)) < 0.7) act = Action.Shout;
       this.go(i, wx, wy, haste, m, off > 2.5 && pace < 0.5 ? null : face, act, t);
@@ -693,8 +702,9 @@ export class Drill {
       if (!gone) {
         // each drifts to a place of his own in the crowd, or they would all end up along its edge
         const a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = clamp(since / SCATTER), pull = Math.min(0.25, (m.run * 0.4) / (far + r + 1));
-        wx += (ux + (dx + Math.cos(a) * r) * pull - wx) * loose * 0.8;
-        wy += (uy + (dy + Math.sin(a) * r) * pull - wy) * loose * 0.8;
+        const on = Math.cos(a) * r * STREAMS[0], by = Math.sin(a) * r * STREAMS[1];
+        wx += (ux + (dx + c * on - n * by) * pull - wx) * loose * 0.8;
+        wy += (uy + (dy + n * on + c * by) * pull - wy) * loose * 0.8;
       }
       if (this.hot[i]) {
         const foe = this.look(i, b.side, m.room);
@@ -897,4 +907,4 @@ const roomOf = ({ mounted }: Manner): number => (mounted ? 0.7 : 0.35);
 const hands = (dropped: boolean, { drives }: Manner): number => (drives ? (dropped ? 1 : 0) : dropped ? 0 : 3);
 const flightOf = (far: number, means: number): number => Math.max(4, Math.round((far / FLIES[means]!) * RATE));
 /** Whether everyone has come to rest. */
-const atRest = (action: Uint8Array, men: number[]): boolean => men.every((i) => action[i] === Action.Stand);
+const atRest = (action: Uint8Array, men: number[]): boolean => men.every((i) => action[i] === Action.Stand || action[i] === Action.Crouch);

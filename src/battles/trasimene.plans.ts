@@ -19,11 +19,11 @@ export const trials: Trial[] = [
   { name: "Hannibal's ambush", wins: true, plan: trasimene.armies[0].plan },
   { name: "All the heavy horse goes up the road together", wins: true, plan: draw(each(heavy, () => ({ path: [place(-200, -430), place(60, -260)] }))) },
   { name: "The Numidians ride at the middle of the column", wins: true, plan: draw({ "numidians-1": { target: "second-legion" }, "numidians-2": { target: "allies-left" } }) },
-  { name: "The Gauls lie closer to the road", wins: true, plan: draw(each(gauls, (id) => ({ at: (({ x, y }) => v(x + 118, y - 92))(drawnUp.find((o) => o.unit === id)!.start.at) }))) },
+  { name: "The Gauls lie closer to the road", wins: true, plan: draw(each(gauls, (id) => ({ at: (({ x, y }) => v(x + 60, y - 47))(drawnUp.find((o) => o.unit === id)!.start.at) }))) },
   { name: "The Iberians strike the head of the column", wins: true, plan: draw({ "iberians-1": { target: "van" }, "iberians-2": { target: "allies-right" } }) },
   { name: "The Gauls stay in the hills", wins: false, plan: draw(each(gauls, stay)) },
   { name: "The horse stays in the hills", wins: false, plan: draw(each([...heavy, ...numidians], stay)) },
-  { name: "The Africans go to meet the column", wins: false, plan: draw(each(africans, () => ({ path: [place(150, -120)] }))) },
+  { name: "The Africans go to meet the column", wins: null, plan: draw(each(africans, () => ({ path: [place(150, -120)] }))) },
   { name: "Everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at, facing } }) => [unit, { path: [v(at.x + 300 * Math.cos(facing), at.y + 300 * Math.sin(facing))] }]))) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];

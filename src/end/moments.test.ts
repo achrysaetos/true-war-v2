@@ -126,3 +126,11 @@ test("whoever broke the unit of the general is told before a larger body, once h
   const found = moments(kept, r).find((m) => m.broken.includes(5))!;
   assert.match(String(tell(kept, found).then.at(-1)), /Paullus fell with them\.$/);
 });
+
+test("those who marched off as ordered are not counted among the men who broke or stood", () => {
+  const r = battle(0, [[0, 2, "rear", 60, 70], [1, 3, "rear", 60, 70]], [happen(70, "break", 2), happen(70, "break", 3)]);
+  const before = moments(scenario, r)[0];
+  r.frames.forEach((f, i) => i > 40 && Object.assign(f[4], { doing: "gone", because: "path" }));
+  const men = (m: typeof before) => Number(/of Rome's ([\d,]+) men/.exec(String(tell(scenario, m).then))![1].replace(",", ""));
+  assert.ok(men(moments(scenario, r)[0]) < men(before));
+});
