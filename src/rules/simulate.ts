@@ -362,8 +362,9 @@ class Battle {
     }
 
     b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
-    const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe) ? null : this.bodies[b.lastFoe];
     const lately = this.time - b.fought;
+    // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.
+    const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe && lately >= 3) ? null : this.bodies[b.lastFoe];
     if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
       // He is out of reach for a moment only: it turns to him and follows him up.
       [b.frontFoe, b.held] = [b.lastFoe, true];
@@ -846,10 +847,33 @@ class Battle {
     if (b.missiles === missile.lasts) this.tell("volley", i, best);
     b.missiles -= TICK;
     const done = b.men * missile.attack * b.quality * TICK;
-    const through = trim(done * this.bodies[best].kind.cover);
-    this.bodies[best].harm += through;
-    this.harmBy[best * this.bodies.length + i] += through;
+    const marks = best === b.quarry ? null : this.marks(b, missile.range * RULES.spread);
+    for (const [j, share] of marks ?? [[best, 1]]) {
+      const through = trim(done * share * this.bodies[j].kind.cover);
+      this.bodies[j].harm += through;
+      this.harmBy[j * this.bodies.length + i] += through;
+    }
     return best;
+  }
+
+  /** The enemies before a unit's front and the share of its missiles that each gets, by how much of that front he covers. */
+  marks(b: Body, range: number): [number, number][] | null {
+    const marks: [number, number][] = [];
+    let all = 0;
+    for (const j of this.sides[1 - b.unit.side]) {
+      const foe = this.bodies[j];
+      if (foe.fled >= 0 || gapTo(foe, b.x, b.y) >= range) continue;
+      const [dx, dy] = [foe.x - b.x, foe.y - b.y];
+      if (dx * b.fx + dy * b.fy < 0) continue;
+      const aside = dy * b.fx - dx * b.fy;
+      const half = foe.halfWidth * Math.abs(foe.fx * b.fx + foe.fy * b.fy) + foe.halfDepth * Math.abs(foe.fx * b.fy - foe.fy * b.fx);
+      const covers = trim(Math.min(b.halfWidth, aside + half) - Math.max(-b.halfWidth, aside - half));
+      if (covers <= 0) continue;
+      marks.push([j, covers]);
+      all += covers;
+    }
+    for (const mark of marks) mark[1] /= all;
+    return marks.length ? marks : null;
   }
 
   /** Walks off the field unbroken. */

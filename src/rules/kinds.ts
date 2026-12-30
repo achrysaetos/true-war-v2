@@ -52,6 +52,8 @@ export const RULES = {
   horseOnFront: 0.35,
   /** Foot with less morale than this no longer stops horse in front. */
   shaken: 0.4,
+  /** Missiles are shared over the enemies before the front, also those a little beyond the range at which it stops. */
+  spread: 1.15,
   /** How near, as a share of its range, a unit that fights from afar goes to the enemy it was sent against. */
   stalk: 0.9,
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
