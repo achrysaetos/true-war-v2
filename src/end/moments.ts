@@ -138,7 +138,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     const all = horse(units.flatMap((u, i) => (u.side === units[m.struck[0]].side ? [i] : [])));
     return weight(m.broken) >= weight(first.broken) * STOPPED.first && all > 0 && horse(m.broken) >= all * STOPPED.horse && m.strikers.every((s) => !mounted(units[s]) && !KINDS[units[s].kind].beast);
   });
-  const second = heart ?? freed ?? (first.out === "hiding" ? undefined : sprung) ?? stopped ?? others.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
+  const second = heart ?? stopped ?? freed ?? (first.out === "hiding" ? undefined : sprung) ?? others.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
 }
 
