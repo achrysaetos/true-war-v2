@@ -37,18 +37,18 @@ const { units, plan } = deploy(armies, SCALE, CORNER);
  * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(223, 497), v(370, 561), v(386, 513)],
-  "hasdrubal-2": [v(280, 483), v(371, 592), v(486, 489)],
-  "libyans-1": [v(281, 248)],
-  "libyans-2": [v(433, 234)],
-  "libyans-3": [v(699, 267)],
-  "libyans-4": [v(680, 241)],
-  "numidians-1": [v(825, 393)],
-  "numidians-2": [v(926, 385)],
+  "hasdrubal-1": [v(181, 518), v(337, 515), v(396, 505)],
+  "hasdrubal-2": [v(256, 490), v(400, 553), v(435, 502)],
+  "libyans-1": [v(258, 237)],
+  "libyans-2": [v(362, 198)],
+  "libyans-3": [v(768, 264)],
+  "libyans-4": [v(705, 265)],
+  "numidians-1": [v(813, 381)],
+  "numidians-2": [v(881, 336)],
 };
 const hannibal = plan(0, (id, at) => {
   if (id.startsWith("centre")) {
-    const back = 74 - Math.abs(at.x - 487) * 0.54;
+    const back = 80 - Math.abs(at.x - 487) * 0.53;
     return { path: back < 5 ? [] : [v(at.x, at.y - back)] };
   }
   if (id.startsWith("light")) return { path: [v(at.x, 160)] };
@@ -57,9 +57,9 @@ const hannibal = plan(0, (id, at) => {
 
 /** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
 const varro = plan(1, (id, at) => {
-  if (id.startsWith("velites")) return { path: [v(at.x + (at.x < 480 ? -53 : 53), at.y + 20)] };
-  if (id.startsWith("allied-horse")) return { path: [v(id.endsWith("2") ? at.x - 22 : at.x, at.y - 71)] };
-  return { path: [v(at.x, id.startsWith("roman-horse") ? 310 : at.y - 330)] };
+  if (id.startsWith("velites")) return { path: [at.x < 480 ? v(at.x + 60, at.y + 20) : v(at.x + 102, at.y + 58)] };
+  if (id.startsWith("allied-horse")) return { path: [v(at.x + (id.endsWith("1") ? -44 : 5), at.y - 74)] };
+  return { path: [v(at.x, id.startsWith("roman-horse") ? 339 : at.y - (id.startsWith("triarii") ? 341 : id.startsWith("second") ? 315 : 283))] };
 });
 
 export const cannae: Scenario = {
@@ -78,13 +78,13 @@ export const cannae: Scenario = {
     {
       name: "Rome", general: "Varro",
       story:
-        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 3:30 from now, and before his riders come round behind you.",
+        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 4:45 from now, and before his riders come round behind you.",
       strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro,
     },
   ],
   units,
   // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
-  other: { goal: { holds: 0, until: 210 } },
+  other: { goal: { holds: 0, until: 285 } },
   groups: {
     hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },
