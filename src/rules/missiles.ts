@@ -192,7 +192,8 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
     if (foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) return Infinity;
     // One who stands his ground may be shot at from nearer than one who comes.
     const calm = (before[j].turns || before[j].doing === "stand") && !from;
-    const room = calm ? RULES.evade.calm : keepsOff(war, foe) * (from ? 2 : 1);
+    // It waits until he is in range, or it would never throw.
+    const room = calm ? RULES.evade.calm : from ? keepsOff(war, foe) * 2 : Math.min(keepsOff(war, foe), (b.kind.missile?.range ?? Infinity) * 0.9);
     const g = groundTo(war, b, foe);
     return g >= room ? Infinity : from ? g * 0.6 - 5 : g;
   });
@@ -230,10 +231,12 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
 /** Horse steps back before elephants, and waits until they are well away. False when none is near. */
 export function shy(war: Battle, b: Body, say: Say): boolean {
   const from = b.because === "shies";
-  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe) => (foe.kind.beast ? groundTo(war, b, foe) : Infinity), RULES.dread * (from ? 2 : 1));
+  const goes = from && b.doing === "fallBack";
+  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe) => (foe.kind.beast ? groundTo(war, b, foe) : Infinity), RULES.dread * (from ? 2.5 : 1));
   if (close < 0) return false;
   const foe = war.bodies[close];
-  if (metres >= RULES.dread) {
+  // Once it goes it puts some way behind it, or it would stop and start with every step they take.
+  if (metres >= RULES.dread * (goes ? 2 : 1)) {
     lookAt(war, b, foe);
     say("stand", "shies", close);
     return true;

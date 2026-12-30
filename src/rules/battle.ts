@@ -23,6 +23,8 @@ export class Battle {
   time = 0;
   still = 0;
   horn = false;
+  /** For how long all enemies of each side have been fighting. */
+  fixed = [0, 0];
   over = -1;
   winner: Side | null = null;
   ending = "";

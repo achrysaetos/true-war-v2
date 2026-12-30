@@ -50,7 +50,7 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
 function beyond(war: Battle, b: Body, to: Vec) {
   const [from, on] = [b.next ? b.route[b.next - 1] : b.order.start.at, b.route[b.next + 1]];
   const [dx, dy] = [b.x - to.x, b.y - to.y];
-  return dx * (to.x - from.x) + dy * (to.y - from.y) > 0 && dx * (on.x - to.x) + dy * (on.y - to.y) > 0 && (war.ways?.open(b, on) ?? true);
+  return dx * (to.x - from.x) + dy * (to.y - from.y) > 0 && dx * (on.x - to.x) + dy * (on.y - to.y) > 0 && (!war.ways || war.ways.open(b, on) || war.ways.reach(b, on) < war.ways.reach(to, on));
 }
 
 /** Takes up the front drawn for the end of the path. */
@@ -175,19 +175,25 @@ export function move(war: Battle) {
 
 /** Takes the front that the ground leaves room for, and its own again where it can. */
 function fit(war: Battle, b: Body, ways: Ways) {
-  // On the march it begins to narrow before the gap.
-  const [left, right] = ways.beside(b, b.fx, b.fy, b.halfDepth, b.halfDepth + (b.vx || b.vy ? RULES.foresees : 0), b.full + 2);
+  // On the move it begins to narrow before the gap, and whoever gives ground moves backwards.
+  const moves = b.doing !== "support" && (b.vx || b.vy) ? RULES.foresees : 0;
+  const backs = b.doing === "fallBack";
+  const [left, right] = ways.beside(b, b.fx, b.fy, b.halfDepth + (backs ? moves : 0), b.halfDepth + (backs ? 0 : moves), b.full + 2);
   const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
   const now = b.halfWidth * 2;
   // Whoever waits keeps his front, and whoever fights does not give any of it up.
-  if (b.doing === "support" || (b.doing === "fight" && width < now)) return;
+  if ((b.doing === "support" || b.doing === "fight") && width < now) return;
   if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
   // It keeps to the middle as far as its front needs.
   const half = width / 2 + 1;
   const aside = left < half ? Math.max(0, Math.min(half - left, right - half)) : right < half ? -Math.max(0, Math.min(half - right, left - half)) : 0;
+  // At a corner it is going round, the way itself keeps clear of the ground beside it.
+  if (b.via && b.next < b.route.length && b.doing !== "support") return;
   // Close to the side of an enemy it goes for, it has picked its place already.
   if (Math.abs(aside) < 0.01 || (b.prey >= 0 && b.nears && b.doing === "march")) return;
-  const step = clamp(aside, -RULES.shuffle * TICK, RULES.shuffle * TICK);
+  // On the march it eases over, or it would jump aside at every bend of a cliff.
+  const most = RULES.shuffle * TICK * (moves ? 0.35 : 1);
+  const step = clamp(aside, -most, most);
   shift(war, b, b.fy * step, -b.fx * step);
   if (b.next >= b.route.length && b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
 }
