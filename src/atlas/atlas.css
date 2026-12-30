@@ -1,0 +1,72 @@
+@import "@fontsource/libre-caslon-text/latin-400-italic.css";
+
+/* The italic joins s and t like an old long s, which reads as a misprint. Every font shorthand would switch it back on. */
+.atlas, .atlas * { font-variant-ligatures: no-common-ligatures !important; }
+.atlas { position: fixed; inset: 0; overflow: hidden; background: var(--paper); transition: background 0.2s; }
+.atlas.falling { background: none; }
+.relief, .atlas-ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+.relief { opacity: 0; transition: opacity 1.6s; }
+.ready .relief { opacity: 1; }
+.falling .relief { transition: none; }
+.atlas-ink { pointer-events: none; transition: opacity 1s 0.4s; }
+.atlas:not(.ready) .atlas-ink, .atlas:not(.ready) .marks-on-map { opacity: 0; }
+.atlas-ink text { font-family: var(--caslon); fill: var(--ink); paint-order: stroke; stroke: #f7f3eab8; stroke-width: 3.5; stroke-linejoin: round; }
+.atlas-ink .sea { font-style: italic; fill: #2f505d; stroke: none; text-anchor: middle; }
+.atlas-ink .land { text-transform: uppercase; fill: #6b5f56; text-anchor: middle; stroke-width: 2.5; }
+.atlas-ink .town { font-size: 14px; fill: #574c45; }
+.town-dot { fill: #f7f3ea; stroke: #574c45; stroke-width: 1.3; }
+.march, .march-halo, .column { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.march { stroke-width: 2; opacity: 0.85; mix-blend-mode: multiply; }
+.march.guess { stroke-dasharray: 5 5; opacity: 0.75; }
+.march-halo { stroke: #f7f3ea; stroke-width: 6; opacity: 0.45; }
+.column { stroke-width: 2.1; stroke-linecap: butt; }
+.atlas-ink .stop { font-size: 15px; }
+.atlas-ink .fought { font-style: italic; fill: #8c2b22; font-size: 16px; }
+.atlas-ink .when { font-style: italic; font-size: 17px; }
+.marks-on-map { transition: opacity 0.4s; }
+.pin { position: absolute; left: 0; top: 0; padding: 0 0 0 20px; margin: -13px 0 0 -9px; min-height: 26px; line-height: 1.1; text-align: left; white-space: nowrap; font-family: var(--caslon); font-size: 17px; color: #574c45; text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper), 0 0 2px var(--paper); }
+.pin b { font-weight: 400; display: block; }
+.pin i { font-size: 13px; display: block; }
+.pin::before { content: ""; position: absolute; left: 4px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.pin.leftward { padding: 0 20px 0 0; translate: -100% 0; margin-left: 9px; text-align: right; }
+.pin.leftward::before { left: auto; right: 4px; }
+.pin.wordless:not(:hover, :focus-visible) > * { opacity: 0; }
+.pin.now { font-size: 25px; color: var(--madder); }
+.pin.now i { font-size: 15px; }
+.pin.now::before { top: 9px; outline: 1.5px solid; outline-offset: 4px; animation: beat 3.4s ease-in-out infinite; }
+@keyframes beat { 50% { outline-offset: 9px; outline-color: #a5352b30; } }
+.margin { position: absolute; inset: 0 auto 0 0; width: min(760px, 62vw); background: linear-gradient(90deg, #f7f3ea 38%, #f7f3eaf0 52%, #f7f3ea00); pointer-events: none; transition: opacity 0.7s; }
+.map-credit { position: absolute; right: 14px; bottom: 10px; font-size: 13px; color: var(--ink); text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper); }
+.map-credit a { color: inherit; }
+@media (max-width: 760px) { .map-credit { top: 8px; bottom: auto; left: 14px; text-align: right; } }
+.leaf { position: absolute; left: clamp(20px, 4.5vw, 72px); top: 0; bottom: 0; width: min(390px, calc(100vw - 40px)); padding: clamp(24px, 6vh, 64px) 0 clamp(16px, 4vh, 40px); display: flex; flex-direction: column; gap: clamp(18px, 4vh, 40px); overflow-y: auto; transition: opacity 0.5s; }
+.leaf h1 { font-size: clamp(40px, 4.6vw, 64px); letter-spacing: 0.01em; }
+.leaf h2 { font-size: 30px; }
+.leaf p { font-size: 19px; line-height: 1.42; }
+.leaf .date { font: italic 400 17px/1.4 var(--caslon); color: var(--madder); margin: 6px 0 12px; }
+.leaf .note { font-size: 16px; color: var(--soft); margin-top: 14px; }
+.ways { margin-top: 22px; display: grid; gap: 12px; }
+.ways .main { font-size: 20px; min-height: 54px; }
+.ways small, .leaf nav small { font-size: 15px; font-weight: 400; color: var(--soft); }
+.leaf nav { margin-top: auto; display: grid; }
+.leaf nav.many { grid-template-columns: max-content max-content; column-gap: 14px; }
+@media (max-height: 800px) and (hover: hover) {
+  .leaf { padding-top: 22px; gap: 14px; }
+  .leaf h1 { font-size: 40px; }
+  .ways { margin-top: 14px; gap: 8px; }
+}
+@media (max-height: 950px) and (hover: hover) { .leaf nav.many button { min-height: 30px; } }
+.leaf nav small { white-space: nowrap; }
+.leaf nav button { font: 400 18px var(--caslon); padding: 0; text-align: left; display: flex; gap: 7px; align-items: baseline; min-height: 38px; align-items: center; }
+.leaf nav.many button { font-size: 17px; gap: 6px; }
+.leaf nav.many small { font-size: 14px; }
+.leaf nav [aria-current] { color: var(--madder); }
+.falling .margin, .falling .leaf, .falling .map-credit, .falling .marks-on-map { opacity: 0; pointer-events: none; }
+@media (max-width: 760px) {
+  .margin { inset: 40vh 0 0; width: auto; background: linear-gradient(#f7f3ea00, #f7f3ea 16%); }
+  .leaf { top: 50vh; padding-top: 0; gap: 14px; }
+  .leaf h1 { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas, .atlas *, .atlas ::before { animation: none !important; transition: none !important; }
+}
