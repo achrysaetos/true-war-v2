@@ -1,4 +1,5 @@
 import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
 /** Real metres to a metre of the field, the field's size in real metres, and where its lower left corner lies on version 1's map. Up is northeast, and the sea is on the right. */
@@ -13,12 +14,12 @@ const PEOPLES = { files: 10, ranks: 10, gap: 1 };
 const COAST = { ...PEOPLES, of: ["mede-490" as const, "cissian-490" as const], abreast: 23 };
 const whole = (id: string, name: string, abreast: number) => [{ id, name, abreast }];
 const armies: Division[] = [
-  line(0, "left", -560.2, -1650, { ...TRIBES, of: ["plataean-490"], abreast: 8, units: whole("plataeans", "Plataeans", 8) }),
+  line(0, "plataeans", -560.2, -1650, { ...TRIBES, of: ["plataean-490"], abreast: 8, units: whole("plataeans", "Plataeans", 8) }),
   line(0, "left", -387.3, -1650, { ...TRIBES, units: whole("outer-left", "Outer tribes of the left", 14) }),
   line(0, "left", -167.2, -1650, { ...TRIBES, units: whole("inner-left", "Inner tribes of the left", 14) }),
   line(0, "middle", 52.8, -1650, { ...TRIBES, ranks: 4, units: whole("leontis", "Tribe Leontis", 14) }),
   line(0, "middle", 272.9, -1650, { ...TRIBES, ranks: 4, units: whole("antiochis", "Tribe Antiochis", 14) }),
-  line(0, "right", 493, -1650, { ...TRIBES, units: whole("inner-right", "Inner tribes of the right", 14) }),
+  line(0, "inner-right", 493, -1650, { ...TRIBES, units: whole("inner-right", "Inner tribes of the right", 14) }),
   line(0, "right", 713.1, -1650, { ...TRIBES, units: whole("outer-right", "Outer tribes of the right", 14) }),
   line(1, "inland", -493.2, -170, { ...COAST, units: whole("outer-inland", "Outer inland wing", 23) }),
   line(1, "inland", -251.8, -170, { ...COAST, units: whole("inner-inland", "Inner inland wing", 23) }),
@@ -52,18 +53,21 @@ export const marathon: Scenario = {
   id: "marathon",
   title: "Marathon",
   date: "490 BC",
-  story: "You are Miltiades.",
+  story:
+    "You are Miltiades. The Great King's army stands before its ships with thousands of bows, on a line so long that your middle had to be made thin to match it. A mile of open plain lies between you. Break them before they break you.",
   scale: SCALE,
-  ground: { width: SIZE.x / SCALE, height: SIZE.y / SCALE, areas: [] },
+  ground: groundOf("marathon", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
     { name: "Athens", general: "Miltiades", strength: 9984, zone: { min: at(-1000, -1790), max: at(950, -1000) }, plan: miltiades },
     { name: "Persia", general: "Datis", strength: 13600, zone: { min: at(-1000, -700), max: at(950, 500) }, plan: datis },
   ],
   units: placed.map((p) => p.unit),
   groups: {
-    left: { name: "Left wing", leader: { name: "Arimnestus", with: "plataeans" } },
+    plataeans: { name: "Plataeans", leader: { name: "Arimnestus", with: "plataeans" } },
+    left: { name: "Left wing" },
     middle: { name: "Middle", leader: { name: "Themistocles", with: "leontis" } },
-    right: { name: "Right wing", leader: { name: "Callimachus", with: "outer-right" } },
+    "inner-right": { name: "Inner right wing", leader: { name: "Miltiades", with: "inner-right" } },
+    right: { name: "Outer right wing", leader: { name: "Callimachus", with: "outer-right" } },
     inland: { name: "Inland wing" },
     best: { name: "Persians and Sacae", leader: { name: "Datis", with: "persians" } },
     sea: { name: "Sea wing" },

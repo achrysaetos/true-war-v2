@@ -1,10 +1,37 @@
 // Carries the ground of version 1's battles over: reads its scenarios and writes src/ground/lands/NAME.ts, with what the
 // rules know of each worked out anew. Run it again after a change to src/ground/areas.ts.
-//   npm run carry -- ../true-war/data/scenarios cannae-full:cannae thermopylae carrhae
+//   npm run carry -- ../true-war/data/scenarios [NAME ...]
 // A new land also needs its line in src/ground/lands.ts, and src/view/land/places/NAME.ts from version 1's viewer.
 import { readFileSync, writeFileSync } from "node:fs";
 import { areasOf } from "../../src/ground/areas.ts";
 import { heightsOf, type Land, type Point } from "../../src/ground/land.ts";
+import type { LandName } from "../../src/ground/lands.ts";
+
+/**
+ * Version 1's scenario, how many real men one of its men stood for, and how deep men wade in its river and its sea. A land
+ * grows with its men, so that version 1's places times the root of `men` still fall on the same spots. Water keeps its
+ * depth, and works their widths and heights.
+ */
+const BATTLES: Record<LandName, { from?: string; men?: number; wades?: number; shore?: number }> = {
+  cannae: { from: "cannae-full" },
+  thermopylae: {},
+  carrhae: {},
+  marathon: {},
+  leuctra: {},
+  plataea: { men: 4 },
+  issus: { men: 7 },
+  gaugamela: { men: 10 },
+  hydaspes: { men: 4 },
+  // the Romans waded it breast-high in the snow
+  trebia: { men: 8, wades: 1.3 },
+  trasimene: { men: 5 },
+  zama: { men: 5 },
+  // its sea bed was measured from above and is flat
+  pydna: { men: 5, shore: 0 },
+  pharsalus: { men: 6 },
+  alesia: { men: 10 },
+  teutoburg: { men: 3 },
+};
 
 /** What version 1 wrote. What this tool cannot carry yet is refused below. */
 interface Old {
@@ -15,23 +42,37 @@ interface Old {
   river?: { line: Point[]; width: number; depth: number; depths?: number[] };
   sea?: number | null;
   walls?: Land["walls"];
+  works?: Land["works"]; cover?: Land["cover"]; springs?: Point[]; fog?: Land["fog"];
   north?: number; dust?: number; wet?: number; latitude?: number; season?: number; wind?: Point; heat?: number;
 }
-const CARRIED = ["size", "slope", "hills", "relief", "river", "sea", "walls", "north", "dust", "wet", "latitude", "season", "wind", "heat"];
+const CARRIED = ["size", "slope", "hills", "relief", "river", "sea", "walls", "works", "cover", "springs", "fog", "north", "dust", "wet", "latitude", "season", "wind", "heat"];
 
-const [from, ...names] = process.argv.slice(2), tenth = (n: number): number => Math.round(n * 10) / 10, rounded = ([x, y]: Point): Point => [tenth(x), tenth(y)], hundredths = ([x, y]: Point): Point => [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
-for (const pair of names) {
-  const [old, name = old] = pair.split(":"), { ground, starts } = JSON.parse(readFileSync(`${from}/${old}.json`, "utf8")) as { ground: Old; starts: number };
+const [from, ...asked] = process.argv.slice(2), tenth = (n: number): number => Math.round(n * 10) / 10, rounded = ([x, y]: Point): Point => [tenth(x), tenth(y)], hundredths = ([x, y]: Point): Point => [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+for (const name of (asked.length ? asked : Object.keys(BATTLES)) as LandName[]) {
+  const { from: old = name, men = 1, wades, shore } = BATTLES[name], by = Math.sqrt(men), { ground, starts } = JSON.parse(readFileSync(`${from}/${old}.json`, "utf8")) as { ground: Old; starts: number };
   const unknown = Object.keys(ground).filter((k) => !CARRIED.includes(k));
   if (unknown.length) throw new Error(`${old}: nothing here carries ${unknown.join(", ")}`);
-  const { size, river, sea, walls = [], north = 0, dust = 0.5, wet = 0, latitude, season, wind } = ground;
+  const { size, river, sea, walls = [], works = [], cover = [], springs = [], fog, north = 0, dust = 0.5, wet = 0, latitude, season, wind } = ground;
   const drawn: Omit<Land, "areas"> = {
-    size, ...measured(ground), ...(river && { river: winding(river, size) }), ...(typeof sea === "number" && { sea }), walls,
+    size, ...measured(ground), ...(river && { river: winding(river, size) }), ...(typeof sea === "number" && { sea }), walls, springs,
+    works: works.map(({ line, ditch, bank, fence, boughs, stakes, towers }) => ({ line, ditch, bank, fence, boughs, stakes, towers })), ...(fog && { fog }),
+    cover: cover.map(({ kind, edge, height, trees }) => ({ kind, edge, height, ...(trees && { trees }) })),
     starts, north, dust, wet, ...(latitude !== undefined && { latitude }), ...(season !== undefined && { season }), ...(wind && { wind }),
   };
-  const areas = areasOf(drawn, heightsOf(drawn)).map(({ kind, outline }) => ({ kind, outline: outline.map(rounded) }));
-  writeFileSync(new URL(`../../src/ground/lands/${name}.ts`, import.meta.url), `// Written by dev/ground/carry.ts from version 1's ${old}.json.\nimport type { Land } from "../land.ts";\n\nexport const ${name}: Land = ${told({ ...drawn, areas })};\n`);
-  console.log(name, size.join(" by "), Object.entries(Object.groupBy(areas, (a) => a.kind)).map(([k, all]) => `${k} ${all!.length} (${all!.reduce((n, a) => n + a.outline.length, 0)} points)`).join(", "));
+  const land = grown({ ...drawn, areas: areasOf(drawn, heightsOf(drawn), wades, shore) }, by), { areas } = land;
+  writeFileSync(new URL(`../../src/ground/lands/${name}.ts`, import.meta.url), `// Written by dev/ground/carry.ts from version 1's ${old}.json.\nimport type { Land } from "../land.ts";\n\nexport const ${name}: Land = ${told(land)};\n`);
+  console.log(name, land.size.map(Math.round).join(" by "), Object.entries(Object.groupBy(areas, (a) => a.kind)).map(([k, all]) => `${k} ${all!.length} (${all!.reduce((n, a) => n + a.outline.length, 0)} points)`).join(", "));
+}
+
+/** The same country with every length and height this many times as large. */
+function grown(land: Land, by: number): Land {
+  const far = ([x, y]: Point): Point => hundredths([x * by, y * by]), { size, cell, unit, river, sea, walls, works, cover, springs, fog, areas } = land;
+  return {
+    ...land, size: [size[0] * by, size[1] * by], cell: cell * by, unit: unit * by,
+    ...(river && { river: { ...river, course: river.course.map(far), width: Math.round(river.width * by) } }), ...(sea !== undefined && { sea: sea * by }), ...(fog && { fog: { ...fog, top: fog.top * by } }),
+    walls: walls.map((w) => ({ ...w, line: w.line.map(far) })), works: works.map((w) => ({ ...w, line: w.line.map(far) })), cover: cover.map((c) => ({ ...c, edge: c.edge.map(far) })), springs: springs.map(far),
+    areas: areas.map(({ kind, outline }) => ({ kind, outline: outline.map((p) => rounded([p[0] * by, p[1] * by])) })),
+  };
 }
 
 /** One line for each entry, and one for each area. */
