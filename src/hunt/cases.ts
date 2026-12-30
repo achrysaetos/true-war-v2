@@ -1,4 +1,7 @@
-import { cannae } from "../battles/cannae.ts";
+import { battles } from "../battles/all.ts";
+import { redraw } from "../battles/trials.ts";
+import { steady, trace } from "../plan/geometry.ts";
+import { PACE } from "../rules/kinds.ts";
 import type { Formation, Kind, Order, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
 import { widths } from "../shared/formation.ts";
 
@@ -130,10 +133,27 @@ const SITUATIONS: Record<string, (d: Dice) => Record<string, Piece>> = {
     red: { side: 1, at: [300, 330] },
     spare: { side: 1, at: [500, 420], path: [[500, 200]] },
   }),
+  "horse archers against foot": (d) => ({
+    archers: { side: 0, kind: "horseArcher", men: 200, at: [300, 80], path: [[300, 250]], target: d.chance(0.5) ? "red" : undefined, width: 80 },
+    camels: { side: 0, kind: "camels", men: 40, at: [300, 30], width: 40 },
+    red: { side: 1, kind: d.pick(["heavy", "spears"]), at: [300, d.between(320, 420)], path: d.chance(0.5) ? [[300, 100]] : [] },
+  }),
+  "lancers and archers together": (d) => ({
+    lancers: { side: 0, kind: "lancer", men: 200, at: [300, 60], path: [[d.between(280, 320), 330]] },
+    archers: { side: 0, kind: "horseArcher", men: 200, at: [180, 60], path: [[180, 300]], width: 80 },
+    red: { side: 1, at: [300, 330] },
+    horse: { side: 1, kind: "cavalry", men: 200, at: [420, 380], path: [[180, 150]], target: "archers" },
+  }),
+  "spears hold in line": (d) => ({
+    left: { side: 0, kind: "spears", at: [270, 200] },
+    right: { side: 0, kind: "spears", at: [325, 200] },
+    red: { side: 1, men: d.between(400, 900), at: [300, 420], path: [[300, 80]] },
+    horse: { side: 1, kind: d.pick(["cavalry", "lancer"]), men: 200, at: [450, 420], path: [[450, 200], [300, 120]] },
+  }),
 };
 
-const KINDS = ["heavy", "heavy", "light", "skirmisher", "cavalry", "lightCavalry"] as const;
-const MEN: Record<(typeof KINDS)[number], [number, number]> = { heavy: [300, 700], light: [250, 450], skirmisher: [80, 160], cavalry: [150, 300], lightCavalry: [100, 260] };
+const KINDS = ["heavy", "heavy", "light", "spears", "skirmisher", "cavalry", "lightCavalry", "horseArcher", "lancer"] as const;
+const MEN: Record<(typeof KINDS)[number], [number, number]> = { heavy: [300, 700], light: [250, 450], spears: [250, 500], skirmisher: [80, 160], cavalry: [150, 300], lightCavalry: [100, 260], horseArcher: [100, 260], lancer: [120, 250] };
 
 /** Small armies with paths of any shape, as a restless player would draw them. */
 function anyArmies(d: Dice): Case {
@@ -157,37 +177,37 @@ function anyArmies(d: Dice): Case {
 
 const inside = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
-/** The player's side of a real battle drawn anew, against the enemy's own plan. */
+/** The player's side of a real battle drawn anew, against the enemy's own plan. Paths keep to ground that can be crossed, as on the planning screen. */
 function redrawn(scenario: Scenario, d: Dice): Case {
   const { zone, plan } = scenario.armies[0];
+  const { width, height, areas } = scenario.ground;
+  const barred = { outlines: areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
   const bold = d.pick([20, 60, 200]);
-  const drift = (p: Vec, by: number): Vec => ({ x: inside(p.x + d.between(-by, by), 20, scenario.ground.width - 20), y: inside(p.y + d.between(-by, by), 20, scenario.ground.height - 20) });
+  const drift = (p: Vec, by: number): Vec => ({ x: inside(p.x + d.between(-by, by), 20, width - 20), y: inside(p.y + d.between(-by, by), 20, height - 20) });
   const mine = plan.map((o): Order => {
     const { min, max } = widths(scenario.units.find((u) => u.id === o.unit)!);
     const at = drift(o.start.at, bold / 2);
     const start: Formation = { at: { x: inside(at.x, zone.min.x, zone.max.x), y: inside(at.y, zone.min.y, zone.max.y) }, facing: o.start.facing, width: inside(o.start.width * d.between(0.7, 1.4), min, max) };
-    const drawn = d.chance(0.7) ? o.path : d.chance(0.5) ? [] : [{ x: d.between(150, 850), y: d.between(250, 600) }];
+    const drawn = d.chance(0.7) ? o.path : d.chance(0.5) ? [] : [{ x: d.between(0.15, 0.85) * width, y: d.between(0.35, 0.85) * height }];
     const { target, ...rest } = o;
-    return { ...rest, ...(target && drawn === o.path && { target }), start, path: drawn.map((p) => drift(p, bold)) };
+    return { ...rest, ...(target && drawn === o.path && { target }), start, path: steady(trace([start.at], drawn.map((p) => drift(p, bold)), 6, barred), 4, barred).slice(1) };
   });
   return { name: `${scenario.title} drawn anew`, scenario, plans: [mine, scenario.armies[1].plan] };
 }
 
-const nudgedPoint = (p: Vec, d: Dice): Vec => ({ x: p.x + d.between(-1, 1), y: p.y + d.between(-1, 1) });
-
-/** The same plan drawn by a slightly less steady hand: every point within a metre of where it was. */
-export const nudged = (plan: Plan, d: Dice): Plan => plan.map((o) => ({ ...o, start: { ...o.start, at: nudgedPoint(o.start.at, d) }, path: o.path.map((p) => nudgedPoint(p, d)) }));
-
 /** The nth battle of the hunt. */
-export function draw(n: number, real: Scenario = cannae): Case {
+export function draw(n: number, reals = battles, only = false): Case {
   const d = dice(n);
   const names = Object.keys(SITUATIONS);
-  const made = () => {
-    const name = names[Math.floor(n / 3) % names.length];
-    return battle(name, SITUATIONS[name](d));
-  };
-  const c = n === 0 ? { name: `${real.title} as it was`, scenario: real, plans: [real.armies[0].plan, real.armies[1].plan] as [Plan, Plan] } : [redrawn.bind(null, real, d), made, () => anyArmies(d)][n % 3]();
-  return { ...c, other: [nudged(c.plans[0], d), c.plans[1]] };
+  const round = only ? n : Math.floor(n / 3);
+  const real = reals[round % reals.length];
+  const name = names[round % names.length];
+  let c: Case;
+  if (!only && n % 3 === 1) c = battle(name, SITUATIONS[name](d));
+  else if (!only && n % 3 === 2) c = anyArmies(d);
+  else if (round < reals.length) c = { name: `${real.title} as it was`, scenario: real, plans: [real.armies[0].plan, real.armies[1].plan] };
+  else c = redrawn(real, d);
+  return { ...c, other: [redraw(c.plans[0], n + 1, 1), c.plans[1]] };
 }
 
 /** Pairs in which the first plan is plainly the better one for blue. */
