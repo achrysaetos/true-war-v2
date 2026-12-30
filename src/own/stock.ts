@@ -47,7 +47,7 @@ export const BODY: Record<Kind, { men: number; front: number; worth: number }> =
   skirmisher: { men: 150, front: 70, worth: 0.4 },
   cavalry: { men: 160, front: 52, worth: 1.05 },
   lightCavalry: { men: 130, front: 56, worth: 0.9 },
-  horseArcher: { men: 140, front: 80, worth: 2.1 },
+  horseArcher: { men: 140, front: 80, worth: 2.4 },
   lancer: { men: 100, front: 36, worth: 1.2 },
   camels: { men: 40, front: 44, worth: 0.5 },
   bowmen: { men: 230, front: 46, worth: 1.1 },
