@@ -5,7 +5,7 @@ import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
 import { called, capital, KIND } from "../shared/called.ts";
-import { gliding } from "../shared/keys.ts";
+import { gliding, writing } from "../shared/keys.ts";
 import { clock } from "../shared/moment.ts";
 import { drawnUp } from "../view/closer.ts";
 import { inksOf } from "../view/inks.ts";
@@ -311,7 +311,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   }
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") return grab ? letGo() : pick([]);
-    if (!e.ctrlKey && !e.metaKey) return;
+    if ((!e.ctrlKey && !e.metaKey) || writing(e)) return;
     const letter = e.key.toLowerCase();
     if (letter !== "z" && letter !== "a") return;
     e.preventDefault();
