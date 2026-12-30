@@ -15,7 +15,7 @@ export const trials: Trial[] = [
   { name: "Megara marches to the Spartans too", wins: null, plan: draw({ megarians: way([-300, -1100], [300, -1050]) }) },
   { name: "The Athenians alone go for the Thebans, the Spartans wait", wins: null, plan: draw({ "athenians-left": way([-240, -50]), "athenians-right": way([-240, -50]), archers: way(), "corinthians-left": way(), "corinthians-right": way(), megarians: way() }) },
   { name: "Only the Spartans charge, a mile from help", wins: false, plan: draw({ ...Object.fromEntries(everyone.map((id) => [id, way()])), spartans: way([735, -400]), amompharetus: way([735, -640]) }) },
-  { name: "The helots stand in front", wins: null, plan: draw({ "helots-west": { at: at(560, -1000), ...way() }, "helots-east": { at: at(700, -1000), ...way() }, amompharetus: { at: at(860, -1120), ...way() } }) },
+  { name: "The helots stand in front", wins: null, plan: draw({ "helots-west": { at: at(520, -1000), ...way() }, "helots-east": { at: at(690, -1000), ...way() }, amompharetus: { at: at(860, -1120), ...way() } }) },
   { name: "Everybody marches off to the temple", wins: false, plan: draw(Object.fromEntries(everyone.map((id, i) => [id, way([-1200 + (i % 4) * 110, -1330 + Math.floor(i / 4) * 60])]))) },
   { name: "Nobody moves", wins: null, plan: draw(Object.fromEntries(everyone.map((id) => [id, way()]))) },
   { name: "The others stay away", wins: null, plan: draw({ "athenians-left": way(), "athenians-right": way(), archers: way(), "corinthians-left": way(), "corinthians-right": way(), megarians: way() }) },
