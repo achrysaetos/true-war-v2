@@ -90,8 +90,8 @@ export const alesia: Scenario = {
   ],
   units,
   groups: {
-    reginus: { name: "Reginus on the outer line", leader: { name: "Reginus", with: "reginus-2" } },
-    caninius: { name: "Caninius on the inner line", leader: { name: "Caninius", with: "caninius-2" } },
+    reginus: { name: "Reginus's legion", leader: { name: "Reginus", with: "reginus-2" } },
+    caninius: { name: "Caninius's legion", leader: { name: "Caninius", with: "caninius-2" } },
     scorpions: { name: "Scorpions" },
     labienus: { name: "Labienus's six cohorts", leader: { name: "Labienus", with: "labienus-1" } },
     brutus: { name: "Brutus's six cohorts", leader: { name: "Brutus", with: "brutus-1" } },
