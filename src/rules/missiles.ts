@@ -28,8 +28,11 @@ export function aim(war: Battle, i: number, b: Body): number {
   const done = b.men * missile.attack * b.quality * TICK;
   const marks = best === b.quarry ? null : shares(war, b, missile.range * RULES.spread);
   for (const [j, share] of marks ?? [[best, 1]]) {
-    const through = trim(done * share * war.bodies[j].kind.cover);
-    war.bodies[j].harm += through;
+    const foe = war.bodies[j];
+    // Shields stop what comes from before the front.
+    const shielded = seenBy(foe, b)[0] > foe.halfDepth;
+    const through = trim(done * share * foe.kind.cover * foe.armour * (shielded ? foe.screen : 1));
+    foe.harm += through;
     war.harmBy[j * war.bodies.length + i] += through;
   }
   return best;
