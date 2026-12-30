@@ -3,10 +3,10 @@ import { Atlas } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
 import type { Page } from "./battle.ts";
 import { element, find } from "./dom.ts";
-import { placeAt } from "./ways.ts";
+import { doors, placeAt } from "./ways.ts";
 
 let open: (Page & { over?: string }) | null = null;
-const atlas = new Atlas(battles, (id) => (location.hash = id));
+const atlas = new Atlas(battles, doors, (address) => (location.hash = address));
 /** What a screen writes over the field. */
 const marks = [find("page"), find("plan")];
 
