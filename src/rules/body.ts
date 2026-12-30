@@ -36,6 +36,10 @@ export interface Body {
   stays: number;
   /** Until when it keeps to the enemy, and the side of him, that it chose. */
   thinks: number;
+  /** It is near enough to its prey to have picked a side. */
+  nears: boolean;
+  /** It is on its way round to the side of an enemy. */
+  rounds: boolean;
   /** Seconds of missiles left. */
   missiles: number;
   /** It has broken an enemy, or the horn has sounded, so it looks for the next one when its path is done. */
@@ -49,6 +53,8 @@ export interface Body {
   foe: number;
   /** The enemy and the side of it that this unit is going for, and since when. */
   prey: number;
+  /** The enemy it was ordered to attack, until he breaks. */
+  quarry: number;
   face: Face;
   since: number;
   /** The friend it stands behind, or -1. */
@@ -83,6 +89,13 @@ export interface Body {
   rate: number;
 }
 
+/** Rounds alike above and below zero, so that a mirrored battle stays mirrored to the last digit. */
+const even = (n: number, parts: number) => (n < 0 ? -Math.round(-n * parts) : Math.round(n * parts)) / parts;
+/** For metres and men. */
+export const tidy = (n: number) => even(n, 4096);
+/** For directions. */
+export const trim = (n: number) => even(n, 2 ** 30);
+
 export function resize(b: Body, width: number) {
   b.halfWidth = width / 2;
   b.halfDepth = ranks(b.unit.kind, b.unit.men, width).depth / 2;
@@ -92,19 +105,20 @@ export function resize(b: Body, width: number) {
 export function muster(unit: Unit, order: Order): Body {
   const kind = KINDS[unit.kind];
   const quality = unit.quality ?? 1;
-  const { at, facing, width } = order.start;
-  const [fx, fy] = [cos(facing), sin(facing)];
+  const { facing, width } = order.start;
+  const at = { x: tidy(order.start.at.x), y: tidy(order.start.at.y) };
+  const [fx, fy] = [trim(cos(facing)), trim(sin(facing))];
   const first = order.path[0];
   const [dx, dy] = first ? [first.x - at.x, first.y - at.y] : [0, 0];
-  const health = Math.round(unit.men * kind.stay * quality * 4096) / 4096;
+  const health = tidy(unit.men * kind.stay * quality);
   const body: Body = {
     unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, halfDepth: 0, round: 0,
     men: unit.men, health, fresh: health,
     order, route: order.path, next: 0,
     gives: !order.target && dx * fx + dy * fy < -0.5 * length(dx, dy), struck: false,
     post: { x: at.x, y: at.y, fx, fy },
-    missiles: kind.missile?.lasts ?? 0, mate: -1, stays: 0, thinks: 0, hunts: false, run: 0, stuck: 0,
-    doing: "stand", because: "hold", foe: -1, prey: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false,
+    missiles: kind.missile?.lasts ?? 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, stuck: 0,
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };

@@ -49,6 +49,8 @@ export const RULES = {
   stays: 4,
   /** For how many seconds it keeps to the enemy it has chosen before it looks again. */
   thinks: 2,
+  /** Farther from an enemy than this, body to body, it goes straight at him and picks a side later. */
+  round: 40,
   /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
   press: 1.4,
   /** How fast friends who stand or fight on the same ground sort themselves out. */
@@ -74,7 +76,7 @@ export const RULES = {
   /** A unit that struck from its place goes back once its enemy is this many rings away. */
   leash: 2,
   /** Missile troops step back when an enemy who is free to come is this near: some metres, and more the faster he is. */
-  evade: { metres: 15, seconds: 6 },
+  evade: { metres: 15, seconds: 6, calm: 30 },
   /** An army gives up once units with this share of its men have broken. */
   armyBreaks: 0.5,
   /** After this many seconds without a fight or a march, the horn sends everyone forward. */

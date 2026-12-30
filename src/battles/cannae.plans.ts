@@ -57,8 +57,8 @@ const numidians = {
 };
 
 export const hannibal = draw({
-  "hasdrubal-1": { path: [v(165, 560), v(330, 640)], target: "triarii-1" },
-  "hasdrubal-2": { path: [v(235, 520), v(360, 610)], target: "triarii-2" },
+  "hasdrubal-1": { path: [v(165, 560), v(330, 640)] },
+  "hasdrubal-2": { path: [v(235, 520), v(360, 610)] },
   ...bow,
   ...jaws,
   ...numidians,
