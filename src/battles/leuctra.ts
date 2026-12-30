@@ -52,8 +52,8 @@ const cleombrotus = plan(1, {
   "allies-left-1": [[-302, 130]],
   "allies-left-2": [[-176, 130]],
   "allied-horse": [[-420, 200], [-200, 380], [30, 330]],
-  hired: [[-420, 60], [-200, 200]],
-  phocians: [[-460, 20], [-240, 160]],
+  hired: [[-470, 200]],
+  phocians: [[-500, 130]],
 });
 
 export const leuctra: Scenario = {
