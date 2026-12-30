@@ -5,6 +5,7 @@ import { cannae } from "../battles/cannae.ts";
 import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 import { Battle, TICK } from "./battle.ts";
 import { RULES } from "./kinds.ts";
+import { aim } from "./missiles.ts";
 import { hurt, shatter } from "./rout.ts";
 import { simulate } from "./simulate.ts";
 import { atan2, cos, sin } from "./trig.ts";
@@ -223,7 +224,7 @@ test("a target is followed wherever it goes", () => {
 });
 
 test("two armies that both wait still fight, because the horn sounds", () => {
-  const { recording, track } = field({ id: "a", side: 0, at: v(200, 100), men: 500 }, { id: "b", side: 1, at: v(600, 500) });
+  const { recording, track } = field({ id: "a", side: 0, at: v(200, 100), men: 800, width: 60 }, { id: "b", side: 1, at: v(600, 500) });
   assert.ok(track("a").some((s) => s.because === "horn"));
   assert.equal(recording.outcome.winner, 0);
   assert.ok(recording.outcome.time < RULES.evening);
@@ -446,11 +447,65 @@ test("fright alone makes a unit falter, but not run", () => {
     suffer(20);
   }
   near(b.health / b.fresh, RULES.falters.below, 0.001, "morale after the fright");
+  assert.equal(b.men, b.unit.men);
   b.harm = b.fresh / 2;
   assert.ok(suffer(TICK) > 0.2, "one blow takes some seconds to tell");
   b.harm = b.fresh / 2;
   suffer(20);
   assert.equal(b.because, "broken");
+});
+
+test("trained men hold longer than raw ones, and lose more of their number before they run", () => {
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 200) }, { id: "b", side: 1, at: v(400, 500) });
+  const after = [0.8, 1, 1.1, 1.2, 1.4].map((quality) => {
+    const [mine, his] = scenario.units;
+    const war = new Battle({ ...scenario, units: [{ ...mine, quality }, his] }, [scenario.armies[0].plan, scenario.armies[1].plan]);
+    const [b] = war.bodies;
+    let seconds = 0;
+    for (; b.health > 0; seconds += TICK) {
+      b.harm = 1;
+      hurt(war);
+    }
+    return { seconds, lost: 1 - b.men / b.unit.men };
+  });
+  for (const [i, { seconds, lost }] of after.slice(1).entries()) assert.ok(seconds > after[i].seconds && lost > after[i].lost);
+  assert.ok(after.every(({ lost }) => lost > 0.05 && lost < 0.23));
+});
+
+test("armour helps against everybody, and a shield only against what comes from in front", () => {
+  /** What ten seconds under javelins from in front or from behind cost, as a loss. */
+  const left = (armour: Unit["armour"], shield: Unit["shield"], behind: boolean) => {
+    const { scenario } = field({ id: "a", side: 0, at: v(400, 200) }, { id: "b", side: 1, kind: "skirmisher", at: v(400, 270) });
+    const [mine, his] = scenario.units;
+    const [plan, theirs] = scenario.armies.map((a) => structuredClone(a.plan));
+    if (behind) plan[0].start.facing *= -1;
+    const war = new Battle({ ...scenario, units: [{ ...mine, armour, shield }, his] }, [plan, theirs]);
+    for (let t = 0; t < 10; t += TICK) aim(war, 1, war.bodies[1]);
+    return -war.bodies[0].harm;
+  };
+  for (const behind of [false, true]) assert.ok(left("none", "none", behind) < left("light", "none", behind) && left("good", "none", behind) < left("full", "none", behind));
+  assert.ok(left("none", "none", false) < left("none", "small", false) && left("none", "small", false) < left("none", "large", false));
+  assert.equal(left("none", "large", true), left("none", "none", true));
+});
+
+test("the same men have the same skill in every battle, between 0.8 and 1.4", () => {
+  const seen = new Map<string, number>();
+  for (const { units } of battles) for (const { people, quality = 1 } of units) {
+    assert.ok(quality >= 0.8 && quality <= 1.4, people);
+    assert.equal(seen.get(people) ?? quality, quality, people);
+    seen.set(people, quality);
+  }
+});
+
+test("horse rides down the enemy it has broken, and then goes on with its order", () => {
+  const { track } = field(
+    { id: "horse", side: 0, kind: "cavalry", men: 900, width: 60, at: v(200, 200), path: [v(200, 330), v(200, 420), v(600, 420)] },
+    { id: "breaks", side: 1, kind: "cavalry", at: v(200, 320), men: 60 }, { id: "far", side: 1, at: v(700, 560), men: 900 },
+  );
+  const horse = track("horse"), rides = horse.filter((s) => s.because === "chases");
+  near(rides.length * 0.4, RULES.rideDown, 0.5, "seconds of pursuit");
+  assert.ok(rides.every((s) => s.doing === "pursue"));
+  assert.equal(horse[horse.findLastIndex((s) => s.because === "chases") + 1].because, "path");
 });
 
 test("pikes hold their front, and fall fast when their back is struck or their ground is broken", () => {

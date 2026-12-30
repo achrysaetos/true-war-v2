@@ -1,4 +1,4 @@
-import type { Area, Kind } from "../shared/types.ts";
+import type { Area, Armour, Kind, Shield } from "../shared/types.ts";
 
 /** What a unit can do. Every number that sets one kind apart from another is here. */
 export interface Strength {
@@ -9,7 +9,7 @@ export interface Strength {
   turn: number;
   /** Harm done each second by every metre of its front that reaches an enemy. */
   attack: number;
-  /** Harm each man can take before the unit breaks. */
+  /** Harm each man can take before the unit breaks. What he wears counts apart from it. */
   stay: number;
   /** What a man adds to the push. */
   mass: number;
@@ -21,7 +21,9 @@ export interface Strength {
   shy: boolean;
   /** Harm done each second by every man throwing or shooting, how far, and for how many seconds. */
   missile: { range: number; attack: number; lasts: number } | null;
-  /** Share of the harm it takes from an enemy before its front, and share it takes from missiles. */
+  /** What its men usually wear. */
+  wears: [Armour, Shield];
+  /** Share of the harm that gets through its spears or pikes from before its front, and through its order from missiles. */
   guard: number;
   cover: number;
   /** Seconds it needs beside a friend who carries missiles to take new ones, or 0 when it has only its own. */
@@ -40,21 +42,21 @@ export interface Strength {
 }
 
 export const KINDS: Record<Kind, Strength> = {
-  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.0336, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.0315, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  spears: { mounted: false, speed: 2.7, turn: 0.45, attack: 0.0336, stay: 1.2, mass: 1.2, charge: 0.2, ring: 45, shy: false, missile: null, guard: 0.65, cover: 0.5, refill: 0, carries: false, counts: true },
-  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.021, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 }, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
-  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.0504, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.0336, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 }, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.021, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.027, lasts: 90 }, guard: 1, cover: 0.6, refill: 8, carries: false, counts: true },
-  lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.0595, stay: 1.7, mass: 2, charge: 1, ring: 60, shy: false, missile: null, guard: 1, cover: 0.35, refill: 0, carries: false, counts: true },
-  camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: true, counts: false },
-  bowmen: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.021, stay: 1.3, mass: 0.8, charge: 0.2, ring: 45, shy: false, missile: { range: 80, attack: 0.006, lasts: 60 }, guard: 0.65, cover: 1, refill: 0, carries: false, counts: true },
-  pikes: { mounted: false, speed: 2.4, turn: 0.3, attack: 0.0385, stay: 1.2, mass: 1.6, charge: 0.1, ring: 30, shy: false, missile: null, guard: 0.35, cover: 0.7, refill: 0, carries: false, counts: true, sides: 1.5 },
-  chariots: { mounted: true, speed: 11, turn: 0.5, attack: 0.014, stay: 4, mass: 1, charge: 1.6, ring: 0, shy: false, missile: null, guard: 1, cover: 3, refill: 0, carries: false, counts: false, once: true },
-  elephants: { mounted: false, speed: 4.5, turn: 0.4, attack: 0.063, stay: 8, mass: 4, charge: 0.8, ring: 0, shy: false, missile: null, guard: 0.7, cover: 2, refill: 0, carries: false, counts: false, beast: true },
-  engines: { mounted: false, speed: 0, turn: 0, attack: 0, stay: 0.8, mass: 0.5, charge: 0, ring: 0, shy: false, missile: { range: 220, attack: 0.02, lasts: 600 }, guard: 1, cover: 0.5, refill: 0, carries: false, counts: false },
-  baggage: { mounted: false, speed: 1.6, turn: 0.5, attack: 0, stay: 0.6, mass: 0.5, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
+  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.0336, stay: 0.75, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null, wears: ["good", "large"], guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.0315, stay: 0.75, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null, wears: ["none", "large"], guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  spears: { mounted: false, speed: 2.7, turn: 0.45, attack: 0.0336, stay: 0.8, mass: 1.2, charge: 0.2, ring: 45, shy: false, missile: null, wears: ["good", "large"], guard: 0.65, cover: 1, refill: 0, carries: false, counts: true },
+  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.021, stay: 0.55, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.018, lasts: 60 }, wears: ["none", "small"], guard: 1, cover: 1, refill: 0, carries: false, counts: false },
+  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.0504, stay: 0.75, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null, wears: ["light", "small"], guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.0336, stay: 0.75, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.018, lasts: 40 }, wears: ["none", "small"], guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.021, stay: 0.75, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.04, lasts: 90 }, wears: ["none", "none"], guard: 1, cover: 0.6, refill: 8, carries: false, counts: true },
+  lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.0595, stay: 0.85, mass: 2, charge: 1, ring: 60, shy: false, missile: null, wears: ["full", "none"], guard: 1, cover: 0.7, refill: 0, carries: false, counts: true },
+  camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, wears: ["none", "none"], guard: 1, cover: 1, refill: 0, carries: true, counts: false },
+  bowmen: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.021, stay: 0.75, mass: 0.8, charge: 0.2, ring: 45, shy: false, missile: { range: 80, attack: 0.009, lasts: 60 }, wears: ["none", "none"], guard: 0.65, cover: 1, refill: 0, carries: false, counts: true },
+  pikes: { mounted: false, speed: 2.4, turn: 0.3, attack: 0.0385, stay: 0.8, mass: 1.6, charge: 0.1, ring: 30, shy: false, missile: null, wears: ["light", "small"], guard: 0.35, cover: 0.8, refill: 0, carries: false, counts: true, sides: 1.5 },
+  chariots: { mounted: true, speed: 11, turn: 0.5, attack: 0.014, stay: 4, mass: 1, charge: 1.6, ring: 0, shy: false, missile: null, wears: ["none", "none"], guard: 1, cover: 3, refill: 0, carries: false, counts: false, once: true },
+  elephants: { mounted: false, speed: 4.5, turn: 0.4, attack: 0.08, stay: 10, mass: 4, charge: 0.8, ring: 0, shy: false, missile: null, wears: ["none", "none"], guard: 0.7, cover: 2, refill: 0, carries: false, counts: false, beast: true },
+  engines: { mounted: false, speed: 0, turn: 0, attack: 0, stay: 0.8, mass: 0.5, charge: 0, ring: 0, shy: false, missile: { range: 220, attack: 0.03, lasts: 600 }, wears: ["none", "none"], guard: 1, cover: 0.5, refill: 0, carries: false, counts: false },
+  baggage: { mounted: false, speed: 1.6, turn: 0.5, attack: 0, stay: 0.6, mass: 0.5, charge: 0, ring: 0, shy: true, missile: null, wears: ["none", "none"], guard: 1, cover: 1, refill: 0, carries: false, counts: false },
 };
 
 /** The rules that hold for everybody. */
@@ -141,10 +143,16 @@ export const RULES = {
   blow: 0.35,
   /** A wedge charges and strikes this many times as hard. */
   wedge: 1.5,
-  /** Share of a unit's men down when its morale is gone. */
-  fallen: 0.35,
-  /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */
-  cutDown: { share: 0.05, within: 15 },
+  /** Share of the harm that gets through armour from every side, and through a shield from before the front only: hand to hand, and from missiles. */
+  armour: { none: 1, light: 0.9, good: 0.8, full: 0.55 },
+  shield: { none: [1, 1], small: [0.92, 0.8], large: [0.85, 0.65] },
+  /** The share of an ordinary unit that is down when wounds alone have taken its morale. The same blows bring down as many of better men, who only stand
+   * more of them. In hoplite battles the losers lost about 14% in all and the winners 5% (Krentz 1985). */
+  falls: 0.11,
+  /** Horse rides after the enemy it has broken for this many seconds, then goes back to its orders. At 0 it never does. */
+  rideDown: 6,
+  /** Share of a fleeing unit cut down each second with an enemy this near, in metres, on foot or on horseback. */
+  cutDown: { foot: 0.035, horse: 0.07, within: 15 },
   /** Beaten men who get no farther than this many metres in so many seconds, with enemies or water all round, scatter and are gone. */
   caught: { metres: 12, seconds: 12 },
   /** A unit that struck from its place goes back once its enemy is this many rings away. */

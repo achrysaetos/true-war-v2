@@ -11,6 +11,8 @@ const corners = (b: Block) => around(b, b.depth);
 
 type Scene = {
   sheet: Sheet; hover: Grip; held?: Grip; box?: [Vec, Vec];
+  /** Where the hand began to lay out a front, and where it is. */
+  front?: [Vec, Vec];
   recording: Recording; foresight: Foresight; seconds: number;
   /** The orders as they were, when drawing in the middle of a battle. */
   first?: Orders;
@@ -35,7 +37,7 @@ export class Pencil {
   draw(s: Scene) {
     const { on, hand } = this;
     const grip = s.held ?? s.hover;
-    if (s.held?.on === "body" && !s.first) for (const zone of new Set(s.sheet.picked.map((id) => hand.home(id)))) this.edge(zone);
+    if (s.held?.on === "front" && !s.first) for (const zone of new Set(s.sheet.picked.map((id) => hand.home(id)))) this.edge(zone);
     const { orders, picked } = s.sheet;
     const pieces = hand.pieces(orders);
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
@@ -78,6 +80,8 @@ export class Pencil {
     }
     for (const { at, seconds } of this.sparse([...cuts, ...s.foresight.meetings.filter((m) => s.seconds >= m.seconds)])) this.clash(at, seconds);
 
+    for (const { unit, path, end } of Object.values(orders)) if (end && path.length)
+      this.formed(hand.block({ unit, start: { ...end, at: path.at(-1)! }, path: [] }), picked.includes(unit) || own.includes(unit) ? 1 : 0.6);
     // The men stand where they are, so a new front is drawn beside them.
     if (s.first) for (const [id, o] of Object.entries(orders)) if (o.start !== s.first[id].start) this.ghost(hand.block(o), this.inks[0]);
     for (const id of foe) this.outline(this.grown(hand.foe(id), 3), this.inks[1], 1.5, 0.9);
@@ -86,12 +90,8 @@ export class Pencil {
     this.rings(held.filter((o) => !o.path.length).map((o) => [hand.block(o), hand.ring(o)]));
     for (const id of near) this.outline(this.grown(hand.block(orders[id]), 3), LOOK.ink, 1.2, 0.5);
     for (const id of picked) this.outline(this.grown(hand.block(orders[id]), 3), LOOK.ink, 1.5, 0.9);
-    const handles = hand.handles(s.sheet);
-    if (handles) {
-      for (const right of [false, true]) this.knob(right ? handles.right : handles.left, grip.on === "end" && grip.right === right);
-      if (handles.middle) this.knob(handles.middle, grip.on === "middle");
-    }
     if (s.box) this.boxed(...s.box);
+    if (s.front) this.front(...s.front);
     on.globalAlpha = 1;
   }
 
@@ -250,6 +250,15 @@ export class Pencil {
     this.on.stroke();
   }
 
+  /** A front that waits at the end of a march. */
+  private formed(b: Block, strong: number) {
+    const [l, r] = corners(b);
+    this.outline(b, this.inks[0], 1.2, 0.8 * strong);
+    this.path([l, r]);
+    Object.assign(this.on, { lineWidth: 4, globalAlpha: strong });
+    this.on.stroke();
+  }
+
   private ghost(b: Block, ink: string) {
     this.path(corners(b), true);
     Object.assign(this.on, { fillStyle: ink, globalAlpha: 0.2 });
@@ -258,6 +267,23 @@ export class Pencil {
     this.path([l!, r!]);
     Object.assign(this.on, { strokeStyle: ink, lineWidth: 2, globalAlpha: 0.7 });
     this.on.stroke();
+  }
+
+  /** The stroke that lays out a front, with a mark on the side they will face. */
+  private front(a: Vec, b: Vec) {
+    const { on, field, hand: { metres } } = this;
+    const facing = this.hand.facing(a, b), middle = add(a, minus(b, a), 0.5);
+    const mark = [-9, 0, 9].map((x) => add(add(middle, heading(facing - Math.PI / 2), x * metres), heading(facing), (x ? 7 : 16) * metres));
+    for (const line of apart(a, b) > 14 * metres ? [[a, b], mark] : []) {
+      this.path(line);
+      Object.assign(on, { strokeStyle: LOOK.ink, lineWidth: 2, globalAlpha: 0.9, lineCap: "round", lineJoin: "round" });
+      on.stroke();
+    }
+    const { x, y } = field.toScreen(a);
+    on.beginPath();
+    on.arc(x, y, 3.5, 0, 7);
+    Object.assign(on, { fillStyle: LOOK.ink, globalAlpha: 0.9 });
+    on.fill();
   }
 
   private track(points: Vec[], ink: string, alpha: number) {
@@ -330,16 +356,6 @@ export class Pencil {
     }
     Object.assign(this.on, { fillStyle: this.inks[0], globalAlpha: 0.09 });
     this.on.fill();
-  }
-
-  private knob(at: Vec, hot: boolean) {
-    const { on } = this;
-    const { x, y } = this.field.toScreen(at);
-    on.beginPath();
-    on.arc(x, y, hot ? 8 : 6, 0, 7);
-    Object.assign(on, { fillStyle: hot ? LOOK.ink : LOOK.paper, strokeStyle: LOOK.ink, lineWidth: 1.8, globalAlpha: 1 });
-    on.fill();
-    on.stroke();
   }
 
   private clash(at: Vec, seconds: number) {
