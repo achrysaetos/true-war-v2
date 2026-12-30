@@ -3,6 +3,13 @@ import type { Vec } from "../shared/types.ts";
 /** How many times the map may grow while planning. */
 const MOST = 10;
 
+/** Pixels kept free for the title and the buttons, above and below the map. */
+const TITLE = 76, BAR = 84, SIDE = 16;
+/** Pixels to a metre at which all of a field fits between them, and the place on the page of its middle. */
+export function whole(page: Vec, field: Vec): { scale: number; middle: Vec } {
+  return { scale: Math.min((page.x - SIDE * 2) / field.x, (page.y - TITLE - BAR) / field.y), middle: { x: page.x / 2, y: (page.y + TITLE - BAR) / 2 } };
+}
+
 /**
  * Looking closer at the map: how large it is drawn, and how far it is shifted, in pixels of the page. What was drawn at `p`
  * is now at `p * times + shift`. It never shows more than the whole field did, and once all the way out it is exactly that.

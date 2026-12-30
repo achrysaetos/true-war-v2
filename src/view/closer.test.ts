@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Closer } from "./closer.ts";
+import { Closer, whole } from "./closer.ts";
 
 const page = { x: 1280, y: 800 };
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
@@ -24,4 +24,12 @@ test("it never shows past the whole field, and all the way out is exactly the wh
   closer.zoom({ x: 300, y: 500 }, 0.01);
   assert.equal(closer.times, 1);
   assert.deepEqual(closer.on({ x: 123, y: 45 }), { x: 123, y: 45 });
+});
+
+test("the whole field lies between the title and the bar below, in a wide window and a narrow one", () => {
+  for (const page of [{ x: 1280, y: 800 }, { x: 390, y: 844 }]) {
+    const { scale, middle } = whole(page, { x: 1300, y: 1300 }), half = 650 * scale;
+    assert.ok(middle.y - half >= 76 - 1e-6 && middle.y + half <= page.y - 84 + 1e-6);
+    assert.ok(middle.x - half >= 16 - 1e-6 && middle.x + half <= page.x - 16 + 1e-6);
+  }
 });
