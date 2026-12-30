@@ -34,7 +34,7 @@ export const KINDS: Record<Kind, Strength> = {
 /** The rules that hold for everybody. */
 export const RULES = {
   /** Harm counts this many times when it lands here. */
-  hit: { front: 1, flank: 2, rear: 3 },
+  hit: { front: 1, flank: 2.5, rear: 4 },
   /** Horse against the front of foot does this share of its harm, and its charge does none. */
   horseOnFront: 0.35,
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
@@ -55,6 +55,8 @@ export const RULES = {
   square: 0.12,
   /** Radians a second a unit struck from the side or behind turns to face it. A half turn takes about ten seconds. */
   wheel: 0.32,
+  /** A unit that turned on somebody stays with him until he is this far away, in metres. */
+  letGo: 25,
   /** A friend close behind adds this share of his weight. */
   support: 0.5,
   /** Metres a unit must run for its charge to count. */

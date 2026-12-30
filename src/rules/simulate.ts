@@ -1,5 +1,5 @@
 import type { Cause, Doing, Happening, Recording, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
-import { type Body, type Face, gap, gapTo, muster, overlap, resize } from "./body.ts";
+import { type Body, type Face, gap, gapTo, muster, near, overlap, resize } from "./body.ts";
 import { PACE, RULES } from "./kinds.ts";
 import { atan2, cos, length, sin } from "./trig.ts";
 
@@ -9,6 +9,9 @@ const TICKS_A_FRAME = 2;
 const FILES = 9;
 const HIT = ["front", "flank", "flank", "rear"] as const;
 const HARM = HIT.map((h) => RULES.hit[h]);
+
+/** Causes that go on once the fight in front begins. After any other, the unit fights because an enemy stood in its way. */
+const KEEPS = new Set<Cause>(["faces", "strikes", "next", "horn", "target"]);
 
 /** Rounds alike above and below zero, so that a mirrored battle stays mirrored. */
 const tidy = (n: number) => (n < 0 ? -Math.round(-n * 4096) : Math.round(n * 4096)) / 4096;
@@ -37,6 +40,10 @@ class Battle {
   lastHit: Float64Array;
   harmBy: Float64Array;
   frights: number[];
+  on = [0, 0, 0, 0];
+  before: Claim[];
+  pushX: Float64Array;
+  pushY: Float64Array;
   /** When each unit last did each reflex, so that one going on is told once. */
   told = new Map<string, number>();
 
@@ -52,6 +59,9 @@ class Battle {
     this.lastHit = new Float64Array(n * n * 3).fill(-Infinity);
     this.harmBy = new Float64Array(n * n);
     this.frights = this.bodies.map(() => 0);
+    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, pinned: false }));
+    this.pushX = new Float64Array(n);
+    this.pushY = new Float64Array(n);
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
     this.home = homeward(scenario);
@@ -121,7 +131,7 @@ class Battle {
       if (a.fled >= 0) continue;
       for (const j of this.sides[1]) {
         const b = this.bodies[j];
-        if (b.fled >= 0 || length(a.x - b.x, a.y - b.y) > a.round + b.round + RULES.lap) continue;
+        if (b.fled >= 0 || !overlap(a, b, RULES.lap * 1.5)) continue;
         const touching = !a.kind.shy && !b.kind.shy && overlap(a, b, 1.5) !== null;
         if (touching && a.touch < 0) a.touch = j;
         if (touching && b.touch < 0) b.touch = i;
@@ -134,21 +144,25 @@ class Battle {
   reach(i: number, j: number) {
     const [a, b] = [this.bodies[i], this.bodies[j]];
     if (a.kind.shy) return;
+    // The middle of a's front and one step along it, as b sees them: how far ahead of b, and how far to b's left.
+    const x = a.x + a.fx * a.halfDepth - b.x;
+    const y = a.y + a.fy * a.halfDepth - b.y;
+    const [u0, v0] = [x * b.fx + y * b.fy, y * b.fx - x * b.fy];
     const facing = a.fx * b.fx + a.fy * b.fy;
-    const on = [0, 0, 0, 0];
+    const turned = a.fy * b.fx - a.fx * b.fy;
+    const on = this.on;
+    on[0] = on[1] = on[2] = on[3] = 0;
     for (let k = 0; k < FILES; k++) {
       const aside = ((k + 0.5) / FILES) * 2 * a.halfWidth - a.halfWidth;
-      const x = a.x + a.fx * a.halfDepth - a.fy * aside - b.x;
-      const y = a.y + a.fy * a.halfDepth + a.fx * aside - b.y;
-      const u = x * b.fx + y * b.fy;
-      const v = y * b.fx - x * b.fy;
+      const u = u0 - turned * aside;
+      const v = v0 + facing * aside;
       const ahead = Math.abs(u) - b.halfDepth;
       const beside = Math.abs(v) - b.halfWidth;
-      const near = Math.min(ahead, beside) <= RULES.reach && Math.max(ahead, beside) <= RULES.lap && !(ahead > RULES.reach && beside > RULES.reach);
-      if (!near) continue;
+      if (Math.min(ahead, beside) > RULES.reach || Math.max(ahead, beside) > RULES.lap) continue;
       // The enemy must lie before this file and not behind its back.
-      const [cu, cv] = [clamp(u, -b.halfDepth, b.halfDepth) - u, clamp(v, -b.halfWidth, b.halfWidth) - v];
-      if ((cu * b.fx - cv * b.fy) * a.fx + (cu * b.fy + cv * b.fx) * a.fy < -0.5) continue;
+      const cu = clamp(u, -b.halfDepth, b.halfDepth) - u;
+      const cv = clamp(v, -b.halfWidth, b.halfWidth) - v;
+      if (cu * facing + cv * turned < -0.5) continue;
       const end: Face = u > 0 ? 0 : 3;
       const flank: Face = v > 0 ? 1 : 2;
       if (ahead > 0 && beside > 0) on[facing < -0.5 ? 0 : facing > 0.5 ? 3 : flank]++;
@@ -184,14 +198,23 @@ class Battle {
     this.harmBy[j * this.bodies.length + i] += done;
     if (harm > b.strike) [b.striker, b.strike] = [i, harm];
     if (HARM[face] > HARM[b.hit]) b.hit = face;
-    const where = HARM[face] - 1;
+    const where = face === 0 ? 0 : face === 3 ? 2 : 1;
     const key = (i * this.bodies.length + j) * 3 + where;
     if (this.time - this.lastHit[key] > 10) this.tell((["contact", "flank", "rear"] as const)[where], i, j);
     this.lastHit[key] = this.time;
   }
 
   decide() {
-    const before = this.bodies.map((b) => ({ doing: b.doing, prey: b.prey, face: b.face, since: b.since, pinned: b.metres > 0 }));
+    const { before } = this;
+    this.bodies.forEach((b, i) => {
+      const claim = before[i];
+      claim.doing = b.doing;
+      claim.prey = b.prey;
+      claim.face = b.face;
+      claim.since = b.since;
+      if (b.metres > 0) b.fought = this.time;
+      claim.pinned = this.time - b.fought < 3;
+    });
     this.bodies.forEach((b, i) => {
       if (b.doing === "gone") return;
       const was = b.because;
@@ -239,7 +262,8 @@ class Battle {
       return;
     }
 
-    if (b.metres >= RULES.pinned || (b.metres > 0 && b.striker === b.frontFoe)) {
+    b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
+    if (b.held) {
       const foe = this.bodies[b.frontFoe];
       const [nx, ny] = normal(foe, b.frontFace);
       b.wx = -nx;
@@ -251,22 +275,26 @@ class Battle {
       }
       b.vx = b.fx * RULES.press;
       b.vy = b.fy * RULES.press;
-      const own: Cause = b.because === "strikes" || b.because === "next" || b.because === "horn" || b.because === "target" ? b.because : "meets";
-      return say("fight", own, b.frontFoe);
+      return say("fight", KEEPS.has(b.because) ? b.because : "meets", b.frontFoe);
     }
     const struckBy = b.striker >= 0 ? b.striker : b.touch;
-    const facing = struckBy >= 0 ? struckBy : b.because === "faces" && b.prey >= 0 && this.bodies[b.prey].fled < 0 && gap(b, this.bodies[b.prey], 12) < Infinity ? b.prey : -1;
+    const facing = struckBy >= 0 ? struckBy : b.because === "faces" && b.prey >= 0 && this.bodies[b.prey].fled < 0 && gap(b, this.bodies[b.prey], RULES.letGo) < Infinity ? b.prey : -1;
     if (facing >= 0) {
       b.prey = facing;
       this.lookAt(b, this.bodies[facing]);
       b.rate = RULES.wheel;
-      if (!b.gives && b.wx * b.fx + b.wy * b.fy > 0.9) [b.vx, b.vy] = [b.fx * RULES.press, b.fy * RULES.press];
+      // It closes with him as it turns, or he would slip out of reach and it would turn back.
+      if (!b.gives) [b.vx, b.vy] = [b.wx * RULES.press, b.wy * RULES.press];
       return say("fight", "faces", facing);
     }
     if (b.because === "faces") b.prey = b.order.target ? this.scenario.units.findIndex((u) => u.id === b.order.target) : -1;
 
     const shot = this.aim(i, b);
     if (b.gives && b.next < b.route.length) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
+    if (b.next < b.route.length && b.kind.shy && shot >= 0) {
+      this.lookAt(b, this.bodies[shot]);
+      return say("shoot", "path", shot);
+    }
     if (b.next < b.route.length) {
       const ahead = this.friendAhead(i, b, before);
       if (ahead >= 0) return this.support(b, ahead);
@@ -288,7 +316,7 @@ class Battle {
 
   /** Missile troops keep their distance while they have something to throw. False when nobody is near or there is no room. */
   evade(b: Body, say: (doing: Doing, because: Cause, foe?: number) => void): boolean {
-    const near = b.because === "evades" ? RULES.evade * 1.4 : RULES.evade;
+    const near = b.because === "evades" ? RULES.evade * 2 : RULES.evade;
     let close = -1;
     let closest = Infinity;
     for (const j of this.sides[1 - b.unit.side]) {
@@ -322,11 +350,9 @@ class Battle {
       const g = gap(b, foe, 80);
       if (g < closest) [closest, close] = [g, j];
     }
-    if (b.missiles > 0 && !this.horn) {
-      if (shot >= 0) {
-        this.lookAt(b, this.bodies[shot]);
-        return say("shoot", "hold", shot);
-      }
+    if (shot >= 0 && !this.horn && b.because !== "returns") {
+      this.lookAt(b, this.bodies[shot]);
+      return say("shoot", "hold", shot);
     }
     if (b.prey >= 0 && b.because === "strikes") {
       const foe = this.bodies[b.prey];
@@ -336,7 +362,7 @@ class Battle {
       return this.attack(i, b, close, "strikes", before);
     }
     b.prey = -1;
-    const coming = close >= 0 && closest < 60;
+    const coming = close >= 0 && closest < (b.because === "returns" ? 30 : 60);
     if (away > 4 && !coming) {
       this.go(b, post.x, post.y, b.kind.speed);
       return say("march", "returns");
@@ -542,7 +568,8 @@ class Battle {
     for (const j of this.sides[1 - b.unit.side]) {
       const foe = this.bodies[j];
       if (foe.fled >= 0) continue;
-      const g = gap(b, foe, missile.range);
+      // From its middle, so that turning never brings an enemy into range or out of it.
+      const g = gapTo(foe, b.x, b.y);
       if (g < least) [best, least] = [j, g];
     }
     if (best < 0) return -1;
@@ -639,40 +666,33 @@ class Battle {
       if (b.doing === "march" && moved < wish * 0.05) b.stuck += TICK;
       else b.stuck = 0;
     }
-    const push = this.bodies.map(() => ({ x: 0, y: 0 }));
-    for (const side of this.sides) {
-      for (const i of side) {
-        for (const j of side) {
-          const [a, b] = [this.bodies[i], this.bodies[j]];
-          if (j <= i || !settled(a) || !settled(b)) continue;
-          const o = overlap(a, b);
-          if (!o || o.deep < 2) continue;
-          // Friends may walk through each other, but not fight or stand on the same ground.
-          const share = a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
-          const most = Math.min(o.deep, RULES.shuffle * TICK);
-          push[i].x += o.x * most * share;
-          push[i].y += o.y * most * share;
-          push[j].x -= o.x * most * (1 - share);
-          push[j].y -= o.y * most * (1 - share);
-        }
-      }
-    }
-    for (const i of this.sides[0]) {
-      for (const j of this.sides[1]) {
-        const [a, b] = [this.bodies[i], this.bodies[j]];
-        if (a.fled >= 0 || b.fled >= 0 || a.kind.shy || b.kind.shy) continue;
+    const { bodies, pushX, pushY } = this;
+    pushX.fill(0);
+    pushY.fill(0);
+    for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i];
+      if (a.fled >= 0 || a.kind.shy) continue;
+      for (let j = i + 1; j < bodies.length; j++) {
+        const b = bodies[j];
+        if (!near(a, b, 0) || b.fled >= 0 || b.kind.shy) continue;
+        const friends = a.unit.side === b.unit.side;
+        // Friends may walk through each other, but not fight or stand on the same ground.
+        if (friends && !(settled(a) && settled(b))) continue;
         const o = overlap(a, b);
-        if (!o) continue;
-        const share = b.weight / (a.weight + b.weight);
-        const most = Math.min(o.deep, 5 * TICK * 2);
-        push[i].x += o.x * most * share;
-        push[i].y += o.y * most * share;
-        push[j].x -= o.x * most * (1 - share);
-        push[j].y -= o.y * most * (1 - share);
+        if (!o || (friends && o.deep < 2)) continue;
+        const share = !friends ? b.weight / (a.weight + b.weight) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
+        const most = Math.min(o.deep, friends ? RULES.shuffle * TICK : 2);
+        pushX[i] += o.x * most * share;
+        pushY[i] += o.y * most * share;
+        pushX[j] -= o.x * most * (1 - share);
+        pushY[j] -= o.y * most * (1 - share);
       }
     }
     this.bodies.forEach((b, i) => {
-      if (b.fled < 0) this.place(b, b.x + push[i].x, b.y + push[i].y);
+      if (b.fled >= 0 || (!pushX[i] && !pushY[i])) return;
+      this.place(b, b.x + pushX[i], b.y + pushY[i]);
+      // Making room for a friend moves its place too, or it would walk straight back into him.
+      if (b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
     });
   }
 
@@ -791,7 +811,7 @@ interface Claim {
   pinned: boolean;
 }
 
-const settled = (b: Body) => b.fled < 0 && !b.kind.shy && (b.doing === "fight" || b.doing === "stand" || b.doing === "support");
+const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.doing === "support");
 
 /** The way out from one side of a body. */
 function normal(b: Body, face: Face): [number, number] {

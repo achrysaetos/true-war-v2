@@ -62,6 +62,10 @@ export interface Body {
   harm: number;
   weight: number;
   fighting: boolean;
+  /** An enemy holds its front, so it cannot turn. */
+  held: boolean;
+  /** When its front last reached an enemy. */
+  fought: number;
   vx: number;
   vy: number;
   wx: number;
@@ -91,7 +95,7 @@ export function muster(unit: Unit, order: Order): Body {
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, hunts: false, run: 0, stuck: 0,
     doing: "stand", because: "hold", foe: -1, prey: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false,
-    metres: 0, frontFoe: -1, frontFace: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false,
+    metres: 0, frontFoe: -1, frontFace: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };
   resize(body, width);
@@ -100,47 +104,61 @@ export function muster(unit: Unit, order: Order): Body {
 
 /** How far a point is from a body: 0 inside it. */
 export function gapTo(b: Body, x: number, y: number): number {
-  const [dx, dy] = [x - b.x, y - b.y];
+  const dx = x - b.x;
+  const dy = y - b.y;
   const ahead = Math.abs(dx * b.fx + dy * b.fy) - b.halfDepth;
   const aside = Math.abs(dy * b.fx - dx * b.fy) - b.halfWidth;
-  if (ahead <= 0 && aside <= 0) return 0;
-  return length(Math.max(0, ahead), Math.max(0, aside));
+  if (ahead <= 0) return aside <= 0 ? 0 : aside;
+  return aside <= 0 ? ahead : length(ahead, aside);
 }
 
-const cornerGap = (a: Body, b: Body) => {
-  let best = Infinity;
-  for (let i = -1; i <= 1; i += 2) {
-    for (let j = -1; j <= 1; j += 2) {
-      const [u, v] = [i * a.halfDepth, j * a.halfWidth];
-      best = Math.min(best, gapTo(b, a.x + a.fx * u - a.fy * v, a.y + a.fy * u + a.fx * v));
-    }
-  }
-  return best;
-};
+function cornerGap(a: Body, b: Body): number {
+  const ux = a.fx * a.halfDepth;
+  const uy = a.fy * a.halfDepth;
+  const vx = -a.fy * a.halfWidth;
+  const vy = a.fx * a.halfWidth;
+  return Math.min(gapTo(b, a.x + ux + vx, a.y + uy + vy), gapTo(b, a.x + ux - vx, a.y + uy - vy), gapTo(b, a.x - ux + vx, a.y - uy + vy), gapTo(b, a.x - ux - vx, a.y - uy - vy));
+}
+
+/** Whether the circles round two bodies come within `room` of each other. Everything finer asks this first. */
+export function near(a: Body, b: Body, room: number): boolean {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const far = a.round + b.round + room;
+  return dx * dx + dy * dy <= far * far;
+}
 
 /** How far apart two bodies are, or Infinity once that is more than `within`. */
 export function gap(a: Body, b: Body, within: number): number {
-  if (length(a.x - b.x, a.y - b.y) - a.round - b.round > within) return Infinity;
+  if (!near(a, b, within)) return Infinity;
   const g = Math.min(cornerGap(a, b), cornerGap(b, a));
   return g > within ? Infinity : g;
 }
 
 /** The shortest push that parts two bodies, pointing from `b` to `a`, or null when they are apart. */
 export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; deep: number } | null {
-  const [dx, dy] = [a.x - b.x, a.y - b.y];
-  if (length(dx, dy) > a.round + b.round + room) return null;
+  if (!near(a, b, room)) return null;
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
   const along = Math.abs(a.fx * b.fx + a.fy * b.fy);
   const across = Math.abs(a.fx * b.fy - a.fy * b.fx);
-  let best = { x: 0, y: 0, deep: Infinity };
-  for (const [one, two] of [[a, b], [b, a]]) {
-    const ahead = one.halfDepth + two.halfDepth * along + two.halfWidth * across + room;
-    const aside = one.halfWidth + two.halfWidth * along + two.halfDepth * across + room;
-    for (const [nx, ny, size] of [[one.fx, one.fy, ahead], [-one.fy, one.fx, aside]]) {
-      const d = dx * nx + dy * ny;
-      const deep = size - Math.abs(d);
-      if (deep <= 0) return null;
-      if (deep < best.deep - 1e-6) best = d < 0 ? { x: -nx, y: -ny, deep } : { x: nx, y: ny, deep };
-    }
+  let x = 0;
+  let y = 0;
+  let deep = Infinity;
+  for (let k = 0; k < 4; k++) {
+    const one = k < 2 ? a : b;
+    const two = k < 2 ? b : a;
+    const ahead = k % 2 === 0;
+    const nx = ahead ? one.fx : -one.fy;
+    const ny = ahead ? one.fy : one.fx;
+    const size = room + (ahead ? one.halfDepth + two.halfDepth * along + two.halfWidth * across : one.halfWidth + two.halfWidth * along + two.halfDepth * across);
+    const d = dx * nx + dy * ny;
+    const into = size - Math.abs(d);
+    if (into <= 0) return null;
+    if (into >= deep - 1e-6) continue;
+    deep = into;
+    x = d < 0 ? -nx : nx;
+    y = d < 0 ? -ny : ny;
   }
-  return best;
+  return { x, y, deep };
 }

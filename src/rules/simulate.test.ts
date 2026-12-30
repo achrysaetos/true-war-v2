@@ -1,9 +1,45 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
+import type { Kind, Order, Plan, Recording, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import { RULES } from "./kinds.ts";
 import { simulate } from "./simulate.ts";
+import { atan2, cos, sin } from "./trig.ts";
+import { why } from "./why.ts";
 
-const plans = () => structuredClone([cannae.armies[0].plan, cannae.armies[1].plan]) as [typeof cannae.armies[0]["plan"], typeof cannae.armies[1]["plan"]];
+const UP = Math.PI / 2;
+const v = (x: number, y: number): Vec => ({ x, y });
+type Put = { id: string; side: Side; at: Vec; kind?: Kind; men?: number; width?: number; facing?: number; path?: Vec[]; end?: Order["end"]; target?: string };
+
+/** Fights on an empty field, 800 m by 600 m, with side 0 below. */
+function field(...put: Put[]) {
+  const units: Unit[] = put.map(({ id, side, kind = "heavy", men = 400 }) => ({ id, side, name: id, kind, people: "gaul", men }));
+  const plans: [Plan, Plan] = [[], []];
+  for (const { id, side, at, width = 40, facing = side ? -UP : UP, path = [], end, target } of put) {
+    plans[side].push({ unit: id, start: { at, facing, width }, path, ...(end && { end }), ...(target && { target }) });
+  }
+  const army = (side: Side, low: number) => ({ name: side ? "Red" : "Blue", general: "", zone: { min: v(0, low), max: v(800, low + 250) }, plan: plans[side] });
+  const scenario: Scenario = {
+    id: "field", title: "", date: "", story: "", stands: 1,
+    ground: { width: 800, height: 600, areas: [] }, armies: [army(0, 0), army(1, 350)], units,
+  };
+  const recording = simulate(scenario, plans);
+  const track = (id: string) => recording.frames.map((f) => f[units.findIndex((u) => u.id === id)]);
+  const when = (id: string, kind: string) => recording.happenings.find((h) => h.kind === kind && units[h.unit].id === id)?.time ?? Infinity;
+  return { recording, track, when, scenario };
+}
+const at = (r: Recording, track: Recording["frames"][number], time: number) => track[Math.round(time / r.step)];
+const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} is not within ${by} of ${b}`);
+
+const plans = () => structuredClone([cannae.armies[0].plan, cannae.armies[1].plan]) as [Plan, Plan];
+
+test("our own sines and angles agree with the usual ones", () => {
+  for (let a = -7; a < 7; a += 0.137) {
+    near(sin(a), Math.sin(a), 1e-9, `sin ${a}`);
+    near(cos(a), Math.cos(a), 1e-9, `cos ${a}`);
+    near(atan2(Math.sin(a), Math.cos(a)), Math.atan2(Math.sin(a), Math.cos(a)), 1e-9, `angle ${a}`);
+  }
+});
 
 test("the same plans give the same battle and are left as they were", () => {
   const mine = plans();
@@ -12,8 +48,153 @@ test("the same plans give the same battle and are left as they were", () => {
   assert.deepEqual(simulate(cannae, plans()), first);
 });
 
-test("a battle ends with a reason", () => {
-  const { frames, outcome } = simulate(cannae, plans());
-  assert.ok(frames.length > 10);
-  assert.ok(outcome.why);
+test("neither side has an advantage: a mirrored battle is a draw", () => {
+  const turned = (p: Vec) => v(800 - p.x, 600 - p.y);
+  const half: Put[] = [
+    { id: "foot", side: 0, at: v(350, 200), path: [v(350, 450)] },
+    { id: "deep", side: 0, at: v(410, 200), width: 24, path: [v(420, 450)] },
+    { id: "horse", side: 0, kind: "cavalry", at: v(600, 180), width: 60, path: [v(620, 400), v(400, 480)] },
+    { id: "slings", side: 0, kind: "skirmisher", at: v(380, 240), width: 90, path: [v(380, 300)] },
+  ];
+  const other = half.map((p): Put => ({ ...p, id: `${p.id}'`, side: 1, at: turned(p.at), path: p.path?.map(turned) }));
+  const { recording } = field(...half, ...other);
+  assert.equal(recording.outcome.winner, null);
+  near(recording.outcome.lost[0], recording.outcome.lost[1], 1, "men lost");
+});
+
+test("a unit walks through its points and ends the way it was drawn", () => {
+  const { recording, track } = field(
+    { id: "a", side: 0, at: v(100, 100), path: [v(100, 200), v(200, 200)], end: { facing: -UP, width: 60 } },
+    { id: "far", side: 1, at: v(700, 550) },
+  );
+  const path = track("a").filter((_, i) => i * recording.step < 100);
+  for (const p of [v(100, 200), v(200, 200)]) assert.ok(path.some((s) => Math.hypot(s.at.x - p.x, s.at.y - p.y) < 5));
+  const end = path.findLast((s) => s.because === "hold")!;
+  near(end.at.x, 200, 1, "x");
+  near(end.facing, -UP, 0.01, "facing");
+  near(end.width, 60, 0.1, "width");
+});
+
+test("friends whose arrows cross walk through each other without delay", () => {
+  const alone = field({ id: "a", side: 0, at: v(100, 100), path: [v(300, 100)] }, { id: "far", side: 1, at: v(700, 550) });
+  const crossed = field(
+    { id: "a", side: 0, at: v(100, 100), path: [v(300, 100)] },
+    { id: "b", side: 0, at: v(200, 20), path: [v(200, 220)] },
+    { id: "far", side: 1, at: v(700, 550) },
+  );
+  assert.equal(crossed.when("a", "arrive"), alone.when("a", "arrive"));
+});
+
+test("a unit held in front breaks much sooner when it is also struck from the side", () => {
+  const front: Put[] = [
+    { id: "anvil", side: 0, at: v(400, 250) },
+    { id: "victim", side: 1, at: v(400, 300), path: [v(400, 100)] },
+    { id: "rest", side: 1, at: v(780, 590), men: 1000 },
+  ];
+  const alone = field(...front).when("victim", "break");
+  const flanked = field(...front, { id: "hammer", side: 0, at: v(480, 290), facing: Math.PI, path: [v(300, 290)] }).when("victim", "break");
+  assert.ok(flanked < alone * 0.6, `${flanked} against ${alone}`);
+});
+
+test("the deeper of two equal units drives the other back", () => {
+  const { recording, track } = field(
+    { id: "deep", side: 0, at: v(400, 200), width: 24, path: [v(400, 500)] },
+    { id: "wide", side: 1, at: v(400, 300), width: 60 },
+  );
+  assert.ok(at(recording, track("wide"), 60).at.y > 305);
+});
+
+test("a wide unit alone beats a deep one of as many men", () => {
+  const { recording } = field({ id: "deep", side: 0, at: v(400, 200), width: 20, path: [v(400, 500)] }, { id: "wide", side: 1, at: v(400, 300), width: 50 });
+  assert.equal(recording.outcome.winner, 1);
+});
+
+test("horse does little to the front of foot, and much to its back while it fights", () => {
+  const foot: Put[] = [
+    { id: "foot", side: 1, at: v(400, 300) },
+    { id: "rest", side: 1, at: v(780, 590), men: 1000 },
+  ];
+  const front = field({ id: "horse", side: 0, kind: "cavalry", men: 250, at: v(400, 150), path: [v(400, 500)] }, ...foot);
+  const back = field(
+    { id: "horse", side: 0, kind: "cavalry", men: 250, at: v(400, 500), facing: -UP, path: [v(400, 100)] },
+    { id: "anvil", side: 0, at: v(400, 275), path: [v(400, 500)] },
+    ...foot,
+  );
+  const harm = ({ recording, track }: ReturnType<typeof field>, from: number) => at(recording, track("foot"), from - 1).morale - at(recording, track("foot"), from + 10).morale;
+  assert.ok(harm(back, back.when("horse", "rear")) > 5 * harm(front, front.when("horse", "contact")));
+});
+
+test("a waiting unit strikes an enemy who passes within its ring", () => {
+  const { track } = field(
+    { id: "waits", side: 0, at: v(340, 300), facing: 0 },
+    { id: "passes", side: 1, at: v(405, 420), path: [v(405, 50)] },
+  );
+  assert.ok(track("waits").some((s) => s.because === "strikes"));
+  assert.ok(track("passes").some((s) => s.hit === "flank"));
+});
+
+test("a unit whose arrow points backwards waits to be struck, then gives ground along it", () => {
+  const { recording, track, when } = field(
+    { id: "gives", side: 0, at: v(400, 250), path: [v(400, 200)] },
+    { id: "comes", side: 1, at: v(400, 400), path: [v(400, 50)] },
+  );
+  const met = when("comes", "contact");
+  assert.equal(at(recording, track("gives"), met - 2).at.y, 250);
+  const later = at(recording, track("gives"), met + 30);
+  assert.equal(later.doing, "fallBack");
+  assert.ok(later.at.y < 235 && later.facing > 1);
+});
+
+test("nobody chases: after breaking its enemy a unit goes on along its arrow", () => {
+  const { track, when } = field(
+    { id: "horse", side: 0, kind: "cavalry", men: 400, width: 60, at: v(200, 200), path: [v(200, 400), v(500, 400)] },
+    { id: "loses", side: 1, kind: "cavalry", men: 150, width: 60, at: v(200, 400), path: [v(200, 200)] },
+    { id: "rest", side: 1, at: v(780, 590), men: 1000 },
+  );
+  assert.ok(when("loses", "break") < when("horse", "arrive"));
+  assert.ok(track("horse").some((s) => Math.hypot(s.at.x - 500, s.at.y - 400) < 2));
+});
+
+test("a target is followed wherever it goes", () => {
+  const { recording } = field(
+    { id: "hunter", side: 0, kind: "cavalry", men: 300, at: v(100, 100), target: "prey" },
+    { id: "prey", side: 1, at: v(700, 500), path: [v(500, 300), v(700, 100)] },
+  );
+  assert.ok(recording.happenings.some((h) => h.unit === 0 && h.foe === 1 && ["contact", "flank", "rear"].includes(h.kind)));
+});
+
+test("two armies that both wait still fight, because the horn sounds", () => {
+  const { recording, track } = field({ id: "a", side: 0, at: v(200, 100), men: 500 }, { id: "b", side: 1, at: v(600, 500) });
+  assert.ok(track("a").some((s) => s.because === "horn"));
+  assert.equal(recording.outcome.winner, 0);
+  assert.ok(recording.outcome.time < RULES.evening);
+});
+
+/** Plans nobody would draw, from a fixed list of numbers. */
+function wild(seed: number): Plan {
+  const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const { zone, plan } = cannae.armies[0];
+  return plan.map(({ unit, start }) => ({
+    unit,
+    start: { at: v(zone.min.x + next() * (zone.max.x - zone.min.x), zone.min.y + next() * (zone.max.y - zone.min.y)), facing: UP + next() * 2 - 1, width: start.width },
+    path: Array.from({ length: Math.floor(next() * 4) }, () => v(130 + next() * 780, 40 + next() * 620)),
+  }));
+}
+
+test("however wild the plan, the battle ends, nobody marches on the spot, and every moment can be explained", () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const { frames, step, outcome } = simulate(cannae, [wild(seed), cannae.armies[1].plan]);
+    assert.ok(outcome.time < RULES.evening, `plan ${seed} went on until evening`);
+    cannae.units.forEach((unit, i) => {
+      let still = 0;
+      for (let f = 1; f < frames.length; f++) {
+        const [was, is] = [frames[f - 1][i], frames[f][i]];
+        assert.ok(Number.isFinite(is.at.x + is.at.y + is.facing + is.men + is.morale), `${unit.id} got lost in plan ${seed}`);
+        const moved = Math.hypot(is.at.x - was.at.x, is.at.y - was.at.y) + Math.abs(sin((is.facing - was.facing) / 2));
+        still = (is.doing === "march" || is.doing === "charge") && moved < 0.01 ? still + step : 0;
+        assert.ok(still < 5, `${unit.id} marches on the spot at ${f * step} in plan ${seed}`);
+        assert.ok(why(cannae, is).endsWith("."));
+      }
+    });
+  }
 });
