@@ -1,6 +1,7 @@
 import type { Cause, Doing, Happening, Recording, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
 import { type Body, type Face, gap, gapTo, muster, near, overlap, resize, tidy, trim } from "./body.ts";
 import { PACE, RULES } from "./kinds.ts";
+import { type Ways, waysOf } from "./ways.ts";
 import { atan2, cos, length, sin } from "./trig.ts";
 
 const TICK = 0.2;
@@ -9,6 +10,8 @@ const TICKS_A_FRAME = 2;
 const FILES = 9;
 /** How near another unit must be to matter this tick, and how near an enemy to be watched. */
 const NEXT = 14;
+/** Turns a fleeing unit tries, one after the other. */
+const ESCAPES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7];
 const WATCH = 82;
 /** How far before its front a unit looks for an enemy to charge. */
 const AHEAD = [5, 20];
@@ -31,6 +34,7 @@ class Battle {
   bodies: Body[];
   sides: [number[], number[]];
   home: { x: number; y: number };
+  ways: Ways | null;
   slow: { foot: number; horse: number; outline: { x: number; y: number }[]; box: [number, number, number, number] }[];
   time = 0;
   still = 0;
@@ -79,6 +83,7 @@ class Battle {
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
     this.home = homeward(scenario, this.bodies);
+    this.ways = waysOf(scenario.ground);
     this.slow = scenario.ground.areas.map(({ kind, outline }) => {
       const [xs, ys] = [outline.map((p) => p.x), outline.map((p) => p.y)];
       return { ...PACE[kind], outline, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
@@ -248,9 +253,10 @@ class Battle {
     if (!b.kind.shy && this.beats(a, wide, a.wide, j, a.frontFoe)) [a.frontFoe, a.frontFace, a.metres, a.wide] = [j, face, metres, wide];
 
     let harm = 0;
+    const wall = this.ways && face === 0 && this.shelters(b, a) ? RULES.wall : 1;
     const barred = a.kind.mounted && !b.kind.mounted && b.health >= b.fresh * RULES.shaken;
     for (const f of [0, 1, 2, 3] as const) {
-      const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * b.kind.guard : 1;
+      const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * b.kind.guard * wall : 1;
       harm += on[f] * each * HARM[f] * poor;
     }
     let done = harm * a.kind.attack * TICK;
@@ -596,15 +602,22 @@ class Battle {
   reshape(b: Body): boolean {
     const width = b.order.end?.width;
     if (width === undefined || !b.route.length) return false;
-    const now = b.halfWidth * 2;
-    if (Math.abs(width - now) < 0.01) return false;
-    resize(b, now + clamp(width - now, -8 * TICK, 8 * TICK));
+    if (Math.abs(width - b.full) < 0.01) return false;
+    b.full += clamp(width - b.full, -8 * TICK, 8 * TICK);
+    if (!this.ways) resize(b, b.full);
     b.wx = b.post.fx;
     b.wy = b.post.fy;
     return true;
   }
 
   go(b: Body, x: number, y: number, speed: number, turning = true) {
+    if (this.ways) {
+      if (this.time >= b.looks || (b.via && length(b.via.x - b.x, b.via.y - b.y) < 2)) {
+        b.via = this.ways.way(b, { x, y });
+        b.looks = this.time + 1;
+      }
+      if (b.via) ({ x, y } = b.via);
+    }
     const [dx, dy] = [x - b.x, y - b.y];
     const far = length(dx, dy);
     if (far < 1e-3) return;
@@ -617,6 +630,20 @@ class Battle {
       b.wx = nx;
       b.wy = ny;
     }
+  }
+
+  /** Takes the front that the ground leaves room for, and its own again where it can. */
+  fit(b: Body, ways: Ways) {
+    const most = b.full / 2 + 1;
+    const room = Math.min(ways.room(b, -b.fy, b.fx, most), ways.room(b, b.fy, -b.fx, most)) - 1;
+    const width = Math.min(b.full, Math.max(RULES.narrow, room * 2));
+    const now = b.halfWidth * 2;
+    if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
+  }
+
+  /** Whether a unit holds its place with a wall between it and an enemy. */
+  shelters(b: Body, foe: Body) {
+    return b.next >= b.route.length && length(b.post.x - b.x, b.post.y - b.y) < 10 && this.ways!.walled(b, foe);
   }
 
   /** A friend in the way who is fighting, or waiting behind one who is. */
@@ -830,6 +857,7 @@ class Battle {
     const far = length(x, y);
     if (far < 0.1) [x, y] = [hx, hy];
     else [x, y] = [x / far, y / far];
+    if (this.ways) [x, y] = this.escape(b, x, y);
     b.wx = x;
     b.wy = y;
     b.rate = 3;
@@ -840,6 +868,20 @@ class Battle {
     b.foe = -1;
     const { width, height } = this.scenario.ground;
     if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20) b.doing = "gone";
+  }
+
+  /** The way nearest to the one a fleeing unit wants on which it does not run into water or a wall. */
+  escape(b: Body, x: number, y: number): [number, number] {
+    let best: [number, number] = [x, y];
+    let most = -1;
+    for (const turn of ESCAPES) {
+      const [c, s] = [cos(turn), sin(turn)];
+      const [tx, ty] = [x * c - y * s, y * c + x * s];
+      const room = this.ways!.room(b, tx, ty, 30);
+      if (room >= 30) return [tx, ty];
+      if (room > most) [best, most] = [[tx, ty], room];
+    }
+    return best;
   }
 
   inside(b: Body, x: number, y: number) {
@@ -877,6 +919,7 @@ class Battle {
         b.fx = trim(x / size);
         b.fy = trim(y / size);
       }
+      if (this.ways && b.fled < 0 && !b.metres) this.fit(b, this.ways);
       const wish = length(b.vx, b.vy) * TICK;
       if (!wish) continue;
       const pace = b.fled >= 0 ? 1 : this.footing(b, b.x, b.y) || 1;
@@ -904,7 +947,8 @@ class Battle {
         if (friends && !(settled(a) && settled(b))) continue;
         const o = overlap(a, b, friends ? 0 : 1);
         if (!o || (friends && o.deep < 2)) continue;
-        const share = !friends ? b.weight / (a.weight + b.weight) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
+        const firm = !friends && this.ways ? [this.shelters(a, b), this.shelters(b, a)] : null;
+        const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
         // Half at a time, or a unit between two enemies would be thrown to and fro.
         const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
         const to = friends ? [this.within(a, o.x, o.y), this.within(b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];

@@ -58,8 +58,8 @@ export const RULES = {
   givingGround: 0.6,
   /** A unit that holds its place behind a wall takes this share of the harm from across it, and is not pushed back. */
   wall: 0.5,
-  /** The narrowest front a unit takes up to pass between waters or cliffs, in metres. */
-  narrow: 12,
+  /** The narrowest front a unit takes up to pass between waters, cliffs or walls, in metres. */
+  narrow: 4,
   /** Metres between two bodies that fight. */
   reach: 3,
   /** How far a wider front laps round the end of a narrower one, in metres. */
