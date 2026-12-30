@@ -343,10 +343,11 @@ export class Drill {
     for (let lost = b.living.length - this.left(b, s); lost > 0; lost--) {
       const at = Math.floor(hash(b.first + b.living.length * 7) * b.living.length), chosen = b.living[at];
       // the leader, the standard and the trumpet last
-      const who = this.leads(b, chosen) ? (b.living.find((o) => !this.leads(b, o)) ?? chosen) : chosen, p = hash(who * 61) - 0.5, q = hash(who * 61 + 1), wide = b.broke < t;
+      const who = this.leads(b, chosen) ? (b.living.find((o) => !this.leads(b, o)) ?? chosen) : chosen, p = (hash(who * 61) + hash(who * 61 + 4) - 1) * 0.7, q = hash(who * 61 + 1), thick = (q + hash(who * 61 + 5) - 1) * 0.7, wide = b.broke < t;
       b.living[b.living.indexOf(who)] = b.living[b.living.length - 1];
       b.living.pop();
-      const ahead = wide ? (q - 0.5) * s.depth * 2 : s.hit === null ? (0.5 - q) * s.depth : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
+      // thinner toward the edges, so that no outline of the unit is left on the ground
+      const ahead = wide ? thick * s.depth * 2 : s.hit === null ? thick * s.depth : s.hit === "rear" ? -s.depth / 2 + q * 5 : s.hit === "flank" ? p * s.depth : s.depth / 2 + 2 - q * 6;
       const side = !wide && s.hit === "flank" ? (hash(who * 61 + 2) < 0.5 ? -1 : 1) * (s.width / 2 - q * 5) : p * s.width * (wide ? 1.4 : 1);
       this.x[who] = s.at.x + c * ahead + n * side;
       this.y[who] = s.at.y + n * ahead - c * side;

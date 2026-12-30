@@ -15,6 +15,9 @@ const STRIDE = 5;
 /** Tufts of grass along one side of a ring, rings, bytes for each tuft, and the height in metres above which none shows. */
 const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
 
+/** Metres to and fro over which men fall along the front of their unit. */
+const SWAYS = 18;
+
 /** The field: heights, the river, what stands on it, what feet and blood have done to it, and the paper it is printed on. */
 export class Land {
   /** The armies' field in metres. */
@@ -206,8 +209,10 @@ export class Land {
       }
       const fell = p ? b.fallen - p.fallen : 0;
       for (let k = 0; k < Math.min(60, fell); k++) {
-        const own = b.unit * 6101 + t * 97 + k * 3;
-        this.bleed(...place(own, (hash(own + 1) - 0.5) * b.width, b.depth / 2 - hash(own + 2) ** 2 * 40), (fell / Math.min(60, fell)) * 0.3, t, longest);
+        const own = b.unit * 6101 + t * 97 + k * 5;
+        // the fight sways, so that no straight edge of a unit is left in the grass
+        const [aside, on] = [3, 4].map((n) => (hash(own + n) - 0.5) * SWAYS);
+        this.bleed(...place(own, (hash(own + 1) - 0.5) * b.width + aside, b.depth / 2 + on - hash(own + 2) ** 2 * 40), (fell / Math.min(60, fell)) * 0.3, t, longest);
       }
     }
     // many men cross the same few metres, so each place is worn once for all of them
