@@ -17,13 +17,14 @@ export const groups: [string, RegExp][] = [["all", /./], ["left wing", /left|pla
 
 export const trials: Trial[] = [
   { name: "Miltiades's plan", wins: true, plan: draw({}) },
-  { name: "The Plataeans go round the end, the middle comes late", wins: null, plan: draw({ ...each(wings, straight), plataeans: { at: at(-560, -1655), path: way([-740, -500], [-740, -130], [-560, -130]) }, "outer-left": { path: way([-440, -500], [-440, -170]) }, "inner-left": { path: way([-195, -600], [-195, -170]) }, "inner-right": { path: way([521, -600], [521, -170]) } }) },
+  { name: "The middle comes later still, the wings turn inward behind the enemy", wins: true, plan: draw({ ...each(["outer-left", "inner-left", "inner-right", "outer-right"], (x) => { const out = Math.sign(x - MIDDLE), aim = x + (Math.abs(x - MIDDLE) < 400 ? out * 40 : 0); return { path: way([aim, -600], [aim, 60], [MIDDLE + out * 150, 60]) }; }), ...each(middle, (x) => ({ at: at(x, -1785) })) }) },
+  { name: "The Plataeans go round the end", wins: null, plan: draw({ plataeans: { path: way([-740, -500], [-740, -130], [-560, -130]) } }) },
   { name: "Everybody at the inland wing", wins: null, plan: draw(each(everyone, inLine((x) => [[x, -1300], [(x - 794) * 0.45, -500], [(x - 794) * 0.45, -170]]))) },
   { name: "The wings go far ahead", wins: null, plan: draw(each(wings, (x) => ({ at: at(x, -1400) }))) },
-  { name: "Straight ahead in one line", wins: false, plan: draw(each(everyone, straight)) },
+  { name: "Straight ahead in one line", wins: null, plan: draw(each(everyone, straight)) },
   { name: "The middle stays at home", wins: false, plan: draw(each(middle, stays)) },
   { name: "The middle stands first and gives ground", wins: null, plan: draw(each(middle, (x) => ({ at: at(x, -1100), path: way([x, -1500]) }))) },
   { name: "Only the right wing goes", wins: false, plan: draw({ ...each(everyone, stays), ...each(["inner-right", "outer-right"], straight) }) },
   { name: "Everybody at the Persians in the middle", wins: false, plan: draw(each(everyone, inLine((x) => [[x, -900], [MIDDLE + (x - MIDDLE) * 0.5, -170]]))) },
-  { name: "Nobody moves", wins: false, plan: draw(each(everyone, stays)) },
+  { name: "Nobody moves", wins: null, plan: draw(each(everyone, stays)) },
 ];

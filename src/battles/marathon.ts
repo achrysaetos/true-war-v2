@@ -40,11 +40,10 @@ const plan = (side: Side, order: (id: string, x: number) => { way: Place[]; back
 
 /** Where the middle of both lines is. */
 export const MIDDLE = 163;
-/** The two thin tribes follow a little behind. The wings break through beside the best men of the King and turn inward on their backs. */
+/** The two thin tribes follow a little behind. Beside them the inner tribes bear outward, past the best men of the King, so that both wings strike his weaker ones together. */
 const miltiades = plan(0, (id, x) => {
-  if (id === "leontis" || id === "antiochis") return { way: [[x, -600], [x, -170]], back: 90 };
-  const out = Math.sign(x - MIDDLE), aim = x + out * (id.startsWith("inner") ? 38 : -30);
-  return { way: [[aim, -600], [aim, -170], [aim, 60], [MIDDLE + out * 200, 60]] };
+  const out = id.startsWith("inner") ? Math.sign(x - MIDDLE) * 40 : 0;
+  return { way: [[x + out, -600], [x + out, -170]], back: id === "leontis" || id === "antiochis" ? 90 : 0 };
 });
 /** The line stands in its place and shoots. */
 const datis = plan(1, () => ({ way: [] }));
@@ -54,12 +53,13 @@ export const marathon: Scenario = {
   title: "Marathon",
   date: "490 BC",
   scale: SCALE,
+  goal: { holds: 1, until: 360 },
   ground: groundOf("marathon", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
     {
       name: "Athens", general: "Miltiades",
       story:
-        "You are Miltiades. The Great King's army stands before its ships with thousands of bows, in a line so long that you had to thin your middle to match it. A mile of open plain lies between you, and the Spartans are not coming. Break them.",
+        "You are Miltiades. The Great King's army stands before its ships with thousands of bows, in a line so long that you had to thin your middle to match it. A mile of open plain lies between you, and the Spartans are not coming. Break them before evening.",
       strength: 9984, zone: { min: at(-1000, -1790), max: at(950, -1000) }, plan: miltiades },
     {
       name: "Persia", general: "Datis",
