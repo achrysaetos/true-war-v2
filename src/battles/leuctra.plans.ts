@@ -1,5 +1,5 @@
 import { at, leuctra } from "./leuctra.ts";
-import { drawer, type Trial } from "./trials.ts";
+import { drawer, redrawn, type Trial } from "./trials.ts";
 
 const draw = drawer(leuctra);
 type Place = [x: number, y: number];
@@ -19,4 +19,23 @@ export const trials: Trial[] = [
   { name: "Everyone waits at the back", wins: null, plan: draw({ horse: { at: at(480, 420), ...stays }, thebans: { at: at(281, 400), ...stays }, band: { at: at(360, 400), ...stays }, near: { at: at(161, 400), ...stays }, far: { at: at(-5, 400), ...stays } }) },
   { name: "Nobody moves", wins: null, plan: draw({ horse: stays, thebans: stays, band: stays, near: stays, far: stays }) },
   { name: "The right attacks and the column stays", wins: null, plan: draw({ thebans: stays, band: stays, near: { at: at(171, 165), ...way([171, -190]) }, far: { at: at(25, 205), ...way([25, -190]) } }) },
+];
+
+const sparta = redrawn(leuctra), stay = () => ({});
+const to = (...places: Place[]) => () => way(...places);
+/** For a player who leads Sparta against the deep column. */
+export const others: Trial[] = [
+  { name: "Cleombrotus's plan", wins: false, plan: sparta({}) },
+  { name: "The king stands and the allies come round", wins: null, plan: sparta({ king: stay, morai: stay, "first-mora": stay, "allies-right-2": to([75, 60], [200, 130]), "allies-right-1": to([-50, 130], [150, 230]) }) },
+  { name: "The king's wing gives ground before the column", wins: null, plan: sparta({ king: to([254, -400]), "first-mora": to([308, -400]), morai: to([181, -400]), "allies-right-1": to([-50, 150]), "allies-right-2": to([75, 150]), "allies-left-1": to([-302, 250], [-50, 350]), "allies-left-2": to([-176, 200], [50, 330]) }) },
+  { name: "The king goes over to the middle", wins: null, plan: sparta({ king: () => ({ at: at(-80, -260), ...stays }) }) },
+  { name: "The allies attack the hanging right", wins: null, plan: sparta({ "allies-right-1": to([-50, 260]), "allies-right-2": to([75, 200]), "allies-left-1": to([-300, 260], [-60, 330]), "allies-left-2": to([-175, 240], [0, 330]) }) },
+  { name: "The first regiment goes straight in", wins: null, plan: sparta({ "first-mora": to([320, 130]) }) },
+  { name: "Nobody moves", wins: null, plan: sparta({ "": stay }) },
+  { name: "Only the king attacks", wins: null, plan: sparta({ "": stay, king: to([260, 130]) }) },
+  { name: "The regiments attack, the allies stand", wins: null, plan: sparta({ "": stay, "laconian-horse": to([250, 60]), king: to([260, 130]), morai: to([186, 130]), "first-mora": to([320, 130]) }) },
+  { name: "The king and the first regiment attack", wins: true, plan: sparta({ "": stay, king: to([260, 130]), "first-mora": to([400, -60], [420, 80], [330, 110]) }) },
+  { name: "Nobody moves but the horse", wins: null, plan: sparta({ "": stay, "laconian-horse": to([250, 60]) }) },
+  { name: "The king waits, the others draw round him", wins: null, plan: sparta({ "": stay, "allies-right-2": to([75, -120]), "allies-right-1": to([-50, -120]), "allied-horse": to([-420, 200], [-200, 380], [30, 330]) }) },
+  { name: "Everybody stands, the allied horse rides round", wins: null, plan: sparta({ "": stay, "allied-horse": to([-420, 200], [-200, 480], [150, 330]) }) },
 ];

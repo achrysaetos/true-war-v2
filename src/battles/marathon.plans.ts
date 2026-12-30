@@ -1,5 +1,5 @@
 import { at, marathon, MIDDLE } from "./marathon.ts";
-import { type Change, drawer, type Trial } from "./trials.ts";
+import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
 
 const draw = drawer(marathon);
 type Place = [x: number, y: number];
@@ -27,4 +27,20 @@ export const trials: Trial[] = [
   { name: "Only the right wing goes", wins: false, plan: draw({ ...each(everyone, stays), ...each(["inner-right", "outer-right"], straight) }) },
   { name: "Everybody at the Persians in the middle", wins: false, plan: draw(each(everyone, inLine((x) => [[x, -900], [MIDDLE + (x - MIDDLE) * 0.5, -170]]))) },
   { name: "Nobody moves", wins: null, plan: draw(each(everyone, stays)) },
+];
+
+const persia = redrawn(marathon);
+const to = (...places: Place[]) => () => ({ path: way(...places) });
+/** For a player who leads Persia against the plan of Miltiades. */
+export const others: Trial[] = [
+  { name: "Datis's plan", wins: false, plan: persia({}) },
+  { name: "The best men charge the thin middle", wins: null, plan: persia({ persians: to([273, -900]), sacae: to([53, -900]) }) },
+  { name: "The best men change places with the wings", wins: null, plan: persia({ persians: () => ({ at: at(445, -170) }), "inner-sea": () => ({ at: at(216, -170) }), sacae: () => ({ at: at(-262, -170) }), "inner-inland": () => ({ at: at(-26, -170) }) }) },
+  { name: "The wings hang back behind the best men", wins: null, plan: persia({ "outer-inland": () => ({ at: at(-493, 60) }), "inner-inland": () => ({ at: at(-251, 0) }), "inner-sea": () => ({ at: at(451, 0) }), "outer-sea": () => ({ at: at(693, 60) }) }) },
+  { name: "The wings give ground before the Greek wings", wins: null, plan: persia({ "outer-inland": to([-493, 150]), "inner-inland": to([-251, 150]), "inner-sea": to([451, 150]), "outer-sea": to([693, 150]) }) },
+  { name: "The outer wings stand as reserves behind the inner", wins: null, plan: persia({ "outer-inland": () => ({ at: at(-251, 0) }), "outer-sea": () => ({ at: at(451, 0) }) }) },
+  { name: "Everybody charges", wins: null, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y - 180 }] }) }) },
+  { name: "Everybody marches off inland", wins: false, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y + 60 }, { x: 40, y: p.y + 60 }] }) }) },
+  { name: "The best men break the middle and turn on the wings", wins: true, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [-200, -350]) }) },
+  { name: "The best men break the middle and both turn on one wing", wins: true, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [350, -350]) }) },
 ];
