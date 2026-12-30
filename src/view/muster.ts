@@ -2,6 +2,7 @@ import { moment } from "../shared/moment.ts";
 import type { Recording, Scenario, Unit, UnitState } from "../shared/types.ts";
 import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
+import { cornerOf } from "./corner.ts";
 import { clamp, hash } from "./math.ts";
 import { closing } from "./meeting.ts";
 import { dressFor, mannerOf } from "./people.ts";
@@ -67,7 +68,7 @@ export class Muster implements Footage {
     const { drill } = this, kinds: SoldierKind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
     const kindOf = (u: Unit): number => {
       const id = dressFor(u), manner = mannerOf(u), known = kinds.findIndex((k) => k.id === id);
-      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
+      return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, drives: manner.drives, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
     };
     const units = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], kind = kindOf(u);
@@ -197,11 +198,11 @@ export class Muster implements Footage {
   }
 
   bodies(second: number): UnitMoment[] | undefined {
-    const { scenario } = this, K = scenario.scale, { width, height } = scenario.ground;
+    const { scenario } = this, corner = cornerOf(scenario);
     if (!this.course || second < 0 || second * RATE > this.last(this.course)) return undefined;
     return (this.passed[second] ??= this.states(second).map((s, unit, all) => {
       const { count } = this.roster.units[unit], up = Math.round((s.men / scenario.units[unit].men) * count), runs = s.doing === "rout", gone = s.doing === "gone", near = closing(unit, all);
-      return { unit, x: s.at.x + near.x - (width / 2) * K, y: s.at.y + near.y - (height / 2) * K, facing: Math.PI / 2 - s.facing, width: s.width, depth: s.depth, standing: runs || gone ? 0 : up, running: runs ? up : 0, fallen: count - up, contact: s.doing === "fight" || s.doing === "charge" ? 0.35 : 0, broken: runs || (gone && s.because !== "spent") };
+      return { unit, x: s.at.x + near.x + corner.x, y: s.at.y + near.y + corner.y, facing: Math.PI / 2 - s.facing, width: s.width, depth: s.depth, standing: runs || gone ? 0 : up, running: runs ? up : 0, fallen: count - up, contact: s.doing === "fight" || s.doing === "charge" ? 0.35 : 0, broken: runs || (gone && s.because !== "spent") };
     }));
   }
   /** The units by the rules at a second, in real metres from the field's lower left corner. */

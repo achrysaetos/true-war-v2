@@ -28,7 +28,7 @@ export function guise(kind: SoldierKind, role: string): string {
   return kind.id + (role === "standard" ? "+standard" : role === "trumpet" ? "+trumpet" : "");
 }
 /** The figure of the animal he rides. */
-export const mountOf = (kind: SoldierKind): string | null => (kind.mounted ? "horse" : null);
+export const mountOf = (kind: SoldierKind): string | null => (kind.drives === "elephant" ? "elephant" : kind.drives ? "chariot" : kind.mounted ? "horse" : null);
 
 /** Nine vec4s a figure, matching `Look` in the shaders. */
 export const LOOK_BYTES = 144;
@@ -42,5 +42,5 @@ export function writeLook(out: DataView, at: number, d: Dress, horse: boolean): 
   put(5, hex(d.hair), 1);
   put(6, d.plume ? hex(d.plume) : [0, 0, 0], d.plume ? 1 : 0);
   put(7, hex(d.people ?? d.shield), horse ? 1 : 0);
-  [d.device, d.hem ? 1 : 0, d.checks ? 1 : 0, d.horse === 3 ? 2 : d.woven ? 1 : 0].forEach((v, i) => out.setUint32(at + 128 + i * 4, v, true));
+  [d.device, d.hem ? 1 : 0, d.checks ? 1 : 0, d.drives === "elephant" ? 3 : d.horse === 3 ? 2 : d.woven ? 1 : 0].forEach((v, i) => out.setUint32(at + 128 + i * 4, v, true));
 }

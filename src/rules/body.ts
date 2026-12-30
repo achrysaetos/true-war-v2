@@ -1,10 +1,14 @@
 import { layout } from "../shared/formation.ts";
 import type { Cause, Doing, Order, Unit, Vec } from "../shared/types.ts";
-import { KINDS, type Strength } from "./kinds.ts";
+import { KINDS, RULES, type Strength } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
+import type { Ways } from "./ways.ts";
 
 /** Front, left, right, rear. */
 export type Face = 0 | 1 | 2 | 3;
+
+/** A place a unit has picked for itself, and since when. */
+export interface Spot { x: number; y: number; fx: number; fy: number; since: number; row: number }
 
 /** Everything the rules keep about one unit while the battle runs. */
 export interface Body {
@@ -59,6 +63,9 @@ export interface Body {
   /** Where it goes now to get round something, and until when it need not look again. */
   via: Vec | null;
   looks: number;
+  /** Where a beaten unit means to leave the field, and where it was when it last got on. */
+  exit: Vec | null;
+  got: Vec & { time: number };
   /** Seconds it has marched without getting anywhere. */
   stuck: number;
   doing: Doing;
@@ -77,6 +84,12 @@ export interface Body {
   wavered: boolean;
   /** Until when its close order is lost, on rough ground or just after it. */
   ragged: number;
+  /** Its ways round what it cannot cross. */
+  ways: Ways | null;
+  /** No enemy has seen it yet. */
+  hidden: boolean;
+  /** Until when its first blow comes as a surprise. */
+  surprise: number;
   /** It has made the one charge it had. */
   done: boolean;
   /** It has nowhere left to step back to. */
@@ -109,6 +122,12 @@ export interface Body {
   wy: number;
   rate: number;
 }
+
+/** The ground a body covers. */
+export type Box = Pick<Body, "x" | "y" | "fx" | "fy" | "halfWidth" | "halfDepth" | "round">;
+
+/** The ground it would cover somewhere else. */
+export const boxAt = ({ halfWidth, halfDepth, round }: Body, { x, y, fx, fy }: Spot): Box => ({ x, y, fx, fy, halfWidth, halfDepth, round });
 
 /** Rounds alike above and below zero, so that a mirrored battle stays mirrored to the last digit. */
 const even = (n: number, parts: number) => (n < 0 ? -Math.round(-n * parts) : Math.round(n * parts)) / parts;
@@ -143,8 +162,8 @@ export function muster(unit: Unit, order: Order): Body {
     order, came: at, route: order.path, next: 0,
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
-    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0,
-    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, done: false, cornered: false, left: false,
+    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, hidden: false, ways: null, surprise: 0, done: false, cornered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };
@@ -153,7 +172,7 @@ export function muster(unit: Unit, order: Order): Body {
 }
 
 /** How far a point is from a body: 0 inside it. */
-export function gapTo(b: Body, x: number, y: number): number {
+export function gapTo(b: Box, x: number, y: number): number {
   const dx = x - b.x;
   const dy = y - b.y;
   const ahead = Math.abs(dx * b.fx + dy * b.fy) - b.halfDepth;
@@ -162,7 +181,7 @@ export function gapTo(b: Body, x: number, y: number): number {
   return aside <= 0 ? ahead : length(ahead, aside);
 }
 
-function cornerGap(a: Body, b: Body): number {
+function cornerGap(a: Box, b: Box): number {
   const ux = a.fx * a.halfDepth;
   const uy = a.fy * a.halfDepth;
   const vx = -a.fy * a.halfWidth;
@@ -171,7 +190,7 @@ function cornerGap(a: Body, b: Body): number {
 }
 
 /** Whether the circles round two bodies come within `room` of each other. Everything finer asks this first. */
-export function near(a: Body, b: Body, room: number): boolean {
+export function near(a: Box, b: Box, room: number): boolean {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   const far = a.round + b.round + room;
@@ -179,14 +198,14 @@ export function near(a: Body, b: Body, room: number): boolean {
 }
 
 /** How far apart two bodies are, or Infinity once that is more than `within`. */
-export function gap(a: Body, b: Body, within: number): number {
+export function gap(a: Box, b: Box, within: number): number {
   if (!near(a, b, within)) return Infinity;
   const g = Math.min(cornerGap(a, b), cornerGap(b, a));
   return g > within ? Infinity : g;
 }
 
 /** The shortest push that parts two bodies, pointing from `b` to `a`, or null when they are apart. */
-export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; deep: number } | null {
+export function overlap(a: Box, b: Box, room = 0): { x: number; y: number; deep: number } | null {
   if (!near(a, b, room)) return null;
   const dx = a.x - b.x;
   const dy = a.y - b.y;
@@ -221,3 +240,6 @@ export function normal(b: Body, face: Face): [number, number] {
   if (face === 3) return [-b.fx, -b.fy];
   return face === 1 ? [-b.fy, b.fx] : [b.fy, -b.fx];
 }
+
+/** How far to the side of a front its enemy is still in reach. Nobody laps round a beast, and it runs on past whoever stands beside its way. */
+export const lapOf = (a: Body, b: Body) => (a.kind.beast || b.kind.beast ? RULES.reach : RULES.lap);
