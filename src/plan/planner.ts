@@ -18,6 +18,7 @@ const REST = 1.6;
 const REST_FINGER = 420;
 /** A Mac makes a click with Control held a right click, but tells the page of the left button. */
 const MAC = /Mac/.test(navigator.platform);
+const BACKWARDS = "They hold until struck, then give ground to here.";
 const CLOSER = MAC ? "Pinch or scroll" : "Turn the wheel";
 
 /** Some of the men, as the line at the foot of the map names them. */
@@ -98,10 +99,17 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (!hand.isLong(grab!.way)) return ["Drag to lay out their front, or let go to send them here."];
       const still = (id: string) => sheet.orders[id].start === grab!.from.orders[id].start && sheet.orders[id].path === grab!.from.orders[id].path;
       if (sheet.picked.every(still)) return [hand.moves(lead.unit) ? "There is no room for this front here." : "They can't march. They must stand on your own ground."];
+      const placed = lead.start !== grab!.from.orders[lead.unit].start;
+      if (!midway && givesGround(lead.start, lead.path, lead.target)) return [placed ? "Their arrow leads behind them now: they hold until struck, then give ground." : BACKWARDS];
+      if (placed && !midway) return ["They stand here when the battle begins."];
       if (lead.target) return ["They attack ", spoken(lead.target), "."];
       if (lead.end && lead.path.length) return met(lead.unit, " If they win, they march on.") ?? ["They march here and form this front."];
-      if (!midway && givesGround(lead.start, lead.path, lead.target)) return ["Their arrow leads behind them now: they hold until struck, then give ground."];
-      return [midway ? "They turn and form this front." : "They stand here when the battle begins."];
+      return ["They turn and form this front."];
+    }
+    // Whoever is picked can attack the enemy under the hand, also where somebody else's arrow lies on him.
+    if (!grab && "foe" in grip && grip.foe && !hand.touch && sheet.picked.some((id) => hand.moves(id)) && !(grip.on === "arrow" && sheet.picked.includes(grip.unit))) {
+      const foes = hand.together(hand.enemy, grip.foe);
+      return [who(grip.foe), sheet.picked.some((id) => foes.includes(sheet.orders[id].target ?? "")) ? "The men you picked attack them." : "Right-click them to attack."];
     }
     if (grip.on === "ground") {
       if (!grab && grip.foe) return [who(grip.foe), "Pull an arrow onto them to attack them."];
@@ -117,13 +125,16 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
       const held = bound(grip.unit);
       if (held) return [held];
-      if (!midway && givesGround(order.start, order.path, order.target)) return ["They hold until struck, then give ground to here."];
+      if (!midway && givesGround(order.start, order.path, order.target)) return [BACKWARDS];
       const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
       if (order.target) return ["They attack ", spoken(order.target), "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
     }
-    if (grip.on === "arrow") return [who(grip.unit), ...met(grip.unit) ?? [bound(grip.unit) ?? (grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march.")]];
+    if (grip.on === "arrow") {
+      const pull = grip.rest ? "Pull the arrow aside to bend their march." : `Pull the arrow to ${order.target ? "change" : "draw"} their march.`;
+      return [who(grip.unit), ...met(grip.unit) ?? (bound(grip.unit) ? [bound(grip.unit)!] : order.target ? ["They attack ", spoken(order.target), `. ${pull}`] : [pull])];
+    }
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = !hand.moves(grip.unit) ? (midway ? "They can't move." : `They can't march. ${lays()} to place them, and they shoot from there.`)
       : alone ? `Drag to draw their march. ${lays()} to lay out their front. ${hand.touch ? "Tap" : "Click"} again for one unit.`
@@ -278,6 +289,11 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     grab = undefined;
     tell();
   };
+  function pick(picked: string[]) {
+    if (grab) return;
+    sheet = { ...sheet, picked };
+    tell();
+  }
   function step(from: Orders[], to: Orders[]) {
     const orders = grab ? undefined : from.pop();
     if (!orders) return;
@@ -294,10 +310,14 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     tell();
   }
   const key = (e: KeyboardEvent) => {
-    if (e.key === "Escape") letGo();
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+    if (e.key === "Escape") return grab ? letGo() : pick([]);
+    if (!e.ctrlKey && !e.metaKey) return;
+    const letter = e.key.toLowerCase();
+    if (letter !== "z" && letter !== "a") return;
     e.preventDefault();
-    if (e.shiftKey) step(future, past); else step(past, future);
+    if (letter === "a") pick(Object.keys(sheet.orders));
+    else if (e.shiftKey) step(future, past);
+    else step(past, future);
   };
 
   let shown = performance.now();
@@ -341,7 +361,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   canvas.addEventListener("pointerup", up, { signal });
   canvas.addEventListener("pointercancel", (e) => (lift(e), letGo()), { signal });
   canvas.addEventListener("wheel", wheel, { signal, passive: false });
-  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
+  // A right drag may end over the words or a button, and no menu belongs there either.
+  addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
   addEventListener("keydown", key, { signal });
   tell();
   let frame = requestAnimationFrame(show);
