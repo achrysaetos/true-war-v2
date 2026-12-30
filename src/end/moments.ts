@@ -1,4 +1,5 @@
 import { mounted as rides } from "../shared/formation.ts";
+import { KINDS } from "../rules/kinds.ts";
 import type { Happening, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 
 /** How a blow landed. "near" is a battle in which nobody broke: the unit that came closest to it. "unseen" is known only from the rules, which say who hurt the unit most. */
@@ -41,6 +42,8 @@ const mounted = (u: Unit) => rides(u.kind);
 const round = (blow: Cause) => blow === "rear" || blow === "flank";
 /** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. Skirmishers are too light to carry others with them. */
 const PANIC = { seconds: 12, metres: 90 };
+/** Nobody whose heart was above this came close to breaking. */
+const SHAKEN = 0.5;
 /** A second moment has to explain at least this share of what the first one does. */
 const SECOND = 0.35;
 
@@ -60,7 +63,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   /** How many of those struck in each moment were struck from behind. */
   const behind = new Map<Moment, number>();
   const fallen = new Map<number, { fall: Happening; moment: Moment }>();
-  for (const fall of happenings.filter((h) => h.kind === "break" || h.kind === "destroyed").sort((a, b) => a.time - b.time)) {
+  for (const fall of happenings.filter((h) => (h.kind === "break" || h.kind === "destroyed") && h.time <= outcome.time).sort((a, b) => a.time - b.time)) {
     const { unit, time, at } = fall;
     if (fallen.has(unit) || !beaten(units[unit].side)) continue;
     const blow = cause(scenario, recording, fall);
@@ -89,23 +92,26 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     moment.ended = time;
     fallen.set(unit, { fall, moment });
   }
-  if (!found.length) return happenings.some((h) => h.kind === "break" && beaten(units[h.unit].side)) ? [] : nearest(scenario, recording);
+  if (!found.length) return happenings.some((h) => h.kind === "break" && h.time <= outcome.time && beaten(units[h.unit].side)) ? [] : nearest(scenario, recording);
 
   for (const m of found) {
     m.struck.sort((a, b) => share(units[b]) - share(units[a]));
-    if (round(m.blow)) pose(m, recording);
+    if (round(m.blow) || m.blow === "volley" || m.blow === "contact") pose(m, recording);
   }
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
-  const freed = rest.find((m) => m.ended < first.time && m.struck.some((u) => share(units[u]) === 1) && m.strikers.some((s) => first.strikers.includes(s)));
-  const second = freed ?? rest.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
+  const lead = (list: number[]) => units[list[0]].name;
+  const others = rest.filter((m) => lead(m.strikers) !== lead(first.strikers) || lead(m.struck) !== lead(first.struck));
+  const freed = others.find((m) => m.ended < first.time && m.struck.some((u) => share(units[u]) === 1) && m.strikers.some((s) => first.strikers.includes(s)));
+  const second = freed ?? others.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
 }
 
-/** Stops an attack from the side or behind where the most of its strikers are at work, and names first those seen there. */
+/** Stops an attack where the most of its strikers are at work, and names first those seen there. A blow from the side or behind is shown as it falls, and a fight or a shower of arrows as late as it lasts. */
 function pose(m: Moment, { frames, step }: Recording) {
-  const at = (f: number) => m.strikers.filter((s) => frames[f][s].doing === "fight" && m.struck.includes(frames[f][s].foe));
+  const work = m.blow === "volley" ? "shoot" : "fight";
+  const at = (f: number) => m.strikers.filter((s) => frames[f][s].doing === work && m.struck.includes(frames[f][s].foe));
   let best = Math.round(m.began / step);
-  for (let f = best; f * step < m.ended; f++) if (at(f).length > at(best).length) best = f;
+  for (let f = best; f < frames.length && f * step <= m.ended; f++) if (at(f).length > at(best).length || (!round(m.blow) && at(f).length === at(best).length)) best = f;
   const working = at(best);
   const hits = (unit: number) => working.filter((s) => frames[best][s].foe === unit).length;
   m.time = best * step;
@@ -125,8 +131,8 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
     if (s.foe !== unit) return null;
     if (s.doing === "shoot") return "volley";
     if (s.doing === "fight") return sideOf(frames[f][unit], s.at);
-    // riders who shoot over their shoulders, and a charge that broke its enemy as it struck
-    if (s.doing === "fallBack") return striker === foe && !touching(frames[f][unit], s) ? "volley" : null;
+    // riders who shoot over their shoulders, foot who give ground blow by blow, and a charge that broke its enemy as it struck
+    if (s.doing === "fallBack") return striker !== foe || touching(frames[f][unit], s) ? null : KINDS[units[striker].kind].missile ? "volley" : "contact";
     if (s.doing !== "charge" || (end - f) * step > IMPACT) return null;
     const from = sideOf(frames[f][unit], s.at);
     return from === "contact" ? "charge" : from;
@@ -145,7 +151,8 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
     }
   });
   if (!best) {
-    if (foe < 0) return null;
+    // an enemy who has himself run since is not who won the fight, though the rules remember him
+    if (foe < 0 || ["rout", "gone"].includes(frames[end][foe].doing)) return null;
     // a charge can break a unit between two frames, and then only the news tells of it
     const news = happenings.filter((h) => h.unit === foe && h.foe === unit && h.time <= time && time - h.time <= PAUSE);
     const kind = (["rear", "flank", "charge", "contact", "volley"] as const).find((k) => news.some((h) => h.kind === k));
@@ -173,9 +180,9 @@ function sideOf(body: UnitState, p: Vec): "contact" | "flank" | "rear" {
 
 /** Nobody broke, so the enemy who came closest to it shows where to press next time. */
 function nearest(scenario: Scenario, recording: Recording): Moment[] {
-  const { frames, step, happenings } = recording;
-  let [unit, at, low] = [-1, 0, 1];
-  frames.forEach((frame, f) =>
+  const { frames, step, happenings, outcome } = recording;
+  let [unit, at, low] = [-1, 0, SHAKEN];
+  frames.slice(0, Math.round(outcome.time / step) + 1).forEach((frame, f) =>
     frame.forEach((s, u) => {
       if (scenario.units[u].side === 1 && s.morale < low) [unit, at, low] = [u, f, s.morale];
     }),
