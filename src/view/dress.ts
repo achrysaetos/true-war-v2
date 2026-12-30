@@ -1,4 +1,5 @@
 /** Who wears what. Hue says who a man is; nothing else in the picture may use it. One line to a kind of soldier. */
+export type Drives = "elephant" | "chariot" | "scythed chariot";
 export interface Dress {
   /** Names in figures.json. */
   figures: string[];
@@ -9,7 +10,7 @@ export interface Dress {
   /** 0 bridled and saddled, 1 bare, 2 in armour, 3 a loaded camel, 4 a loaded mule. */
   horse?: 0 | 1 | 2 | 3 | 4;
   /** What carries him, if it is no horse: he drives an elephant, or stands in a chariot behind its team. */
-  drives?: "elephant" | "chariot" | "scythed chariot";
+  drives?: Drives;
   weapon: number;
   /** Tall body shield that hangs in front rather than being held out. */
   long: boolean;

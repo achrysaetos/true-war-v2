@@ -79,13 +79,21 @@ export const pharsalus: Scenario = {
   id: "pharsalus",
   title: "Pharsalus",
   date: "9 August, 48 BC",
-  story:
-    "Romans face Romans. You are Caesar, with half as many legionaries as Pompey and one rider to his seven. All his horse stands on one wing, and it will come for your open side. Take six cohorts out of your line and have them waiting there.",
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
   armies: [
-    { name: "Caesar", general: "Caesar", strength: men(0), zone: { min: v(80, 10), max: v(840, 305) }, plan: caesar },
-    { name: "Pompey", general: "Pompey", strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey },
+    {
+      name: "Caesar", general: "Caesar",
+      story:
+        "Romans face Romans. You are Caesar, with half as many legionaries as Pompey and one rider to his seven. All his horse stands on one wing, and it will come for your open side. You have taken six cohorts out of your line to wait for it there.",
+      strength: men(0), zone: { min: v(80, 10), max: v(840, 305) }, plan: caesar,
+    },
+    {
+      name: "Pompey", general: "Pompey",
+      story:
+        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them.",
+      strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey,
+    },
   ],
   units,
   groups: {
