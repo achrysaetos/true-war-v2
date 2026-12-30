@@ -10,7 +10,7 @@ import type { LandName } from "../../src/ground/lands.ts";
 /**
  * Version 1's scenario, how many real men one of its men stood for, and how deep men wade in its river and its sea. A land
  * grows with its men, so that version 1's places times the root of `men` still fall on the same spots. Water keeps its
- * depth, and works their widths and heights.
+ * depth, and works their widths and heights. Woods keep the number of their trees, which stand farther apart and are stouter.
  */
 const BATTLES: Record<LandName, { from?: string; men?: number; wades?: number; shore?: number }> = {
   cannae: { from: "cannae-full" },
@@ -54,7 +54,7 @@ for (const name of (asked.length ? asked : Object.keys(BATTLES)) as LandName[]) 
   if (unknown.length) throw new Error(`${old}: nothing here carries ${unknown.join(", ")}`);
   const { size, river, sea, walls = [], works = [], cover = [], springs = [], fog, north = 0, dust = 0.5, wet = 0, latitude, season, wind } = ground;
   const drawn: Omit<Land, "areas"> = {
-    size, ...measured(ground), ...(river && { river: winding(river, size) }), ...(typeof sea === "number" && { sea }), walls, springs,
+    size, grown: 1, ...measured(ground), ...(river && { river: winding(river, size) }), ...(typeof sea === "number" && { sea }), walls, springs,
     works: works.map(({ line, ditch, bank, fence, boughs, stakes, towers }) => ({ line, ditch, bank, fence, boughs, stakes, towers })), ...(fog && { fog }),
     cover: cover.map(({ kind, edge, height, trees }) => ({ kind, edge, height, ...(trees && { trees }) })),
     starts, north, dust, wet, ...(latitude !== undefined && { latitude }), ...(season !== undefined && { season }), ...(wind && { wind }),
@@ -68,9 +68,9 @@ for (const name of (asked.length ? asked : Object.keys(BATTLES)) as LandName[]) 
 function grown(land: Land, by: number): Land {
   const far = ([x, y]: Point): Point => hundredths([x * by, y * by]), { size, cell, unit, river, sea, walls, works, cover, springs, fog, areas } = land;
   return {
-    ...land, size: [size[0] * by, size[1] * by], cell: cell * by, unit: unit * by,
+    ...land, size: [size[0] * by, size[1] * by], grown: by, cell: cell * by, unit: unit * by,
     ...(river && { river: { ...river, course: river.course.map(far), width: Math.round(river.width * by) } }), ...(sea !== undefined && { sea: sea * by }), ...(fog && { fog: { ...fog, top: fog.top * by } }),
-    walls: walls.map((w) => ({ ...w, line: w.line.map(far) })), works: works.map((w) => ({ ...w, line: w.line.map(far) })), cover: cover.map((c) => ({ ...c, edge: c.edge.map(far) })), springs: springs.map(far),
+    walls: walls.map((w) => ({ ...w, line: w.line.map(far) })), works: works.map((w) => ({ ...w, line: w.line.map(far) })), cover: cover.map((c) => ({ ...c, edge: c.edge.map(far), ...(c.trees && { trees: { spacing: c.trees.spacing * by, trunk: c.trees.trunk * by } }) })), springs: springs.map(far),
     areas: areas.map(({ kind, outline }) => ({ kind, outline: outline.map((p) => rounded([p[0] * by, p[1] * by])) })),
   };
 }

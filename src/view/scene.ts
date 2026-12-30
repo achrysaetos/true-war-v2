@@ -12,11 +12,11 @@ export function scene(scenario: Scenario): Pick<Roster, "scenario" | "ground"> {
   const { id, ground, scale, armies } = scenario, corner = cornerOf(scenario);
   const { land: name, width, height } = ground, land = name && LANDS[name], size: Point = land?.size ?? [width * scale, height * scale];
   const [cols, rows] = size.map((m) => Math.floor(m / CELL) + 1), high = land ? heightsOf(land) : () => 0;
-  const { starts = 9 * 60, river, sea, walls = [], north, dust, wet, latitude, season, wind } = land ?? {};
+  const { starts = 9 * 60, grown = 1, river, sea, walls = [], works = [], cover = [], springs = [], fog, north, dust, wet, latitude, season, wind } = land ?? {};
   return {
     scenario: {
       id, starts, longest: 7 * scale, posts: armies.flatMap((a) => a.plan.map(({ start: { at } }): Point => [corner.x + at.x * scale, corner.y + at.y * scale])),
-      ground: { size, land: name, river, sea, walls, north, dust, wet, latitude, season, wind },
+      ground: { size, land: name, grown, river, sea, walls, works, cover, springs, fog, north, dust, wet, latitude, season, wind },
     },
     ground: { cell: CELL, cols, rows, height: Float32Array.from({ length: cols * rows }, (_, i) => high((i % cols) * CELL - size[0] / 2, Math.floor(i / cols) * CELL - size[1] / 2)) },
   };
