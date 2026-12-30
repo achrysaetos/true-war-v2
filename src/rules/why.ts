@@ -13,6 +13,7 @@ const SAYS: Record<Cause, (foe: string) => string> = {
   supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
   gives: (foe) => `Giving ground slowly before ${foe}, as you ordered.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,
+  refills: () => "Out of arrows, so it rides to the camels for more.",
   spent: () => "Out of missiles, so it goes home.",
   horn: (foe) => `Nobody was fighting, so the horn sent everyone forward. It goes for ${foe}.`,
   broken: () => "Broken. It runs and will not come back.",
@@ -28,6 +29,7 @@ export function why(scenario: Scenario, state: UnitState): string {
   if (state.because === "faces" && state.doing === "march") return `Turning to meet ${foe}, who is coming at it.`;
   if (state.because === "path" && state.doing === "shoot") return `Stopped on its way to shoot at ${foe}.`;
   if (state.because === "path" && state.foe >= 0) return `Following its arrow, and shooting at ${foe} on the way.`;
+  if (state.because === "path" && state.doing === "gone") return "It marched off the field, as ordered.";
   const held = state.doing === "fight" && state.because !== "faces";
   if (held && state.hit === "flank") return `Fighting ${foe}, and pinned: it cannot turn to the enemy on its flank.`;
   if (held && state.hit === "rear") return `Fighting ${foe}, and pinned: it cannot turn to the enemy behind it.`;

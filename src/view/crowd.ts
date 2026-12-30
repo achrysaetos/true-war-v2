@@ -14,6 +14,8 @@ const LODS = 5;
 const POSED = 24000;
 const MAN_BYTES = 48, MAN = MAN_BYTES / 4;
 const PLACED_BYTES = 80;
+/** A place on the field in 16 bits each way, to a tenth of a metre. */
+const packed = (x: number, y: number): number => ((Math.round((x + 3276.8) * 10) & 65535) | ((Math.round((y + 3276.8) * 10) & 65535) << 16)) >>> 0;
 const NEVER = 1e9;
 /** Written for the hour of a man's death while he lies badly wounded. */
 const ALIVE = 0xffffff;
@@ -145,6 +147,9 @@ export class Crowd {
   interval = 0.5;
   /** Quality: 1 draws figures at their natural detail; lower favors speed. */
   detail = 1;
+  /** How far the wounds and lost horses have been told, in entries of the recording's lists, and which list that was. */
+  private known = { tick: 0, harm: 0, horse: 0 };
+  private told?: Recording["harm"];
   /** Share of the far men who are drawn. */
   share = 1;
   private ringAt = [0, 1, 2, 3];
@@ -183,7 +188,7 @@ export class Crowd {
     for (let i = 0; i < n; i++) {
       const look = r.men[i * 4]!, uk = r.men[i * 4 + 1]!, fr = r.men[i * 4 + 2]!, sr = r.men[i * 4 + 3]!;
       const side = sr & 255, role = (sr >>> 8) & 255, kind = r.kinds[uk >>> 16]!;
-      const id = guise(kind, r.names.role[role] ?? ""), dress = dressOf(id, side), pool = dress.figures.flatMap((f) => byName.get(f) ?? []);
+      const id = guise(kind, r.names.role[role] ?? ""), dress = dressOf(id), pool = dress.figures.flatMap((f) => byName.get(f) ?? []);
       const e = entry(pool[(look >>> 7) % pool.length]!, id, side, 0);
       worn[e]!.count++;
       this.figureOf[i] = e;
@@ -207,7 +212,7 @@ export class Crowd {
     worn.forEach((w, f) => {
       const rides = w.horseEntry < 0 ? 0 : worn[w.horseEntry]!.mount;
       this.first.set([at, w.horseEntry < 0 ? NOBODY : w.horseEntry, w.count, rides], 12 + f * 4);
-      const dress = dressOf(w.kind, w.side);
+      const dress = dressOf(w.kind);
       kinds.set([dress.weapon, dress.long ? 1 : 0, rides, dress.bow ? 2 : dress.missile ? 1 : 0], f * 4);
       writeLook(looks, f * LOOK_BYTES, dress, w.mount > 0);
       for (let l = 0; l < LODS; l++) {
@@ -297,6 +302,7 @@ export class Crowd {
       this.exchange(a.tick, b.tick);
       this.pair = a.tick;
     }
+    this.suffered(seconds);
     this.blend = mix;
     return { blend: mix };
   }
@@ -390,6 +396,35 @@ export class Crowd {
       this.menU[i * MAN + 5] = 0;
     }
     this.gpu.device.queue.writeBuffer(this.menBuffer, 0, this.men);
+  }
+
+  /** What the day has done to men by now: their wounds, the shafts in their shields, the horses they have lost. Going back in time counts afresh. */
+  private suffered(seconds: number): void {
+    const tick = seconds * this.tps, { harm, horses } = this.rec, again = tick < this.known.tick || harm !== this.told, changed = new Set<number>();
+    if (again) {
+      for (let i = 0; i < this.count; i++) (this.menF[i * MAN + 8] = NEVER), (this.menU[i * MAN + 11] = 0);
+      this.known = { tick: 0, harm: 0, horse: 0 };
+      this.told = harm;
+    }
+    const K = this.known;
+    for (; K.harm < harm.length && harm[K.harm]! <= tick; K.harm += 4) {
+      const i = harm[K.harm + 1]!, shield = harm[K.harm + 3]! > 0, at = shield ? 15 : harm[K.harm + 2]! * 3, most = shield ? 15 : 7;
+      if (i >= this.count || ((this.menU[i * MAN + 11]! >>> at) & most) === most) continue;
+      this.menU[i * MAN + 11]! += 1 << at;
+      if (shield) this.menU[i * MAN + 11] = (this.menU[i * MAN + 11]! & ~(1 << 19)) | (harm[K.harm + 3] === 2 ? 1 << 19 : 0);
+      changed.add(i);
+    }
+    for (; K.horse < horses.length && horses[K.horse]!.tick <= tick; K.horse++) {
+      const h = horses[K.horse]!;
+      if (!h.fell) continue;
+      this.menF[h.on * MAN + 8] = h.tick / this.tps;
+      this.menU[h.on * MAN + 9] = packed(h.x, h.y);
+      this.menF[h.on * MAN + 10] = (h.facing / 128) * Math.PI;
+      changed.add(h.on);
+    }
+    K.tick = tick;
+    if (again || changed.size > 2000) this.gpu.device.queue.writeBuffer(this.menBuffer, 0, this.men);
+    else for (const i of changed) this.saveMan(i);
   }
 
   private fallen(frames: Frame[]): void {

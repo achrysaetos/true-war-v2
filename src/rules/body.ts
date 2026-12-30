@@ -1,4 +1,4 @@
-import { ranks } from "../shared/formation.ts";
+import { layout } from "../shared/formation.ts";
 import type { Cause, Doing, Order, Unit, Vec } from "../shared/types.ts";
 import { KINDS, type Strength } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
@@ -17,6 +17,8 @@ export interface Body {
   fx: number;
   fy: number;
   halfWidth: number;
+  /** The front it wants, which it has unless the ground is too narrow. */
+  full: number;
   halfDepth: number;
   /** Radius of the circle round the body. */
   round: number;
@@ -42,10 +44,15 @@ export interface Body {
   rounds: boolean;
   /** Seconds of missiles left. */
   missiles: number;
+  /** Seconds it has been taking new ones. */
+  filled: number;
   /** It has broken an enemy, or the horn has sounded, so it looks for the next one when its path is done. */
   hunts: boolean;
   /** Metres run since it last fought or stood. */
   run: number;
+  /** Where it goes now to get round something, and until when it need not look again. */
+  via: Vec | null;
+  looks: number;
   /** Seconds it has marched without getting anywhere. */
   stuck: number;
   doing: Doing;
@@ -62,6 +69,8 @@ export interface Body {
   /** Seconds since it broke, or -1. */
   fled: number;
   wavered: boolean;
+  /** It marched off by order, and counts nowhere any more. */
+  left: boolean;
   /** Found afresh at every tick. */
   metres: number;
   frontFoe: number;
@@ -98,7 +107,7 @@ export const trim = (n: number) => even(n, 2 ** 30);
 
 export function resize(b: Body, width: number) {
   b.halfWidth = width / 2;
-  b.halfDepth = ranks(b.unit.kind, b.unit.men, width).depth / 2;
+  b.halfDepth = layout(b.unit, width).depth / 2;
   b.round = length(b.halfWidth, b.halfDepth);
 }
 
@@ -112,13 +121,13 @@ export function muster(unit: Unit, order: Order): Body {
   const [dx, dy] = first ? [first.x - at.x, first.y - at.y] : [0, 0];
   const health = tidy(unit.men * kind.stay * quality);
   const body: Body = {
-    unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, halfDepth: 0, round: 0,
+    unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
     men: unit.men, health, fresh: health,
     order, route: order.path, next: 0,
     gives: !order.target && dx * fx + dy * fy < -0.5 * length(dx, dy), struck: false,
     post: { x: at.x, y: at.y, fx, fy },
-    missiles: kind.missile?.lasts ?? 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, stuck: 0,
-    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false,
+    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, stuck: 0, via: null, looks: 0,
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, left: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };

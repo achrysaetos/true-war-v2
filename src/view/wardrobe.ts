@@ -7,7 +7,7 @@ export interface Assets {
   bin: ArrayBuffer;
 }
 type Mesh = Omit<FigureFile["figures"][number], "name" | "variant">;
-/** Each figure has its own pair of files, written by tools/sculpt.py, so that two people can sculpt at once. */
+/** Each figure has its own pair of files, brought over from version 1. */
 const MESHES = import.meta.glob<Mesh[]>("./figures/*.json", { eager: true, import: "default" });
 const SHAPES = import.meta.glob<string>("./figures/*.bin", { eager: true, query: "?url", import: "default" });
 
@@ -59,11 +59,11 @@ export class Wardrobe {
 function needed(r: Roster): string[] {
   const seen = new Set<number>(), names = new Set<string>();
   for (let i = 0; i < r.people; i++) {
-    const kind = r.men[i * 4 + 1]! >>> 16, who = r.men[i * 4 + 3]! & 0xffff, key = kind * 65536 + who;
+    const kind = r.men[i * 4 + 1]! >>> 16, role = (r.men[i * 4 + 3]! >>> 8) & 255, key = kind * 256 + role;
     if (seen.has(key)) continue;
     seen.add(key);
-    const k = r.kinds[kind]!, side = who & 255;
-    for (const f of dressOf(guise(k, r.names.role[who >>> 8] ?? ""), side).figures) names.add(f);
+    const k = r.kinds[kind]!;
+    for (const f of dressOf(guise(k, r.names.role[role] ?? "")).figures) names.add(f);
     const mount = mountOf(k);
     if (mount) names.add(mount);
   }

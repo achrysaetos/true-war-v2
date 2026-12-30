@@ -1,6 +1,6 @@
+import type { LandName } from "../../ground/lands.ts";
 import { PLAIN, type Place } from "./place.ts";
 
-/** A file in places/ gives the battle of the same name its country. */
+/** A file in places/ says how the land of the same name looks. */
 const PLACES = import.meta.glob<Place>("./places/*.ts", { eager: true, import: "default" });
-/** A battle of the player's own is called after the ground it stands on, as "cannae~" and more. */
-export const placeOf = (id: string): Place => PLACES[`./places/${id.split("~")[0]}.ts`] ?? PLAIN;
+export const placeOf = (land: LandName | undefined): Place => PLACES[`./places/${land}.ts`] ?? PLAIN;

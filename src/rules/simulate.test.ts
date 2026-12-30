@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
-import type { Kind, Order, Plan, Recording, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, Vec } from "../shared/types.ts";
 import { RULES } from "./kinds.ts";
 import { simulate } from "./simulate.ts";
 import { atan2, cos, sin } from "./trig.ts";
@@ -12,7 +12,9 @@ const v = (x: number, y: number): Vec => ({ x, y });
 type Put = { id: string; side: Side; at: Vec; kind?: Kind; men?: number; width?: number; facing?: number; path?: Vec[]; end?: Order["end"]; target?: string };
 
 /** Fights on an empty field, 800 m by 600 m, with side 0 below. */
-function field(...put: Put[]) {
+const field = (...put: Put[]) => battle([], ...put);
+
+function battle(areas: Area[], ...put: Put[]) {
   const units: Unit[] = put.map(({ id, side, kind = "heavy", men = 400 }) => ({ id, side, name: id, kind, people: "gaul", men }));
   const plans: [Plan, Plan] = [[], []];
   for (const { id, side, at, width = 40, facing = side ? -UP : UP, path = [], end, target } of put) {
@@ -21,7 +23,7 @@ function field(...put: Put[]) {
   const army = (side: Side, low: number) => ({ name: side ? "Red" : "Blue", general: "", strength: 1000, zone: { min: v(0, low), max: v(800, low + 250) }, plan: plans[side] });
   const scenario: Scenario = {
     id: "field", title: "", date: "", story: "", scale: 1,
-    ground: { width: 800, height: 600, areas: [] }, armies: [army(0, 0), army(1, 350)], units,
+    ground: { width: 800, height: 600, areas }, armies: [army(0, 0), army(1, 350)], units,
   };
   const recording = simulate(scenario, plans);
   const track = (id: string) => recording.frames.map((f) => f[units.findIndex((u) => u.id === id)]);
@@ -182,6 +184,57 @@ test("two armies that both wait still fight, because the horn sounds", () => {
   assert.ok(track("a").some((s) => s.because === "horn"));
   assert.equal(recording.outcome.winner, 0);
   assert.ok(recording.outcome.time < RULES.evening);
+});
+
+/** A box of ground. */
+const box = (kind: Area["kind"], x: number, y: number, wide: number, high: number): Area => ({ kind, outline: [v(x, y), v(x + wide, y), v(x + wide, y + high), v(x, y + high)] });
+
+test("a unit goes through a narrow gate in a column and takes up its own front again", () => {
+  const { recording, track, when } = battle(
+    [box("sea", 0, 300, 300, 40), box("wall", 300, 319, 40, 2), box("wall", 345, 319, 55, 2), box("cliff", 400, 300, 400, 40)],
+    { id: "a", side: 0, at: v(500, 150), path: [v(500, 500)] },
+    { id: "far", side: 1, at: v(750, 550) },
+  );
+  const path = track("a").filter((_, f) => f * recording.step < when("a", "arrive"));
+  for (let f = 1; f < path.length; f++) {
+    const [was, is] = [path[f - 1].at, path[f].at];
+    if (was.y < 320 && is.y >= 320) assert.ok(is.x > 340 && is.x < 345 && path[f].width < 8, `through the wall at ${is.x}, ${path[f].width} wide`);
+  }
+  near(path.at(-1)!.at.y, 500, 2, "y");
+  near(path.at(-1)!.width, 40, 0.1, "width");
+});
+
+test("a unit that holds a wall lasts longer than one in the open", () => {
+  const put: Put[] = [
+    { id: "holds", side: 0, at: v(400, 296) },
+    { id: "comes", side: 1, at: v(400, 420), men: 500, path: [v(400, 300)] },
+    { id: "rest", side: 0, at: v(20, 20), men: 1000 },
+  ];
+  const wall = battle([box("wall", 0, 303, 800, 1.5)], ...put);
+  assert.ok(wall.track("comes").some((s) => s.hit === "front"));
+  assert.ok(wall.when("holds", "break") > field(...put).when("holds", "break") + 20);
+});
+
+test("horse archers fetch new arrows as long as camels carry them", () => {
+  const put: Put[] = [
+    { id: "archers", side: 0, kind: "horseArcher", men: 100, width: 60, at: v(400, 200), target: "square" },
+    { id: "square", side: 1, at: v(400, 350), men: 600 },
+  ];
+  const camels: Put = { id: "camels", side: 0, kind: "camels", men: 40, at: v(400, 80) };
+  const volleys = ({ recording }: ReturnType<typeof field>) => recording.happenings.filter((h) => h.kind === "volley").length;
+  assert.equal(volleys(field(...put)), 1);
+  assert.ok(volleys(field(...put, camels)) >= 3);
+});
+
+test("a unit whose arrow ends at the edge of the field marches off and counts no more", () => {
+  const { recording, track } = field(
+    { id: "goes", side: 0, at: v(100, 100), men: 2000, path: [v(1, 100)] },
+    { id: "stays", side: 0, at: v(400, 200), men: 100 },
+    { id: "comes", side: 1, at: v(400, 300), men: 600, path: [v(400, 100)] },
+  );
+  assert.equal(track("goes").at(-1)!.doing, "gone");
+  assert.equal(recording.outcome.winner, 1);
+  assert.ok(recording.outcome.time < 200);
 });
 
 /** Plans nobody would draw, from a fixed list of numbers. */

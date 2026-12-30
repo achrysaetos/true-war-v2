@@ -1,5 +1,5 @@
 import type { Unit } from "../shared/types.ts";
-import { DRESS } from "./dress.ts";
+import { CUTTER, DRESS, LANCE, SLING, SPEAR } from "./dress.ts";
 import { Means } from "./recording.ts";
 
 /** How a kind of soldier moves and fights, as far as it can be seen. */
@@ -19,32 +19,25 @@ export interface Manner {
   throws?: number;
   /** The front ranks throw their javelins on the way in. */
   volley?: boolean;
-  /** An enemy is close enough to matter. Worked out at every step. */
-  near: boolean;
 }
 
-const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, loose: 0.5, room: 0.62, reach: 1.25, strikes: [Means.Thrust, Means.Cut], near: false };
-const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.55, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand], near: false };
+export const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, loose: 0.5, room: 0.62, reach: 1.25, strikes: [Means.Thrust, Means.Cut] };
+export const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.55, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand] };
 
-export function mannerOf(u: Unit): Manner {
-  if (u.kind === "cavalry") return { ...HORSE };
-  if (u.kind === "lightCavalry") return { ...HORSE, loose: 0.9, room: 1.8, throws: Means.Javelin };
-  if (u.kind === "skirmisher") return { ...FOOT, run: 6, loose: 0.9, room: 1, throws: dressFor(u) === "balearic" ? Means.Stone : Means.Javelin };
-  const dress = dressFor(u);
-  if (dress === "gaul") return { ...FOOT, loose: 0.85, strikes: [Means.Cut, Means.Cut] };
-  if (dress === "iberian") return { ...FOOT, loose: 0.7, strikes: [Means.Cut, Means.Thrust], throws: Means.Javelin, volley: true };
-  if (dress === "triarius") return { ...FOOT, reach: 1.7, strikes: [Means.Spear, Means.Overhand] };
-  return { ...FOOT, ...(dress === "legionary" ? { throws: Means.Javelin, volley: true } : {}) };
+/** What a unit's men do with what they wear and carry. */
+export function mannerOf(u: Pick<Unit, "kind" | "people">): Manner {
+  const { horse, weapon, bow, missile, figures: [figure] } = DRESS[dressFor(u)], open = u.kind === "skirmisher" || u.kind === "lightCavalry" || u.kind === "horseArcher";
+  const throws = !missile ? undefined : bow || figure === "horse_archer" ? Means.Arrow : weapon === SLING ? Means.Stone : Means.Javelin;
+  const own: Partial<Manner> = weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
+  if (horse !== undefined) return { ...HORSE, ...own, throws, ...(open && { loose: 0.9, room: 1.8 }) };
+  return { ...FOOT, ...own, throws, ...(open ? { run: 6, loose: 0.9, room: 1 } : { volley: throws === Means.Javelin }) };
 }
 
-/** What a unit's men wear. A battle names its people; anyone unknown is dressed as his side's plain soldier of that kind. */
-export function dressFor(u: Unit): string {
-  const people = u.people.toLowerCase(), horse = u.kind === "cavalry" || u.kind === "lightCavalry";
-  if (DRESS[people] && ("horse" in DRESS[people]) === horse) return people;
-  if (horse) return /numid|moor/.test(people) ? "numidian" : u.side === 0 ? "punic-horse" : /ital|all/.test(people) ? "allied-horse" : "roman-horse";
-  if (u.kind === "skirmisher") return u.side === 1 ? "veles" : /balear|sling/.test(people) ? "balearic" : "spearman";
-  if (/gaul|celt/.test(people)) return "gaul";
-  if (/iber|spain|spani/.test(people)) return "iberian";
-  if (/libya|afric|carth/.test(people)) return "libyan";
-  return u.side === 1 ? (/triar/.test(people) ? "triarius" : "legionary") : "libyan";
+/** What a unit's men wear: the kind of soldier a battle names, who must be in `DRESS`. */
+export function dressFor({ people }: Pick<Unit, "people">): string {
+  if (!DRESS[people]) throw new Error(`nobody has said what "${people}" wear`);
+  return people;
 }
+
+/** Metres from which each sort of missile is let go. */
+export const RANGE: Partial<Record<number, number>> = { [Means.Javelin]: 28, [Means.Stone]: 140, [Means.Arrow]: 110 };

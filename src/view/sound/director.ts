@@ -1,4 +1,5 @@
-import type { Kind, Recording, Scenario, Side, UnitState, Vec } from "../../shared/types.ts";
+import { mounted as ridden } from "../../shared/formation.ts";
+import type { Recording, Scenario, Side, UnitState, Vec } from "../../shared/types.ts";
 import { type Cue, CUES, type Scene, type Voice, endCues, heardOnce, pencilTick, setDown, startCues } from "./cues.ts";
 import type { LoopName, SoundName } from "./synth/bank.ts";
 import { clamp } from "./synth/dsp.ts";
@@ -76,7 +77,6 @@ const chance = (a: number, b: number, salt: number) => {
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 };
-const ridden = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry";
 /** Air takes the treble first. */
 const airCutoff = (metres: number) => Math.max(600, 17000 / (1 + (metres / 500) ** 1.15));
 
@@ -271,7 +271,7 @@ export class Director {
   private land(near: Hearing, ear: Ear): Score["land"] {
     let bank = Infinity, pan = 0;
     for (const { kind, outline } of this.scenario.ground.areas) {
-      if (kind !== "river") continue;
+      if (kind !== "river" && kind !== "ford") continue;
       outline.forEach((b, i) => {
         const a = outline.at(i - 1)!, vx = b.x - a.x, vy = b.y - a.y;
         const p = clamp(((ear.x - a.x) * vx + (ear.y - a.y) * vy) / (vx * vx + vy * vy || 1), 0, 1);
