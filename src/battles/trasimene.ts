@@ -1,8 +1,6 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import type { Order, Scenario, Vec } from "../shared/types.ts";
+import { byItsNumbers, cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought Lake Trasimene with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
 const SCALE = Math.sqrt(5), WIDTH = 1200, HEIGHT = 1080;
@@ -12,10 +10,7 @@ const MIDDLE = v(0, -150), LOW = v(MIDDLE.x - WIDTH / 2, MIDDLE.y - HEIGHT / 2),
 export const at = (x: number, y: number) => v(x - LOW.x, y - LOW.y);
 
 /** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
-const division = (side: Side, group: string, x: number, y: number, heading: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
-  side, group, at: v(x * SCALE, y * SCALE), facing: ((90 - heading) * Math.PI) / 180, gap: gap * SCALE, back: back * SCALE, ...rest,
-});
-const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
+const division = byItsNumbers(SCALE);
 
 /** A stretch of the Roman column: companies two abreast and `lines` behind each other, 13 files wide as they march. */
 const marching = (id: string, name: string, x: number, y: number, lines: number): Division =>
@@ -43,11 +38,9 @@ const armies: Division[] = [
   division(1, "horse", -371, -571, 66, { of: ["roman-horse"], abreast: 2, files: 11, ranks: 27, gap: 3, units: cut("roman-horse", "Roman horse", 2) }),
   division(1, "horse", -413, -590, 66, { of: ["allied-horse"], abreast: 2, files: 11, ranks: 27, gap: 3, lines: 3, back: 46, units: cut("allied-horse", "Allied horse", 2) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const { placed, plan, men } = deploy(armies, SCALE, CORNER);
 /** Rome marches in column, and all of Hannibal's men but the Africans lie hidden above the road. */
 const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.3 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
-
-const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -75,8 +68,6 @@ const spread = hannibal.map((o): Order => {
 /** Flaminius's march: through the narrows and along the shore toward the camp on the hill, with nobody looking into the hills. */
 const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60), at(270, 250)];
 const flaminius = plan(1, (_, here) => ({ path: ROAD.filter((p) => p.x > here.x + 10) }));
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 /** The hills over the road, the heights before it, the road by the lake, and where the head of the column has got to. */
 const HILLS = { min: v(10, 425), max: v(600, 1070) }, AHEAD = { min: v(600, 640), max: v(1190, 1070) }, SHORE = { min: v(10, 10), max: v(700, 420) }, HEAD = { min: v(520, 300), max: v(860, 620) };

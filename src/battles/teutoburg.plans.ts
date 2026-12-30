@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { arminius, drawnUp, teutoburg } from "./teutoburg.ts";
 import { redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 /** Arminius's plan, or everyone waiting, with new orders for the units whose names begin so. */
 const [plan, fresh] = [arminius, drawnUp].map((from) => redrawn({ ...teutoburg, armies: [teutoburg.armies[1], { ...teutoburg.armies[0], plan: from }] }));
 const stay = () => ({}), go = (target: string, ...path: Vec[]) => () => ({ path, target }), on = (by: number) => (at: Vec) => ({ path: [v(at.x, at.y + by)] });
@@ -36,7 +36,8 @@ const beside = (x: number, y: number) => (_: Vec, id: string) => ({ ...line(_, i
 export const others: Trial[] = [
   { name: "Varus marches on", wins: false, plan: his({}) },
   { name: "Everyone stands and turns to the wood", wins: true, plan: his({ "": line }) },
-  { name: "Two legions in one line, the Nineteenth close behind it by the baggage", wins: true, plan: his({ seventeen: beside(480, 338), eighteen: beside(680, 338), nineteen: beside(860, 300), cohort: (at) => ({ ...line(at, "cohort"), at: v(420, 338) }), horse: line }) },
+  { name: "Everyone turns to the wood, and the Nineteenth goes for the Bructeri", wins: true, plan: his({ "": line, nineteen: go("bructeri-1") }) },
+  { name: "Three legions side by side, close to the head of the column", wins: true, plan: his({ seventeen: beside(330, 338), eighteen: beside(520, 338), nineteen: beside(710, 338), cohort: (at) => ({ ...line(at, "cohort"), at: v(270, 338) }), horse: line }) },
   { name: "Two short lines, one behind the other", wins: null, plan: his({ seventeen: beside(480, 338), eighteen: beside(480, 385), nineteen: beside(900, 338), cohort: (at) => ({ ...line(at, "cohort"), at: v(420, 338) }), horse: line }) },
   { name: "Everyone into the wood", wins: false, plan: his({ "": (at) => ({ path: [v(at.x, at.y - 170)] }) }) },
   { name: "The column halts", wins: null, plan: his({ "": stay }) },

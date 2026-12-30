@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { at as place, drawnUp, trasimene } from "./trasimene.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(trasimene), fresh = drawer(trasimene, drawnUp);
 const each = (ids: string[], change: (id: string) => Change) => Object.fromEntries(ids.map((id) => [id, change(id)]));
 const stay = (): Change => ({ path: [] });

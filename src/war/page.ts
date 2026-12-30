@@ -1,7 +1,8 @@
 import "./page.css";
 import type { Match } from "../app/battle.ts";
 import type { Leaf } from "../atlas/atlas.ts";
-import { h, svg } from "../atlas/dom.ts";
+import { svg } from "../app/dom.ts";
+import { h } from "../atlas/dom.ts";
 import { type Chapter, count, field, marchOn, MOST_MARKS, muster, survivors, type Progress, type Row, rollBefore, spelled, after, type War } from "./war.ts";
 
 /** Marks to a line in the drawing of a body, and lines from its first rank to its last. */

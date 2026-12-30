@@ -1,8 +1,6 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import type { Scenario, Side } from "../shared/types.ts";
+import { cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought the Trebia with an eighth of the men. Here everything is √8 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
 const SCALE = Math.sqrt(8), WIDTH = 1040, HEIGHT = 760;
@@ -16,7 +14,6 @@ const EAST = 0, NORTH = Math.PI / 2, WEST = Math.PI;
 const division = (side: Side, group: string, x: number, y: number, rest: Omit<Division, "side" | "group" | "at" | "facing"> & { facing?: number }): Division => ({
   facing: side === 0 ? EAST : WEST, ...rest, side, group, at: v(x * SCALE, y * SCALE),
 });
-const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
 /** Where the Roman line stands. In version 1 it stood at 120; from here its march to the Gauls takes long enough for the horse to fight first. */
 const LINE = 290;
@@ -43,11 +40,9 @@ const armies: Division[] = [
   division(1, "horse-right", LINE, 165, { of: ["roman-horse"], abreast: 4, ...HORSE, gap: 20, units: cut("horse-right", "Roman horse", 4) }),
   division(1, "horse-left", LINE, -165, { of: ["allied-horse"], abreast: 4, ...HORSE, gap: 20, units: cut("horse-left", "Allied horse", 4) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const { placed, plan, men } = deploy(armies, SCALE, CORNER);
 /** The Romans came through an icy river before breakfast, after a night of snow. Their lines of maniples take turns, which lets the foot last longer than one body would, and the Gauls have only just joined Hannibal. Mago waits for the fight to begin. */
 const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9, ...(unit.group === "velites" ? {} : { quality: unit.kind === "cavalry" ? 1.2 : 1.55 }) } : unit.group === "celts" ? { ...unit, quality: 0.9 } : unit.group === "mago" ? { ...unit, ambush: true } : unit));
-
-const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -76,8 +71,6 @@ const sempronius = plan(1, (id, here) => {
   if (id.startsWith("triarii")) return { path: [v(here.x - 390, here.y)] };
   return { path: [v(here.x - 390, here.y)] };
 });
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 /** Hannibal's camp side, the thorns by the stream, and the bank the Romans came over. */
 const CAMP = { min: v(10, 10), max: v(400, 750) }, THORNS = { min: v(400, 20), max: v(900, 120) }, BANK = { min: v(490, 200), max: v(1020, 750) };

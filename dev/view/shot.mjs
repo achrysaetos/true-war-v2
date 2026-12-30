@@ -4,14 +4,11 @@
 // --stage=beasts shows the small fight in beasts.ts instead of a battle.
 // --film=3 takes the whole film, a picture every 3 seconds of it, and --from=60 leaves out its first minute.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { chromium, soft } from "../browser.mjs";
 const args = process.argv.slice(2), out = args.shift(), option = (name, or) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? or;
 const [width, height] = option("size", "1280x800").split("x").map(Number);
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({
-  args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface", "--disable-gpu-watchdog"],
-});
+const browser = await chromium.launch({ args: soft });
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 1500)));

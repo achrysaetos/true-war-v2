@@ -1,4 +1,4 @@
-import { svg } from "./dom.ts";
+import { svg } from "../app/dom.ts";
 import { project, smooth, type Lens, type Spot, type View } from "./globe.ts";
 import type { BattlePlace, March, Name, Stop } from "./place.ts";
 import { NAMES } from "./places.ts";

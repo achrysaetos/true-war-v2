@@ -1,5 +1,5 @@
 import "./sheet.css";
-import { element } from "../app/dom.ts";
+import { element, svg } from "../app/dom.ts";
 import { signed } from "./letters.ts";
 import { kept, keepName } from "./kept.ts";
 
@@ -13,10 +13,7 @@ export const small = (textContent: string) => element("p", { className: "small",
 
 /** The wax on a sealed plan. It ran a little before it set. */
 export function wax(ink: string): SVGSVGElement {
-  const made = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  made.setAttribute("viewBox", "-50 -50 100 100");
-  made.setAttribute("aria-hidden", "true");
-  made.setAttribute("class", "wax");
+  const made = svg("svg", { viewBox: "-50 -50 100 100", "aria-hidden": "true", class: "wax" });
   made.style.color = ink;
   made.innerHTML = `<path d="M0-41C12-44 21-36 30-31C41-25 39-12 42-1C45 11 37 20 31 29C24 38 12 38 1 42C-10 45-20 36-29 30C-39 23-38 11-42 0C-45-12-36-21-30-30C-23-39-11-38 0-41Z"/><circle r="27"/><path class="stamp" d="M-13 13V-3Q-13-15 0-15T13-3V13M-13 1H13M0-15V13"/>`;
   return made;

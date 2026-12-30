@@ -1,5 +1,7 @@
 import { forward, layout } from "../shared/formation.ts";
-import type { Companies, Kind, Side, Unit, Vec } from "../shared/types.ts";
+import type { Companies, Kind, Order, Plan, Side, Unit, Vec } from "../shared/types.ts";
+
+export const v = (x: number, y: number): Vec => ({ x, y });
 
 /** Real metres each man takes in his ranks, as version 1 had them, and what he is to the rules. A beast is worth many men to them. */
 export const MEN = {
@@ -67,7 +69,7 @@ export const MEN = {
   "gaul-52": { kind: "light", spacing: [0.98, 1.4], quality: 1.05 },
   "gaul-town-52": { kind: "light", spacing: [0.98, 1.4], quality: 0.95 },
   "gaul-archer-52": { kind: "bowmen", spacing: [1.8, 2.2] },
-  "legionary-9": { kind: "heavy", spacing: [0.95, 1.3], quality: 1.09 },
+  "legionary-9": { kind: "heavy", spacing: [0.95, 1.3], quality: 1.12 },
   "auxiliary-9": { kind: "heavy", spacing: [0.95, 1.35], quality: 0.9 },
   "auxiliary-horse-9": { kind: "cavalry", spacing: [1.7, 3.4] },
   "pack-mule": { kind: "baggage", spacing: [2.4, 4.2] },
@@ -142,7 +144,7 @@ export const MEN = {
   "taxila-foot": { kind: "light", spacing: [1, 1.4], quality: 0.8 },
   "taxila-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
   "indian-foot": { kind: "light", spacing: [1, 1.4] },
-  "indian-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
+  "indian-archer": { kind: "bowmen", spacing: [1.2, 1.6], quality: 0.8 },
   "indian-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.8 },
   "indian-chariot": { kind: "lightCavalry", spacing: [12, 14] },
   "indian-elephant": { kind: "elephants", spacing: [14, 14], quality: 1.25, worth: 14 },
@@ -203,4 +205,25 @@ export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; a
     const width = (abreast * pitch - gap) / scale, across = mean(places) / scale, front = mean(places.map((x) => bow * (1 - ((2 * x) / (pitch * d.abreast)) ** 2))) / scale - layout(unit, width).depth / 2;
     return { unit, at: { x: (d.at.x - corner.x) / scale + right.x * across + ahead.x * front, y: (d.at.y - corner.y) / scale + right.y * across + ahead.y * front }, facing: d.facing, width };
   });
+}
+
+/** Units side by side, by how many companies of the line each has. Several of one name are numbered from their left. */
+export const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
+
+/** Makes divisions from version 1's numbers, where one of its metres is `scale` real ones: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
+export const byItsNumbers = (scale: number) => (side: Side, group: string, x: number, y: number, heading: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
+  side, group, at: v(x * scale, y * scale), facing: ((90 - heading) * Math.PI) / 180, gap: gap * scale, back: back * scale, ...rest,
+});
+
+/** Draws up both armies. `plan` leaves everyone where he stands, with whatever `order` changes for each unit, `at` being another place to start from. */
+export function deploy(divisions: Division[], scale: number, corner: Vec) {
+  const placed = divisions.flatMap((d) => drawUp(d, scale, corner)), units = placed.map((p) => p.unit);
+  const plan = (side: Side, order: (id: string, here: Vec, group: string) => Partial<Order> & { at?: Vec }): Plan =>
+    placed.filter(({ unit }) => unit.side === side).map(({ unit, at: here, facing, width }): Order => {
+      const { at = here, ...rest } = order(unit.id, here, unit.group!);
+      return { unit: unit.id, start: { at, facing, width }, path: [], ...rest };
+    });
+  /** Real men of a side. */
+  const men = (side: Side) => units.reduce((n, { side: s, companies: c }) => n + (s === side ? c!.count * c!.files * c!.ranks : 0), 0);
+  return { placed, units, plan, men };
 }
