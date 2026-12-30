@@ -141,10 +141,11 @@ export class Atlas {
   private over(p: Site): View {
     const aspect = innerWidth / innerHeight;
     const narrow = aspect < 1;
-    // What is laid on the atlas covers the usual middle, so the battle goes to the middle of what is left.
-    if (this.laid && !narrow) return { x: p.x - (LAID / 2 / innerHeight) * p.span, y: p.y, span: p.span, heading: 0, tilt: 0.14 };
+    const span = Math.min(p.span, 56 / aspect);
+    // What is laid on the map covers its left side, so the battle stands in the middle of the rest.
+    if (this.laid && !narrow) return { ...p.look, x: p.x - ((Math.min((LAID + innerWidth) / 2, innerWidth - 130) - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
     // On a tall screen the text lies below, so the map is centred on the battle above it.
-    return narrow ? { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 } : { ...p.look, span: Math.min(p.span, 56 / aspect), heading: 0, tilt: 0.14 };
+    return narrow ? { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 } : { ...p.look, span, heading: 0, tilt: 0.14 };
   }
 
   /** The plan of the battlefield, as `src/view/field.ts` lays it on the screen. */

@@ -32,9 +32,9 @@ const armies: Division[] = [
   division(0, "fabius", 130, -60, 270, "legionary-52", COHORT, 4, "fabius", "Fabius's cohorts", 4, 3),
   division(0, "horse", -545, 300, 100, "german-horse-52", HORSE, 9, "horse-1", "Caesar's horse", 4),
   division(0, "horse", -573, 304, 100, "german-horse-52", HORSE, 9, "horse-2", "Caesar's horse, second line", 4),
-  ...wave("first", "First Gauls", 230),
-  ...wave("second", "Second Gauls", 300),
-  ...wave("third", "Third Gauls", 370),
+  ...wave("first", "Vercassivellaunus's Gauls", 230),
+  ...wave("second", "Sedulius's Gauls", 300),
+  ...wave("third", "Commius's Gauls", 370),
   division(1, "besieged", -9, -330, 0, "gaul-town-52", GAULS, 8, "besieged-front", "Men of Alesia", 2, 2, 2, 2),
   division(1, "besieged", -9, -352, 0, "gaul-town-52", GAULS, 8, "besieged-second", "Men of Alesia, second line", 2, 2, 2, 2),
   division(1, "besieged", -9, -374, 0, "gaul-town-52", GAULS, 8, "besieged-third", "Men of Alesia, third line", 2, 2, 2),
@@ -61,8 +61,8 @@ export const caesar: Plan = plan(0, (id, at) => {
 });
 
 const vercingetorix = plan(1, (id, at) => {
-  const inner = id.startsWith("besieged"), far = inner ? 170 : { first: 160, second: 225, third: 290 }[id.split("-")[0]]!;
-  return { path: [v(at.x, at.y + (inner ? far : -far))] };
+  // Everyone's arrow ends behind the guards he goes for, or he would stop before the rampart.
+  return { path: [v(at.x, id.startsWith("besieged") ? 320 : 440)] };
 });
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
@@ -90,16 +90,16 @@ export const alesia: Scenario = {
   ],
   units,
   groups: {
-    reginus: { name: "Reginus on the outer line", leader: { name: "Reginus", with: "reginus-2" } },
-    caninius: { name: "Caninius on the inner line", leader: { name: "Caninius", with: "caninius-2" } },
+    reginus: { name: "Reginus's legion", leader: { name: "Reginus", with: "reginus-2" } },
+    caninius: { name: "Caninius's legion", leader: { name: "Caninius", with: "caninius-2" } },
     scorpions: { name: "Scorpions" },
     labienus: { name: "Labienus's six cohorts", leader: { name: "Labienus", with: "labienus-1" } },
     brutus: { name: "Brutus's six cohorts", leader: { name: "Brutus", with: "brutus-1" } },
     fabius: { name: "Fabius's seven cohorts", leader: { name: "Fabius", with: "fabius-1" } },
     horse: { name: "Caesar's horse", zone: { min: v(-30, 600), max: v(230, 890) } },
-    first: { name: "First Gauls", leader: { name: "Vercassivellaunus", with: "first-front-2" } },
-    second: { name: "Second Gauls", leader: { name: "Sedulius", with: "second-front-2" } },
-    third: { name: "Third Gauls", leader: { name: "Commius", with: "third-front-2" } },
+    first: { name: "Vercassivellaunus's Gauls", leader: { name: "Vercassivellaunus", with: "first-front-2" } },
+    second: { name: "Sedulius's Gauls", leader: { name: "Sedulius", with: "second-front-2" } },
+    third: { name: "Commius's Gauls", leader: { name: "Commius", with: "third-front-2" } },
     besieged: { name: "Men of Alesia", leader: { name: "Vercingetorix", with: "besieged-front-2" }, zone: { min: v(300, 10), max: v(900, 205) } },
   },
 };

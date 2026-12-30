@@ -10,7 +10,7 @@ export const SCHEMES: Scheme[] = ["advance", "stand", "sack", "left", "right", "
 /** How far beyond the enemy's end horse rides to come round it, and how far behind his front it turns in, in metres. */
 const WIDE = 60, DEEP = 70;
 
-export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stands): Plan {
+export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stands, riders = scheme): Plan {
   const mine = posted[side], foes = posted[1 - side], { front, facing } = field.ends[side], ahead = heading(facing), right = rightOf(facing), { ground } = field;
   /** Places as this general sees them: metres to the right of the middle, and metres before his front. */
   const x = (p: Vec) => dot(minus(p, front), right), y = (p: Vec) => dot(minus(p, front), ahead);
@@ -53,12 +53,12 @@ export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stan
       case "train":
         return hold;
       case "horse": {
-        const z = scheme === "round" || scheme === "right" ? 1 : scheme === "left" ? -1 : s, foe = nearest(at(z * reach, far), horsemen.filter((f) => x(f.start.at) * z > 0));
-        if (scheme === "stand") return hold;
+        const z = riders === "round" || riders === "right" ? 1 : riders === "left" ? -1 : s, foe = nearest(at(z * reach, far), horsemen.filter((f) => x(f.start.at) * z > 0));
+        if (riders === "stand") return hold;
         // The horse on the far side stays back and keeps the enemy's away from the line.
-        if (scheme === "guard" && s < 0) return hold;
+        if (riders === "guard" && s < 0) return hold;
         // Whoever wins on the wing comes round behind the foot by himself: the reflex takes him on.
-        if (foe && (scheme !== "round" || i % 2)) return { ...go(at(z * Math.max(own, reach) + z * 40, before + 30)), target: foe.unit.id };
+        if (foe && (riders !== "round" || i % 2)) return { ...go(at(z * Math.max(own, reach) + z * 40, before + 30)), target: foe.unit.id };
         return go(at(z * (Math.max(own, reach) + WIDE), Math.max(before, 0)), ...behindThem(z));
       }
       case "line": {
