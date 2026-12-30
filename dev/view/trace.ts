@@ -1,5 +1,6 @@
 // Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
+// BARE marks three seconds or more of film with next to nobody near what the camera looks at.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { every } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
@@ -9,6 +10,7 @@ import { Chronicle } from "../../src/view/chronicle.ts";
 import { Director } from "../../src/view/director.ts";
 import type { BattleStage } from "../../src/view/stage.ts";
 import { Muster } from "../../src/view/muster.ts";
+import { WORDS } from "../../src/view/footage.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
 const [name = "cannae", number] = process.argv.slice(2), scenario = every.find((b) => b.id === name)!;
@@ -41,8 +43,14 @@ const { winner, time: ended } = course.outcome, { scale } = scenario, promised =
     return first ? [{ at: first.time * scale, unit: first.unit, what: `the ${kind} of ${scenario.armies[side].name}` }] : [];
   })),
 ], seen = promised.map(() => 0);
+/** Whether next to nobody is in the picture around what the camera looks at: men on the horizon do not count. */
+const bare = (at: number): boolean => {
+  const { x, y, distance } = camera.now, words = muster.around(at * 10)!.a.words, f = new Float32Array(words.buffer, words.byteOffset, words.length), reach = Math.max(60, distance * 1.5);
+  for (let i = 0, n = 0; i < words.length; i += WORDS) if (Math.hypot(f[i] - x, f[i + 1] - y) < reach && director.sees(f[i], f[i + 1]) && ++n > 12) return false;
+  return true;
+};
 const FPS = 15, end = told.units.length - 1, close = [0, 0, 0, 0];
-let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0;
+let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0;
 for (; second < end; film += 1 / FPS) {
   muster.watch(course, second * 10, false);
   while (!muster.around(second * 10)) await new Promise((r) => (waits++, setTimeout(r, 1)));
@@ -59,6 +67,13 @@ for (; second < end; film += 1 / FPS) {
     const n = news.find((o) => o.title === line.textContent)!;
     spoken.add(n.title);
     console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  > ${n.title}${n.spare || director.holds(n) || n.weight >= 1 ? "" : "  ELSEWHERE"}`);
+  }
+  if (frame++ % 5 === 0) {
+    if (bare(then)) empty += 5 / FPS;
+    else {
+      if (empty >= 3) console.log(`BARE ${empty.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
+      empty = 0;
+    }
   }
   if (distance < 400 && heat(second, x, y, Math.max(30, distance * 0.6)) < 3 && heat(second, x, y, 1e5) > 60) (idle += 1 / FPS), (idled += 1 / FPS);
   if (director.about !== last && idle > 3) console.log(`                    idle for ${idle.toFixed(0)} s`);
