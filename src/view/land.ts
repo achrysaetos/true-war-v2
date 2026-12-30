@@ -1,7 +1,8 @@
-import type { Gpu } from "./gpu.ts";
+import type { Gpu, Program } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
-import { furnish, Props, type View } from "./land/props.ts";
-import { COUNTRY, COUNTRY_CELL, Survey } from "./land/survey.ts";
+import type { Country } from "./land/country.ts";
+import { Props, type View } from "./land/props.ts";
+import { COUNTRY, COUNTRY_CELL, type Survey } from "./land/survey.ts";
 import { clamp, hash, type V3 } from "./math.ts";
 import type { At } from "./land/place.ts";
 import type { Footage, UnitMoment } from "./footage.ts";
@@ -13,16 +14,6 @@ const SQUARES = 96, LEVELS = 9, WEAR = 1024, FINEST = 0.625;
 const STRIDE = 5;
 /** Tufts of grass along one side of a ring, rings, bytes for each tuft, and the height in metres above which none shows. */
 const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
-
-/** The last country surveyed. A branch of the same battle stands on the same ground, and need not wait for it again. */
-const groundOf = (rec: Footage): string => JSON.stringify([rec.roster.scenario.id, rec.roster.scenario.ground]);
-let kept: { key: string; survey: Survey; stands: ReturnType<typeof furnish> } | undefined;
-function country(rec: Footage): NonNullable<typeof kept> {
-  const key = groundOf(rec);
-  if (kept?.key === key) return kept;
-  const survey = new Survey(rec);
-  return (kept = { key, survey, stands: furnish(survey, rec) });
-}
 
 /** The field: heights, the river, what stands on it, what feet and blood have done to it, and the paper it is printed on. */
 export class Land {
@@ -42,14 +33,14 @@ export class Land {
   readonly springs: At[];
   private readonly props: Props;
   private readonly group: GPUBindGroup;
-  private readonly landPipe: GPURenderPipeline;
-  private readonly waterPipe: GPURenderPipeline;
-  private readonly grassPipe: GPURenderPipeline;
-  private readonly sowPipe: GPUComputePipeline;
+  private readonly landPipe: Program<GPURenderPipeline>;
+  private readonly waterPipe: Program<GPURenderPipeline>;
+  private readonly grassPipe: Program<GPURenderPipeline>;
+  private readonly sowPipe: Program<GPUComputePipeline>;
   private readonly sowGroup: GPUBindGroup;
   private readonly tufts: GPUBuffer;
   private readonly tuftDraw: GPUBuffer;
-  private readonly sunPipe: GPUComputePipeline;
+  private readonly sunPipe: Program<GPUComputePipeline>;
   private readonly sunGroup: GPUBindGroup;
   private readonly sunBuffer: GPUBuffer;
   private readonly shadeSize: [number, number];
@@ -71,10 +62,10 @@ export class Land {
   private readonly gpu: Gpu;
   private readonly rec: Footage;
 
-  constructor(gpu: Gpu, rec: Footage) {
+  constructor(gpu: Gpu, rec: Footage, known: Country) {
     this.gpu = gpu;
     this.rec = rec;
-    const d = gpu.device, known = country(rec), s = (this.survey = known.survey), P = s.place;
+    const d = gpu.device, s = (this.survey = known.survey), P = s.place;
     this.fires = known.stands.fires;
     this.springs = known.stands.springs;
     this.field = s.field;
@@ -88,11 +79,13 @@ export class Land {
       return t.createView();
     };
     this.heights = filled("heights", cols, rows, "r32float", s.heights as Float32Array<ArrayBuffer>, 4);
-    const shape = filled("land", cols, rows, "rgba16float", half(s.shape), 8), water = filled("water", cols, rows, "rgba16float", half(s.water), 8);
+    const shape = filled("land", cols, rows, "rgba16float", known.shape, 8), water = filled("water", cols, rows, "rgba16float", known.water, 8);
     const beyond = filled("country", COUNTRY, COUNTRY, "rgba32float", s.country as Float32Array<ArrayBuffer>, 16);
     const { things, paint } = known.stands, painted = filled("paint", paint.w, paint.h, "rgba8unorm", paint.data, 4);
     this.wearTexture = gpu.texture("wear", WEAR, WEAR, "rgba8unorm", T);
-    this.grain = paperGrain(gpu).createView();
+    const [{ length }] = known.grain, across = Math.sqrt(length), grain = gpu.texture("grain", across, across, "r8unorm", T, { mipLevelCount: known.grain.length });
+    known.grain.forEach((level, mipLevel) => d.queue.writeTexture({ texture: grain, mipLevel }, level, { bytesPerRow: across >> mipLevel }, [across >> mipLevel, across >> mipLevel]));
+    this.grain = grain.createView();
     this.smoothly = d.createSampler({ magFilter: "linear", minFilter: "linear" });
     this.tiled = d.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 });
     const wind = s.wind, place = new Float32Array([
@@ -122,7 +115,7 @@ export class Land {
     this.tufts = gpu.buffer("tufts", TUFT * TUFTS * TUFTS * RINGS, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX);
     this.tuftDraw = gpu.buffer("tufts to draw", 16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
     const store = { visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" as const } }, sown = d.createBindGroupLayout({ label: "sow", entries: [{ binding: 0, ...store }, { binding: 1, ...store }] });
-    this.sowPipe = d.createComputePipeline({ label: "sow", layout: d.createPipelineLayout({ bindGroupLayouts: [...groups, sown] }), compute: { module: gpu.module("sow", SOW), entryPoint: "main" } });
+    this.sowPipe = gpu.compute("sow", SOW, [...groups, sown]);
     this.sowGroup = d.createBindGroup({ layout: sown, entries: [{ binding: 0, resource: { buffer: this.tufts } }, { binding: 1, resource: { buffer: this.tuftDraw } }] });
     this.props = new Props(gpu, things, this.group, layout);
 
@@ -143,8 +136,9 @@ export class Land {
     const shade = gpu.texture("hill shade", ...this.shadeSize, "rgba8unorm", GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING);
     this.shade = shade.createView();
     this.sunBuffer = gpu.buffer("hill shade", 32, GPUBufferUsage.UNIFORM);
-    this.sunPipe = d.createComputePipeline({ label: "hill shade", layout: "auto", compute: { module: gpu.module("hill shade", RELIEF_SHADE), entryPoint: "main" } });
-    this.sunGroup = d.createBindGroup({ layout: this.sunPipe.getBindGroupLayout(0), entries: [this.heights, this.shade, { buffer: this.sunBuffer }].map((resource, binding) => ({ binding, resource })) });
+    const C = GPUShaderStage.COMPUTE, shading = d.createBindGroupLayout({ label: "hill shade", entries: [{ binding: 0, visibility: C, texture: exact }, { binding: 1, visibility: C, storageTexture: { format: "rgba8unorm" } }, { binding: 2, visibility: C, buffer: {} }] });
+    this.sunPipe = gpu.compute("hill shade", RELIEF_SHADE, [shading]);
+    this.sunGroup = d.createBindGroup({ layout: shading, entries: [this.heights, this.shade, { buffer: this.sunBuffer }].map((resource, binding) => ({ binding, resource })) });
   }
 
   height(x: number, y: number): number {
@@ -247,7 +241,7 @@ export class Land {
     if (this.height0 < GRASS_SEEN) {
       this.gpu.device.queue.writeBuffer(this.tuftDraw, 0, new Uint32Array([36, 0, 0, 0]));
       const p = enc.beginComputePass({ label: "sow" });
-      p.setPipeline(this.sowPipe);
+      p.setPipeline(this.sowPipe.it);
       [frame, this.group, this.sowGroup].forEach((g, k) => p.setBindGroup(k, g));
       p.dispatchWorkgroups(TUFTS / 8, (TUFTS / 8) * RINGS);
       p.end();
@@ -256,7 +250,7 @@ export class Land {
     this.sunAt = sun;
     this.gpu.device.queue.writeBuffer(this.sunBuffer, 0, new Float32Array([...sun, 0, this.survey.step, this.survey.relief + 4, 0, 0]));
     const p = enc.beginComputePass({ label: "hill shade" });
-    p.setPipeline(this.sunPipe);
+    p.setPipeline(this.sunPipe.it);
     p.setBindGroup(0, this.sunGroup);
     p.dispatchWorkgroups(Math.ceil(this.shadeSize[0] / 8), Math.ceil(this.shadeSize[1] / 8));
     p.end();
@@ -273,14 +267,14 @@ export class Land {
     p.setBindGroup(1, this.group);
     p.setVertexBuffer(0, this.grid);
     p.setIndexBuffer(this.index, "uint32");
-    p.setPipeline(this.landPipe);
+    p.setPipeline(this.landPipe.it);
     sheets(LEVELS + 1 - Math.min(3, first));
     if (first < 2) {
-      p.setPipeline(this.waterPipe);
+      p.setPipeline(this.waterPipe.it);
       sheets(Math.max(1, 3 - first));
     }
     if (this.height0 < GRASS_SEEN) {
-      p.setPipeline(this.grassPipe);
+      p.setPipeline(this.grassPipe.it);
       p.setVertexBuffer(0, this.tufts);
       p.drawIndirect(this.tuftDraw, 0);
     }
@@ -288,51 +282,3 @@ export class Land {
   }
 }
 const SPREAD: [number, number][] = [[0, 1], [1, 0.55], [-1, 0.55], [WEAR, 0.55], [-WEAR, 0.55], [WEAR + 1, 0.3], [WEAR - 1, 0.3], [-WEAR + 1, 0.3], [-WEAR - 1, 0.3]];
-
-function half(a: Float32Array): Uint16Array<ArrayBuffer> {
-  const o = new Uint16Array(a.length), f = new Float32Array(1), u = new Uint32Array(f.buffer);
-  for (let i = 0; i < a.length; i++) {
-    f[0] = a[i]!;
-    const x = u[0]!, s = (x >>> 16) & 0x8000, e = ((x >>> 23) & 255) - 112, m = (x >>> 13) & 0x3ff;
-    o[i] = e <= 0 ? s : e >= 31 ? s | 0x7bff : s | (e << 10) | m;
-  }
-  return o;
-}
-
-/** Rag paper: soft clouds of pulp, a fine tooth, and long fibres. Tiles without a seam. */
-function paperGrain(gpu: Gpu): GPUTexture {
-  const n = 512, a = new Float32Array(n * n);
-  let s = 7;
-  const r = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (const [size, w] of [[128, 0.30], [32, 0.30], [8, 0.26], [4, 0.24], [2, 0.18], [1, 0.12]] as const) {
-    const m = n / size, g = Float32Array.from({ length: m * m }, r);
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
-        const u = x / size, v = y / size, i = Math.floor(u), j = Math.floor(v), f = u - i, h = v - j, F = f * f * (3 - 2 * f), H = h * h * (3 - 2 * h), q = (p: number, t: number): number => g[(t % m) * m + (p % m)]!;
-        a[y * n + x]! += w * ((q(i, j) * (1 - F) + q(i + 1, j) * F) * (1 - H) + (q(i, j + 1) * (1 - F) + q(i + 1, j + 1) * F) * H);
-      }
-  }
-  for (let k = 0; k < 2600; k++) {
-    let x = r() * n, y = r() * n, t = r() * 6.283;
-    const w = (r() - 0.5) * 0.34, len = 14 + r() * 30;
-    for (let q = 0; q < len; q++) {
-      a[(Math.floor(y) & (n - 1)) * n + (Math.floor(x) & (n - 1))]! += w * Math.sin((q / len) * 3.1416);
-      x += Math.cos(t);
-      y += Math.sin(t);
-      t += (r() - 0.5) * 0.35;
-    }
-  }
-  let mean = 0;
-  for (const v of a) mean += v / a.length;
-  let level: Uint8Array<ArrayBuffer> = new Uint8Array(n * n);
-  for (let i = 0; i < a.length; i++) level[i] = clamp(0.5 + (a[i]! - mean) * 0.95) * 255;
-  const mips = Math.log2(n) + 1, T = gpu.texture("grain", n, n, "r8unorm", GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, { mipLevelCount: mips });
-  for (let m = 0, w = n; m < mips; m++, w >>= 1) {
-    gpu.device.queue.writeTexture({ texture: T, mipLevel: m }, level, { bytesPerRow: w }, [w, w]);
-    if (w === 1) break;
-    const half_ = w >> 1, next = new Uint8Array(half_ * half_);
-    for (let y = 0; y < half_; y++) for (let x = 0; x < half_; x++) next[y * half_ + x] = (level[y * 2 * w + x * 2]! + level[y * 2 * w + x * 2 + 1]! + level[(y * 2 + 1) * w + x * 2]! + level[(y * 2 + 1) * w + x * 2 + 1]!) / 4;
-    level = next;
-  }
-  return T;
-}
