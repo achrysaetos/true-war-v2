@@ -8,8 +8,8 @@ import type { Host } from "./own.ts";
 import { ARMIES, BODY, type End, type Field, TROOPS } from "./stock.ts";
 
 /** What a body of men is for. */
-export type Role = "line" | "screen" | "horse" | "archers" | "train";
-export const ROLE: Record<Kind, Role> = { heavy: "line", light: "line", spears: "line", skirmisher: "screen", cavalry: "horse", lightCavalry: "horse", lancer: "horse", horseArcher: "archers", camels: "train" };
+export type Role = "line" | "screen" | "horse" | "archers" | "beasts" | "train";
+export const ROLE: Record<Kind, Role> = { heavy: "line", light: "line", spears: "line", skirmisher: "screen", cavalry: "horse", lightCavalry: "horse", lancer: "horse", horseArcher: "archers", camels: "train", bowmen: "line", pikes: "line", chariots: "beasts", elephants: "beasts", engines: "train", baggage: "train" };
 
 export type Wing = "left" | "centre" | "right";
 export interface Posted {
@@ -41,7 +41,7 @@ export function menOf(people: string, field: Field) {
   return abreast * lines * troop.files * troop.ranks;
 }
 
-/** An army drawn up the way armies of the time stood: light troops in front, foot in the middle in one line or two, horse on both wings and the baggage behind. */
+/** An army drawn up the way armies of the time stood: light troops and beasts in front, foot in the middle in one line or two, horse on both wings and the baggage behind. */
 export function lineUp({ army, bodies }: Host, side: Side, field: Field, going: Going): { posted: Posted[]; groups: Record<string, { name: string; leader?: { name: string; with: string } }> } {
   const end = field.ends[side], { scale } = field.battle, ahead = heading(end.facing), right = rightOf(end.facing);
   const drawn = bodies.flatMap(([people, many]) => {
@@ -79,11 +79,11 @@ export function lineUp({ army, bodies }: Host, side: Side, field: Field, going: 
     }
     return back;
   };
-  const of = (role: Role) => drawn.filter((b) => b.role === role), worth = ({ unit: { kind, quality = 1 } }: Body) => ({ heavy: 3, spears: 2, light: 1 })[kind as "heavy"] * quality;
+  const of = (role: Role) => drawn.filter((b) => b.role === role), worth = ({ unit: { kind, quality = 1 } }: Body) => ({ pikes: 4, heavy: 3, spears: 2 }[kind as "heavy"] ?? 1) * quality;
   const { min, max } = end.zone, room = Math.abs(right.x) * (max.x - min.x) + Math.abs(right.y) * (max.y - min.y);
   // The best foot stands in the middle of the line, and what is left over behind it.
   const line = of("line").sort((a, b) => worth(b) - worth(a)), archers = of("archers"), most = Math.max(3, Math.min(ABREAST, Math.ceil(line.length * 0.7)));
-  const front = rows(of("screen"), 6, line.length ? 0 : rows(archers, 6, 0)), first = line.slice(0, most);
+  const front = rows([...of("beasts"), ...of("screen")], 6, line.length ? 0 : rows(archers, 6, 0)), first = line.slice(0, most);
   const behind = rows(line, most, front);
   const edge = [1, 1].map(() => first.reduce((n, b) => n + b.width + ROOM, 0) / 2 + 2 * ROOM);
   const beside = (all: Body[], back: number) => all.forEach((b, i) => {

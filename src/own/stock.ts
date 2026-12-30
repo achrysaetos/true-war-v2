@@ -50,6 +50,12 @@ export const BODY: Record<Kind, { men: number; front: number; worth: number }> =
   horseArcher: { men: 140, front: 80, worth: 2.1 },
   lancer: { men: 100, front: 36, worth: 1.2 },
   camels: { men: 40, front: 44, worth: 0.5 },
+  bowmen: { men: 230, front: 46, worth: 1.1 },
+  pikes: { men: 280, front: 44, worth: 1.5 },
+  chariots: { men: 20, front: 50, worth: 0.4 },
+  elephants: { men: 12, front: 50, worth: 0.7 },
+  engines: { men: 20, front: 40, worth: 0.3 },
+  baggage: { men: 60, front: 50, worth: 0.1 },
 };
 /** The most open ground between two companies of a body, in real metres. */
 const LOOSE = 15;

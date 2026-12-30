@@ -45,6 +45,11 @@ export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stan
         }
         return { path: [], ...aim };
       }
+      case "beasts": {
+        // Straight at whoever is before them. They are of no use for anything else.
+        const foe = nearest(at(across, far), mark)!;
+        return { ...forward, target: foe.unit.id };
+      }
       case "train":
         return hold;
       case "horse": {
