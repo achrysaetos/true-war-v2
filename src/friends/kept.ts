@@ -15,10 +15,15 @@ export interface Secret extends Kept {
   key: string;
   answer?: { from: string; plan: Plan };
 }
+/** An answer to a friend's seal, and his plan once it has been opened. */
+export interface Answered extends Kept {
+  to: string;
+  theirs?: { from: string; plan: Plan };
+}
 interface Drawer {
   name: string;
   sealed: Secret[];
-  answers: (Kept & { to: string })[];
+  answers: Answered[];
 }
 
 const NAME = "friends";
@@ -51,4 +56,6 @@ function put(change: Partial<Drawer>) {
 const first = <T extends Kept>(one: T, all: readonly T[]) => [one, ...all.filter((k) => k.seal !== one.seal)].slice(0, MOST);
 export const keepName = (name: string) => put({ name });
 export const keepSealed = (one: Secret) => put({ sealed: first(one, kept().sealed) });
-export const keepAnswer = (one: Drawer["answers"][number]) => put({ answers: first(one, kept().answers) });
+export const keepAnswer = (one: Answered) => put({ answers: first(one, kept().answers) });
+/** Takes a plan back that nobody has been told of. */
+export const drop = (seal: string) => put({ sealed: kept().sealed.filter((s) => s.seal !== seal), answers: kept().answers.filter((a) => a.seal !== seal) });

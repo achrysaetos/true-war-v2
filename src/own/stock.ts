@@ -23,7 +23,8 @@ export interface Levy {
   id: string;
   name: string;
   general: string;
-  date: string;
+  /** The year of its battle, as in "216 BC". */
+  year: string;
   bodies: [people: Soldier, many: number][];
 }
 
@@ -72,7 +73,7 @@ export const TROOPS: ReadonlyMap<string, Troop> = new Map(battles.flatMap((b) =>
 }))));
 
 /** What one body of these soldiers is worth beside a body of legionaries. Better men strike harder and stand longer. */
-const worth = (p: Soldier) => BODY[MEN[p].kind].worth * (SOLDIERS[p].quality ?? 1) ** 1.7;
+export const worth = (p: Soldier) => BODY[MEN[p].kind].worth * (SOLDIERS[p].quality ?? 1) ** 1.7;
 
 /** The armies of history, each with its own share of every sort of soldier, and all of about the same worth. */
 export const ARMIES: ReadonlyMap<string, Levy> = new Map(battles.flatMap((b) => b.armies.map(({ name, general }, side): [string, Levy] => {
@@ -82,7 +83,7 @@ export const ARMIES: ReadonlyMap<string, Levy> = new Map(battles.flatMap((b) => 
   const main = [...share].sort((a, z) => z[1] - a[1]).slice(0, SORTS), raised = (size: number) => main.map(([p, n]): [Soldier, number] => [p, Math.max(1, Math.round(n * size))]);
   const off = (bodies: [Soldier, number][]) => Math.abs(bodies.reduce((sum, [p, n]) => sum + n * worth(p), 0) - USUAL);
   const bodies = Array.from({ length: 300 }, (_, i) => raised((i + 1) / 50)).reduce((best, next) => (off(next) < off(best) ? next : best)), id = `${b.id}/${name.toLowerCase()}`;
-  return [id, { id, name, general, date: b.date, bodies }];
+  return [id, { id, name, general, year: b.date.match(/AD \d+|\d+ BC/)![0], bodies }];
 })));
 
 export const GROUNDS: ReadonlyMap<string, Field> = new Map(battles.flatMap((battle): [string, Field][] => {
