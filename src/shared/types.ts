@@ -207,8 +207,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
-  /** While planning, draws the map this many times larger or smaller round a place on the page, never smaller than the whole field. `look` starts from the whole field again. */
-  zoom(at: Vec, factor: number): void;
+  /** While planning, draws the map this many times larger or smaller, never smaller than the whole field, and moves what was at one place of the page to another, or keeps it there. `look` starts from the whole field again. */
+  zoom(at: Vec, factor: number, to?: Vec): void;
   /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */
   pace(): number;
   /** Sound may start only after a click. */
@@ -230,4 +230,6 @@ export type CreatePlanner = (
   plan: Plan,
   /** Called with a new plan at every step of a drag. The old one is left as it was. */
   change: (plan: Plan) => void,
+  /** In the middle of a battle: when, and how everyone stands. Both plans in the scenario then start from there. */
+  midway?: { time: number; states: UnitState[] },
 ) => Planner;

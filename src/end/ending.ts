@@ -17,8 +17,14 @@ interface Ways {
   plan(): void;
   /** Into the battle again, from this time. */
   watch(time: number): void;
+  /** New orders from this time on. */
+  branch?(time: number): void;
+  /** Lays the try before this one beside it, when there is one. */
+  compare?(): void;
   /** Further ways on. */
   onward?: Onward[];
+  /** One more thing to say about how it ended. */
+  note?: string;
 }
 
 /** Each moment runs up to its blow over this many seconds of battle, shown in this many of the player's. */
@@ -49,10 +55,11 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const box = document.createElement("section");
   box.className = "ending";
   const count = (side: 0 | 1) => (Math.round((lost[side] * stands(scenario, side)) / 100) * 100).toLocaleString("en");
-  box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="ways"><button class="again">Watch this moment</button><button class="main">Change the plan</button></div></footer>`;
+  box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="ways"><button class="again">Watch this moment</button><button class="branch">New orders from here</button><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
   find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
+  if (ways.note) find("header").append(Object.assign(document.createElement("p"), { className: "note", textContent: ways.note }));
   find<HTMLButtonElement>(".main").onclick = ways.plan;
   for (const { label, go } of ways.onward ?? []) {
     const button = document.createElement("button");
@@ -63,6 +70,12 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const again = find<HTMLButtonElement>(".again");
   again.hidden = !told.length;
   again.onclick = () => ways.watch(from(told[shown]));
+  const branch = find<HTMLButtonElement>(".branch");
+  branch.hidden = !told.length || !ways.branch;
+  branch.onclick = () => ways.branch?.(from(told[shown]));
+  const beside = find<HTMLButtonElement>(".beside");
+  beside.hidden = !ways.compare;
+  beside.onclick = () => ways.compare?.();
 
   const words = (parts: Words) =>
     parts.map((part) => {

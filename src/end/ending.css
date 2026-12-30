@@ -17,6 +17,7 @@
 .ending footer { padding-top: 48px; background: linear-gradient(transparent 28px, var(--paper) 78px); }
 .ending h1 { font-size: 44px; line-height: 1.1; }
 #page .ending header p { max-width: 38ch; margin-top: 8px; }
+#page .ending header .note { font: 400 20px/1.35 var(--caslon); color: var(--ink); max-width: 34ch; }
 .ending footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .ending ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 28px; }
 .ending li { flex: 0 1 34ch; }
@@ -27,7 +28,7 @@
 .ending li button[aria-pressed="true"] { border-color: var(--ink); }
 .ending li button[aria-pressed="false"] strong { opacity: 0.6; }
 .ending li button:hover strong { opacity: 1; }
-.ending .ways { display: flex; flex: none; gap: 8px; }
+.ending .ways { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
 
 @media (max-width: 1000px) {
   .ending footer { flex-direction: column; align-items: stretch; gap: 16px; }
