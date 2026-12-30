@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { alexander, drawnUp, hydaspes } from "./hydaspes.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(hydaspes, drawnUp), ride = drawer(hydaspes);
 const each = (ids: string[], change: (i: number, id: string) => Change) => Object.fromEntries(ids.map((id, i) => [id, change(i, id)]));
 

@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
 import { at as place, drawnUp, zama } from "./zama.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(zama), fresh = drawer(zama, drawnUp);
 const each = (ids: string[], change: (i: number, id: string) => Change) => Object.fromEntries(ids.map((id, i) => [id, change(i, id)]));
 const five = (group: string) => [1, 2, 3, 4, 5].map((n) => `${group}-${n}`);

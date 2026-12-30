@@ -1,6 +1,6 @@
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import type { Scenario, Side, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
+import { deploy, type Division } from "./drawn-up.ts";
 
 /** Real metres to a metre of the field, the field's size in real metres, and where its lower left corner lies on version 1's map. Up is northeast, and the sea is on the right. */
 const SCALE = 4, SIZE = { x: 2500, y: 3100 }, CORNER: Vec = { x: -1200, y: -1800 };
@@ -29,26 +29,25 @@ const armies: Division[] = [
   line(1, "sea", 693.2, -170, { ...COAST, units: whole("outer-sea", "Outer sea wing", 23) }),
   line(1, "horse", 1010, 1150, { of: ["persian-horse-490"], abreast: 8, files: 10, ranks: 5, gap: 4, lines: 2, back: 30, units: whole("horse", "Persian horse", 8) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const { units, plan } = deploy(armies, SCALE, CORNER);
 
 /** Everyone where he stands, or `back` behind it, sent along the path his unit's id picks. */
-const plan = (side: Side, order: (id: string, x: number) => { way: Place[]; back?: number }): Plan =>
-  placed.flatMap(({ unit, at: { x, y }, facing, width }): Order[] => {
-    if (unit.side !== side) return [];
-    const { way, back = 0 } = order(unit.id, x * SCALE + CORNER.x);
-    return [{ unit: unit.id, start: { at: { x, y: y - back / SCALE }, facing, width }, path: way.map((p) => at(...p)) }];
+const march = (side: Side, order: (id: string, x: number) => { way: Place[]; back?: number }) =>
+  plan(side, (id, { x, y }) => {
+    const { way, back = 0 } = order(id, x * SCALE + CORNER.x);
+    return { at: { x, y: y - back / SCALE }, path: way.map((p) => at(...p)) };
   });
 
 /** Where the middle of both lines is. */
 export const MIDDLE = 163;
 /** The two thin tribes follow a little behind, and the ends of the line go a little ahead. The wings bear outward, past the best men of the King, so that both strike his weaker ones together. */
-const miltiades = plan(0, (id, x) => {
+const miltiades = march(0, (id, x) => {
   if (id === "leontis" || id === "antiochis") return { way: [[x, -600], [x, -170]], back: 90 };
   const aim = x + Math.sign(x - MIDDLE) * 26;
   return { way: [[aim, -600], [aim, -120]], back: id.startsWith("inner") ? 0 : -47 };
 });
 /** The line stands in its place and shoots. */
-const datis = plan(1, () => ({ way: [] }));
+const datis = march(1, () => ({ way: [] }));
 
 export const marathon: Scenario = {
   id: "marathon",
@@ -69,7 +68,7 @@ export const marathon: Scenario = {
         "You are Datis, and you have burned every town on your way across the sea. Now ten thousand men without archers or horse are running at you across a mile of open plain. Their wings are deep and their middle is thin.",
       strength: 14400, zone: { min: at(-1200, -700), max: at(1200, 1250) }, plan: datis },
   ],
-  units: placed.map((p) => p.unit),
+  units,
   groups: {
     plataeans: { name: "Plataeans", leader: { name: "Arimnestus", with: "plataeans" } },
     left: { name: "Left wing" },

@@ -5,6 +5,7 @@ export default {
   ...spot(9.58, 45.0),
   id: "trebia",
   where: "The plain of the Po, near Placentia",
+  lure: "A cold and hungry enemy, and your brother hidden beside him.",
   sheets: ["trebia", "trebia-near"],
   look: spot(9.0, 44.2),
   span: 9,

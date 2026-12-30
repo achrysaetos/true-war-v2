@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { build, type Plugin } from "vite";
+import { DIGITS } from "./envelope.ts";
 
-const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const BATTLES = "/src/battles/all.ts";
 
 /** One module with everything it needs in it, as text. */

@@ -373,21 +373,6 @@ export class Crowd {
     return s - Math.floor(s);
   }
 
-  /** The step that the walking men of a unit share, from a few dozen of them, and how far they keep to it: 0 each at his own, 1 all as one. */
-  sharedStep(unit: number): { step: number; together: number } {
-    const { first, count } = this.rec.roster.units[unit]!;
-    let x = 0, y = 0, walking = 0;
-    for (let i = first, by = Math.max(1, Math.floor(count / 48)); i < first + count; i += by) {
-      if (this.stride[i]! < 0.4) continue;
-      const turn = this.step(i) * 2 * Math.PI;
-      x += Math.cos(turn);
-      y += Math.sin(turn);
-      walking++;
-    }
-    const shared = Math.atan2(y, x) / (2 * Math.PI);
-    return { step: shared - Math.floor(shared), together: Math.hypot(x, y) / Math.max(1, walking) };
-  }
-
   /** Counts steps, so a foot that is down stays where it is. */
   private walk(a: Frame, b: Frame, onward: boolean): void {
     const A = new Float32Array(a.words.buffer, a.words.byteOffset, this.count * WORDS), B = new Float32Array(b.words.buffer, b.words.byteOffset, this.count * WORDS);
