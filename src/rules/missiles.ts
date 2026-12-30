@@ -67,9 +67,19 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
       war.perch[i] = perchFor(war, i, b, j, before) ?? (screen >= 0 ? perchFor(war, i, b, screen, before) : null);
       [war.sure[i], war.judged[i]] = [war.time + 1, j];
     }
-    if (war.perch[i] && length(war.perch[i].x - b.x, war.perch[i].y - b.y) > (b.doing === "shoot" ? 6 : 2)) {
-      go(war, b, war.perch[i].x, war.perch[i].y, b.kind.speed);
+    const perch = war.perch[i];
+    const off = perch ? length(perch.x - b.x, perch.y - b.y) : 0;
+    if (perch && off > 4) {
+      // The last steps it takes sideways, with its front to the enemy.
+      const aside = off < RULES.perch.aside;
+      go(war, b, perch.x, perch.y, aside ? b.kind.speed / 3 : b.kind.speed, !aside);
+      if (aside) lookAt(war, b, shot >= 0 ? war.bodies[shot] : foe);
       return say("march", because, shot >= 0 ? shot : j);
+    }
+    // Every place in range is taken, so it waits for one.
+    if (perch && shot < 0) {
+      lookAt(war, b, foe);
+      return say("stand", because, j);
     }
   }
   // Whoever screens him comes first, from where he can be reached.
@@ -146,6 +156,9 @@ function perchFor(war: Battle, i: number, b: Body, j: number, before: Claim[]): 
   const { range } = b.kind.missile!;
   const waits = RULES.perch.rows.length - 1;
   const serves = (s: Spot, times: number) => (s.row === waits || gapTo(foe, s.x, s.y) < range * 0.98) && safe(war, b, s, before, times) && vacant(war, i, b, s, before);
+  // Near enough: where friends let it stand is its place now, so that they know of it.
+  const old = war.perch[i];
+  if (old && old.row < waits && war.time > old.since + RULES.thinks && length(old.x - b.x, old.y - b.y) < 8 && gapTo(foe, b.x, b.y) < range * 0.98) war.perch[i] = { ...old, x: b.x, y: b.y };
   if (war.perch[i] && (war.perch[i].row < waits || war.time < war.perch[i].since + RULES.thinks) && serves(war.perch[i], 1)) return war.perch[i];
   const from = war.perch[i] ?? b;
   const spot = (x: number, y: number, row: number): Spot => {
@@ -180,7 +193,7 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
     const calm = before[j].doing === "stand" && !from;
     const room = calm ? RULES.evade.calm : keepsOff(war, foe) * (from ? 2 : 1);
     const g = groundTo(war, b, foe);
-    return g >= room ? Infinity : from ? g * 0.6 : g;
+    return g >= room ? Infinity : from ? g * 0.6 - 5 : g;
   });
   if (close < 0) return (b.cornered = false);
   const foe = war.bodies[close];
