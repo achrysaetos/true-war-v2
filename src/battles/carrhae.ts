@@ -1,4 +1,5 @@
 import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
@@ -67,7 +68,7 @@ export const carrhae: Scenario = {
     "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
   scale: SCALE,
   dusk: { at: 300, saves: 1 },
-  ground: { width: 1300, height: 1100, areas: [] },
+  ground: groundOf("carrhae", SCALE, 1300, 1300),
   armies: [
     { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: straightAhead },
     { name: "Rome", general: "Crassus", strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus },
