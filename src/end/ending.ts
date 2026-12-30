@@ -126,7 +126,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
   };
   const routes = moment.strikers.map((unit) => ({ unit, shape: svg("path", `route side-${units[unit].side}`), label: name(unit), track: track(frames.map((f) => f[unit].at)) }));
   const struck = name(moment.struck[0]);
-  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.slice(0, 2).map((r) => r.label));
+  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.slice(0, routes.length === 2 ? 2 : 1).map((r) => r.label));
 
   return (time: number) => {
     const frame = Math.min(last, Math.round(time / step));
