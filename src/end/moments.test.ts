@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Happening, Recording, Scenario, Side, UnitState } from "../shared/types.ts";
+import { moments, tell, type Words } from "./moments.ts";
+
+/** Two horse and two foot against three foot and a horse, 80 metres apart in a row. */
+const names: [Side, string][] = [[0, "Horse"], [0, "Gauls"], [1, "Legion 1"], [1, "Legion 2"], [1, "Legion 3"], [1, "Roman horse"]];
+const units = names.map(([side, name]) => ({ id: name, side, name, kind: "heavy" as const, people: "", men: name.endsWith("orse") ? 200 : 600 }));
+const scenario = { units, armies: [{ name: "Carthage" }, { name: "Rome" }] } as unknown as Scenario;
+const at = (unit: number) => ({ x: unit * 80, y: 0 });
+const happen = (time: number, kind: Happening["kind"], unit: number, foe = -1): Happening => ({ time, kind, unit, foe, at: at(unit) });
+
+const AHEAD = { front: [30, 0], flank: [0, 60], rear: [-30, 0] };
+/** Who fights whom, from which side of the other, from when until when. Everyone faces right. */
+type Fight = [striker: number, struck: number, side: keyof typeof AHEAD, from: number, to: number];
+
+function battle(winner: Side | null, fights: Fight[], happenings: Happening[], morale = [1, 1, 1, 1, 1, 1]): Recording {
+  const frames = Array.from({ length: 201 }, (_, time) =>
+    units.map((_, i): UnitState => {
+      const fight = fights.find(([striker, , , from, to]) => striker === i && time >= from && time <= to);
+      const [x, y] = fight ? AHEAD[fight[2]] : [0, 0];
+      const where = at(fight ? fight[1] : i);
+      return { at: { x: where.x + x, y: where.y + y }, facing: 0, width: 40, depth: 10, men: 1, morale: morale[i], doing: fight ? "fight" : "stand", because: "hold", foe: fight ? fight[1] : -1, hit: null };
+    }),
+  );
+  return { step: 1, frames, happenings, outcome: { winner, time: 200, why: "", lost: [0, 0] } };
+}
+const read = (words: Words) => words.map((w) => (typeof w === "number" ? units[w].name : w)).join("");
+const story = (r: Recording) => moments(scenario, r).map((m) => { const { what, then } = tell(scenario, m); return [m.time, `${read(what)} ${read(then)}`.trim()]; });
+
+const PINNED: Fight[] = [[1, 2, "front", 20, 109], [0, 2, "rear", 100, 109]];
+
+test("a blow from behind outweighs the longer fight in front, and is credited with those who ran after it", () => {
+  const r = battle(0, PINNED, [happen(109, "break", 2), happen(112, "break", 3), happen(120, "break", 4)]);
+  assert.deepEqual(story(r), [[100, "Horse struck Legion 1 from behind. 3 of the 4 units of Rome broke within 20 seconds."]]);
+});
+
+test("the fight that set the striker free is told first", () => {
+  const r = battle(0, [...PINNED, [0, 5, "front", 10, 40]], [happen(40, "break", 5), happen(109, "break", 2), happen(112, "break", 3)]);
+  assert.deepEqual(story(r), [
+    [40, "Horse beat Roman horse face to face. Roman horse broke after 30 seconds."],
+    [100, "Horse struck Legion 1 from behind. 2 of the 4 units of Rome broke within 12 seconds."],
+  ]);
+});
+
+test("a side attack beaten off long before is not what broke a unit", () => {
+  const r = battle(0, [[0, 2, "flank", 10, 30], [1, 2, "front", 40, 100]], [happen(100, "break", 2)]);
+  assert.deepEqual(story(r), [[100, "Gauls beat Legion 1 face to face. Legion 1 broke after 60 seconds."]]);
+});
+
+test("the winner's own broken units decided nothing", () => {
+  const r = battle(1, [[0, 2, "flank", 20, 30], [3, 1, "front", 50, 51]], [happen(30, "break", 2), happen(50, "charge", 3, 1), happen(51, "break", 1)]);
+  assert.deepEqual(story(r), [[50, "Legion 2 charged Gauls head on. Gauls broke at once."]]);
+});
+
+test("a battle nobody won points at the enemy who nearly broke", () => {
+  assert.deepEqual(story(battle(null, [[3, 0, "front", 0, 200]], [], [0.1, 1, 0.6, 0.3, 1, 1])), [[0, "Horse came close to breaking Legion 2."]]);
+  assert.deepEqual(story(battle(null, [], [])), []);
+});
