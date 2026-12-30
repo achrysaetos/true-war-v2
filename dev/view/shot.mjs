@@ -16,7 +16,7 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 1500)));
   page.on("pageerror", (e) => console.log("page", e.message));
-  await page.goto(`http://localhost:${option("port", "5199")}/dev/view/index.html?${["battle", "stage", "plan", "land", "scale", "field", "middle", "own"].filter((k) => option(k)).map((k) => `${k}=${encodeURIComponent(option(k))}`).join("&")}`);
+  await page.goto(`http://localhost:${option("port", "5199")}/dev/view/index.html?${["battle", "stage", "other", "plan", "land", "scale", "field", "middle", "own"].filter((k) => option(k)).map((k) => `${k}=${encodeURIComponent(option(k))}`).join("&")}`);
   await page.waitForFunction("window.ready", null, { timeout: 40000 });
   const keep = async (name, { url, ...rest }) => {
     // the page's own screenshot leaves the drawing black, so the drawing is laid under the words as a picture

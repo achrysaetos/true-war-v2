@@ -1,0 +1,133 @@
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
+import { type Division, drawUp, type Soldier } from "./drawn-up.ts";
+
+const v = (x: number, y: number): Vec => ({ x, y });
+
+/** Version 1 fought Pydna with a fifth of the men. Here everything is √5 as long, so a metre of the rules is a metre of version 1's map. */
+const SCALE = Math.sqrt(5), WIDTH = 900, HEIGHT = 760;
+const MIDDLE = v(-20 * SCALE, 0), CORNER = v(MIDDLE.x - (WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
+
+type Block = Pick<Division, "files" | "ranks">;
+/** Companies by version 1's numbers: `x`, `y` the middle of their front and `gap` between them, in its metres. Romans face up the map. */
+const division = (side: Side, group: string, x: number, y: number, who: Soldier, { files, ranks }: Block, gap: number, ...cut: [id: string, name: string, abreast: number][]): Division => ({
+  side, group, at: v(x * SCALE, y * SCALE), facing: side === 0 ? Math.PI / 2 : -Math.PI / 2, of: [who], files, ranks, gap: gap * SCALE,
+  abreast: cut.reduce((n, [, , abreast]) => n + abreast, 0), units: cut.map(([id, name, abreast]) => ({ id, name, abreast })),
+});
+const MANIPLE = { files: 45, ranks: 20 }, TRIARII = { files: 23, ranks: 11 }, ALLIES = { files: 45, ranks: 22 }, COHORT = { files: 40, ranks: 16 }, PIKES = { files: 36, ranks: 36 }, HORSE = { files: 23, ranks: 13 };
+const several = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i): [string, string, number] => [`${id}-${i + 1}`, name, n]);
+
+const legion = (id: string, name: string, x: number, y: number) => [
+  division(0, id, x, y, "legionary-168", MANIPLE, 20, ...several(`${id}-hastati`, name, 1, 1, 1)),
+  division(0, id, x, y - 30, "legionary-168", MANIPLE, 20, ...several(`${id}-principes`, `${name}, second line`, 1, 1, 1)),
+  division(0, id, x, y - 58, "triarius-168", TRIARII, 30, [`${id}-triarii`, `${name}, triarii`, 3]),
+];
+const armies: Division[] = [
+  division(0, "outpost", 125, -12, "ally-168", COHORT, 6, ["outpost", "Marrucinians and Paelignians", 2]),
+  division(0, "outpost", 215, -8, "ligurian-168", { files: 31, ranks: 18 }, 4, ["ligurians", "Ligurians", 3]),
+  division(0, "outpost", 130, -75, "ally-168", COHORT, 8, ["cohorts", "Cohorts before the camp", 3]),
+  division(0, "velites", -60, -95, "veles-168", { files: 27, ranks: 13 }, 8, ...several("velites", "Velites", 4, 4)),
+  ...legion("first", "First legion", -20, -165),
+  ...legion("second", "Second legion", -150, -205),
+  division(0, "allies-right", 235, -165, "ally-168", ALLIES, 20, ["allies-right-front", "Allies, right", 3]),
+  division(0, "allies-right", 235, -197, "ally-168", ALLIES, 20, ["allies-right-second", "Allies, right, second line", 3]),
+  division(0, "allies-left", -285, -240, "ally-168", ALLIES, 20, ["allies-left-front", "Allies, left", 3]),
+  division(0, "allies-left", -285, -272, "ally-168", ALLIES, 20, ["allies-left-second", "Allies, left, second line", 3]),
+  division(0, "elephants", 235, -106, "elephant-168", { files: 5, ranks: 3 }, 4, ...several("elephants", "Elephants", 1, 1)),
+  division(0, "elephants", 235, -128, "numidian-foot", { files: 32, ranks: 13 }, 6, ["numidian-foot", "Numidian foot", 3]),
+  division(0, "greeks", 165, -215, "ally-greek-168", { files: 36, ranks: 22 }, 3, ["greeks", "Pergamenes and Achaeans", 4]),
+  division(0, "horse-right", 356, -190, "numidian-ally", HORSE, 6, ["numidians", "Numidian horse", 4]),
+  division(0, "horse-right", 340, -250, "roman-horse-168", HORSE, 6, ["horse-right", "Horse, right", 3]),
+  division(0, "horse-left", -400, -260, "roman-horse-168", HORSE, 6, ["horse-left", "Horse, left", 3]),
+
+  division(1, "thracians", 230, 80, "thracian-168", { files: 33, ranks: 18 }, 3, ["thracians", "Thracians", 4]),
+  division(1, "guard", 125, 100, "agema-168", PIKES, 0.5, ["guard", "Guard", 3]),
+  division(1, "thracians", 215, 120, "paeonian-168", { files: 33, ranks: 18 }, 3, ["paeonians", "Paeonians and hired men", 4]),
+  division(1, "bronze", 5, 150, "bronze-shield-168", PIKES, 0.5, ...several("bronze", "Bronze-shields", 2, 2, 2, 2, 2)),
+  division(1, "white", -155, 215, "white-shield-168", PIKES, 0.5, ...several("white", "White-shields", 2, 2, 2, 2, 2)),
+  division(1, "gauls", -275, 235, "gaul-168", { files: 31, ranks: 18 }, 2, ["gauls", "Gauls", 4]),
+  division(1, "gauls", -270, 275, "cretan-168", { files: 32, ranks: 13 }, 4, ["cretans", "Cretan archers", 4]),
+  division(1, "thracian-horse", 330, 150, "odrysian-horse-168", HORSE, 6, ["thracian-horse", "Thracian horse", 4]),
+  division(1, "kings-horse", -390, 250, "macedonian-horse-168", HORSE, 6, ["kings-horse-1", "The King's horse", 4]),
+  division(1, "kings-horse", -390, 284, "macedonian-horse-168", HORSE, 6, ["kings-horse-2", "The King's horse, second line", 3]),
+];
+const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const units = placed.map((p) => p.unit);
+
+const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+
+/** Everyone where version 1 drew him up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Paullus's plan: the men at the stream give ground, the right wing with the elephants breaks the Thracians, and three maniples go in where the hills open the line of pikes. */
+const orders: Record<string, Partial<Order>> = {
+  "elephants-1": { target: "thracians" },
+  "elephants-2": { target: "thracians" },
+  "allies-right-front": { target: "thracians" },
+  "allies-right-second": { target: "paeonians" },
+  "numidian-foot": { target: "paeonians" },
+  numidians: { target: "thracian-horse" },
+  "horse-right": { target: "thracian-horse" },
+  greeks: { path: [v(690, 250)], target: "guard" },
+  "second-principes-1": { path: [v(420, 200)], target: "white-1" },
+  "second-principes-2": { path: [v(420, 200)], target: "bronze-5" },
+  "second-principes-3": { path: [v(425, 190)], target: "bronze-5" },
+  "velites-1": { path: [v(150, 190)] },
+  "velites-2": { path: [v(560, 160)] },
+};
+export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : id === "cohorts" ? { path: [v(at.x, at.y - 60)] } : {}));
+
+/** Each body goes at the Romans as it comes from the camp: the Guard first, the Bronze-shields next, the White-shields last. */
+const perseus = plan(1, (id, at) => {
+  const far = { guard: 280, bronze: 300, white: 400, thracians: 240, paeonians: 230, gauls: 330, cretans: 330 }[id.split("-")[0]];
+  return far ? { path: [v(at.x, at.y - far)], ...(/gauls|cretans/.test(id) && { target: "allies-left-front" }) } : {};
+});
+
+const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
+
+export const pydna: Scenario = {
+  id: "pydna",
+  title: "Pydna",
+  date: "22 June, 168 BC",
+  scale: SCALE,
+  ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
+  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope.
+  other: {
+    goal: { holds: 0, until: 420 },
+    plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : o)),
+  },
+  armies: [
+    {
+      name: "Rome", general: "Paullus",
+      story: 
+        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right.",
+      strength: men(0), zone: { min: v(20, 20), max: v(898, 400) }, plan: paullus,
+    },
+    {
+      name: "Macedon", general: "Perseus",
+      story: 
+        "You are Perseus, king of Macedon. A fight over a runaway animal has brought both armies down to the stream. Your phalanx sweeps away whatever stands before its pikes, but struck in the side it is helpless. Beyond the stream the hills will pull it apart, and Rome has elephants on your left. Drive him into his camp before evening, 7:00 from now.",
+      strength: men(1), zone: { min: v(20, 445), max: v(898, 740) }, plan: perseus,
+    },
+  ],
+  units,
+  groups: {
+    outpost: { name: "Men at the stream" },
+    velites: { name: "Velites" },
+    first: { name: "First legion", leader: { name: "Paullus", with: "first-triarii" } },
+    second: { name: "Second legion", leader: { name: "Postumius", with: "second-triarii" } },
+    "allies-right": { name: "Allies, right" },
+    "allies-left": { name: "Allies, left" },
+    elephants: { name: "Elephants" },
+    greeks: { name: "Pergamenes and Achaeans", leader: { name: "Attalus", with: "greeks" } },
+    "horse-right": { name: "Horse, right", leader: { name: "Misagenes", with: "numidians" } },
+    "horse-left": { name: "Horse, left" },
+    thracians: { name: "Thracians and Paeonians" },
+    guard: { name: "Guard" },
+    bronze: { name: "Bronze-shields" },
+    white: { name: "White-shields" },
+    gauls: { name: "Gauls and Cretans" },
+    "thracian-horse": { name: "Thracian horse", leader: { name: "Cotys", with: "thracian-horse" } },
+    "kings-horse": { name: "The King's horse", leader: { name: "Perseus", with: "kings-horse-1" } },
+  },
+};
