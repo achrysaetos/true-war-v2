@@ -16,6 +16,8 @@ export interface Turning {
   presents?: boolean;
   /** It is about both armies as a whole, and seen that way. */
   whole?: boolean;
+  /** It tells of an army with the enemy all round it, so the picture holds them too. */
+  ringed?: boolean;
   /** Nothing is said about it: the film found it in the fighting by itself. */
   untold?: boolean;
   /** The first blows of a clash larger than any before it, and how many men it brings together. */

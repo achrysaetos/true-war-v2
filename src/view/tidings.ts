@@ -1,5 +1,6 @@
 import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
+import { KINDS } from "../rules/kinds.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle, Division } from "./chronicle.ts";
 import { oneByOne, type Turning } from "./turnings.ts";
@@ -8,7 +9,7 @@ import type { UnitMoment } from "./footage.ts";
 /** A turning point, and the line in which the viewer is told of it. */
 export interface Tiding extends Turning { title: string }
 
-/** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, beasts that charge and hidden men who rise, an army caught on every side, and the end. */
+/** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, beasts that charge and hidden men who rise, an army surrounded, and the end. */
 const FALL = 0.85, COMMANDER = 0.93, FELL = 0.94, RUN = 0.85, SIDE = 0.9, BACK = 0.93, LINES = 0.92, BEASTS = 0.94, TRAP = 0.95, END = 1;
 /** Seconds after which each general is named. */
 const PRESENTED = [6, 14];
@@ -44,11 +45,15 @@ const APPROACH = 180;
 const LAST = 15;
 /** How long a march round an army is: as a share of the way between the armies, and of the straight way to where it ends. */
 const ROUNDABOUT = [1.2, 1.25];
-/** Units of an army struck from behind while others fight before them, for it to be caught on every side. */
-const CAUGHT = 3;
+/** Share of an army's foot, by men, who have the enemy all round them, for it to be surrounded. */
+const RINGED = 0.6;
+/** The widest way out between two enemies, in radians, that still leaves men with the enemy all round them. */
+const WAY_OUT = 1.75;
+/** Metres of the rules within which an enemy who doesn't shoot leaves no way out. */
+const CLOSE = 45;
 
 /** What a viewer is told of a battle, in order. */
-export function tidings({ armies, units, groups = {} }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
+export function tidings({ armies, units, groups = {}, scale }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
   const { divisions, ticks_per_second: tps } = rec.roster, cards = rec.roster.units, K = rec.end / tps / ((course.frames.length - 1) * course.step), told = new Set<string>(), engaged = new Set<number>(), hit = new Map<number, number>(), found: Tiding[] = [], lesser: Tiding[] = [];
   const once = (key: string): boolean => !told.has(key) && !!told.add(key);
   const spot = (second: number, of: (u: UnitMoment) => boolean): { x: number; y: number } => {
@@ -79,6 +84,17 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   const behind = (second: number, one: number, him: number): boolean => {
     const [a, b] = [one, him].map((i) => spot(second, (u) => u.unit === i)), way = (cards[him].side === 0 ? 1 : -1) / apart;
     return ((a.x - b.x) * (theirs.x - mine.x) + (a.y - b.y) * (theirs.y - mine.y)) * way < ROUND * Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  /** Whether the enemy stands all round most of an army's foot, near it, so that there is no way out. */
+  const surrounded = (second: number, side: number): boolean => {
+    const up = rec.units[second].filter((u) => !u.broken && u.standing > 0), mine = up.filter((u) => cards[u.unit].side === side && foot(u.unit));
+    const near = up.filter((u) => cards[u.unit].side !== side && KINDS[units[u.unit].kind].counts && mine.some((m) => Math.hypot(m.x - u.x, m.y - u.y) < scale * Math.max(CLOSE, KINDS[units[u.unit].kind].missile?.range ?? 0) + (m.width + u.width) / 4));
+    const ringed = mine.filter((m) => {
+      const ways = near.flatMap((u) => [-0.5, -0.25, 0, 0.25, 0.5].map((k) => Math.atan2(u.x + Math.cos(u.facing) * u.width * k - m.x, u.y - Math.sin(u.facing) * u.width * k - m.y))).toSorted((a, b) => a - b);
+      return ways.length > 0 && ways.every((way, i) => (ways[i + 1] ?? ways[0] + 2 * Math.PI) - way < WAY_OUT);
+    });
+    const men = (of: UnitMoment[]): number => of.reduce((n, u) => n + u.standing, 0);
+    return men(ringed) > men(mine) * RINGED;
   };
   const least = Math.min(...[0, 1].map((side) => cards.reduce((n, u, i) => n + (u.side === side && foot(i) ? u.count : 0), 0)));
 
@@ -231,10 +247,13 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       add(began, spot(began, (u) => u.unit === first!.unit), one.side, LINES, `${called(one.name)} ${verb(one.name, "meet")} ${called(other.name)}, and the main battle begins`, { about: cards[first!.unit].division, tale: 0.8 });
     }
     if (Math.min(...fighting) > least * MET && !found.some((n) => (n.fell || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) add(s, thickest(s, 0.5), 0, LINES, "The foot of the two armies meet, and the main battle begins", { whole: true, tale: 0.8 });
-    if (told.has("lines")) for (const side of [0, 1]) {
-      const states = course.frames[Math.min(course.frames.length - 1, Math.round(s / K / course.step))], of = (hit: string) => states.filter((u, i) => cards[i].side === side && foot(i) && u.hit === hit).length;
-      const before = states.filter((u, i) => cards[i].side === side && foot(i) && u.doing === "fight" && u.hit !== "rear").length;
-      if (of("rear") >= CAUGHT && before >= CAUGHT && once(`caught ${side}`)) add(s, spot(s, (u) => cards[u.unit].side === side && foot(u.unit) && !u.broken), side, TRAP, `${armyOf(armies[side].name)} is attacked from every side`, { tale: 1 });
+  }
+  // a ring that opens again at once is none
+  for (const side of [0, 1]) for (let s = 0, since = 0; s < Math.min(over, rec.units.length); s++) {
+    if (!surrounded(s, side)) since = s + 1;
+    else if (s - since >= SOON) {
+      add(since, spot(since, (u) => cards[u.unit].side === side && foot(u.unit) && !u.broken), side, TRAP, `${armyOf(armies[side].name)} is surrounded`, { tale: 1, ringed: true });
+      break;
     }
   }
   for (const side of [0, 1]) {
