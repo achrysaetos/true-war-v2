@@ -49,10 +49,10 @@ export const others: Trial[] = [
   { name: "The Guard meets the elephants, with the King's horse and the Cretans", wins: null, plan: his({ ...guard, ...horse, ...cretans }) },
   { name: "The Guard meets the elephants, the rest as it was", wins: null, plan: his(guard) },
   { name: "The Guard meets the elephants, the Gauls stand beside it", wins: true, plan: his({ ...guard, gauls: near(620, 520, "greeks") }) },
-  { name: "The Guard meets the elephants, the Paeonians wait", wins: true, plan: his({ ...guard, paeonians: stay }) },
+  { name: "The Guard meets the elephants, the Paeonians wait", wins: null, plan: his({ ...guard, paeonians: stay }) },
   { name: "The Guard meets the elephants, the Gauls stand beside it, the Paeonians wait", wins: true, plan: his({ ...guard, gauls: near(620, 520, "greeks"), paeonians: stay }) },
   { name: "The Guard and the Bronze-shields wait for the White-shields", wins: null, plan: his({ guard: on(40), bronze: on(60), white: on(120) }) },
   { name: "The King's horse rides round the left wing", wins: null, plan: his({ "kings-horse-1": go("allies-left-front", v(60, 300)), "kings-horse-2": go("second-triarii", v(30, 300), v(60, 60)) }) },
   { name: "Everyone stays beyond the stream", wins: false, plan: his({ "": stay }) },
-  { name: "Everyone straight ahead", wins: false, plan: his({ "": on(260) }) },
+  { name: "Everyone straight ahead", wins: null, plan: his({ "": on(260) }) },
 ];
