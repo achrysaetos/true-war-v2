@@ -143,7 +143,7 @@ function anyArmies(d: Dice): Case {
     for (let i = 0; i < sizes[side]; i++) {
       const kind = d.pick(KINDS);
       const men = Math.round(d.between(...MEN[kind]));
-      const range = widths(kind, men);
+      const range = widths({ kind, men });
       const y = side ? d.between(330, 450) : d.between(50, 170);
       const x = 60 + ((i + 0.5) * (WIDTH - 120)) / sizes[side];
       const path: [number, number][] = [];
@@ -163,8 +163,7 @@ function redrawn(scenario: Scenario, d: Dice): Case {
   const bold = d.pick([20, 60, 200]);
   const drift = (p: Vec, by: number): Vec => ({ x: inside(p.x + d.between(-by, by), 20, scenario.ground.width - 20), y: inside(p.y + d.between(-by, by), 20, scenario.ground.height - 20) });
   const mine = plan.map((o): Order => {
-    const { men, kind } = scenario.units.find((u) => u.id === o.unit)!;
-    const { min, max } = widths(kind, men);
+    const { min, max } = widths(scenario.units.find((u) => u.id === o.unit)!);
     const at = drift(o.start.at, bold / 2);
     const start: Formation = { at: { x: inside(at.x, zone.min.x, zone.max.x), y: inside(at.y, zone.min.y, zone.max.y) }, facing: o.start.facing, width: inside(o.start.width * d.between(0.7, 1.4), min, max) };
     const drawn = d.chance(0.7) ? o.path : d.chance(0.5) ? [] : [{ x: d.between(150, 850), y: d.between(250, 600) }];
