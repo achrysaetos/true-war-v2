@@ -69,12 +69,11 @@ export function settle(war: Battle) {
     return;
   }
   const { goal } = war.scenario;
-  // Marching off the way it came is no way past the enemy, and whoever set out behind him has passed nobody.
+  // A unit is past the enemy once it has left the field farther from where it set out than the enemy stood. Marching home or round behind him is no way past.
   const past = ({ x, y, left, unit, came }: Body) => {
     if (!left || !goal?.past || unit.side === goal.holds) return false;
-    const [hx, hy] = unit.side === 0 ? [war.home.x, war.home.y] : [-war.home.x, -war.home.y], foes = war.sides[goal.holds];
-    const from = (px: number, py: number) => px * hx + py * hy, middle = foes.reduce((sum, i) => sum + from(war.bodies[i].order.start.at.x, war.bodies[i].order.start.at.y), 0) / foes.length;
-    return from(came.x, came.y) > middle && from(x, y) < middle;
+    const foes = war.sides[goal.holds].map((i) => war.bodies[i].came), mean = (of: (at: Vec) => number) => foes.reduce((sum, at) => sum + of(at), 0) / foes.length;
+    return length(came.x - x, came.y - y) > length(mean((at) => at.x) - x, mean((at) => at.y) - y);
   };
   if (goal && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(goal.holds)} was still standing.`);
