@@ -37,6 +37,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   // the flight down from the atlas gets a picture in between, before the page goes on to fight the battle
   await new Promise((r) => setTimeout(r));
   host.append(canvas);
+  stage.resize();
   const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario, placeOf(scenario.ground.land).rain);
 
   const { camera } = stage;

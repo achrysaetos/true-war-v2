@@ -120,7 +120,7 @@ export class Land {
     const store = { visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" as const } }, sown = d.createBindGroupLayout({ label: "sow", entries: [{ binding: 0, ...store }, { binding: 1, ...store }] });
     this.sowPipe = gpu.compute("sow", SOW, [...groups, sown]);
     this.sowGroup = d.createBindGroup({ layout: sown, entries: [{ binding: 0, resource: { buffer: this.tufts } }, { binding: 1, resource: { buffer: this.tuftDraw } }] });
-    this.props = new Props(gpu, things, this.group, layout);
+    this.props = new Props(gpu, things, known.models, this.group, layout);
 
     // one square grid; the outer levels leave out the middle, which the level inside them fills
     const n = SQUARES + 1, pts = new Float32Array(n * n * 2), inner: number[] = [], outer: number[] = [], hole = SQUARES / 4 - 2;
