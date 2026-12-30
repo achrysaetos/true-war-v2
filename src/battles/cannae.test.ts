@@ -4,7 +4,7 @@ import { corners, ranks, widths } from "../shared/formation.ts";
 import { simulate } from "../rules/simulate.ts";
 import type { Plan, Side } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
-import { trials } from "./cannae.plans.ts";
+import { hannibal, redraw, trials } from "./cannae.plans.ts";
 
 const unit = (id: string) => cannae.units.find((u) => u.id === id)!;
 
@@ -37,3 +37,9 @@ for (const { name, wins, plan } of trials.filter((t) => t.wins !== null))
     const { outcome } = simulate(cannae, [plan, cannae.armies[1].plan]);
     assert.equal(outcome.winner, wins ? 0 : 1, outcome.why);
   });
+
+test("a player who copies Hannibal's trap by hand wins too", () => {
+  for (const off of [1, 5])
+    for (let seed = 1; seed <= 10; seed++)
+      assert.equal(simulate(cannae, [redraw(hannibal, seed, off), cannae.armies[1].plan]).outcome.winner, 0, `copy ${seed}, up to ${off} m off`);
+});

@@ -58,16 +58,21 @@ function planning() {
   planner.preview(recording);
   const go = element("button", { className: "main", textContent: "Fight", onclick: () => (fightAnew(), planner.dispose(), watching()) });
   page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.story), bar(go));
-  // A mouse reports a drag more often than pictures are drawn, so the battle runs again once per picture.
+  // A mouse reports a drag more often than pictures are drawn, so the battle runs again once per picture at most,
+  // and never takes more than a third of the time from the drag itself.
   let drawnAnew = false;
+  let rested = 0;
   const fightAnew = () => {
     if (!drawnAnew) return;
     drawnAnew = false;
+    const start = performance.now();
     recording = fight();
+    const end = performance.now();
+    rested = end + (end - start) * 2;
     planner.preview(recording);
   };
   tick = () => {
-    fightAnew();
+    if (performance.now() >= rested) fightAnew();
     field.show(recording, 0);
   };
 }
