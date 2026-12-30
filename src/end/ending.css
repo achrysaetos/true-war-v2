@@ -43,6 +43,7 @@
   .ending ol { gap: 16px; }
   .ending li strong { font-size: 17px; }
   .ending li { flex: 1; }
+  .ending .name { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ending *, .ending .marks { animation: none !important; }

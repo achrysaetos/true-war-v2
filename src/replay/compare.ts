@@ -48,7 +48,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
   const tabs = pair.map((p, i) => {
     const words = make("strong");
     const { what } = decided[i] ? tell(scenario, decided[i]!) : { what: [p.recording.outcome.why] };
-    words.append(...what.map((w) => (typeof w === "string" ? w : make("span", { className: `side-${scenario.units[w].side}`, textContent: scenario.units[w].name }))));
+    words.append(...what.map((w) => (typeof w === "string" ? w : make("span", { className: `side-${w.side}`, textContent: w.name }))));
     return make("button", { className: "tab", onclick: () => turn(i as 0 | 1, true) }, make("span", { textContent: `${results[i]} at ${clock(p.recording.outcome.time)}. ${p.name}` }), words);
   });
   const legend = make("p", { className: "legend" });

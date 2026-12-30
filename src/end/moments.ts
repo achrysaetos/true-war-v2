@@ -1,3 +1,4 @@
+import { called, capital, kin, together } from "../shared/called.ts";
 import { mounted as rides } from "../shared/formation.ts";
 import { KINDS } from "../rules/kinds.ts";
 import type { Happening, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
@@ -99,7 +100,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     if (round(m.blow) || m.blow === "volley" || m.blow === "contact") pose(m, recording);
   }
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
-  const lead = (list: number[]) => units[list[0]].name;
+  const lead = (list: number[]) => groups(units, list)[0]?.name;
   const others = rest.filter((m) => lead(m.strikers) !== lead(first.strikers) || lead(m.struck) !== lead(first.struck));
   const freed = others.find((m) => m.ended < first.time && m.struck.some((u) => share(units[u]) === 1) && m.strikers.some((s) => first.strikers.includes(s)));
   const second = freed ?? others.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
@@ -156,7 +157,7 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
     // a charge can break a unit between two frames, and then only the news tells of it
     const news = happenings.filter((h) => h.unit === foe && h.foe === unit && h.time <= time && time - h.time <= PAUSE);
     const kind = (["rear", "flank", "charge", "contact", "volley"] as const).find((k) => news.some((h) => h.kind === k));
-    return { striker: foe, blow: kind ?? ("unseen" as const), began: kind ? news.find((h) => h.kind === kind)!.time : time };
+    return { striker: foe, blow: kind ?? (KINDS[units[foe].kind].missile && !touching(frames[end][unit], frames[end][foe]) ? ("volley" as const) : ("unseen" as const)), began: kind ? news.find((h) => h.kind === kind)!.time : time };
   }
   const { striker, blow: kind, last } = best as { striker: number; blow: Cause; last: number };
   let first = last;
@@ -194,15 +195,26 @@ function nearest(scenario: Scenario, recording: Recording): Moment[] {
   return [{ blow: "near", time, began: time, at: frames[at][unit].at, strikers: by ? [by.striker] : [], struck: [unit], broken: [], ended: time }];
 }
 
-/** A sentence in which numbers stand for the names of units, so that a screen can colour them. */
-export type Words = (string | number)[];
+/** Units in one breath: those that share a body of men, under the name they share. */
+export function groups(units: Unit[], list: number[]): { name: string; units: number[] }[] {
+  const found: number[][] = [];
+  for (const u of list) {
+    const group = found.find(([o]) => units[o].side === units[u].side && kin(units[o].name, units[u].name));
+    if (group) group.push(u);
+    else found.push([u]);
+  }
+  return found.map((group) => ({ name: together(group.map((u) => units[u].name)), units: group }));
+}
+
+/** A sentence in which the names of units stand apart, so that a screen can colour them. */
+export type Words = (string | { side: Side; name: string })[];
 
 export function tell(scenario: Scenario, moment: Moment): { what: Words; then: Words } {
   const { blow, strikers, struck, broken, began, ended } = moment;
-  /** Units may share a name, which is then said once. */
-  const names = (list: number[]): Words => {
-    const [first, second, ...more] = list.filter((u, i) => list.findIndex((o) => scenario.units[o].name === scenario.units[u].name) === i);
-    return second === undefined ? [first] : more.length ? [first, ` and ${list.length - 1} other units`] : [first, " and ", second];
+  const names = (list: number[], starts = false): Words => {
+    const [first, second, ...more] = groups(scenario.units, list);
+    const say = ({ name, units }: typeof first, starts = false) => ({ side: scenario.units[units[0]].side, name: starts ? capital(called(name)) : called(name) });
+    return second === undefined ? [say(first, starts)] : more.length ? [say(first, starts), ` and ${list.length - first.units.length} other units`] : [say(first, starts), " and ", say(second)];
   };
   const done: Record<Cause, [string, string]> = {
     rear: [" struck ", " from behind."],
@@ -213,15 +225,15 @@ export function tell(scenario: Scenario, moment: Moment): { what: Words; then: W
     unseen: [" broke ", "."],
     near: [" came close to breaking ", "."],
   };
-  if (!strikers.length) return { what: [...names(struck), " came close to breaking."], then: [] };
-  const what = [...names(strikers), done[blow][0], ...names(struck), done[blow][1]];
+  if (!strikers.length) return { what: [...names(struck, true), " came close to breaking."], then: [] };
+  const what = [...names(strikers, true), done[blow][0], ...names(struck), done[blow][1]];
   if (!broken.length || (blow === "unseen" && broken.length === 1)) return { what, then: [] };
 
   const side = scenario.units[broken[0]].side;
   const army = scenario.units.filter((u) => u.side === side).length;
   const seconds = Math.round(ended - began);
   const span = seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`;
-  if (broken.length === 1) return { what, then: [broken[0], seconds < 2 ? " broke at once." : ` broke after ${span}.`] };
+  if (broken.length === 1) return { what, then: [...names(broken, true), seconds < 2 ? " broke at once." : ` broke after ${span}.`] };
   const count = broken.length === army ? `All ${army}` : `${broken.length} of the ${army}`;
   return { what, then: [`${count} units of ${scenario.armies[side].name} broke within ${seconds < 2 ? "moments" : span}.`] };
 }

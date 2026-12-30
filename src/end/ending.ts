@@ -1,8 +1,7 @@
 import "./ending.css";
-import { called, capital } from "../shared/called.ts";
 import { corners } from "../shared/formation.ts";
 import { stands, type FieldView, type Recording, type Scenario, type Vec } from "../shared/types.ts";
-import { type Moment, moments, tell, type Words } from "./moments.ts";
+import { groups, type Moment, moments, tell, type Words } from "./moments.ts";
 
 export interface Ending {
   /** Draws the next picture. */
@@ -61,7 +60,7 @@ const line = (points: Vec[]) => points.map((p) => `${p.x.toFixed(1)},${p.y.toFix
 
 /** After the battle: who won, and the one or two moments that decided it, drawn on the field itself. */
 export function createEnding(host: HTMLElement, field: FieldView, scenario: Scenario, recording: Recording, ways: Ways): Ending {
-  const { units, armies } = scenario;
+  const { armies } = scenario;
   const { winner, why, lost } = recording.outcome;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const told = moments(scenario, recording);
@@ -92,12 +91,11 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   beside.onclick = () => ways.compare?.();
 
   const words = (parts: Words) =>
-    parts.map((part, i) => {
+    parts.map((part) => {
       if (typeof part === "string") return part;
       const name = document.createElement("span");
-      name.className = `side-${units[part].side}`;
-      const said = called(units[part].name);
-      name.textContent = i ? said : capital(said);
+      name.className = `side-${part.side}`;
+      name.textContent = part.name;
       return name;
     });
   const choices = told.map((moment, i) => {
@@ -168,17 +166,20 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
   const ring = svg("circle", "ring");
   const outer = svg("circle", "ring outer");
   const outlines = moment.broken.map((unit) => ({ unit, shape: svg("polygon", `outline side-${units[unit].side}`) }));
-  const name = (unit: number) => {
-    const label = svg("text", `name side-${units[unit].side}`);
-    label.textContent = units[unit].name;
+  const written = (group: ReturnType<typeof groups>[number]) => {
+    const label = svg("text", `name side-${units[group.units[0]].side}`);
+    label.textContent = group.name;
     return label;
   };
   const shot = moment.blow === "volley";
-  const routes = moment.strikers.slice(0, ARROWS).map((unit) => ({ unit, shape: svg("path", `${shot ? "shot" : "route"} side-${units[unit].side}`), label: name(unit), track: stretch(track(frames.slice(0, last + 1).map((f) => f[unit].at))) }));
-  const struck = name(moment.struck[0]);
+  const routes = moment.strikers.slice(0, ARROWS).map((unit) => ({ unit, shape: svg("path", `${shot ? "shot" : "route"} side-${units[unit].side}`), track: stretch(track(frames.slice(0, last + 1).map((f) => f[unit].at))) }));
+  const [struck] = groups(units, moment.struck).map(written);
+  const strikers = groups(units, moment.strikers);
+  /** The arrow that bears each name: all when the strikers go by two names or one, else only the first. */
+  const labels = new Map(strikers.slice(0, strikers.length === 2 ? 2 : 1).map((group) => [group.units[0], written(group)]));
   /** Whom a unit goes for among those struck. */
   const aimOf = (unit: number, frame: number) => (moment.struck.includes(frames[frame][unit].foe) ? frames[frame][unit].foe : moment.struck[0]);
-  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.slice(0, routes.length === 2 ? 2 : 1).map((r) => r.label));
+  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.flatMap((r) => labels.get(r.unit) ?? []));
 
   /** Draws the ink for a time, and answers how far the picture should stand below its place for the blow to be seen whole. */
   return (time: number) => {
@@ -205,13 +206,16 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     /** What names may not lie over: the arrows, and the ring and the names before. */
     const inked = routes.flatMap(({ unit, track }) => (shot ? arc(field.toScreen(frames[last][unit].at), field.toScreen(frames[last][aimOf(unit, last)].at)) : track.map((p) => field.toScreen(p.at))));
     const taken: Box[] = [];
-    /** Writes a name at the first of some places where it hides nothing, or else at the first of them. */
+    /** Those in the fight, whom a name should leave to be seen. */
+    const men = [...new Set([...moment.struck, ...moment.strikers])].flatMap((u) => [frames[last][u].at, ...corners(frames[last][u], frames[last][u].depth)].map(field.toScreen));
+    /** Writes a name at the one of some places where it lies over no ink and hides the fewest. Of equal ones the first is taken. */
     const write = (label: SVGElement, places: Vec[]) => {
       const half = (label as SVGTextElement).getComputedTextLength() / 2;
       const kept = places.map(({ x, y }) => ({ x: Math.max(half + 12, Math.min(width - half - 12, x)), y: Math.max(head - slide, Math.min(foot - slide, y)) }));
       const box = ({ x, y }: Vec): Box => ({ left: x - half - 4, right: x + half + 4, top: y - 16, bottom: y + 6 });
-      const free = (b: Box) => !taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) && !inked.some((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom);
-      const best = kept.find((p) => free(box(p))) ?? kept[0];
+      const under = (list: Vec[], b: Box) => list.filter((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom).length;
+      const harm = (b: Box) => under(men, b) + (under(inked, b) || taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 1000 : 0);
+      const best = kept.reduce((a, b) => (harm(box(b)) < harm(box(a)) ? b : a));
       set(label, best);
       taken.push(box(best));
     };
@@ -219,7 +223,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     const aside = beside(struck, radius + 14);
     write(struck, [{ x: at.x, y: at.y + lift }, { x: at.x, y: at.y + over + under - lift }, { x: at.x + aside, y: at.y + 6 }, { x: at.x - aside, y: at.y + 6 }]);
     taken.push({ left: at.x - radius, right: at.x + radius, top: at.y - radius, bottom: at.y + radius });
-    for (const { unit, shape, label, track } of routes) {
+    for (const { unit, shape, track } of routes) {
       const [here, aim] = [now[unit].at, now[aimOf(unit, frame)].at].map(field.toScreen);
       const end = field.toScreen(frames[last][unit].at);
       let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
@@ -229,7 +233,8 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
         way = [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
       }
       set(shape, { d: arrow(rounded(way)) });
-      if (!label.isConnected) continue;
+      const label = labels.get(unit);
+      if (!label) continue;
       const down = way[0].y > at.y ? 1 : -1;
       // where the way comes out from under the title or the footer, if it began there
       const start = way.find((p) => p.y > head - slide && p.y < foot - slide) ?? way[0];

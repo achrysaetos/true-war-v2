@@ -8,3 +8,25 @@ export function called(name: string): string {
 
 /** The same words at the start of a sentence. */
 export const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
+
+const PLACE = /^(?:([Ff]ront|[Rr]ear|[Cc]entre|[Ll]eft|[Rr]ight)|(?:First|Second|Third|Fourth|Fifth|Sixth)(?= [A-Z])) (?!(?:side )?of\b)/;
+/** The words of place before a name, and the rest of it: "Front right" and "Medes". */
+function parted(name: string): { place: string[]; body: string } {
+  const place: string[] = [];
+  let body = name;
+  for (let m = PLACE.exec(body); m; m = PLACE.exec(body)) {
+    if (m[1]) place.push(m[1].toLowerCase());
+    body = body.slice(m[0].length);
+  }
+  return { place, body };
+}
+
+/** Whether two names tell apart parts of one body of men, such as its front and its rear. */
+export const kin = (a: string, b: string): boolean => a === b || parted(a).body === parted(b).body;
+
+/** One name for several that are `kin`, with only the words of place they share: "Right Medes" for the front right and the rear right ones. */
+export function together(names: string[]): string {
+  if (names.every((n) => n === names[0])) return names[0];
+  const all = names.map(parted);
+  return capital([...all[0].place.filter((w) => all.every((n) => n.place.includes(w))), all[0].body].join(" "));
+}
