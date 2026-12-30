@@ -25,7 +25,7 @@ try {
       const { field, recording, scenario } = window;
       for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
       const stand = { ...field, look() {}, show: (_, t) => (time = t) };
-      const ending = createEnding(host, stand, scenario, recording, { plan() {}, watch() {}, onward: ["New orders from here", "Compare with the last try"].map((label) => ({ label, go() {} })) });
+      const ending = createEnding(host, stand, scenario, recording, { plan() {}, watch() {}, slide: (y) => (still.style.transform = `translateY(${y}px)`), onward: ["New orders from here", "Compare with the last try"].map((label) => ({ label, go() {} })) });
       const choices = [...host.querySelectorAll("li button")];
       window.stop = async (i) => {
         choices[i].click();
@@ -40,7 +40,7 @@ try {
         await window.shoot("plan", time);
         still.src = await window.shoot("plan", time);
         await still.decode();
-        ending.tick(0.01);
+        for (let k = 0; k < 40; k++) ending.tick(0.1);
       };
       return choices.length;
     });

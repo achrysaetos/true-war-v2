@@ -158,7 +158,7 @@ export async function openBattle({ scenario, keep: name, onward, note, rules = {
 
   function ending() {
     page.replaceChildren();
-    const shown = createEnding(page, field, scenario, recording, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)), onward: onward?.(plan, recording), note: note?.(plan, recording) });
+    const shown = createEnding(page, field, scenario, recording, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)), slide: (y) => (find("field").style.transform = y ? `translateY(${y}px)` : ""), onward: onward?.(plan, recording), note: note?.(plan, recording) });
     clear = () => shown.dispose();
     tick = shown.tick;
   }

@@ -18,6 +18,8 @@ interface Ways {
   plan(): void;
   /** Into the battle again, from this time. */
   watch(time: number): void;
+  /** Moves the picture of the field down by so many pixels, so that the footer does not hide what is shown. */
+  slide?(pixels: number): void;
   /** Further ways on. */
   onward?: Onward[];
   /** One more thing to say about how it ended. */
@@ -33,6 +35,8 @@ const STAND = 6;
 const PACE = 10;
 /** Pixels of the arrow for a unit that struck from where it stood. */
 const STUB = 46;
+/** Pixels a name takes beside the ring. */
+const NAMED = 44;
 /** More arrows than this in one picture say nothing. */
 const ARROWS = 4;
 /** A way is drawn back from its end for as long as it is no longer than this many times the straight line. A half circle is 1.57. */
@@ -105,7 +109,9 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   let stood = 0;
   /** The player has chosen a moment, so the pictures no longer change by themselves. */
   let alone = still;
-  let draw: (time: number) => void = () => {};
+  let draw: ReturnType<typeof marks> = () => 0;
+  /** How far the field and the ink stand below their places. */
+  let slid = 0;
 
   const from = (m: Moment) => Math.max(0, m.time - LEAD);
   function show(i: number) {
@@ -126,9 +132,14 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
       if (moment && time < moment.time) time = Math.min(moment.time, time + (seconds * (moment.time - from(moment))) / RUN);
       else if ((stood += seconds) > STAND && !alone && shown + 1 < told.length) show(shown + 1);
       field.show(recording, time);
-      draw(time);
+      slid += (draw(time) - slid) * (still ? 1 : Math.min(1, seconds * 4));
+      ways.slide?.(slid);
+      find<SVGSVGElement>("svg").style.transform = `translateY(${slid}px)`;
     },
-    dispose: () => box.remove(),
+    dispose() {
+      ways.slide?.(0);
+      box.remove();
+    },
   };
 }
 
@@ -143,7 +154,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     set(stop, { offset });
     light.append(stop);
   }
-  set(veil, { width: "100%", height: "100%", fill: "url(#ending-light)" });
+  set(veil, { y: "-50%", width: "100%", height: "200%", fill: "url(#ending-light)" });
   const ring = svg("circle", "ring");
   const outer = svg("circle", "ring outer");
   const outlines = moment.broken.map((unit) => ({ unit, shape: svg("polygon", `outline side-${units[unit].side}`) }));
@@ -155,8 +166,11 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
   const shot = moment.blow === "volley";
   const routes = moment.strikers.slice(0, ARROWS).map((unit) => ({ unit, shape: svg("path", `${shot ? "shot" : "route"} side-${units[unit].side}`), label: name(unit), track: stretch(track(frames.slice(0, last + 1).map((f) => f[unit].at))) }));
   const struck = name(moment.struck[0]);
+  /** Whom a unit goes for among those struck. */
+  const aimOf = (unit: number, frame: number) => (moment.struck.includes(frames[frame][unit].foe) ? frames[frame][unit].foe : moment.struck[0]);
   sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.slice(0, routes.length === 2 ? 2 : 1).map((r) => r.label));
 
+  /** Draws the ink for a time, and answers how far the picture should stand below its place for the blow to be seen whole. */
   return (time: number) => {
     const frame = Math.min(last, Math.round(time / step));
     const now = frames[frame];
@@ -170,21 +184,33 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     sheet.classList.toggle("struck", frame === last);
     for (const { unit, shape } of outlines) set(shape, { points: line(corners(now[unit], now[unit].depth).map(field.toScreen)) });
     const spots = frames[last].filter((u) => u.doing !== "gone").map((u) => field.toScreen(u.at));
-    const near = (list: Vec[], y: number) => list.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
-    // a name may lie over men, but not over an arrow
-    const inked = routes.flatMap(({ unit, track }) => (shot ? arc(field.toScreen(frames[last][unit].at), at) : track.map((p) => field.toScreen(p.at))));
-    const crowd = (y: number) => near(spots, y) + 3 * near(inked, y);
+    const crowd = (y: number) => spots.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
     const [over, under] = [-radius - 14, radius + 26];
     const fuller = crowd(at.y + under) - crowd(at.y + over);
     const fromBelow = field.toScreen(frames[last][moment.strikers[0] ?? moment.struck[0]].at).y > at.y;
     const lift = fuller > 0 || (fuller === 0 && fromBelow) ? over : under;
-    const [top, bottom] = [sheet.parentElement!.querySelector("header")!.offsetHeight, sheet.parentElement!.querySelector("footer")!.offsetTop + 20];
-    const written: DOMRect[] = [];
-    write(struck, at.x, at.y + lift, width);
-    written.push(struck.getBoundingClientRect());
+    const [head, foot] = [sheet.parentElement!.querySelector("header")!.offsetHeight, sheet.parentElement!.querySelector("footer")!.offsetTop + 20];
+    const [above, below] = [at.y - radius - NAMED - head, foot - at.y - radius - NAMED];
+    const slide = below < 0 ? Math.max(below, -Math.max(0, above)) : above < 0 ? Math.min(-above, below) : 0;
+    /** What names may not lie over: the arrows, and the ring and the names before. */
+    const inked = routes.flatMap(({ unit, track }) => (shot ? arc(field.toScreen(frames[last][unit].at), field.toScreen(frames[last][aimOf(unit, last)].at)) : track.map((p) => field.toScreen(p.at))));
+    const taken: Box[] = [];
+    /** Writes a name at the first of some places where it hides nothing, or else at the first of them. */
+    const write = (label: SVGElement, places: Vec[]) => {
+      const half = (label as SVGTextElement).getComputedTextLength() / 2;
+      const kept = places.map(({ x, y }) => ({ x: Math.max(half + 12, Math.min(width - half - 12, x)), y: Math.max(head - slide, Math.min(foot - slide, y)) }));
+      const box = ({ x, y }: Vec): Box => ({ left: x - half - 4, right: x + half + 4, top: y - 16, bottom: y + 6 });
+      const free = (b: Box) => !taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) && !inked.some((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom);
+      const best = kept.find((p) => free(box(p))) ?? kept[0];
+      set(label, best);
+      taken.push(box(best));
+    };
+    const beside = (label: SVGElement, off: number) => (label as SVGTextElement).getComputedTextLength() / 2 + off;
+    const aside = beside(struck, radius + 14);
+    write(struck, [{ x: at.x, y: at.y + lift }, { x: at.x, y: at.y + over + under - lift }, { x: at.x + aside, y: at.y + 6 }, { x: at.x - aside, y: at.y + 6 }]);
+    taken.push({ left: at.x - radius, right: at.x + radius, top: at.y - radius, bottom: at.y + radius });
     for (const { unit, shape, label, track } of routes) {
-      const foe = moment.struck.includes(now[unit].foe) ? now[unit].foe : moment.struck[0];
-      const [here, aim] = [now[unit].at, now[foe].at].map(field.toScreen);
+      const [here, aim] = [now[unit].at, now[aimOf(unit, frame)].at].map(field.toScreen);
       const end = field.toScreen(frames[last][unit].at);
       let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
       if (shot) way = now[unit].doing === "shoot" || frame === last ? arc(here, aim) : [here];
@@ -195,25 +221,21 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
       set(shape, { d: arrow(rounded(way)) });
       if (!label.isConnected) continue;
       const down = way[0].y > at.y ? 1 : -1;
-      const y = Math.max(top, Math.min(bottom, way[0].y + (down > 0 ? 24 : -14)));
-      write(label, way[0].x, y, width);
-      let box = label.getBoundingClientRect();
-      const free = down > 0 && y + box.height > bottom ? -1 : down;
-      const sheetAt = sheet.getBoundingClientRect();
-      const taken = () => written.some((b) => box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom) || inked.some((p) => p.x > box.left - sheetAt.left && p.x < box.right - sheetAt.left && p.y > box.top - sheetAt.top + 6 && p.y < box.bottom - sheetAt.top - 6);
-      for (let n = 1; n < 4 && taken(); n++) {
-        write(label, way[0].x, y + free * n * box.height, width);
-        box = label.getBoundingClientRect();
-      }
-      written.push(box);
+      // where the way comes out from under the title or the footer, if it began there
+      const start = way.find((p) => p.y > head - slide && p.y < foot - slide) ?? way[0];
+      const [x, y] = [start.x, start.y + (down > 0 ? 24 : -14)];
+      const to = beside(label, 14);
+      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
     }
+    return slide;
   };
 }
 
-/** Text around a point, kept inside the sheet. */
-function write(label: SVGElement, x: number, y: number, width: number) {
-  const half = (label as SVGTextElement).getComputedTextLength() / 2 + 12;
-  set(label, { x: Math.max(half, Math.min(width - half, x)), y });
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 /** The places a unit passed, without the small steps of a fight. */
@@ -262,8 +284,15 @@ const rounded = (way: Vec[]) =>
     return { x: near.reduce((n, p) => n + p.x, 0) / near.length, y: near.reduce((n, p) => n + p.y, 0) / near.length };
   });
 
-/** A stroke of ink along a way: thin where it began, broad at its head. */
-function arrow(way: Vec[]) {
+/** A stroke of ink along a way: thin where it began, broad at its head, and straight for its last few pixels. */
+function arrow(whole: Vec[]) {
+  const tip = whole[whole.length - 1];
+  const off = (p: Vec) => Math.hypot(p.x - tip.x, p.y - tip.y);
+  const last = Math.min(34, off(whole[0]) / 2);
+  return stroke([...whole.filter((p) => off(p) > last), tip]);
+}
+
+function stroke(way: Vec[]) {
   const long = way.map((_, i) => (i ? Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y) : 0));
   const whole = long.reduce((a, b) => a + b, 0);
   const head = 16;

@@ -2,7 +2,8 @@
 .ending .side-0 { --ink-of: var(--ours); }
 .ending .side-1 { --ink-of: var(--theirs); }
 
-.ending .marks { position: absolute; inset: 0; width: 100%; height: 100%; animation: ending-in 0.8s 0.5s backwards; }
+/* The hems hide the edges of the field where it is moved to show what lies under the footer or the title. */
+.ending .marks { overflow: visible; background: linear-gradient(var(--paper), transparent 60px, transparent calc(100% - 100px), var(--paper)); position: absolute; inset: 0; width: 100%; height: 100%; animation: ending-in 0.8s 0.5s backwards; }
 .ending .clear { stop-color: var(--paper); stop-opacity: 0; }
 .ending .paper { stop-color: var(--paper); stop-opacity: 0.92; }
 .ending .route, .ending .shot { fill: var(--ink-of); stroke: var(--paper); stroke-width: 1.5; paint-order: stroke; }
@@ -40,6 +41,8 @@
   .ending ol { gap: 16px; }
   .ending li strong { font-size: 17px; }
   .ending li { flex: 1; }
+  .ending .ways { display: grid; grid-template-columns: 1fr 1fr; }
+  .ending .ways .main:nth-child(odd) { grid-column: span 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ending *, .ending .marks { animation: none !important; }
