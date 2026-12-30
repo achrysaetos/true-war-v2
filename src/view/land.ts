@@ -1,7 +1,8 @@
 import type { Gpu } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
-import { furnish, Props, type View } from "./land/props.ts";
-import { COUNTRY, COUNTRY_CELL, Survey } from "./land/survey.ts";
+import type { Country } from "./land/country.ts";
+import { Props, type View } from "./land/props.ts";
+import { COUNTRY, COUNTRY_CELL, type Survey } from "./land/survey.ts";
 import { clamp, hash, type V3 } from "./math.ts";
 import type { At } from "./land/place.ts";
 import type { Footage, UnitMoment } from "./footage.ts";
@@ -13,16 +14,6 @@ const SQUARES = 96, LEVELS = 9, WEAR = 1024, FINEST = 0.625;
 const STRIDE = 5;
 /** Tufts of grass along one side of a ring, rings, bytes for each tuft, and the height in metres above which none shows. */
 const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
-
-/** The last country surveyed. A branch of the same battle stands on the same ground, and need not wait for it again. */
-const groundOf = (rec: Footage): string => JSON.stringify([rec.roster.scenario.id, rec.roster.scenario.ground]);
-let kept: { key: string; survey: Survey; stands: ReturnType<typeof furnish> } | undefined;
-function country(rec: Footage): NonNullable<typeof kept> {
-  const key = groundOf(rec);
-  if (kept?.key === key) return kept;
-  const survey = new Survey(rec);
-  return (kept = { key, survey, stands: furnish(survey, rec) });
-}
 
 /** The field: heights, the river, what stands on it, what feet and blood have done to it, and the paper it is printed on. */
 export class Land {
@@ -71,10 +62,10 @@ export class Land {
   private readonly gpu: Gpu;
   private readonly rec: Footage;
 
-  constructor(gpu: Gpu, rec: Footage) {
+  constructor(gpu: Gpu, rec: Footage, known: Country) {
     this.gpu = gpu;
     this.rec = rec;
-    const d = gpu.device, known = country(rec), s = (this.survey = known.survey), P = s.place;
+    const d = gpu.device, s = (this.survey = known.survey), P = s.place;
     this.fires = known.stands.fires;
     this.springs = known.stands.springs;
     this.field = s.field;
@@ -88,11 +79,13 @@ export class Land {
       return t.createView();
     };
     this.heights = filled("heights", cols, rows, "r32float", s.heights as Float32Array<ArrayBuffer>, 4);
-    const shape = filled("land", cols, rows, "rgba16float", half(s.shape), 8), water = filled("water", cols, rows, "rgba16float", half(s.water), 8);
+    const shape = filled("land", cols, rows, "rgba16float", known.shape, 8), water = filled("water", cols, rows, "rgba16float", known.water, 8);
     const beyond = filled("country", COUNTRY, COUNTRY, "rgba32float", s.country as Float32Array<ArrayBuffer>, 16);
     const { things, paint } = known.stands, painted = filled("paint", paint.w, paint.h, "rgba8unorm", paint.data, 4);
     this.wearTexture = gpu.texture("wear", WEAR, WEAR, "rgba8unorm", T);
-    this.grain = paperGrain(gpu).createView();
+    const [{ length }] = known.grain, across = Math.sqrt(length), grain = gpu.texture("grain", across, across, "r8unorm", T, { mipLevelCount: known.grain.length });
+    known.grain.forEach((level, mipLevel) => d.queue.writeTexture({ texture: grain, mipLevel }, level, { bytesPerRow: across >> mipLevel }, [across >> mipLevel, across >> mipLevel]));
+    this.grain = grain.createView();
     this.smoothly = d.createSampler({ magFilter: "linear", minFilter: "linear" });
     this.tiled = d.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat", addressModeV: "repeat", maxAnisotropy: 8 });
     const wind = s.wind, place = new Float32Array([
@@ -288,51 +281,3 @@ export class Land {
   }
 }
 const SPREAD: [number, number][] = [[0, 1], [1, 0.55], [-1, 0.55], [WEAR, 0.55], [-WEAR, 0.55], [WEAR + 1, 0.3], [WEAR - 1, 0.3], [-WEAR + 1, 0.3], [-WEAR - 1, 0.3]];
-
-function half(a: Float32Array): Uint16Array<ArrayBuffer> {
-  const o = new Uint16Array(a.length), f = new Float32Array(1), u = new Uint32Array(f.buffer);
-  for (let i = 0; i < a.length; i++) {
-    f[0] = a[i]!;
-    const x = u[0]!, s = (x >>> 16) & 0x8000, e = ((x >>> 23) & 255) - 112, m = (x >>> 13) & 0x3ff;
-    o[i] = e <= 0 ? s : e >= 31 ? s | 0x7bff : s | (e << 10) | m;
-  }
-  return o;
-}
-
-/** Rag paper: soft clouds of pulp, a fine tooth, and long fibres. Tiles without a seam. */
-function paperGrain(gpu: Gpu): GPUTexture {
-  const n = 512, a = new Float32Array(n * n);
-  let s = 7;
-  const r = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (const [size, w] of [[128, 0.30], [32, 0.30], [8, 0.26], [4, 0.24], [2, 0.18], [1, 0.12]] as const) {
-    const m = n / size, g = Float32Array.from({ length: m * m }, r);
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
-        const u = x / size, v = y / size, i = Math.floor(u), j = Math.floor(v), f = u - i, h = v - j, F = f * f * (3 - 2 * f), H = h * h * (3 - 2 * h), q = (p: number, t: number): number => g[(t % m) * m + (p % m)]!;
-        a[y * n + x]! += w * ((q(i, j) * (1 - F) + q(i + 1, j) * F) * (1 - H) + (q(i, j + 1) * (1 - F) + q(i + 1, j + 1) * F) * H);
-      }
-  }
-  for (let k = 0; k < 2600; k++) {
-    let x = r() * n, y = r() * n, t = r() * 6.283;
-    const w = (r() - 0.5) * 0.34, len = 14 + r() * 30;
-    for (let q = 0; q < len; q++) {
-      a[(Math.floor(y) & (n - 1)) * n + (Math.floor(x) & (n - 1))]! += w * Math.sin((q / len) * 3.1416);
-      x += Math.cos(t);
-      y += Math.sin(t);
-      t += (r() - 0.5) * 0.35;
-    }
-  }
-  let mean = 0;
-  for (const v of a) mean += v / a.length;
-  let level: Uint8Array<ArrayBuffer> = new Uint8Array(n * n);
-  for (let i = 0; i < a.length; i++) level[i] = clamp(0.5 + (a[i]! - mean) * 0.95) * 255;
-  const mips = Math.log2(n) + 1, T = gpu.texture("grain", n, n, "r8unorm", GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, { mipLevelCount: mips });
-  for (let m = 0, w = n; m < mips; m++, w >>= 1) {
-    gpu.device.queue.writeTexture({ texture: T, mipLevel: m }, level, { bytesPerRow: w }, [w, w]);
-    if (w === 1) break;
-    const half_ = w >> 1, next = new Uint8Array(half_ * half_);
-    for (let y = 0; y < half_; y++) for (let x = 0; x < half_; x++) next[y * half_ + x] = (level[y * 2 * w + x * 2]! + level[y * 2 * w + x * 2 + 1]! + level[(y * 2 + 1) * w + x * 2]! + level[(y * 2 + 1) * w + x * 2 + 1]!) / 4;
-    level = next;
-  }
-  return T;
-}

@@ -4,6 +4,7 @@ import { Camera, DOWN, FOV } from "./camera.ts";
 import { Crowd } from "./crowd.ts";
 import { COLOR, DEPTH, Gpu, SAMPLES } from "./gpu.ts";
 import { Land } from "./land.ts";
+import { surveyed, type Country } from "./land/country.ts";
 import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math.ts";
 import { Pace, QUALITY } from "./pace.ts";
 import { NOBODY, type Footage } from "./footage.ts";
@@ -17,15 +18,17 @@ const SHADOW = 2048, FRAME = 480;
 export class BattleStage {
   /** Null when this browser has no WebGPU. */
   static async create(canvas: HTMLCanvasElement, rec: Footage): Promise<BattleStage | null> {
+    // the slowest part starts before anything else is waited for
+    const country = surveyed(rec.roster), wardrobe = new Wardrobe(), dressed = wardrobe.fetch(rec.roster);
+    dressed.catch(() => {});
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter) return null;
     const device = await adapter.requestDevice({
       requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize },
     });
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
-    const wardrobe = new Wardrobe();
-    await wardrobe.fetch(rec.roster);
-    return new BattleStage(canvas, device, rec, wardrobe);
+    await dressed;
+    return new BattleStage(canvas, device, rec, wardrobe, await country);
   }
 
   readonly camera: Camera;
@@ -56,7 +59,7 @@ export class BattleStage {
   private last = performance.now();
   private sway = 0;
 
-  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe) {
+  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe, country: Country) {
     this.canvas = canvas;
     this.device = device;
     this.rec = rec;
@@ -70,7 +73,7 @@ export class BattleStage {
     const compare = device.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
     // while the shadow maps are being drawn they cannot also be read
     const blank = device.createTexture({ label: "no shadows", size: [1, 1, 2], format: DEPTH, usage: GPUTextureUsage.TEXTURE_BINDING });
-    this.land = new Land(gpu, rec);
+    this.land = new Land(gpu, rec, country);
     const { figures, bin } = wardrobe.lay(rec.roster);
     this.crowd = new Crowd(gpu, rec, figures, bin, this.frame, this.land.heights, (x, y) => this.land.height(x, y));
     this.air = new Air(gpu, rec, this.land);

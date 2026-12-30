@@ -1,10 +1,10 @@
 import type { Gpu } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
 import { hash, smooth, type V3 } from "../math.ts";
-import type { Footage } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
 import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, MODELS, type Cut, type Model } from "./shapes.ts";
+import type { Site } from "./country.ts";
 import { cloud, type Survey } from "./survey.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90;
@@ -15,9 +15,9 @@ export interface Thing { model: Model; shape: number; x: number; y: number; z: n
 export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
-export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
+export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
-  const { posts } = rec.roster.scenario;
+  const { posts } = scenario;
   const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(posts.length && Math.abs(x) < 230 && Math.abs(y) < 260);
   const fires: At[] = [];
   let k = 1;
@@ -46,7 +46,7 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
   const built: [number, number, number][] = [], free = (x: number, y: number, room: number): boolean => built.every(([a, b, c]) => Math.hypot(x - a, y - b) > c + room);
 
   // walls, which the rules also know
-  for (const wall of rec.roster.scenario.ground.walls ?? [])
+  for (const wall of scenario.ground.walls ?? [])
     for (let i = 1; i < wall.line.length; i++) {
       const [a, b] = [wall.line[i - 1]!, wall.line[i]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4));
       for (let q = 0; q < n; q++) put("masonry", a[0] + ((b[0] - a[0]) * (q + 0.5)) / n, a[1] + ((b[1] - a[1]) * (q + 0.5)) / n, { turn: Math.atan2(b[1] - a[1], b[0] - a[0]), along: L / n / 4, up: wall.height, own: 0.3, fixed: true });
