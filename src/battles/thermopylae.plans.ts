@@ -19,7 +19,7 @@ const road = {
   ...column(["allies-1", "allies-3", "allies-5"], [330, 142], EAST, 20),
   ...column(["allies-2", "allies-4", "allies-6"], [330, 180], EAST, 20),
 };
-const home = way([560, 200], [720, 262], [869, 330]);
+const home = way([560, 192], [650, 226], [720, 262], [869, 330]);
 
 export const groups: [string, RegExp][] = [["all", /./], ["the pass", /spartans|thespians|thebans/], ["allies", /allies/]];
 
