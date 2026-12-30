@@ -3,6 +3,7 @@ import type { Footage, Scenery } from "../footage.ts";
 import { MARGIN } from "./forest.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
+import { spread } from "./spread.ts";
 import { dug, piecesOf, type Piece } from "./works.ts";
 
 const FAR = 4000;
@@ -13,17 +14,7 @@ export const COUNTRY = 256;
 function eased(from: ArrayLike<number>, cols: number, rows: number, reach: number): Float32Array {
   let soft = Float32Array.from(from);
   if (reach < 1) return soft;
-  const along = (n: number, lines: number, step: number, line: number): void => {
-    const out = new Float32Array(soft.length);
-    for (let l = 0; l < lines; l++) {
-      const at = (k: number): number => soft[l * line + clamp(k, 0, n - 1) * step]!;
-      let sum = 0;
-      for (let k = -reach; k <= reach; k++) sum += at(k);
-      for (let k = 0; k < n; k++) (out[l * line + k * step] = sum / (2 * reach + 1)), (sum += at(k + reach + 1) - at(k - reach));
-    }
-    soft = out;
-  };
-  for (let pass = 0; pass < 3; pass++) (along(cols, rows, 1, cols), along(rows, cols, cols, 1));
+  for (let pass = 0; pass < 3; pass++) soft = spread(soft, cols, rows, reach);
   return soft.map((v, i) => lerp(v, from[i]!, smooth(0.1, 0.35, Math.abs(v - from[i]!))));
 }
 
@@ -139,15 +130,7 @@ export class Survey {
   /** The recording's points without their hills and hollows narrower than about this many metres. A real shore keeps its shape. */
   private lie(across: number): Float32Array {
     const C = this.rawCols, R = this.rawRows, reach = Math.max(1, Math.round(across / 2 / this.rawCell)), sea = this.sea === undefined ? undefined : this.sea / this.grown, lowest = this.lowest;
-    const blur = (from: ArrayLike<number>): Float32Array => {
-      const pass = (a: ArrayLike<number>, n: number, lines: number, step: number, line: number): Float32Array => {
-        const out = new Float32Array(a.length);
-        for (let l = 0; l < lines; l++) for (let i = 0; i < n; i++) { let sum = 0; for (let k = -reach; k <= reach; k++) sum += a[l * line + clamp(i + k, 0, n - 1) * step]!; out[l * line + i * step] = sum / (2 * reach + 1); }
-        return out;
-      };
-      return pass(pass(from, C, R, 1, C), R, C, C, 1);
-    };
-    const soft = blur(blur(this.raw));
+    const soft = spread(spread(this.raw, C, R, reach), C, R, reach);
     if (sea === undefined || lowest > sea - 1.6) return soft;
     return soft.map((v, i) => lerp(this.raw[i]!, v, Math.max(smooth(sea + 5, sea + 30, this.raw[i]!), smooth(sea + 1, sea + 3, this.raw[i]!) * (1 - smooth(1.5, 5, Math.abs(this.raw[i]! - v))))));
   }
@@ -157,7 +140,10 @@ export class Survey {
     const C = this.rawCols, R = this.rawRows, broad = this.lie(150), vast = this.lie(800), small = broad.map((v, i) => this.raw[i]! - v), sea = this.sea === undefined ? undefined : this.sea / this.grown, rough = 0.09 * this.place.stony ** 2;
     const curve = (a: number, b: number, c: number, d: number, t: number): number => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
     const surface = (raw: ArrayLike<number>, u: number, v: number): number => {
-      const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, g = v - r, at = (c: number, r: number): number => raw[clamp(r, 0, R - 1) * C + clamp(c, 0, C - 1)]!;
+      const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, g = v - r, known = (c: number, r: number): number => raw[r * C + c]!;
+      // past the last point it runs on as it was going
+      const across = (c: number, r: number): number => (c < 0 ? 2 * known(0, r) - known(1, r) : c >= C ? 2 * known(C - 1, r) - known(C - 2, r) : known(c, r));
+      const at = (c: number, r: number): number => (r < 0 ? 2 * across(c, 0) - across(c, 1) : r >= R ? 2 * across(c, R - 1) - across(c, R - 2) : across(c, r));
       const row = (k: number): number => curve(at(c - 1, k), at(c, k), at(c + 1, k), at(c + 2, k), f);
       return curve(row(r - 1), row(r), row(r + 1), row(r + 2), g);
     };

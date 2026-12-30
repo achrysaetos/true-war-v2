@@ -4,12 +4,15 @@ import { clamp, cloud, hash, smooth, type V3 } from "../math.ts";
 import { WORDS, type Footage, type Frame } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
 import { growing } from "./forest.ts";
+import { spread } from "./spread.ts";
 import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes.ts";
 import type { Survey } from "./survey.ts";
 import { beside, fenceOf, reachOf, THICK, towersOf } from "./works.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90, UNDERGROWTH = 30000;
+/** Metres on each side of the edge of a wood or a scrub over which its colour fades. */
+const FRINGE = 45;
 /** Metres along the side of a square in the map of where men stand among trees. */
 const GLADE = 8;
 
@@ -63,13 +66,29 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
       const [a, b] = [wall.line[i - 1]!, wall.line[i]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4));
       for (let q = 0; q < n; q++) put("masonry", a[0] + ((b[0] - a[0]) * (q + 0.5)) / n, a[1] + ((b[1] - a[1]) * (q + 0.5)) / n, { turn: Math.atan2(b[1] - a[1], b[0] - a[0]), along: L / n / 4, up: wall.height, own: 0.3, fixed: "built" });
     }
+  /** From 0 to 1, how close together the low plants stand at a place: they grow in clumps. */
+  const clumps = (x: number, y: number): number => 0.15 + 0.85 * smooth(0.32, 0.58, cloud(x / 34, y / 34));
   // what grows under and between, thick enough to see where a man could hide and nowhere solid
-  if (covers.length)
+  if (covers.length) {
+    const [litter, low] = [new Float32Array(w * h), new Float32Array(w * h)];
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
-        const n = runsOn(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]), at = (j * w + i) * 4;
-        if (n >= 0) (paint.data[at + 1] = covers[n]!.trees ? 150 : 0), (paint.data[at + 3] = covers[n]!.kind === "wood" ? 60 : 170);
+        const n = runsOn(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]);
+        if (n < 0) continue;
+        const { trees, kind } = covers[n]!;
+        // scattered trees leave little on the ground
+        if (trees) litter[j * w + i] = 150 * Math.min(1, 10 / trees.spacing);
+        low[j * w + i] = kind === "wood" ? 60 : 170;
       }
+    // both thin out toward the edges
+    const [under, thin] = [litter, low].map((from) => spread(from, w, h, Math.round(FRINGE * scale))) as [Float32Array, Float32Array];
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const k = j * w + i;
+        paint.data[k * 4 + 1] = clamp(under[k]!, 0, 255);
+        paint.data[k * 4 + 3] = clamp(thin[k]!, 0, 255) * clumps(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]);
+      }
+  }
   const LOW = { wood: [6.8, "fern"], scrub: [4.5, "scrub"], reeds: [4.5, "reed"] } as const;
   // as thick as it really grows, but thinner where that would be more than can be drawn
   const thinner = Math.sqrt(Math.max(1, covers.reduce((sum, { kind, edge }) => sum + (0.6 * roomIn(edge)) / LOW[kind][0] ** 2, 0) / UNDERGROWTH));
@@ -77,8 +96,8 @@ export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Pain
     const [near, low] = LOW[c.kind], cell = near * thinner, full = FORMS[low].tall;
     for (let y = c.box[2]!; y < c.box[3]!; y += cell)
       for (let x = c.box[0]!; x < c.box[1]!; x += cell) {
-        const px = x + r() * cell, py = y + r() * cell, thick = smooth(0.32, 0.58, cloud(px / 34, py / 34));
-        if (r() > 0.15 + 0.85 * thick || runsOn(px, py) !== n) continue;
+        const px = x + r() * cell, py = y + r() * cell;
+        if (r() > clumps(px, py) || runsOn(px, py) !== n) continue;
         put(c.kind === "wood" && r() < 0.25 ? "scrub" : low, px, py, { size: r(0.75, 1.2) * (c.kind === "wood" ? 1 : clamp(c.height / full, 0.4, 1.6)) });
       }
   }
