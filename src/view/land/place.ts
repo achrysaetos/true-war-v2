@@ -42,8 +42,6 @@ export interface Place {
   /** Hot springs, which steam. */
   springs: At[];
   wind: At;
-  /** How hard it rains, 0 to 1. The rules know only how wet the ground is. */
-  rain: number;
 }
 
 export const ridge = (x: number, y: number, long: number, seed: number): number =>
@@ -74,7 +72,6 @@ export const PLAIN: Place = {
   farms: [],
   camps: [],
   roads: [],
-  rain: 0,
   springs: [],
   wind: [1.4, 0.6],
 };

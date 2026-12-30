@@ -18,7 +18,7 @@ class Puffs {
   clear(): void {
     this.count = 0;
   }
-  /** `distance` is from the eye; `kind` is 0 for dust, 1 for smoke, 2 for steam, 3 for flame (its seed is its age, 0 to 1) or 4 for the dark smoke of a blaze. */
+  /** `distance` is from the eye; `kind` is 0 for dust, 1 for smoke or 2 for steam. */
   add(distance: number, x: number, y: number, z: number, size: number, strength: number, spin: number, seed: number, kind: number): void {
     const i = this.count++, at = i * 8;
     if (i === this.order.length) {

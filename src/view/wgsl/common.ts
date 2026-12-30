@@ -13,7 +13,7 @@ struct Frame {
   skyColor: vec3f, height: f32,
   haze: vec4f,
   field: vec4f,
-  shadowSize: vec4f,                                     // a texel of each shadow map in metres; then the fog: light lost a metre, and its upper edge
+  shadowSize: vec4f,                                     // a texel of each shadow map in metres
   focus: vec4f,
   size: vec2f, speed: f32, witness: u32,
   planes: array<vec4f, 6>,
