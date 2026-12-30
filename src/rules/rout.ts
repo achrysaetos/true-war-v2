@@ -60,7 +60,11 @@ export function settle(war: Battle) {
     return all ? gone / all : 1;
   });
   const name = (side: number) => war.scenario.armies[side].name;
-  if (Math.max(...broken) >= RULES.armyBreaks) {
+  const falls = war.sides.map((_, s) => {
+    const w = Object.values(war.scenario.groups ?? {}).find((g) => g.leader?.name === war.scenario.armies[s].general)?.leader?.with;
+    return w && war.bodies.find((b) => b.unit.id === w)!.fled >= 0 ? 1 / 3 : RULES.armyBreaks;
+  });
+  if (broken[0] >= falls[0] || broken[1] >= falls[1]) {
     if (Math.abs(broken[0] - broken[1]) < 0.02) return finish(war, null, "Both armies broke at once.");
     const loser = broken[0] > broken[1] ? 0 : 1;
     finish(war, loser === 0 ? 1 : 0, `Half of ${name(loser)}'s men had broken, and the rest gave up.`);

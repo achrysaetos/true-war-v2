@@ -13,7 +13,7 @@ export interface Vec {
 export type Side = 0 | 1;
 
 /** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
-export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels";
+export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels" | "pikes" | "chariots";
 
 export interface Unit {
   id: string;
@@ -27,6 +27,7 @@ export interface Unit {
   quality?: number;
   /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
   group?: string;
+  wedge?: true;
   /** How its men are ranked. Left out, they stand in one solid block. */
   companies?: Companies;
 }

@@ -17,7 +17,7 @@ const KEEPS = new Set<Cause>(["faces", "strikes", "next", "horn", "target"]);
 export function decide(war: Battle) {
   const { before } = war;
   // Whoever flees from a charge is never held, so without this it would land again at every tick.
-  for (const b of war.bodies) if (b.landed) [b.run, b.landed] = [0, false];
+  for (const b of war.bodies) if (b.landed) { [b.run, b.landed] = [0, false]; if (b.kind.once) b.health = 0; }
   war.bodies.forEach((b, i) => {
     const claim = before[i];
     claim.doing = b.doing;
