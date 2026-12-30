@@ -116,3 +116,13 @@ test("a wing is named once, however many of its units took part", () => {
   const { what, then } = tell(winged, moments(winged, r)[0]), say = (words: Words) => words.map((w) => (typeof w === "number" ? nameOf(winged, w) : w)).join("");
   assert.equal(`${say(what)} ${say(then)}`, "the horse and the Gauls struck the right legions from behind. the right legions broke after 10 seconds.");
 });
+
+test("whoever broke the unit of the general is told before a larger body, once his army gave up for want of him", () => {
+  const fights: Fight[] = [[0, 5, "front", 20, 40], [1, 2, "flank", 60, 70], [1, 3, "flank", 120, 130]];
+  const r = battle(0, fights, [happen(40, "break", 5), happen(70, "break", 2), happen(130, "break", 3)]);
+  const wide = { ...scenario, units: units.map((u, i) => (i === 4 ? { ...u, men: 4000 } : u)) };
+  const kept = { ...wide, armies: [wide.armies[0], { ...wide.armies[1], general: "Paullus" }], groups: { horse: { name: "Roman horse", leader: { name: "Paullus", with: "Roman horse" } } } } as Scenario;
+  assert.ok(!moments(wide, r).some((m) => m.broken.includes(5)));
+  const found = moments(kept, r).find((m) => m.broken.includes(5))!;
+  assert.match(String(tell(kept, found).then.at(-1)), /Paullus fell with them\.$/);
+});

@@ -1,4 +1,4 @@
-import { battles } from "../battles/all.ts";
+import { every } from "../battles/all.ts";
 import { redraw } from "../battles/trials.ts";
 import { add, apart, heading, minus, rightOf } from "../plan/geometry.ts";
 import { byUnit, Hand, type Sheet } from "../plan/gestures.ts";
@@ -219,7 +219,7 @@ function byHand(scenario: Scenario, d: Dice): Case {
 }
 
 /** The nth battle of the hunt. */
-export function draw(n: number, reals = battles, only = false): Case {
+export function draw(n: number, reals = every, only = false): Case {
   const d = dice(n);
   const names = Object.keys(SITUATIONS);
   const round = only ? n : Math.floor(n / 4);
