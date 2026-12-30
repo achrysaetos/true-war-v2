@@ -2,6 +2,7 @@ import { battles } from "../battles/all.ts";
 import { redraw } from "../battles/trials.ts";
 import { add, apart, heading, minus, rightOf } from "../plan/geometry.ts";
 import { byUnit, Hand, type Sheet } from "../plan/gestures.ts";
+import { KINDS } from "../rules/kinds.ts";
 import type { Kind, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
 import { widths } from "../shared/formation.ts";
 
@@ -35,6 +36,7 @@ interface Piece {
   kind?: Kind;
   men?: number;
   width?: number;
+  wedge?: boolean;
   at: [number, number];
   facing?: number;
   path?: [number, number][];
@@ -51,7 +53,7 @@ export function battle(name: string, pieces: Record<string, Piece>): Case {
   for (const [id, p] of Object.entries(pieces)) {
     const kind = p.kind ?? "heavy";
     const men = p.men ?? 400;
-    units.push({ id, side: p.side, name: id, kind, people: p.side ? "roman" : "gaul", men });
+    units.push({ id, side: p.side, name: id, kind, people: p.side ? "roman" : "gaul", men, ...(p.wedge && { wedge: true }) });
     const start = { at: { x: p.at[0], y: p.at[1] }, facing: p.facing ?? (p.side ? -UP : UP), width: p.width ?? 50 };
     plans[p.side].push({ unit: id, start, path: (p.path ?? []).map(([x, y]) => ({ x, y })), ...(p.target && { target: p.target }) });
   }
@@ -153,10 +155,41 @@ const SITUATIONS: Record<string, (d: Dice) => Record<string, Piece>> = {
     red: { side: 1, men: d.between(400, 900), at: [300, 420], path: [[300, 80]] },
     horse: { side: 1, kind: d.pick(["cavalry", "lancer"]), men: 200, at: [450, 420], path: [[450, 200], [300, 120]] },
   }),
+  "pikes held in front": (d) => ({
+    pikes: { side: 0, kind: "pikes", men: 500, at: [300, 150], path: d.chance(0.5) ? [[300, 330]] : [] },
+    horse: { side: 0, kind: "cavalry", men: 200, wedge: d.chance(0.5), at: [140, 120], path: [[120, 400], [300, 440], [300, 390]] },
+    red: { side: 1, men: 600, at: [300, 350], path: [[300, 100]] },
+    round: { side: 1, kind: d.pick(["light", "cavalry"]), men: 250, at: [450, 400], path: [[440, 200], [d.between(320, 380), 150]] },
+  }),
+  "elephants against a line": (d) => ({
+    beasts: { side: 0, kind: "elephants", men: 40, at: [300, 200], path: [[300, 420]], width: 60 },
+    foot: { side: 0, at: [300, 120], path: [[300, 400]] },
+    javelins: { side: 1, kind: "skirmisher", men: 120, at: [d.between(260, 340), 330], width: 60 },
+    red: { side: 1, men: 600, at: [300, 380] },
+    horse: { side: 1, kind: "cavalry", men: 200, at: [450, 400], path: [[d.between(300, 420), 200]] },
+  }),
+  "chariots against a line": (d) => ({
+    chariots: { side: 0, kind: "chariots", men: 12, at: [300, 150], path: [[300, 430]], width: 60 },
+    foot: { side: 0, at: [300, 90], path: [[300, 380]] },
+    red: { side: 1, kind: d.pick(["heavy", "pikes", "bowmen"]), at: [300 + d.between(-20, 20), 380] },
+    beside: { side: 1, at: [370, 380], path: d.chance(0.5) ? [[370, 100]] : [] },
+  }),
+  "bowmen behind their shields": (d) => ({
+    left: { side: 0, kind: "heavy", at: [250, 100], path: [[250, 380]] },
+    right: { side: 0, kind: d.pick(["heavy", "cavalry"]), men: 250, at: [350, 100], path: [[350, 380]] },
+    bows: { side: 1, kind: "bowmen", men: 500, at: [300, 360], width: 90 },
+    foot: { side: 1, kind: "light", at: [420, 380], path: [[d.between(330, 420), 150]] },
+  }),
+  "engines and their guard": (d) => ({
+    engines: { side: 0, kind: "engines", men: 20, at: [300, 60], width: 60 },
+    guard: { side: 0, at: [300, 150] },
+    red: { side: 1, at: [300, 420], path: [[300, 80]] },
+    horse: { side: 1, kind: "cavalry", men: 200, at: [450, 420], path: [[450, 100], [d.between(280, 320), 60]] },
+  }),
 };
 
-const KINDS = ["heavy", "heavy", "light", "spears", "skirmisher", "cavalry", "lightCavalry", "horseArcher", "lancer"] as const;
-const MEN: Record<(typeof KINDS)[number], [number, number]> = { heavy: [300, 700], light: [250, 450], spears: [250, 500], skirmisher: [80, 160], cavalry: [150, 300], lightCavalry: [100, 260], horseArcher: [100, 260], lancer: [120, 250] };
+const TROOPS = ["heavy", "heavy", "light", "spears", "skirmisher", "cavalry", "lightCavalry", "horseArcher", "lancer", "bowmen", "pikes", "chariots", "elephants", "engines"] as const;
+const MEN: Record<(typeof TROOPS)[number], [number, number]> = { heavy: [300, 700], light: [250, 450], spears: [250, 500], skirmisher: [80, 160], cavalry: [150, 300], lightCavalry: [100, 260], horseArcher: [100, 260], lancer: [120, 250], bowmen: [250, 500], pikes: [300, 600], chariots: [8, 20], elephants: [15, 40], engines: [10, 20] };
 
 /** Small armies with paths of any shape, as a restless player would draw them. */
 function anyArmies(d: Dice): Case {
@@ -164,15 +197,15 @@ function anyArmies(d: Dice): Case {
   const sizes = [d.pick([1, 2, 3, 4, 5]), d.pick([1, 2, 3, 4, 5])];
   for (const side of [0, 1] as const) {
     for (let i = 0; i < sizes[side]; i++) {
-      const kind = d.pick(KINDS);
+      const kind = d.pick(TROOPS);
       const men = Math.round(d.between(...MEN[kind]));
       const range = widths({ kind, men });
       const y = side ? d.between(330, 450) : d.between(50, 170);
       const x = 60 + ((i + 0.5) * (WIDTH - 120)) / sizes[side];
       const path: [number, number][] = [];
-      if (!d.chance(0.15)) for (let k = d.pick([1, 1, 2, 3]); k > 0; k--) path.push([d.between(60, 540), side ? d.between(60, 300) : d.between(200, 440)]);
+      if (kind !== "engines" && !d.chance(0.15)) for (let k = d.pick([1, 1, 2, 3]); k > 0; k--) path.push([d.between(60, 540), side ? d.between(60, 300) : d.between(200, 440)]);
       const target = path.length && d.chance(0.35) ? `${side ? "blue" : "red"}-${1 + Math.floor(d.between(0, sizes[1 - side]))}` : undefined;
-      pieces[`${side ? "red" : "blue"}-${i + 1}`] = { side, kind, men, at: [x, y], path, target, width: Math.min(90, Math.max(range.min, d.between(30, 80))) };
+      pieces[`${side ? "red" : "blue"}-${i + 1}`] = { side, kind, men, at: [x, y], path, target, width: Math.min(90, range.max, Math.max(range.min, d.between(30, 80))), wedge: KINDS[kind].mounted && d.chance(0.2) };
     }
   }
   return battle("small armies with any paths", pieces);

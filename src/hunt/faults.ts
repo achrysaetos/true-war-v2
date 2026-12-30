@@ -1,4 +1,5 @@
 import { corners, forward } from "../shared/formation.ts";
+import { KINDS } from "../rules/kinds.ts";
 import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
 import { type Case, MADE_UP } from "./cases.ts";
 
@@ -53,7 +54,7 @@ const LIMIT = {
 const LOOSE: ReadonlySet<Kind> = new Set(["skirmisher", "horseArcher", "camels"]);
 
 const fit = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone" && s.men > 0;
-const idle = (s: UnitState) => s.because !== "refills" && (s.doing === "stand" || s.doing === "march") && s.hit === null && s.foe < 0;
+const idle = (s: UnitState) => s.because !== "refills" && s.because !== "done" && (s.doing === "stand" || s.doing === "march") && s.hit === null && s.foe < 0;
 const apart = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const turned = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -216,9 +217,9 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     const fightNear = (f: number) => units.findIndex((o, j) => o.side !== u.side && frames[f][j].doing === "fight" && frames[f][j].foe >= 0 && frames[f][j].foe !== i && gap(s(f), frames[f][j]) < LIMIT.near);
     stretches(LIMIT.watch, (f) => f >= arrived && fit(s(f)) && idle(s(f)) && still(f) && fightNear(f) >= 0, (f, t) => say("bystander", i, f, t, `${units[fightNear(f)].id} fights a friend within ${LIMIT.near} m for ${t.toFixed(0)} s`));
 
-    // A player who sends a unit to a quiet place wants it there. One we sent ourselves, or one that has fought, looks forgotten. Skirmishers without javelins may rest.
+    // A player who sends a unit to a quiet place wants it there. One we sent ourselves, or one that has fought, looks forgotten.
     const ours = scenario.id !== MADE_UP && (u.side === 1 || JSON.stringify(scenario.armies[0].plan.find((o) => o.unit === u.id)?.path) === JSON.stringify(order.path));
-    const idler = (f: number) => f > begun && goal && u.kind !== "camels" && u.kind !== "skirmisher" && (ours || f > free) && fit(s(f)) && idle(s(f)) && still(f);
+    const idler = (f: number) => f > begun && goal && KINDS[u.kind].counts && (ours || f > free) && fit(s(f)) && idle(s(f)) && still(f);
     stretches(LIMIT.waits, (f) => Boolean(idler(f)), (f, t) => say("waits", i, f, t, `does nothing for ${t.toFixed(0)} s at ${s(f).at.x.toFixed(0)}, ${s(f).at.y.toFixed(0)}`, f > free ? "after a fight" : "never met anyone"));
 
     const slides = (f: number) => {
