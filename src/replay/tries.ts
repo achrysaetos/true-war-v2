@@ -1,7 +1,7 @@
 import "./replay.css";
-import { duration } from "../shared/moment.ts";
+import { clock, duration } from "../shared/moment.ts";
 import type { Recording, Scenario } from "../shared/types.ts";
-import { type Attempt, clock, names, stem } from "./attempts.ts";
+import { type Attempt, names, stem } from "./attempts.ts";
 import { line, make, svg } from "./dom.ts";
 
 const of = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;

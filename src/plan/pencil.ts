@@ -1,5 +1,5 @@
 import { corners as around } from "../shared/formation.ts";
-import { moment } from "../shared/moment.ts";
+import { clock, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec } from "../shared/types.ts";
 import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
 import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
@@ -7,6 +7,7 @@ import type { Foresight } from "./foresight.ts";
 
 const LOOK = { ink: "#2e2622", paper: "#f7f3ea", figures: '"Alegreya Sans", sans-serif' } as const;
 const corners = (b: Block) => around(b, b.depth);
+
 
 type Scene = {
   sheet: Sheet; hover: Grip; held?: Grip; box?: [Vec, Vec];
@@ -37,11 +38,23 @@ export class Pencil {
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
     // One dotted way for each line, that of the unit nearest its middle.
     const guides = new Set([...pieces, ...hand.enemies].map((piece) => hand.guide(piece)));
-    for (const move of s.foresight.moves) if (guides.has(move.id)) this.track(move.track, this.inks[move.side], move.side ? 0.45 : 0.5);
+    const foe = grip.on === "ground" && !s.held && grip.foe ? hand.enemies.find(({ units }) => units.includes(grip.foe!))?.units ?? [] : [];
+    for (const move of s.foresight.moves) if (guides.has(move.id) || foe.includes(move.id)) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
     const foes = new Map<string, boolean>();
     for (const piece of pieces) {
       const strong = piece.units.some((id) => picked.includes(id) || own.includes(id));
-      if (piece.path.length) this.arrow(leaving(piece.frame, piece.path), this.inks[0], strong ? 0.92 : 0.6, strong ? 10 : 7, hand.givesGround(piece));
+      if (piece.path.length) {
+        const [line, alpha, thick] = [leaving(piece.frame, piece.path), strong ? 0.92 : 0.6, strong ? 10 : 7];
+        const guide = hand.guide(piece);
+        const walked = hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!);
+        const hollow = hand.givesGround(piece);
+        if (walked === undefined) this.arrow(line, this.inks[0], alpha, thick, hollow);
+        else {
+          // What they will not get to walk is only a shadow of their arrow.
+          this.arrow(line, this.inks[0], alpha * 0.45, thick);
+          this.arrow(line, this.inks[0], alpha, thick, false, walked / hand.metres - apart(piece.frame.at, line[0]) / hand.metres);
+        }
+      }
       else this.stub(piece.frame, hand.tip(piece), strong);
       for (const id of piece.units) {
         const { target } = orders[id];
@@ -57,6 +70,7 @@ export class Pencil {
 
     // The men stand where they are, so a new front is drawn beside them.
     if (s.first) for (const [id, o] of Object.entries(orders)) if (o.start !== s.first[id].start) this.ghost(hand.block(o), this.inks[0]);
+    for (const id of foe) this.outline(this.grown(hand.foe(id), 3), this.inks[1], 1.5, 0.9);
     const near = grip.on === "body" && !picked.includes(grip.unit) ? own : [];
     const held = [...picked, ...near].map((id) => orders[id]);
     this.rings(held.filter((o) => !o.path.length).map((o) => [hand.block(o), hand.ring(o)]));
@@ -127,7 +141,7 @@ export class Pencil {
   }
 
   /** A brush stroke that swells towards the head, as on an old campaign map. */
-  private arrow(line: Vec[], ink: string, alpha: number, thick: number, hollow = false) {
+  private arrow(line: Vec[], ink: string, alpha: number, thick: number, hollow = false, walked = Infinity) {
     const { on } = this;
     const pts = rounded(line.map((p) => this.field.toScreen(p)));
     const far = [0];
@@ -147,6 +161,14 @@ export class Pencil {
       return { x: p.x - w.y * half * side, y: p.y + w.x * half * side };
     });
     const [left, right] = [edge(1), edge(-1)];
+    if (walked < total - head) {
+      const part = neck.filter((_, i) => far[i] <= walked).length;
+      if (part < 2) return;
+      on.beginPath();
+      for (const p of [...left.slice(0, part), ...right.slice(0, part).reverse()]) on.lineTo(p.x, p.y);
+      Object.assign(on, { fillStyle: ink, globalAlpha: alpha });
+      return on.fill();
+    }
     const base = neck.at(-1)!;
     const tip = pts.at(-1)!;
     const size = Math.hypot(tip.x - base.x, tip.y - base.y) || 1;
@@ -204,7 +226,7 @@ export class Pencil {
       on.moveTo(x + r, y - r); on.lineTo(x - r, y + r);
       on.stroke();
     }
-    const words = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+    const words = clock(seconds);
     Object.assign(on, { font: `500 14px ${LOOK.figures}`, textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
     on.strokeText(words, x + 12, y);
     on.fillText(words, x + 12, y);

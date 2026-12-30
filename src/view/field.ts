@@ -122,9 +122,9 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       const at = stage.ground(p.x, p.y);
       return at ? { x: (at[0] + width / 2) / K, y: (at[1] + height / 2) / K } : { x: -1e4, y: -1e4 };
     },
-    zoom(at, factor) {
+    zoom(at, factor, to) {
       if (mode !== "plan") return;
-      closer.zoom(at, factor);
+      closer.zoom(at, factor, to);
       camera.jump(map());
     },
     dispose() {

@@ -1,3 +1,4 @@
+import { layout } from "../shared/formation.ts";
 import type { Order, Plan, Recording, Scenario, Turn, UnitState } from "../shared/types.ts";
 import type { Attempt } from "./attempts.ts";
 
@@ -42,4 +43,15 @@ export function newOrders(before: Plan, drawn: Plan): Order[] {
     const front = o.path.length && end !== o.end && o.end ? o.end.facing : last ? Math.atan2(last.y - from.y, last.x - from.x) : facing;
     return [{ ...o, start, path: shifted ? [at, ...o.path] : o.path, end: { facing: front, width } }];
   });
+}
+
+/** A recording that begins with everyone where the plan puts him, so that the men go with the hand and do not wait for the battle to be worked out. The one made last is used again while nothing has changed. */
+export function placed(scenario: Scenario, plan: Plan, from: Recording, last?: { plan: Plan; from: Recording; recording: Recording }) {
+  if (last?.plan === plan && last.from === from) return last;
+  const starts = new Map(plan.map((order) => [order.unit, order.start]));
+  const first = from.frames[0].map((state, i) => {
+    const start = starts.get(scenario.units[i].id);
+    return start ? { ...state, ...start, depth: layout(scenario.units[i], start.width).depth } : state;
+  });
+  return { plan, from, recording: { ...from, frames: [first, ...from.frames.slice(1)] } };
 }

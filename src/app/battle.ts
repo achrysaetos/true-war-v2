@@ -1,10 +1,10 @@
 import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { simulate } from "../rules/simulate.ts";
-import { duration } from "../shared/moment.ts";
-import { type Attempt, Attempts, clock, stem } from "../replay/attempts.ts";
+import { clock, duration } from "../shared/moment.ts";
+import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
 import { compare } from "../replay/compare.ts";
-import { newOrders, standing, under } from "../replay/standing.ts";
+import { newOrders, placed, standing, under } from "../replay/standing.ts";
 import { called, tries } from "../replay/tries.ts";
 import type { Plan, Planner, Recording, Scenario, Turn, UnitState } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
@@ -64,6 +64,7 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
       drawn = orders(plan);
       texts.querySelector("p")?.classList.add("read");
     }, midway);
+    let posted: ReturnType<typeof placed> | undefined;
     planner.preview(recording);
     foresight.onmessage = ({ data }: MessageEvent<{ asked: number; recording: Recording }>) => {
       // An answer to the screen before this one may still have been on its way.
@@ -83,7 +84,8 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
     tick = () => {
       if (fought !== drawn && !asked) foresight.postMessage({ asked: ++questions, ...(asked = drawn) });
       // From a moment on the men stay as they stood: only the marks over them change.
-      field.show(midway ? shown : recording, midway?.time ?? 0);
+      if (midway) field.show(shown, midway.time);
+      else field.show((posted = placed(scenario, drawn.plan, recording, posted)).recording, 0);
     };
   }
 

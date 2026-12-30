@@ -1,9 +1,9 @@
 import "./replay.css";
 import { type Moment, moments, tell } from "../end/moments.ts";
 import { corners } from "../shared/formation.ts";
-import { duration, moment } from "../shared/moment.ts";
+import { clock, duration, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
-import { type Attempt, clock, names, parting } from "./attempts.ts";
+import { type Attempt, names, parting } from "./attempts.ts";
 import { differences } from "./difference.ts";
 import { line, make, svg } from "./dom.ts";
 import { result } from "./tries.ts";

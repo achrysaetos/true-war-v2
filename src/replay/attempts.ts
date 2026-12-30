@@ -52,7 +52,6 @@ export function names({ units, groups }: Scenario, ids: string[]): string {
   return all.length < 2 ? all.join() : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
 }
 
-export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /** Every attempt at one battle and the plan being drawn, kept in this browser until the battle itself changes. */
 export class Attempts {
