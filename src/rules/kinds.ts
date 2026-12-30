@@ -139,7 +139,7 @@ export const RULES = {
   /** An army gives up once units with this share of its men have broken. */
   armyBreaks: 0.5,
   /** Once the unit its general rides with has broken, this share is enough. */
-  leaderless: 0.35,
+  leaderless: 0.25,
   /** Ground on which foot keeps no more than this share of its pace breaks close order: woods, fords and marsh, not a hill. */
   rough: 0.7,
   /** Once all enemies have fought for this many seconds, whoever is free goes for them. */
