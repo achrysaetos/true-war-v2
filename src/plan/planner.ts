@@ -49,7 +49,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     }
     const order = sheet.orders[grip.unit];
     if (grab && marching()) {
-      if (hand.wet(grab.way.at(-1)!)) return "Nobody can cross the river.";
+      if (hand.isBarred(grab.way.at(-1)!)) return "Nobody can cross here.";
       if (givesGround(order.start, order.path)) return "They hold until struck, then give ground to here.";
       if (order.target) return `They attack: ${nameOf(order.target, enemy)}.`;
       return order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground.";
