@@ -33,6 +33,17 @@ const MEN = {
   "horse-archer": { kind: "horseArcher", spacing: [3.2, 4.8] },
   cataphract: { kind: "lancer", spacing: [1.6, 3.4] },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
+  "legionary-202": { kind: "heavy", spacing: [0.95, 1.3] },
+  "italian-horse-202": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "numidian-foot": { kind: "skirmisher", spacing: [2.6, 3] },
+  "numidian-ally": { kind: "lightCavalry", spacing: [2.8, 4.4] },
+  "war-elephant": { kind: "elephants", spacing: [14, 8] },
+  moor: { kind: "skirmisher", spacing: [2.6, 3] },
+  ligurian: { kind: "light", spacing: [0.98, 1.4] },
+  "punic-citizen": { kind: "heavy", spacing: [0.95, 1.3], quality: 0.8 },
+  "libyan-levy": { kind: "heavy", spacing: [0.95, 1.3], quality: 0.8 },
+  bruttian: { kind: "heavy", spacing: [0.95, 1.3], quality: 1.2 },
+  "punic-citizen-horse": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.8 },
 } satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
 export type Soldier = keyof typeof MEN;
 
