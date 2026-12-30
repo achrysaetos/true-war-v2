@@ -117,10 +117,12 @@ export class Captions {
       const seen = sight(x, this.ahead.has(i) ? before : behind);
       return seen ? [{ i, men, seen }] : [];
     });
-    const words = Number(this.line.style.opacity) ? this.line : null, top = words ? words.offsetTop : 0, half = words ? Math.min(words.offsetWidth, words.textContent!.length * 13) / 2 + 10 : 0, middle = stage.canvas.clientWidth / 2;
+    const words = Number(this.line.style.opacity) ? this.line : null, top = words ? words.offsetTop : 0, half = words ? Math.min(words.offsetWidth, words.textContent!.length * 13) / 2 + 10 : 0, across = stage.canvas.clientWidth, middle = across / 2;
     const taken: [number, number, number][] = [], shown = new Set<number>();
-    for (const { i, seen: [x, y] } of places.sort((a, b) => b.men - a.men)) {
-      const wide = divisions[i].name.length * 4 + 6;
+    for (const { i, seen: [at, y] } of places.sort((a, b) => b.men - a.men)) {
+      const wide = divisions[i].name.length * 4 + 6, x = clamp(at, wide, across - wide);
+      // a name that would leave the picture moves in a little, and one that would have to move far is not shown
+      if (Math.abs(x - at) > wide * 0.8 || y < 10 || y > stage.canvas.clientHeight - 10) continue;
       if (words && y > top - 12 && y < top + words.offsetHeight + 14 && Math.abs(x - middle) < half + wide) continue;
       if (taken.some(([tx, ty, tw]) => Math.abs(tx - x) < tw + wide && Math.abs(ty - y) < 20)) continue;
       taken.push([x, y, wide]);
