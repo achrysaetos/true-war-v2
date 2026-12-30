@@ -53,7 +53,7 @@ const plan = (side: Side, way: (id: string, group: string) => Place[]): Plan =>
   placed.flatMap(({ unit, at: place, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at: place, facing, width }, path: all(...way(unit.id, unit.group!)) }] : []));
 
 /** Out in front of the wall with 1,400 men, and the allies sent home, as on the last day. It loses: finding something better is the game. */
-const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[560, 192], [650, 226], [720, 262], [869, 330]] } as Record<string, Place[]>)[group] ?? []);
+const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[620, 208], [700, 220], [869, 330]] } as Record<string, Place[]>)[group] ?? []);
 
 /** Up the pass nation after nation, two blocks side by side as long as the shore is wide, then down the coast after whoever is left. */
 const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [720, 262], [869, 330]];
