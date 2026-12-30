@@ -4,6 +4,7 @@ import { battles } from "../battles/all.ts";
 import { cannae } from "../battles/cannae.ts";
 import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 import { Battle, TICK } from "./battle.ts";
+import { settle } from "./ending.ts";
 import { RULES } from "./kinds.ts";
 import { aim } from "./missiles.ts";
 import { hurt, shatter } from "./rout.ts";
@@ -573,6 +574,24 @@ test("an army gives up sooner once its general has fallen, unless it fights to t
   assert.match(fell.outcome.why, /Darius had fallen/);
   assert.ok(fell.happenings.some((h) => h.kind === "general"));
   assert.doesNotMatch(fight({ goal: { holds: 1, until: 300, last: true } }).outcome.why, /Darius/);
+});
+
+test("a fresh wing that never fought does not win for an army that has broken", () => {
+  const { scenario } = field(...[0, 1, 2, 3].flatMap((n) => [{ id: `a${n}`, side: 0 as const, at: v(100 + 150 * n, 200) }, { id: `b${n}`, side: 1 as const, at: v(100 + 150 * n, 500) }]));
+  /** Side 0 holds on by a thread everywhere, one of its four units has run, and so many of the others'. */
+  const ends = (ran: number, time: number) => {
+    const war = new Battle(scenario, [scenario.armies[0].plan, scenario.armies[1].plan]);
+    war.time = time;
+    for (const b of war.bodies) {
+      const n = Number(b.unit.id[1]);
+      if (n < (b.unit.side ? ran : 1)) b.fled = 0;
+      else if (b.unit.side === 0) b.health = b.fresh * 0.1;
+    }
+    settle(war);
+    return war.winner;
+  };
+  assert.equal(ends(2, 100), 0, "half of them have broken");
+  assert.equal(ends(2, RULES.evening), 0, "evening has come");
 });
 
 test("whoever only has to hold out keeps his place when the horn sounds", () => {
