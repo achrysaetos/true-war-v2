@@ -122,7 +122,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       return { plan, turns: [] };
     };
     const texts = heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story);
-    if (!note && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. Fight it, or draw a better one.` }));
+    if (!note && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
     if (flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
     drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), texts, [unfold(null, 0)]);
   }
