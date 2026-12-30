@@ -44,10 +44,9 @@ export async function placeEnemy(): Promise<Page> {
   });
   planner.preview(recording);
   const { name, general } = scenario.armies[0];
-  page.replaceChildren(
-    heading(`Place ${name}`, `This is the army you will fight. Put it where you like. Whoever you draw a march for will follow it, and ${general} decides about the rest.`),
-    bar(element("button", { textContent: "Change the armies", onclick: () => to("own") }), element("button", { className: "main", textContent: "Now my own army", onclick: () => to("own/battle") })),
-  );
+  const head = heading(`Place ${name}`, `This is the army you will fight. Put it where you like. Whoever you draw a march for will follow it, and ${general} decides about the rest.`);
+  head.append(element("button", { className: "back", textContent: "Change the armies", onclick: () => to("own") }));
+  page.replaceChildren(head, bar(element("button", { className: "main", textContent: "Now my own army", onclick: () => to("own/battle") })));
   return {
     tick: () => field.show(recording, 0),
     sound: (on) => field.sound(on),
