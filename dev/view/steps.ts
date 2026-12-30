@@ -1,12 +1,12 @@
 // Looks for men who pop or slide: `node dev/view/steps.ts cannae [plan]`. Counts, unit by unit, half seconds in which someone
 // moves farther than he can run, stands while he moves, or marches through his own men the wrong way.
-import { every } from "../../src/battles/all.ts";
+import { battles } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Action, WORDS } from "../../src/view/footage.ts";
 import { Drill, musterRoll, RATE, STEP } from "../../src/view/drill.ts";
 import { mannerOf } from "../../src/view/people.ts";
 
-const [name = "cannae", number] = process.argv.slice(2), scenario = every.find((b) => b.id === name)!;
+const [name = "cannae", number] = process.argv.slice(2), scenario = battles.find((b) => b.id === name)!;
 const plan = number ? (await import(`../../src/battles/${name}.plans.ts`)).trials[Number(number)].plan : scenario.armies[0].plan;
 const drill = new Drill(scenario), roll = musterRoll(scenario), dt = STEP / RATE;
 drill.take(simulate(scenario, [plan, scenario.armies[1].plan]));

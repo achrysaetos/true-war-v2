@@ -19,14 +19,14 @@ async function bundled(entry: string, plugins: Plugin[] = []): Promise<string> {
  * are drawn up here once and go into the page as plain numbers, so that no browser works them out a little differently.
  */
 export async function rules(): Promise<Plugin> {
-  const { battles, every } = await import(`data:text/javascript;base64,${Buffer.from(await bundled("../battles/all.ts")).toString("base64")}`);
+  const { battles } = await import(`data:text/javascript;base64,${Buffer.from(await bundled("../battles/all.ts")).toString("base64")}`);
   const drawnUp = (text: string): Plugin => ({ name: "battles", enforce: "pre", load: (id) => (id.endsWith(BATTLES) ? text : null) });
-  const plain = (what: unknown) => `JSON.parse(${JSON.stringify(JSON.stringify(what))})`;
-  const code = await bundled("./rules.ts", [drawnUp(`export const battles = ${plain(battles)};`)]);
+  const lineup = `export const battles = JSON.parse(${JSON.stringify(JSON.stringify(battles))});`;
+  const code = await bundled("./rules.ts", [drawnUp(lineup)]);
   const hash = createHash("sha256").update(code).digest();
   const name = Array.from({ length: 4 }, (_, i) => DIGITS[hash[i] % 62]).join("");
   return {
-    ...drawnUp(`export const every = ${plain(every)}; export const battles = every.slice(0, ${battles.length});`),
+    ...drawnUp(lineup),
     name: "rules",
     config: () => ({ define: { __RULES__: JSON.stringify(name) } }),
     configureServer: (server) => void server.middlewares.use(`/rules/${name}.js`, (_, out) => void out.setHeader("content-type", "text/javascript").end(code)),

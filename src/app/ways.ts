@@ -1,5 +1,5 @@
 import type { Door, Leaf } from "../atlas/atlas.ts";
-import { battles, every } from "../battles/all.ts";
+import { battles } from "../battles/all.ts";
 import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
 import { TODAY } from "../friends/post.ts";
 import { addressOf, led } from "../shared/led.ts";
@@ -13,7 +13,7 @@ import { kept } from "../own/kept.ts";
 import { GROUNDS } from "../own/stock.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
-export const doors: Door[] = [...(hannibal.chapters.every(({ battle }) => battles.some(({ id }) => id === battle.id)) ? [{ label: hannibal.title, address: hannibal.id }] : []), { label: "Your own battle", address: "own" }, { label: "Play a friend", address: "friend" }];
+export const doors: Door[] = [{ label: hannibal.title, address: hannibal.id }, { label: "Your own battle", address: "own" }, { label: "Play a friend", address: "friend" }];
 
 /** Where an address leads: to something that lies on the atlas, or to a page of its own. */
 type Place = Sheet | Field;
@@ -41,7 +41,7 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
     if (what === "enemy") return { over, part, open: placeEnemy };
     return { leaf: chooser };
   },
-  ...Object.fromEntries(every.map((battle) => [
+  ...Object.fromEntries(battles.map((battle) => [
     battle.id,
     ([name]: string[]) => {
       const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
