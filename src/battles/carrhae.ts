@@ -67,7 +67,7 @@ export const carrhae: Scenario = {
   story:
     "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
   scale: SCALE,
-  dusk: { at: 300, saves: 1 },
+  goal: { holds: 1, until: 300 },
   ground: groundOf("carrhae", SCALE, 1300, 1300),
   armies: [
     { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: straightAhead },

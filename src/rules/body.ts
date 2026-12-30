@@ -192,8 +192,10 @@ export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; dee
     if (into <= 0) return null;
     if (into >= deep - 1e-6) continue;
     deep = into;
-    x = d < 0 ? -nx : nx;
-    y = d < 0 ? -ny : ny;
+    // Exactly level, the way they lie along the other axis decides, whichever of the two is asked first.
+    const back = d !== 0 ? d < 0 : dy * nx - dx * ny < 0;
+    x = back ? -nx : nx;
+    y = back ? -ny : ny;
   }
   return { x, y, deep };
 }
