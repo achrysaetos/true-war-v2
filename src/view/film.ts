@@ -9,7 +9,7 @@ interface Shot { from: number; to: number; units: [number, number]; at: { x: num
 /** How much each kind of news is worth going down to see. What is left out is never visited. */
 const WORTH: Partial<Record<Happening["kind"], number>> = { rear: 5, flank: 4, break: 3.5, general: 4.5, contact: 1.5, charge: 1.5 };
 /** Seconds a look begins before its news and lasts after it, and seconds of the whole field between two looks. */
-const BEFORE = 4, AFTER = 6, BETWEEN = 13;
+const BEFORE = 3.5, AFTER = 5, BETWEEN = 18;
 
 /** Films a battle that is known from beginning to end: the whole field most of the time, and close by whenever something decides it. */
 export class Film {
@@ -24,12 +24,12 @@ export class Film {
     this.recording = recording;
     const seen = new Set<string>(), first = recording.happenings.find((h) => h.kind === "contact")?.time ?? 0;
     const news = recording.happenings
-      .map((h) => ({ h, worth: (WORTH[h.kind] ?? 0) * (h.time < first + 3 && h.kind === "contact" ? 3 : 1) * (this.scenario.units[h.unit].kind === "skirmisher" ? 0.3 : 1) }))
+      .map((h) => ({ h, worth: (WORTH[h.kind] ?? 0) * (h.time < first + 3 && h.kind === "contact" ? 3 : 1) * ([h.unit, h.foe].some((u) => this.scenario.units[u]?.kind === "skirmisher") ? 0.2 : 1) }))
       .filter((n) => n.worth > 0)
       .sort((a, b) => b.worth - a.worth || a.h.time - b.h.time);
     for (const { h, worth } of news) {
       // the same kind of news again is worth less than something new
-      if (worth < 1 || (seen.has(h.kind) && worth < 2) || h.time < 3) continue;
+      if (worth < 1 || (seen.has(h.kind) && worth < 2) || h.time < 3 || h.time > recording.outcome.time) continue;
       const from = h.time - BEFORE, to = h.time + AFTER;
       if (this.shots.some((s) => from < s.to + BETWEEN && to > s.from - BETWEEN)) continue;
       seen.add(h.kind);
@@ -71,8 +71,8 @@ export class Film {
         (x0 = Math.min(x0, u.at.x - r)), (x1 = Math.max(x1, u.at.x + r)), (y0 = Math.min(y0, u.at.y - r)), (y1 = Math.max(y1, u.at.y + r));
       });
     if (x0 > x1) [x0, x1, y0, y1] = [0, width, 0, height];
-    const pitch = 0.92, tall = (y1 - y0) * Math.sin(pitch) + 60, wide = (x1 - x0 + 60) / Math.min(aspect, 2.2);
-    const distance = clamp((Math.max(tall, wide) * 1.12) / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(aspect, 0.4)), 260, 2400);
+    const pitch = 0.92, tall = (y1 - y0) * Math.sin(pitch) + 40, wide = (x1 - x0 + 40) / Math.min(aspect, 2.2);
+    const distance = clamp((Math.max(tall, wide) * 1.04) / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(aspect, 0.4)), 260, 2400);
     Object.assign(camera.want, { x: (x0 + x1) / 2 - width / 2, y: (y0 + y1) / 2 - height / 2 - distance * 0.02, distance, heading: 0.16 * Math.sin(this.clock * 0.05), pitch: lerp(pitch, 1.05, smooth(700, 1500, distance)), lift: 0 });
   }
 }

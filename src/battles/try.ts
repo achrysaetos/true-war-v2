@@ -21,7 +21,7 @@ for (const { name, wins, plan } of trials) {
     shifts.filter((by) => fight(nudge(plan, (id) => ids.test(id), by)).winner !== won).map((by) => `${group} ${by.x},${by.y}`),
   );
   console.log(
-    `${(won === 0) === wins ? "as expected" : "SURPRISE   "}  ${name.padEnd(54)} ${winner(won).padEnd(9)} ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}` +
+    `${wins === null ? "close      " : (won === 0) === wins ? "as expected" : "SURPRISE   "}  ${name.padEnd(54)} ${winner(won).padEnd(9)} ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}` +
       `  lost ${share(0, lost[0])}% to ${share(1, lost[1])}%  changed by ${turned.length} of ${groups.length * shifts.length} nudges${turned.length ? `: ${turned.join("; ")}` : ""}`,
   );
 }

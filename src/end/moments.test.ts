@@ -43,6 +43,11 @@ test("the fight that set the striker free is told first", () => {
   ]);
 });
 
+test("a ring that closes slowly is one moment, shown when most of those who closed it are at work", () => {
+  const r = battle(0, [[0, 2, "rear", 60, 90], [1, 3, "rear", 80, 110]], [happen(90, "break", 2), happen(110, "break", 3)]);
+  assert.deepEqual(story(r), [[80, "Horse and Gauls struck Legion 1 and Legion 2 from behind. 2 of the 4 units of Rome broke within 50 seconds."]]);
+});
+
 test("a side attack beaten off long before is not what broke a unit", () => {
   const r = battle(0, [[0, 2, "flank", 10, 30], [1, 2, "front", 40, 100]], [happen(100, "break", 2)]);
   assert.deepEqual(story(r), [[100, "Gauls beat Legion 1 face to face. Legion 1 broke after 60 seconds."]]);

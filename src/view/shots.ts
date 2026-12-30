@@ -1,7 +1,7 @@
 import type { Gpu } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
-import { hash, smooth, type V3 } from "./math.ts";
+import { hash, lerp, smooth, type V3 } from "./math.ts";
 import { isMissile, Means, Result, type Recording } from "./recording.ts";
 import { SHOT } from "./wgsl/shot.ts";
 
@@ -32,13 +32,15 @@ export class Shots {
   update(t: number, eye: V3): void {
     const tps = this.rec.roster.ticks_per_second, tick = t * tps;
     const weight = smooth(15, 150, this.aloft);
+    // from high up a share of them tells as much, and leaves the men to be seen
+    const share = lerp(1, 0.4, smooth(200, 700, eye[2]));
     let n = 0, aloft = 0;
-    for (const b of this.rec.blows(Math.floor(tick - 45 * tps), Math.floor(tick + 5 * tps))) {
-      if (!isMissile(b.means) || b.flight === 0 || n >= SHOTS) continue;
+    for (const b of this.rec.blows(Math.floor(tick - 15 * tps), Math.floor(tick + 5 * tps))) {
+      if (!isMissile(b.means) || b.flight === 0 || n >= SHOTS || hash(b.from + b.tick) > share) continue;
       const land = b.tick / tps, air = b.flight / tps, gone = land - air, s = (t - gone) / air;
       if (s < 0) continue;
       const stone = b.means === Means.Stone, stuck = s >= 1;
-      if (stuck && (stone || t - land > 45 || (b.result !== Result.Missed && t - land > 0.15))) continue;
+      if (stuck && (stone || t - land > 15 || (b.result !== Result.Missed && t - land > 0.15))) continue;
       const len = stone ? 0.28 : b.means === Means.Arrow ? 0.8 : b.means === Means.Bolt ? 0.7 : 1.35, q = Math.min(s, 1), dist = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
       const z0 = this.land.height(b.x0, b.y0) + (b.means === Means.Bolt ? 1.3 : 1.85), z1 = this.land.height(b.x1, b.y1) + (b.result === 0 ? 0.0 : 1.15), rise = 1.226 * air * air * 4;
       const x = b.x0 + (b.x1 - b.x0) * q, y = b.y0 + (b.y1 - b.y0) * q, z = z0 + (z1 - z0) * q + rise * q * (1 - q);

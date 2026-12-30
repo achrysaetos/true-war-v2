@@ -1,0 +1,50 @@
+// Stills of the ending over the painted field, without a graphics chip. `npx vite --port 5199` first, then
+//   node dev/end/shot.mjs OUT_DIR [--size=1280x800] PLAN...     (numbers of the trials in cannae.plans.ts)
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const args = process.argv.slice(2), out = args.shift(), size = args.find((a) => a.startsWith("--size="))?.slice(7) ?? "1280x800";
+const [width, height] = size.split("x").map(Number);
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface", "--disable-gpu-watchdog"],
+});
+try {
+  for (const plan of args.filter((a) => !a.startsWith("--"))) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    page.on("pageerror", (e) => console.log("page", e.message));
+    await page.goto(`http://localhost:5199/dev/view/index.html?plan=${plan}`);
+    await page.waitForFunction("window.ready", null, { timeout: 40000 });
+    const moments = await page.evaluate(async () => {
+      const [{ createEnding }, { cannae }] = await Promise.all([import("/src/end/ending.ts"), import("/src/battles/cannae.ts")]);
+      const host = document.body.appendChild(Object.assign(document.createElement("div"), { id: "page" }));
+      const still = Object.assign(new Image(), { style: "position:fixed;inset:0;width:100%;height:100%" });
+      document.getElementById("field").append(still);
+      let time = 0;
+      const { field, recording } = window;
+      const stand = { ...field, look() {}, show: (_, t) => (time = t) };
+      const ending = createEnding(host, stand, cannae, recording, { plan() {}, watch() {} });
+      const choices = [...host.querySelectorAll("li button")];
+      window.stop = async (i) => {
+        choices[i].click();
+        ending.tick(10);
+        // the first picture after a jump can come out empty
+        await window.shoot("plan", 0);
+        while (!field.muster.around(time * 10)) field.muster.work(time * 10);
+        still.src = await window.shoot("plan", time);
+        await still.decode();
+        ending.tick(0.01);
+      };
+      return choices.length;
+    });
+    for (let i = 0; i < moments; i++) {
+      await page.evaluate((i) => window.stop(i), i);
+      await page.waitForTimeout(1400);
+      await page.screenshot({ path: `${out}/${plan}-${i + 1}-${size}.png` });
+      console.log(`${out}/${plan}-${i + 1}-${size}.png`);
+    }
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

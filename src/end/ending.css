@@ -14,7 +14,7 @@
 
 .ending header, .ending footer { position: relative; margin: -20px -24px; padding: 20px 24px; }
 .ending header { padding-bottom: 40px; background: linear-gradient(var(--paper) 40%, transparent); }
-.ending footer { padding-top: 48px; background: linear-gradient(transparent, var(--paper) 40%); }
+.ending footer { padding-top: 48px; background: linear-gradient(transparent 28px, var(--paper) 78px); }
 .ending h1 { font-size: 44px; line-height: 1.1; }
 #page .ending header p { max-width: 38ch; margin-top: 8px; }
 .ending footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }

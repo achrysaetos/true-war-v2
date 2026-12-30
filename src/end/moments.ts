@@ -31,8 +31,9 @@ const LAST = 30;
 const PAUSE = 5;
 /** A unit that breaks this soon after a charge from the front was broken by the charge. */
 const SHOCK = 12;
-/** Blows this close together are one attack. */
-const TOGETHER = { seconds: 25, metres: 220 };
+/** Blows this close together are one attack. Those from the side and from behind belong to the same one. */
+const TOGETHER = { seconds: 45, metres: 220 };
+const round = (blow: Blow) => blow === "rear" || blow === "flank";
 /** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. Skirmishers are too light to carry others with them. */
 const PANIC = { seconds: 12, metres: 90 };
 /** A second moment has to explain at least this share of what the first one does. */
@@ -49,6 +50,10 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   const weight = (list: number[]) => list.reduce((n, u) => n + units[u].men * share(units[u]), 0);
 
   const found: Moment[] = [];
+  /** When the newest blow of each moment began, so that a ring closing slowly is still one attack. */
+  const latest = new Map<Moment, number>();
+  /** How many of those struck in each moment were struck from behind. */
+  const behind = new Map<Moment, number>();
   const fallen = new Map<number, { fall: Happening; moment: Moment }>();
   for (const fall of happenings.filter((h) => h.kind === "break" || h.kind === "destroyed").sort((a, b) => a.time - b.time)) {
     const { unit, time, at } = fall;
@@ -60,7 +65,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     const swept = neighbour && (!blow || blow.blow === "contact" || blow.blow === "volley");
     if (!blow && !swept) continue;
 
-    let moment = swept ? neighbour.moment : found.find((m) => m.blow === blow!.blow && units[m.struck[0]].side === units[unit].side && Math.abs(m.began - blow!.began) <= TOGETHER.seconds && apart(m.at, at) <= TOGETHER.metres);
+    let moment = swept ? neighbour.moment : found.find((m) => (m.blow === blow!.blow || (round(m.blow) && round(blow!.blow))) && units[m.struck[0]].side === units[unit].side && Math.abs(latest.get(m)! - blow!.began) <= TOGETHER.seconds && apart(m.at, at) <= TOGETHER.metres);
     if (!moment) {
       const kind = blow!.blow;
       const sudden = kind === "rear" || kind === "flank" || kind === "charge";
@@ -71,6 +76,9 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
       add(moment.strikers, blow!.striker);
       add(moment.struck, unit);
       moment.began = Math.min(moment.began, blow!.began);
+      latest.set(moment, Math.max(latest.get(moment) ?? 0, blow!.began));
+      if (blow!.blow === "rear") behind.set(moment, (behind.get(moment) ?? 0) + 1);
+      if (round(moment.blow)) moment.blow = (behind.get(moment) ?? 0) * 2 > moment.struck.length ? "rear" : "flank";
     }
     add(moment.broken, unit);
     moment.ended = time;
@@ -78,11 +86,26 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   }
   if (!found.length) return nearest(scenario, recording);
 
-  for (const m of found) m.struck.sort((a, b) => share(units[b]) - share(units[a]));
+  for (const m of found) {
+    m.struck.sort((a, b) => share(units[b]) - share(units[a]));
+    if (round(m.blow)) pose(m, recording);
+  }
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
   const freed = rest.find((m) => m.ended < first.time && m.struck.some((u) => share(units[u]) === 1) && m.strikers.some((s) => first.strikers.includes(s)));
   const second = freed ?? rest.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
+}
+
+/** Stops an attack from the side or behind where the most of its strikers are at work, and names first those seen there. */
+function pose(m: Moment, { frames, step }: Recording) {
+  const at = (f: number) => m.strikers.filter((s) => frames[f][s].doing === "fight" && m.struck.includes(frames[f][s].foe));
+  let best = Math.round(m.began / step);
+  for (let f = best; f * step < m.ended; f++) if (at(f).length > at(best).length) best = f;
+  const working = at(best);
+  const hits = (unit: number) => working.filter((s) => frames[best][s].foe === unit).length;
+  m.time = best * step;
+  m.struck.sort((a, b) => hits(b) - hits(a));
+  m.strikers.sort((a, b) => Number(working.includes(b)) - Number(working.includes(a)) || Number(frames[best][b].foe === m.struck[0]) - Number(frames[best][a].foe === m.struck[0]));
 }
 
 /** The enemy who did most to break a unit in its last seconds, from which side, and since when. */

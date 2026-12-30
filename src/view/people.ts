@@ -23,16 +23,16 @@ export interface Manner {
   near: boolean;
 }
 
-const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, loose: 0.25, room: 0.62, reach: 1.25, strikes: [Means.Thrust, Means.Cut], near: false };
-const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.35, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand], near: false };
+const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, loose: 0.5, room: 0.62, reach: 1.25, strikes: [Means.Thrust, Means.Cut], near: false };
+const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.55, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand], near: false };
 
 export function mannerOf(u: Unit): Manner {
   if (u.kind === "cavalry") return { ...HORSE };
   if (u.kind === "lightCavalry") return { ...HORSE, loose: 0.9, room: 1.8, throws: Means.Javelin };
   if (u.kind === "skirmisher") return { ...FOOT, run: 6, loose: 0.9, room: 1, throws: dressFor(u) === "balearic" ? Means.Stone : Means.Javelin };
   const dress = dressFor(u);
-  if (dress === "gaul") return { ...FOOT, loose: 0.5, strikes: [Means.Cut, Means.Cut] };
-  if (dress === "iberian") return { ...FOOT, loose: 0.4, strikes: [Means.Cut, Means.Thrust], throws: Means.Javelin, volley: true };
+  if (dress === "gaul") return { ...FOOT, loose: 0.85, strikes: [Means.Cut, Means.Cut] };
+  if (dress === "iberian") return { ...FOOT, loose: 0.7, strikes: [Means.Cut, Means.Thrust], throws: Means.Javelin, volley: true };
   if (dress === "triarius") return { ...FOOT, reach: 1.7, strikes: [Means.Spear, Means.Overhand] };
   return { ...FOOT, ...(dress === "legionary" ? { throws: Means.Javelin, volley: true } : {}) };
 }

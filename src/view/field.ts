@@ -5,6 +5,7 @@ import { Film } from "./film.ts";
 import { hands } from "./hands.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
+import { Signs } from "./signs.ts";
 import { BattleStage } from "./stage.ts";
 
 /** Pixels kept free for the title and the buttons, above and below the map. */
@@ -16,12 +17,13 @@ const RETURNS = 14;
 export const createField: CreateField = paint;
 
 /** The same, with its workings within reach of `dev/view`. */
-export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage }> {
+export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; signs?: Signs }> {
   const { width, height } = scenario.ground, { scenario: scenery, ground } = scene(scenario);
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
-  host.append(canvas);
+  const signs = new Signs(scenario);
+  host.append(canvas, signs.canvas);
 
   const { camera } = stage;
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, film: Film | null = null, last = performance.now(), touched = -Infinity;
@@ -35,6 +37,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   return {
     muster,
     stage,
+    signs,
     show(recording, time) {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -56,7 +59,9 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
         if (now - touched > RETURNS * 1000) film.guide(camera, time, dt, host.clientWidth / host.clientHeight);
         camera.update(dt);
       }
-      stage.draw(time, now);
+      const drawn = stage.draw(time, now);
+      if (mode === "plan") signs.clear();
+      else if (drawn) signs.draw(recording, time, camera.now.distance, stage.sight());
     },
     look(how) {
       mode = how;
@@ -75,6 +80,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       letGo();
       stage.destroy();
       canvas.remove();
+      signs.canvas.remove();
     },
   };
 }
