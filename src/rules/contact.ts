@@ -134,11 +134,13 @@ function strike(war: Battle, i: number, j: number) {
   if (a.unit.wedge) harm *= RULES.wedge;
   let done = harm * a.kind.attack * TICK;
   if ((a.gives && a.struck) || (b.gives && b.struck)) done *= RULES.givingGround;
-  if (!a.fighting && a.run >= RULES.run && a.kind.charge > 0) {
-    const stopped = face === 0 && barred;
+  const surprise = a.surprise > war.time ? RULES.surprise.charge : 0;
+  const charge = a.run >= RULES.run || surprise ? Math.max(a.kind.charge, surprise) : 0;
+  if (!a.fighting && charge > 0) {
+    const stopped = face === 0 && barred && !surprise;
     if (!stopped) {
       // However hard the blow, nobody breaks from it alone.
-      done += b.kind.counts ? Math.min(harm * a.kind.charge, b.fresh * RULES.blow) : harm * a.kind.charge;
+      done += b.kind.counts ? Math.min(harm * charge, b.fresh * RULES.blow) : harm * charge;
       a.landed = true;
       war.tell("charge", i, j);
     }

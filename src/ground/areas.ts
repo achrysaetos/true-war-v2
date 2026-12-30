@@ -10,8 +10,8 @@ const DEEP = 0.6;
 /** Smallest patch worth a mark, in square metres, how many metres wide it must be, and how far an outline may stray from the real edge. */
 const LEAST = 2500, WIDE = 24, STRAYS = 4;
 
-/** How thick a fence counts, and how high scrub must be to matter, in metres. */
-const FENCE = 1.5, HIDES = 1.2;
+/** How deep a bank or a fence with its ditch counts, and how high scrub must be to matter, in metres. */
+const RAMPART = 6, HIDES = 1.2;
 
 /** Works out from heights and water what the rules know of a land in version 1's metres. `wades` and `shore` are how deep a river and the sea may be for men in ranks. */
 export function areasOf(land: Drawn, height: (x: number, y: number) => number, wades = DEEP, shore = DEEP): Areas {
@@ -25,8 +25,8 @@ export function areasOf(land: Drawn, height: (x: number, y: number) => number, w
     ...(sea === undefined ? [] : patches("sea", (x, y) => -shore - dry(x, y))),
     ...(river ? stretches(river, wades) : []),
     ...walls.flatMap(({ line, thick }) => [{ kind: "wall" as const, outline: band(line, thick) }]),
-    // a bank or a fence bars the way like a wall; the ditch before it is only drawn
-    ...works.flatMap(({ line, bank, fence }) => (bank || fence ? [{ kind: "wall" as const, outline: band(line, FENCE) }] : [])),
+    // men climb a bank or a fence slowly; the ditch before it is only drawn
+    ...works.flatMap(({ line, bank, fence }) => (bank || fence ? [{ kind: "rampart" as const, outline: band(line, RAMPART) }] : [])),
     ...cover.flatMap(({ kind, edge, height }) => (kind === "scrub" && height < HIDES ? [] : [{ kind: kind === "reeds" ? ("marsh" as const) : ("woods" as const), outline: edge }])),
   ];
 }

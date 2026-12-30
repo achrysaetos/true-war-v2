@@ -9,13 +9,13 @@ import { why } from "./why.ts";
 
 const UP = Math.PI / 2;
 const v = (x: number, y: number): Vec => ({ x, y });
-type Put = { id: string; side: Side; at: Vec; kind?: Kind; men?: number; width?: number; facing?: number; path?: Vec[]; end?: Order["end"]; target?: string };
+type Put = { id: string; side: Side; at: Vec; kind?: Kind; men?: number; width?: number; ambush?: boolean; facing?: number; path?: Vec[]; end?: Order["end"]; target?: string };
 
 /** Fights on an empty field, 800 m by 600 m, with side 0 below. */
 const field = (...put: Put[]) => battle([], ...put);
 
 function battle(areas: Area[], ...put: Put[]) {
-  const units: Unit[] = put.map(({ id, side, kind = "heavy", men = 400 }) => ({ id, side, name: id, kind, people: "gaul", men }));
+  const units: Unit[] = put.map(({ id, side, kind = "heavy", men = 400, ambush }) => ({ id, side, name: id, kind, people: "gaul", men, ambush }));
   const plans: [Plan, Plan] = [[], []];
   for (const { id, side, at, width = 40, facing = side ? -UP : UP, path = [], end, target } of put) {
     plans[side].push({ unit: id, start: { at, facing, width }, path, ...(end && { end }), ...(target && { target }) });
@@ -430,4 +430,40 @@ test("a target means nothing to a unit that cannot strike", () => {
     const { track } = field({ id: "a", side: 0, kind, at: v(200, 100), target: "b" }, { id: "friend", side: 0, at: v(500, 200) }, { id: "b", side: 1, at: v(500, 400) });
     assert.ok(track("a").every((s) => s.because !== "target"));
   }
+});
+
+const far: Put = { id: "far", side: 1, at: v(780, 580), men: 20 };
+
+test("foot behind a rampart holds off three times its number for a while, and horse cannot climb it", () => {
+  const rampart = box("rampart", 0, 306, 800, 6);
+  const put: Put[] = [{ id: "guards", side: 0, at: v(400, 296), men: 200 }, { id: "comes", side: 1, at: v(400, 420), men: 600, path: [v(400, 250)] }, far, { id: "rest", side: 0, at: v(20, 20), men: 400 }];
+  const held = battle([rampart], ...put).when("guards", "break");
+  assert.ok(held > field(...put).when("guards", "break") * 1.7, `${held}`);
+  const { track } = battle([rampart], { id: "horse", side: 1, kind: "cavalry", at: v(400, 420), path: [v(400, 200)] }, { id: "other", side: 0, at: v(20, 20) });
+  assert.ok(track("horse").slice(0, 300).every((s) => s.at.y > 300));
+});
+
+test("men who lie hidden keep still until the first of their side fights, and then strike hard", () => {
+  const put: Put[] = [
+    { id: "bait", side: 0, at: v(400, 300), men: 600 },
+    { id: "hidden", side: 0, at: v(480, 200), ambush: true, path: [v(420, 380)], target: "comes" },
+    { id: "comes", side: 1, at: v(400, 520), men: 600, path: [v(400, 200)] },
+  ];
+  const { recording, track, when } = field(...put);
+  const met = when("bait", "contact");
+  const [hidden, comes] = [track("hidden"), track("comes")];
+  for (const s of hidden.slice(1, Math.floor(met / recording.step))) assert.ok(s.hidden && s.because === "lurks" && s.at.x === 480);
+  assert.ok(comes.slice(0, Math.floor(met / recording.step)).every((s) => s.foe !== 1));
+  assert.ok(!hidden.at(-1)!.hidden && when("hidden", "charge") < Infinity);
+});
+
+test("nobody goes for men in the woods before he is close, and in fog nobody sees far", () => {
+  const woods = box("woods", 300, 100, 200, 100);
+  const put: Put[] = [{ id: "bows", side: 1, kind: "skirmisher", at: v(400, 250), men: 100 }, { id: "a", side: 0, at: v(400, 170) }];
+  assert.ok(battle([], ...put).track("bows").slice(0, 10).some((s) => s.doing === "shoot"));
+  const { track } = battle([woods], ...put);
+  assert.ok(track("bows").slice(0, 10).every((s) => s.doing !== "shoot") && track("a")[5].hidden);
+  const { scenario } = field(...put);
+  const plans = scenario.armies.map((a) => a.plan) as [Plan, Plan];
+  assert.ok(simulate({ ...scenario, ground: { ...scenario.ground, fog: { sight: 40 } } }, plans).frames.slice(0, 10).every(([bows]) => bows.doing !== "shoot"));
 });

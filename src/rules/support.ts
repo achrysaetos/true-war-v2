@@ -32,8 +32,8 @@ export function friendAhead(war: Battle, i: number, b: Body, before: Claim[]): n
 
 /** Whether water, cliffs or walls leave a unit no way past the side of a friend on which it stands. */
 function closed(war: Battle, b: Body, f: Body, aside: number, stays: boolean) {
-  if (!war.ways) return false;
-  const [left, right] = war.ways.beside(f, f.fx, f.fy, f.halfDepth, f.halfDepth, f.halfWidth + b.full);
+  if (!b.ways) return false;
+  const [left, right] = b.ways.beside(f, f.fx, f.fy, f.halfDepth, f.halfDepth, f.halfWidth + b.full);
   return (aside > 0 ? right : left) - f.halfWidth < b.full * (stays ? 1 : 0.75);
 }
 

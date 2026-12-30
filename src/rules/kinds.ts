@@ -121,6 +121,10 @@ export const RULES = {
   dread: 30,
   /** Harm a second by every metre of a beast that runs wild, to whoever is in its way. */
   tramples: 0.35,
+  /** Men in woods, or lying in wait, are seen from this near, in metres. */
+  spots: 25,
+  /** The first blow of men who lay hidden lands like a charge this hard, within so many seconds after they were seen. */
+  surprise: { charge: 0.8, lasts: 20 },
   /** One charge takes at most this share of a unit's strength. */
   blow: 0.35,
   /** A wedge charges and strikes this many times as hard. */
@@ -162,4 +166,6 @@ export const PACE: Record<Area["kind"], { foot: number; horse: number }> = {
   hill: { foot: 0.75, horse: 0.6 },
   woods: { foot: 0.7, horse: 0.4 },
   marsh: { foot: 0.5, horse: 0.35 },
+  bank: { foot: 0.5, horse: 0.4 },
+  rampart: { foot: 0.3, horse: 0 },
 };
