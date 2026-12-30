@@ -1,6 +1,6 @@
 import type { Unit } from "../shared/types.ts";
-import { DRESS } from "./dress";
-import { Means } from "./recording";
+import { DRESS } from "./dress.ts";
+import { Means } from "./recording.ts";
 
 /** How a kind of soldier moves and fights, as far as it can be seen. */
 export interface Manner {

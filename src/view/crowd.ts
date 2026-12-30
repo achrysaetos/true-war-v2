@@ -1,11 +1,11 @@
-import type { Gpu } from "./gpu";
-import { hash1 } from "./math";
-import { caster, opaque, STAIN } from "./gpu";
-import { CUTTER } from "./dress";
-import { dressOf, guise, mountOf, LOOK_BYTES, writeLook } from "./looks";
-import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type Frame, type Recording } from "./recording";
-import { CULL, FIGURE, FIGURES, MARK, SHAFT, SHAFTS } from "./wgsl/crowd";
-import { POSE } from "./wgsl/pose";
+import type { Gpu } from "./gpu.ts";
+import { hash1 } from "./math.ts";
+import { caster, opaque, STAIN } from "./gpu.ts";
+import { CUTTER } from "./dress.ts";
+import { dressOf, guise, mountOf, LOOK_BYTES, writeLook } from "./looks.ts";
+import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type Frame, type Recording } from "./recording.ts";
+import { CULL, FIGURE, FIGURES, MARK, SHAFT, SHAFTS } from "./wgsl/crowd.ts";
+import { POSE } from "./wgsl/pose.ts";
 
 export interface FigureFile {
   figures: { name: string; variant: number; lods: { v: number; nv: number; i: number; ni: number }[] }[];
@@ -151,7 +151,14 @@ export class Crowd {
   detail = 1;
   private ringAt = [0, 1, 2, 3];
 
-  constructor(private readonly gpu: Gpu, private readonly rec: Recording, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView, private readonly height: (x: number, y: number) => number) {
+  private readonly gpu: Gpu;
+  private readonly rec: Recording;
+  private readonly height: (x: number, y: number) => number;
+
+  constructor(gpu: Gpu, rec: Recording, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView, height: (x: number, y: number) => number) {
+    this.gpu = gpu;
+    this.rec = rec;
+    this.height = height;
     const r = rec.roster, n = (this.count = r.people), d = gpu.device;
     this.tps = r.ticks_per_second;
     this.figures = file;

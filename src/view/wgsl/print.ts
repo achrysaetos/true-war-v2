@@ -1,4 +1,4 @@
-import { COMMON } from "./common";
+import { COMMON } from "./common.ts";
 
 /** The last touch: contact shade between bodies, a fine ink line around forms, gentle focus, and the grain of the sheet. */
 export const PRINT = /* wgsl */ `

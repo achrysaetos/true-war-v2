@@ -1,4 +1,4 @@
-import { PLAIN, type Place } from "./place";
+import { PLAIN, type Place } from "./place.ts";
 
 /** A file in places/ gives the battle of the same name its country. */
 const PLACES = import.meta.glob<Place>("./places/*.ts", { eager: true, import: "default" });

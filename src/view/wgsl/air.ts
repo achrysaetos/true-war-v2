@@ -1,4 +1,4 @@
-import { COMMON } from "./common";
+import { COMMON } from "./common.ts";
 
 /** Dust, as soft pale veils that hug the ground, billow downwind, and thin where the camera looks. */
 export const DUST = /* wgsl */ `

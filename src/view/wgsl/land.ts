@@ -1,5 +1,5 @@
-import { COMMON, HEIGHT } from "./common";
-import { LIGHT } from "./light";
+import { COMMON, HEIGHT } from "./common.ts";
+import { LIGHT } from "./light.ts";
 
 /** What every shader that touches the ground can read. */
 export const GROUND = /* wgsl */ `

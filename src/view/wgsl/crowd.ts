@@ -1,5 +1,5 @@
-import { COMMON, HEIGHT, MEN } from "./common";
-import { LIGHT } from "./light";
+import { COMMON, HEIGHT, MEN } from "./common.ts";
+import { LIGHT } from "./light.ts";
 
 /** Most kinds of figure one battle may show: a model as worn by one kind of soldier on one side. */
 export const FIGURES = 192;

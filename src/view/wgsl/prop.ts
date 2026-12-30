@@ -1,6 +1,6 @@
-import { COMMON } from "./common";
-import { GROUND } from "./land";
-import { LIGHT } from "./light";
+import { COMMON } from "./common.ts";
+import { GROUND } from "./land.ts";
+import { LIGHT } from "./light.ts";
 
 /** Trees, houses, tents and walls: small paper models, each leaf and tile cut out and lit. */
 export const PROP = /* wgsl */ `

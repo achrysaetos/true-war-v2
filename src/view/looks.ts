@@ -1,5 +1,5 @@
-import type { Kind } from "./recording";
-import { CARNYX, DRESS, HORN, POLE, type Dress } from "./dress";
+import type { Kind } from "./recording.ts";
+import { CARNYX, DRESS, HORN, POLE, type Dress } from "./dress.ts";
 
 type Rgb = [number, number, number];
 const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as Rgb;

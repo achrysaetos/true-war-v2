@@ -1,4 +1,4 @@
-import { COMMON, MEN } from "./common";
+import { COMMON, MEN } from "./common.ts";
 
 /**
  * Turns what the recording says about a man into bones.

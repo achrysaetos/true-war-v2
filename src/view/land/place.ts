@@ -1,4 +1,4 @@
-import type { V3 } from "../math";
+import type { V3 } from "../math.ts";
 
 /** What grows, by the name of its paper model. */
 export type Plant = "willow" | "poplar" | "olive" | "oak" | "pine" | "cypress" | "scrub" | "thorn" | "reed" | "fern" | "highOak" | "beech" | "alder" | "birch";

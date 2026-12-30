@@ -1,10 +1,10 @@
-import type { Gpu } from "./gpu";
-import type { At } from "./land/place";
-import { OVER, opaque } from "./gpu";
-import type { Land } from "./land";
-import { clamp, hash, smooth, type V3 } from "./math";
-import type { Recording } from "./recording";
-import { DUST } from "./wgsl/air";
+import type { Gpu } from "./gpu.ts";
+import type { At } from "./land/place.ts";
+import { OVER, opaque } from "./gpu.ts";
+import type { Land } from "./land.ts";
+import { clamp, hash, smooth, type V3 } from "./math.ts";
+import type { Recording } from "./recording.ts";
+import { DUST } from "./wgsl/air.ts";
 
 const PUFFS = 5000, LIFE = 26, FARTHEST = 1e5, MANY = 2 ** 20;
 
@@ -59,7 +59,14 @@ export class Air {
   private readonly layout: GPUBindGroupLayout;
   private group?: GPUBindGroup;
 
-  constructor(private readonly gpu: Gpu, private readonly rec: Recording, private readonly land: Land) {
+  private readonly gpu: Gpu;
+  private readonly rec: Recording;
+  private readonly land: Land;
+
+  constructor(gpu: Gpu, rec: Recording, land: Land) {
+    this.gpu = gpu;
+    this.rec = rec;
+    this.land = land;
     const inst: GPUVertexBufferLayout = { arrayStride: 32, stepMode: "instance", attributes: [{ shaderLocation: 0, offset: 0, format: "float32x4" }, { shaderLocation: 1, offset: 16, format: "float32x4" }] };
     this.wind = land.survey.wind;
     const f = GPUShaderStage.FRAGMENT;

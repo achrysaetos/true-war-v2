@@ -1,4 +1,4 @@
-import { COMMON } from "./common";
+import { COMMON } from "./common.ts";
 
 /** Javelins, stones and arrows on their way, and the ones left standing in the ground. */
 export const SHOT = /* wgsl */ `

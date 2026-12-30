@@ -1,18 +1,18 @@
-import { Air } from "./air";
-import { Rain } from "./rain";
-import { daylight, fogAt } from "./daylight";
-import { Camera, easyPitch, FOV, speedAt, type Pose } from "./camera";
-import { Crowd } from "./crowd";
-import { staffed } from "./staff";
-import { COLOR, DEPTH, Gpu, SAMPLES } from "./gpu";
-import { Land } from "./land";
-import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math";
-import { Director, type Turning, type Waiting } from "./director";
-import { Pace, QUALITY } from "./pace";
-import type { Recording } from "./recording";
-import { Shots } from "./shots";
-import { Wardrobe } from "./wardrobe";
-import { PRINT } from "./wgsl/print";
+import { Air } from "./air.ts";
+import { Rain } from "./rain.ts";
+import { daylight, fogAt } from "./daylight.ts";
+import { Camera, easyPitch, FOV, speedAt, type Pose } from "./camera.ts";
+import { Crowd } from "./crowd.ts";
+import { staffed } from "./staff.ts";
+import { COLOR, DEPTH, Gpu, SAMPLES } from "./gpu.ts";
+import { Land } from "./land.ts";
+import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math.ts";
+import { Director, type Turning, type Waiting } from "./director.ts";
+import { Pace, QUALITY } from "./pace.ts";
+import type { Recording } from "./recording.ts";
+import { Shots } from "./shots.ts";
+import { Wardrobe } from "./wardrobe.ts";
+import { PRINT } from "./wgsl/print.ts";
 
 const SHADOW = 2048, FRAME = 480;
 

@@ -1,4 +1,4 @@
-import { add, clamp, cross, lerp, mul, norm, smooth, turn, type V3 } from "./math";
+import { add, clamp, cross, lerp, mul, norm, smooth, turn, type V3 } from "./math.ts";
 
 /** Where the camera wants to be: a point on the ground it cares about, and how it stands to that point. */
 export interface Pose {
@@ -37,7 +37,12 @@ export class Camera {
   want: Pose;
   /** Seconds to close most of the gap to `want`. */
   ease = 0.35;
-  constructor(start: Pose, private readonly height: (x: number, y: number) => number, public limits: { x: number; y: number; far: number }) {
+  private readonly height: (x: number, y: number) => number;
+  public limits: { x: number; y: number; far: number };
+
+  constructor(start: Pose, height: (x: number, y: number) => number, limits: { x: number; y: number; far: number }) {
+    this.height = height;
+    this.limits = limits;
     this.now = { ...start };
     this.want = { ...start };
   }

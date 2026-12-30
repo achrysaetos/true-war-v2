@@ -1,4 +1,4 @@
-import { add, cross, mul, norm, sub, type V3 } from "../math";
+import { add, cross, mul, norm, sub, type V3 } from "../math.ts";
 
 /** What a face is made of. The numbers are read by wgsl/prop.ts. */
 export enum Stuff { Leaf, Bark, Plaster, Tile, Hide, Straw, Rock, Dark, Stake, Earth, Ashlar, Birch, Sod, Bulk }

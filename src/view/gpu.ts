@@ -1,10 +1,14 @@
+/// <reference types="@webgpu/types" />
 export const COLOR: GPUTextureFormat = "rgb10a2unorm";
 export const DEPTH: GPUTextureFormat = "depth32float";
 export const SAMPLES = 4;
 
 export class Gpu {
   readonly frameLayout: GPUBindGroupLayout;
-  constructor(readonly device: GPUDevice) {
+  readonly device: GPUDevice;
+
+  constructor(device: GPUDevice) {
+    this.device = device;
     const V = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
     this.frameLayout = device.createBindGroupLayout({
       label: "frame",

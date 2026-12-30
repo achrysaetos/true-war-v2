@@ -1,11 +1,11 @@
-import type { Gpu } from "../gpu";
-import { caster, opaque } from "../gpu";
-import { hash, smooth, type V3 } from "../math";
-import { WORDS, type Frame, type Recording } from "../recording";
-import { PROP } from "../wgsl/prop";
-import type { At, Plant } from "./place";
-import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes";
-import { cloud, inside, type Survey } from "./survey";
+import type { Gpu } from "../gpu.ts";
+import { caster, opaque } from "../gpu.ts";
+import { hash, smooth, type V3 } from "../math.ts";
+import { WORDS, type Frame, type Recording } from "../recording.ts";
+import { PROP } from "../wgsl/prop.ts";
+import type { At, Plant } from "./place.ts";
+import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes.ts";
+import { cloud, inside, type Survey } from "./survey.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90;
 /** Metres along the side of a square in the map of where men stand among trees. */
@@ -228,7 +228,14 @@ export class Props {
   private readonly first: Map<Model, number>;
   private readonly ahead: { start: Uint32Array; count: Uint32Array };
 
-  constructor(private readonly gpu: Gpu, private readonly things: Thing[], private readonly group: GPUBindGroup, layout: GPUBindGroupLayout) {
+  private readonly gpu: Gpu;
+  private readonly things: Thing[];
+  private readonly group: GPUBindGroup;
+
+  constructor(gpu: Gpu, things: Thing[], group: GPUBindGroup, layout: GPUBindGroupLayout) {
+    this.gpu = gpu;
+    this.things = things;
+    this.group = group;
     const used = [...new Set(things.map((t) => t.model))], packs: Uint8Array[] = [], first = new Map<Model, number>();
     let corner = 0;
     for (const m of used) {

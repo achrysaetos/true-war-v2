@@ -1,7 +1,7 @@
-import { clamp, hash, lerp, smooth } from "../math";
-import type { Recording } from "../recording";
-import type { At, Place } from "./place";
-import { placeOf } from "./places";
+import { clamp, hash, lerp, smooth } from "../math.ts";
+import type { Recording } from "../recording.ts";
+import type { At, Place } from "./place.ts";
+import { placeOf } from "./places.ts";
 
 const FAR = 4000;
 /** How far the finely drawn sheet reaches past the field on each side, as a share of the field. */

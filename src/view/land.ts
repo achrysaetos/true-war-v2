@@ -1,11 +1,11 @@
-import type { Gpu } from "./gpu";
-import { opaque } from "./gpu";
-import { furnish, Props, type View } from "./land/props";
-import { COUNTRY, COUNTRY_CELL, Survey } from "./land/survey";
-import { clamp, hash, type V3 } from "./math";
-import type { At } from "./land/place";
-import { Result, WORDS, type Frame, type Recording } from "./recording";
-import { GRASS, SOW, LAND, RELIEF_SHADE, WATER } from "./wgsl/land";
+import type { Gpu } from "./gpu.ts";
+import { opaque } from "./gpu.ts";
+import { furnish, Props, type View } from "./land/props.ts";
+import { COUNTRY, COUNTRY_CELL, Survey } from "./land/survey.ts";
+import { clamp, hash, type V3 } from "./math.ts";
+import type { At } from "./land/place.ts";
+import { Result, WORDS, type Frame, type Recording } from "./recording.ts";
+import { GRASS, SOW, LAND, RELIEF_SHADE, WATER } from "./wgsl/land.ts";
 
 /** Squares along one side of a grid level, grid levels drawn, and points along one side of the worn paper. */
 const SQUARES = 96, LEVELS = 9, WEAR = 1024, FINEST = 0.625;
@@ -74,7 +74,12 @@ export class Land {
   private readonly posts: At[];
   private dirty = true;
 
-  constructor(private readonly gpu: Gpu, private rec: Recording) {
+  private readonly gpu: Gpu;
+  private rec: Recording;
+
+  constructor(gpu: Gpu, rec: Recording) {
+    this.gpu = gpu;
+    this.rec = rec;
     const d = gpu.device, known = country(rec), s = (this.survey = known.survey), P = s.place;
     this.fires = known.stands.fires;
     this.springs = known.stands.springs;

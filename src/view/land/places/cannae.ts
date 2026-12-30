@@ -1,4 +1,4 @@
-import { ease, PLAIN, ridge, type Place } from "../place";
+import { ease, PLAIN, ridge, type Place } from "../place.ts";
 
 /** Up on the field is 38 degrees east of north: the sea lies behind the Romans, the uplands of the Murge to the right and behind Hannibal. */
 const CANNAE: Place = {

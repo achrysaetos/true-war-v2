@@ -1,4 +1,4 @@
-import { clamp, lerp, smooth, type V3 } from "./math";
+import { clamp, lerp, smooth, type V3 } from "./math.ts";
 
 /** Sun and air for a minute of the day at a place and time of year. Where a scenario names neither: Cannae, 41 degrees north on the first of July. */
 export function daylight(minute: number, ground: { north?: number; latitude?: number | null; season?: number | null }, rain = 0): { sun: V3; color: V3; sky: V3; haze: V3 } {

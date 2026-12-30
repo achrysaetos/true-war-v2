@@ -1,6 +1,6 @@
-import type { FigureFile } from "./crowd";
-import { dressOf, guise, mountOf } from "./looks";
-import type { Roster } from "./recording";
+import type { FigureFile } from "./crowd.ts";
+import { dressOf, guise, mountOf } from "./looks.ts";
+import type { Roster } from "./recording.ts";
 
 export interface Assets {
   figures: FigureFile;

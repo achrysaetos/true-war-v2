@@ -1,9 +1,9 @@
 import { ranks, SPACING } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
 import type { Doing, Recording as Course, Scenario, UnitState } from "../shared/types.ts";
-import { clamp, hash, turn } from "./math";
-import { dressFor, mannerOf, type Manner } from "./people";
-import { Action, Means, NOBODY, Result, WORDS, type Blow, type Call, type Clash, type Frame, type Kind, type Recording, type Roster, type UnitMoment } from "./recording";
+import { clamp, hash, turn } from "./math.ts";
+import { dressFor, mannerOf, type Manner } from "./people.ts";
+import { Action, Means, NOBODY, Result, WORDS, type Blow, type Call, type Clash, type Frame, type Kind, type Recording, type Roster, type UnitMoment } from "./recording.ts";
 
 /** Ticks a second, ticks between two frames, and steps the men take from one frame to the next. */
 const RATE = 10, STEP = 5, PACES = 2;
@@ -77,7 +77,12 @@ export class Muster implements Recording {
   private readonly squares = new Map<number, number[]>();
   private tick = 0;
 
-  constructor(private readonly scenario: Scenario, private course: Course, scenery: Roster["scenario"], ground: Roster["ground"]) {
+  private readonly scenario: Scenario;
+  private course: Course;
+
+  constructor(scenario: Scenario, course: Course, scenery: Roster["scenario"], ground: Roster["ground"]) {
+    this.scenario = scenario;
+    this.course = course;
     const kinds: Kind[] = [], of: number[] = [], men: number[] = [];
     scenario.units.forEach((u, unit) => {
       const dress = dressFor(u), manner = mannerOf(u);

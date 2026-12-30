@@ -1,9 +1,9 @@
-import type { Gpu } from "./gpu";
-import { opaque } from "./gpu";
-import type { Land } from "./land";
-import { hash, smooth, type V3 } from "./math";
-import { isMissile, Means, Result, type Recording } from "./recording";
-import { SHOT } from "./wgsl/shot";
+import type { Gpu } from "./gpu.ts";
+import { opaque } from "./gpu.ts";
+import type { Land } from "./land.ts";
+import { hash, smooth, type V3 } from "./math.ts";
+import { isMissile, Means, Result, type Recording } from "./recording.ts";
+import { SHOT } from "./wgsl/shot.ts";
 
 const SHOTS = 6000;
 
@@ -16,7 +16,14 @@ export class Shots {
   /** How many are in the air, which gives each of them more weight in the picture. */
   private aloft = 0;
 
-  constructor(private readonly gpu: Gpu, private readonly rec: Recording, private readonly land: Land) {
+  private readonly gpu: Gpu;
+  private readonly rec: Recording;
+  private readonly land: Land;
+
+  constructor(gpu: Gpu, rec: Recording, land: Land) {
+    this.gpu = gpu;
+    this.rec = rec;
+    this.land = land;
     const inst: GPUVertexBufferLayout = { arrayStride: 32, stepMode: "instance", attributes: [{ shaderLocation: 0, offset: 0, format: "float32x4" }, { shaderLocation: 1, offset: 16, format: "float32x4" }] };
     this.pipe = opaque(gpu, "shots", gpu.module("shots", SHOT), [gpu.frameLayout], [inst], { topology: "triangle-strip" });
     this.buffer = gpu.buffer("shots", SHOTS * 32, GPUBufferUsage.VERTEX);
