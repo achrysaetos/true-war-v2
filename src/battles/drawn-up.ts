@@ -20,11 +20,11 @@ const MEN = {
   theban: { kind: "spears", spacing: [0.92, 1.3], quality: 1.1 },
   hoplite: { kind: "spears", spacing: [0.92, 1.3] },
   helot: { kind: "light", spacing: [1.8, 2.2], quality: 0.7 },
-  mede: { kind: "light", spacing: [0.95, 1.4], quality: 0.8 },
-  cissian: { kind: "light", spacing: [0.95, 1.4], quality: 0.75 },
-  persian: { kind: "light", spacing: [0.95, 1.4], quality: 0.95 },
-  immortal: { kind: "light", spacing: [0.95, 1.4], quality: 1.1 },
-  saka: { kind: "light", spacing: [0.95, 1.4], quality: 0.75 },
+  mede: { kind: "light", spacing: [0.95, 1.4] },
+  cissian: { kind: "light", spacing: [0.95, 1.4], quality: 0.95 },
+  persian: { kind: "light", spacing: [0.95, 1.4], quality: 1.2 },
+  immortal: { kind: "light", spacing: [0.95, 1.4], quality: 1.4 },
+  saka: { kind: "light", spacing: [0.95, 1.4], quality: 0.95 },
 } satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
 export type Soldier = keyof typeof MEN;
 

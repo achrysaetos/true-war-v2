@@ -5,7 +5,7 @@ import { type Division, drawUp } from "./drawn-up.ts";
  * Places are real metres on version 1's map, where the wall meets the road at 0, 0: x runs east along the road and y north
  * to the sea. `SCALE` of them make a metre of the field.
  */
-const SCALE = 1.5, CORNER: Vec = { x: -1100, y: -550 };
+const SCALE = 1.75, CORNER: Vec = { x: -1100, y: -550 };
 type Place = [x: number, y: number];
 export const at = (x: number, y: number): Vec => ({ x: (x - CORNER.x) / SCALE, y: (y - CORNER.y) / SCALE });
 const all = (...points: Place[]) => points.map(([x, y]) => at(x, y));
@@ -49,10 +49,10 @@ const plan = (side: Side, way: (id: string, group: string) => Place[]): Plan =>
   placed.flatMap(({ unit, at: place, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at: place, facing, width }, path: all(...way(unit.id, unit.group!)) }] : []));
 
 /** Out in front of the wall with 1,400 men, and the allies sent home, as on the last day. It loses: finding something better is the game. */
-const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[560, 200], [900, 360], [1095, 500]] } as Record<string, Place[]>)[group] ?? []);
+const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[560, 200], [900, 360], [1099, 502]] } as Record<string, Place[]>)[group] ?? []);
 
 /** Up the pass nation after nation, two blocks side by side as long as the shore is wide, then down the coast after whoever is left. */
-const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [900, 360], [1095, 500]];
+const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [900, 360], [1099, 502]];
 const lanes = (north: number): Place[] => [[-300, -42 + north], [-200, -14 + north], ...PASS];
 /** The Immortals come down behind the wall meanwhile. */
 const MOUNTAIN: Place[] = [[720, -260], [860, -170], [720, -40], [630, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
