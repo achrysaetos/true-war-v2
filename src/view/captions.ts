@@ -13,6 +13,8 @@ const LETTER = 4, LINE = 10, LINES = 3;
 const GAP = 60;
 /** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
 const SPOKEN = 0.8, STANDS = 5.5, NEXT = 3.5, WAITING = 2;
+/** Pixels at the bottom of the page that belong to the time line and the buttons. */
+const FOOT = 96;
 /** News of this weight does not wait until lesser words have had their time. */
 const URGENT = 0.93;
 
@@ -91,7 +93,9 @@ export class Captions {
     while (this.waiting.length > WAITING) this.waiting.splice(this.waiting.reduce((low, n, i) => (n.weight < this.waiting[low].weight ? i : low), 0), 1);
     const at = this.waiting.findIndex((n) => !held(n) && (!urgent || n.weight >= URGENT));
     if (at < 0) return;
-    this.line.textContent = this.waiting.splice(at, 1)[0].title;
+    const [{ title, tick }] = this.waiting.splice(at, 1);
+    director?.heard(tick);
+    this.line.textContent = title;
     this.line.style.opacity = "1";
     this.heard = this.clock;
   }
@@ -126,7 +130,7 @@ export class Captions {
     for (const { i, seen: [at, y] } of places.sort((a, b) => b.men - a.men)) {
       const half = divisions[i].name.length * LETTER + 6, x = clamp(at, half, across - half);
       // a name that would leave the picture moves in a little, and one that would have to move far is not shown
-      if (Math.abs(x - at) > half * 0.8 || y < 10 || y > stage.canvas.clientHeight - 10) continue;
+      if (Math.abs(x - at) > half * 0.8 || y < 10 || y > stage.canvas.clientHeight - FOOT) continue;
       if (words && y > top - 12 && y < top + words.offsetHeight + 14 && Math.abs(x - middle) < told + half) continue;
       if (taken.some(([tx, ty, tw]) => Math.abs(tx - x) < tw + half && Math.abs(ty - y) < 20)) continue;
       taken.push([x, y, half]);
