@@ -1,6 +1,6 @@
 import type { Vec } from "../shared/types.ts";
 import { carrhae, drawnUp, surena } from "./carrhae.ts";
-import { type Change, drawer, type Trial } from "./trials.ts";
+import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(carrhae, drawnUp);
@@ -48,4 +48,23 @@ export const trials: Trial[] = [
   { name: "Everyone straight at the square", wins: false, plan: draw(Object.fromEntries(drawnUp.filter((o) => !o.unit.startsWith("camels")).map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
   { name: "Lancers charge the fresh square", wins: false, plan: draw({ ...ring, ...camels, ...lure, ...each(lancers, (i) => ({ path: [], target: `square-front-${1 + i * 2}` })) }) },
+];
+
+const rome = redrawn(carrhae);
+const stay = () => ({}), at = (...targets: string[]) => (_: Vec, id: string) => ({ target: targets[(Number(id.at(-1)) || 1) % targets.length] });
+
+/** For a player who leads the square. */
+export const others: Trial[] = [
+  { name: "Crassus's plan", wins: false, plan: rome({}) },
+  { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
+  { name: "The square opens and goes for the archers, horse and foot together", wins: true, plan: rome({ "square-front": at("centre-front-1", "centre-front-2"), "square-right": at("west-front-2"), "square-left": at("east-front-2"), "square-rear": at("west-front-1"), "publius-horse": at("centre-front-2"), "allied-horse-1": at("centre-front-1"), "allied-horse-2": at("west-front-2") }) },
+  { name: "The same, but Publius rides at his archers", wins: true, plan: rome({ "square-front": at("centre-front-1", "centre-front-2"), "square-right": at("west-front-2"), "square-left": at("east-front-2"), "square-rear": at("west-front-1"), "allied-horse-1": at("centre-front-1"), "allied-horse-2": at("west-front-2"), publius: at("east-front-1") }) },
+  { name: "The horse goes for the archers, the foot stands", wins: null, plan: rome({ "publius-horse": at("centre-front-2"), "allied-horse-1": at("centre-front-1"), "allied-horse-2": at("west-front-2") }) },
+  { name: "All the horse at the archers in the west", wins: null, plan: rome({ "publius-horse": at("west-front-2"), "allied-horse": at("west-front-2") }) },
+  { name: "The whole army marches at the camels", wins: false, plan: rome({ "": (p) => ({ path: [v(p.x, p.y - 330)] }) }) },
+  { name: "The horse rides at the middle camels", wins: false, plan: rome({ "publius-horse": at("camels-2"), "allied-horse": at("camels-2") }) },
+  { name: "The horse rides at the lancers", wins: false, plan: rome({ "publius-horse": at("lancers-1"), "allied-horse": at("lancers-2") }) },
+  { name: "Only the front of the square opens, with all the horse", wins: null, plan: rome({ "square-front": at("centre-front-1", "centre-front-2"), "publius-horse": at("centre-front-2"), "allied-horse-1": at("centre-front-1"), "allied-horse-2": at("centre-rear-1") }) },
+  { name: "Front and right of the square open, with all the horse", wins: true, plan: rome({ "square-front": at("centre-front-1", "centre-front-2"), "square-right": at("west-front-2"), "publius-horse": at("centre-front-2"), "allied-horse-1": at("centre-front-1"), "allied-horse-2": at("west-front-2") }) },
+  { name: "Every side of the square opens, the horse waits", wins: null, plan: rome({ "square-front": at("centre-front-1", "centre-front-2"), "square-right": at("west-front-2"), "square-left": at("east-front-2"), "square-rear": at("west-front-1"), "publius": stay, "allied-horse": stay }) },
 ];

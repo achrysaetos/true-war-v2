@@ -25,7 +25,8 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
   `drill.ts` turn one into the other. Near the men `FieldView.pace` slows the battle to life.
 - `src/app/ways.ts` lists what an address can open, such as `#cannae` and `#cannae/rome`. Everything that opens a battle hands
   `openBattle` a `Match`: the scenario as the player leads it, the name its plan is kept under, and further ways on from the ending.
-- Side 0 is always the player's. `led` in `src/shared` turns a battle round, and the recording stays the same.
+- Side 0 is always the player's. `led` in `src/shared` turns a battle round, and the recording stays the same. `Scenario.other` gives whoever
+  leads that side a goal or an enemy plan of its own where the battle needs one to be a puzzle, and `others` in `NAME.plans.ts` its trials.
 - Change files in your own folder. If `src/shared` lacks something, ask its owner or send a small change with the merge.
 - Code under `src/rules`, `src/shared` and `src/battles` runs without a browser and imports with the `.ts` ending.
 - No `Math.random`, no clocks and no iteration order that depends on anything but the scenario in `src/rules`.
