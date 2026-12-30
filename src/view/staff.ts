@@ -1,3 +1,4 @@
+import { wentHome } from "../shared/moment.ts";
 import type { Recording, Scenario, UnitState } from "../shared/types.ts";
 import { clamp, turn } from "./math.ts";
 import { dressFor, mannerOf } from "./people.ts";
@@ -42,7 +43,7 @@ export class Staff {
   fates({ frames, step }: Recording, { scale, units }: Scenario): number[] {
     return this.leaders.map(({ unit }) => {
       const gone = frames.findIndex((f) => f[unit].doing === "gone"), last = frames[gone];
-      return last && last[unit].because !== "spent" && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;
+      return last && !wentHome(last[unit]) && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;
     });
   }
 

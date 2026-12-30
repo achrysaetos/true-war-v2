@@ -20,6 +20,8 @@ export interface Match {
   scenario: Scenario;
   /** The name its drawn plan is kept under. */
   keep: string;
+  /** What the plan is called that the player starts from, when it is not the commander's own. */
+  opening?: string;
   /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
   onward?: (plan: Plan, recording: Recording) => Onward[];
   /** Said at the ending about this plan. */
@@ -40,7 +42,7 @@ export interface Page {
 }
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario: given, keep: name, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, opening, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
   const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const field = await createField(find("field"), scenario);
@@ -57,10 +59,10 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
   };
   const fight = ({ plan, turns }: Pick<Attempt, "plan" | "turns">) => rules.simulate(scenario, [plan, scenario.armies[1].plan], turns);
   const { plan: owned, general } = scenario.armies[0];
-  /** The commander's own plan, fought to the end. It is there for the player to beat. */
+  /** The plan the player starts from, fought to the end. It is there for the player to beat. */
   let own: Recording | undefined;
   const isOwn = (plan: Plan) => JSON.stringify(plan) === JSON.stringify(owned);
-  const measured = ({ plan, turns }: Attempt, recording: Recording) => measure(scenario, recording, (own ??= !turns.length && isOwn(plan) ? recording : fight({ plan: owned, turns: [] })), !turns.length && isOwn(plan));
+  const measured = ({ plan, turns }: Attempt, recording: Recording) => measure(scenario, recording, (own ??= !turns.length && isOwn(plan) ? recording : fight({ plan: owned, turns: [] })), !turns.length && isOwn(plan), opening ?? `${general}'s own plan`);
   const foresight = new Worker(new URL("./foresight.worker.ts", import.meta.url), { type: "module" });
   foresight.postMessage({ scenario, file: rules.file });
   /** How often it has been asked. */
@@ -120,7 +122,7 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
       return { plan, turns: [] };
     };
     const texts = heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story);
-    if (!note && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. Fight it, or draw a better one.` }));
+    if (!note && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. Fight it, or draw a better one.` }));
     if (flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
     drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), texts, [unfold(null, 0)]);
   }
