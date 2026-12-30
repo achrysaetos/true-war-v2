@@ -53,22 +53,24 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(741, 247), v(545, 372), v(557, 589)], target: "darius" },
-  "companions-2": { path: [v(695, 281), v(630, 461), v(574, 419)], target: "darius" },
+  "companions-1": { path: [v(767, 258), v(571, 383), v(586, 593)], target: "darius" },
+  "companions-2": { path: [v(721, 292), v(656, 472), v(600, 430)], target: "cardaces-rear-2" },
   "hypaspists-1": { path: [v(552, 261)], target: "cardaces-left-2" },
-  "hypaspists-2": { path: [v(606, 138)], target: "cardaces-left-1" },
+  "hypaspists-2": { path: [v(606, 138)], target: "cardaces-rear-1" },
   "phalanx-right-1": { target: "greeks-3" },
-  "phalanx-right-2": { path: [v(367, 229)], target: "greeks-2" },
-  "phalanx-left-1": { path: [v(271, 145)], target: "cardaces-right" },
+  "phalanx-right-2": { path: [v(362, 224)], target: "greeks-2" },
+  "phalanx-left-1": { path: [v(281, 142)], target: "greeks-3" },
   "phalanx-left-2": { target: "greeks-3" },
   "thessalians-1": { path: [v(354, 25), v(230, 70), v(195, 91)], target: "nabarzanes-rear-1" },
-  "thessalians-2": { path: [v(375, 40), v(185, 36), v(20, 198)] },
+  "thessalians-2": { path: [v(377, 49), v(187, 45), v(22, 207)], target: "nabarzanes-1" },
   "allied-horse": { target: "nabarzanes-1" },
   lancers: { path: [v(710, 207)], target: "left-horse" },
   archers: { path: [v(663, 276)], target: "bowmen" },
   "reserve-1": { path: [v(224, 177)], target: "nabarzanes-rear-1" },
   "reserve-2": { path: [v(422, 121)], target: "greeks-1" },
-  "reserve-3": { path: [v(676, 260)], target: "cardaces-rear-1" },
+  "reserve-3": { path: [v(655, 233)], target: "cardaces-rear-1" },
+  thracians: { path: [v(182, 326)] },
+  agrianians: { target: "cardaces-left-1" },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
@@ -77,11 +79,11 @@ const kept = alexander.map((o): Order => (o.unit.startsWith("phalanx") ? { unit:
 
 /** Darius waits behind the bank, and his horse rides over by the sea: some round the end of the line, the rest at the flank of the pikes. */
 const sallies: Record<string, Partial<Order>> = {
-  "nabarzanes-1": { path: [v(201, 165)], target: "companions-2" },
-  "nabarzanes-2": { path: [v(82, 184)], target: "thracians-rear" },
-  "nabarzanes-rear-1": { path: [v(222, 193)] },
-  "nabarzanes-rear-2": { target: "thracians-rear" },
-  "left-horse": { path: [v(685, 360)] },
+  "nabarzanes-1": { path: [v(199, 181)], target: "companions-2" },
+  "nabarzanes-2": { path: [v(80, 200)], target: "thracians-rear" },
+  "nabarzanes-rear-1": { path: [v(246, 219)] },
+  "nabarzanes-rear-2": { target: "phalanx-left-2" },
+  "left-horse": { path: [v(696, 319)] },
 };
 const darius = plan(1, (id) => sallies[id] ?? {});
 
@@ -95,7 +97,7 @@ export const issus: Scenario = {
   title: "Issus",
   date: "November 333 BC",
   scale: SCALE,
-  goal: { holds: 1, until: 330 },
+  goal: { holds: 1, until: 420 },
   ground: { ...ground, areas: [...ground.areas, { kind: "bank", outline: BANK }] },
   armies: [
     { name: "Macedon", general: "Alexander", story: "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.", strength: men(0), zone: { min: v(60, 20), max: v(840, 270) }, plan: alexander },

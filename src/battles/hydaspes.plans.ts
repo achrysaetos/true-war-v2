@@ -17,7 +17,7 @@ export const trials: Trial[] = [
   { name: "Alexander's plan", wins: true, plan: alexander },
   { name: "Nobody moves", wins: false, plan: drawnUp },
   { name: "Everyone straight ahead", wins: false, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
-  { name: "Craterus stays beyond the river", wins: true, plan: ride(each(["craterus-1", "craterus-2", "craterus-horse", "taxilans-1", "taxilans-2"], () => ({ path: [] }))) },
+  { name: "Craterus stays beyond the river", wins: null, plan: ride(each(["craterus-1", "craterus-2", "craterus-horse", "taxilans-1", "taxilans-2"], () => ({ path: [] }))) },
   { name: "Alexander stays with the line", wins: null, plan: ride(each(["companions-1", "companions-2"], () => ({ path: [] }))) },
   { name: "Alexander straight at the elephants", wins: false, plan: ride(each(["companions-1", "companions-2", "coenus"], () => ({ path: [], target: "elephants-centre" }))) },
   { name: "Coenus follows Alexander", wins: null, plan: ride({ coenus: { path: [v(620, 110), v(1000, 100), v(1400, 200), v(1450, 500)], target: "horse-right-2" } }) },
@@ -25,7 +25,7 @@ export const trials: Trial[] = [
   { name: "All the foot waits for the elephants", wins: true, plan: ride(each(["shield-bearers-1", "shield-bearers-2"], () => ({ path: [], target: undefined }))) },
   { name: "The foot goes at the elephants", wins: null, plan: ride({ "phalanx-1": { target: "elephants-centre" }, "phalanx-2": { target: "foot-centre-1" }, "shield-bearers-2": { target: "foot-left-1" } }) },
   { name: "Coenus takes the bowmen of the right", wins: null, plan: ride({ coenus: { path: [v(260, 330), v(180, 600), v(380, 700)], target: "archers-right-1" } }) },
-  { name: "Shield-bearers at the elephants in the middle", wins: null, plan: ride({ "shield-bearers-2": { target: "elephants-centre" } }) },
+  { name: "Shield-bearers at the elephants in the middle", wins: true, plan: ride({ "shield-bearers-2": { target: "elephants-centre" } }) },
   { name: "Every horse with Alexander", wins: null, plan: ride({ coenus: { path: [v(620, 110), v(1000, 100), v(1500, 300)], target: "horse-left-1" }, "craterus-horse": { path: [v(1660, 1005), v(1500, 850)], target: "archers-left-1" } }) },
 ];
 
