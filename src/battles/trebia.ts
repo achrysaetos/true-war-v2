@@ -77,13 +77,21 @@ export const trebia: Scenario = {
   id: "trebia",
   title: "The Trebia",
   date: "December, 218 BC",
-  story:
-    "You are Hannibal. Your Numidians have drawn the consul Sempronius out before breakfast and through an icy river, and his men are cold, wet and hungry. Your brother Mago lies hidden in the thorns beside them with two thousand picked men.",
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   armies: [
-    { name: "Carthage", general: "Hannibal", strength: men(0), zone: { min: at(-310, -430), max: at(420, 310) }, plan: hannibal },
-    { name: "Rome", general: "Sempronius", strength: men(1), zone: { min: at(-310, -430), max: at(700, 310) }, plan: sempronius },
+    {
+      name: "Carthage", general: "Hannibal",
+      story:
+        "You are Hannibal. Your Numidians have drawn the consul Sempronius out before breakfast and through an icy river, and his men are cold, wet and hungry. Your brother Mago lies hidden in the thorns beside them with two thousand picked men.",
+      strength: men(0), zone: { min: at(-310, -430), max: at(420, 310) }, plan: hannibal,
+    },
+    {
+      name: "Rome", general: "Sempronius",
+      story:
+        "You are Sempronius, and you want your battle before the new consuls arrive. Your men have crossed an icy river without breakfast and will tire sooner than his. His line is thin in the middle, his horse is stronger, and nobody has searched the thorns by the stream on your left.",
+      strength: men(1), zone: { min: at(-310, -430), max: at(700, 310) }, plan: sempronius,
+    },
   ],
   units,
   groups: {

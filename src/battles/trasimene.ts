@@ -71,13 +71,21 @@ export const trasimene: Scenario = {
   id: "trasimene",
   title: "Lake Trasimene",
   date: "June, 217 BC",
-  story:
-    "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Africans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the Africans begin to fight.",
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   armies: [
-    { name: "Carthage", general: "Hannibal", strength: men(0), zone: { min: at(-540, -330), max: at(540, 350) }, plan: hannibal },
-    { name: "Rome", general: "Flaminius", strength: men(1), zone: { min: at(-540, -650), max: at(540, 350) }, plan: flaminius },
+    {
+      name: "Carthage", general: "Hannibal",
+      story:
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Africans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight.",
+      strength: men(0), zone: { min: at(-540, -330), max: at(540, 350) }, plan: hannibal,
+    },
+    {
+      name: "Rome", general: "Flaminius",
+      story:
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left.",
+      strength: men(1), zone: { min: at(-540, -650), max: at(540, 350) }, plan: flaminius,
+    },
   ],
   units,
   groups: {

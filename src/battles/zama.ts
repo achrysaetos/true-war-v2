@@ -80,13 +80,21 @@ export const zama: Scenario = {
   id: "zama",
   title: "Zama",
   date: "October, 202 BC",
-  story:
-    "You are Scipio, and Hannibal has come home to stop you. Eighty elephants will run straight at your foot, so leave them open lanes. Your horse is the better on both wings, and his best men wait far behind the rest.",
   scale: SCALE,
   ground: groundOf("zama", SCALE, WIDTH, HEIGHT),
   armies: [
-    { name: "Rome", general: "Scipio", strength: men(0), zone: { min: at(-520, 70), max: at(520, 470) }, plan: scipio },
-    { name: "Carthage", general: "Hannibal", strength: men(1), zone: { min: at(-520, -480), max: at(520, -90) }, plan: hannibal },
+    {
+      name: "Rome", general: "Scipio",
+      story:
+        "You are Scipio, and Hannibal has come home to stop you. Eighty elephants will run straight at your foot, so leave them open lanes. Your horse is the better on both wings, and his best men wait far behind the rest.",
+      strength: men(0), zone: { min: at(-520, 70), max: at(520, 470) }, plan: scipio,
+    },
+    {
+      name: "Carthage", general: "Hannibal",
+      story:
+        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings.",
+      strength: men(1), zone: { min: at(-520, -480), max: at(520, -90) }, plan: hannibal,
+    },
   ],
   units,
   groups: {

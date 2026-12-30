@@ -6,57 +6,67 @@
   import "/src/app/style.css";
   import { groundOf } from "/src/ground/land.ts";
   import { simulate } from "/src/rules/simulate.ts";
-  import { FASTEST, speedAt } from "/src/view/camera.ts";
-  import { paint } from "/src/view/field.ts";
   import { cornerOf } from "/src/view/corner.ts";
-  const asked = new URLSearchParams(location.search), id = asked.get("battle") ?? "cannae", battle = (await import(`/src/battles/${id}.ts`))[id], [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number), [x, y] = (asked.get("middle") ?? "0,0").split(",").map(Number), middle = { x, y };
+  import { paint } from "/src/view/field.ts";
+  const asked = new URLSearchParams(location.search), staged = asked.get("stage"), id = staged ?? asked.get("battle") ?? "cannae", battle = (await import(staged ? `./${id}.ts` : `/src/battles/${id}.ts`))[id], [width, height] = (asked.get("field") ?? "1000,700").split(",").map(Number), [x, y] = (asked.get("middle") ?? "0,0").split(",").map(Number);
   // another land under a battle's armies, to look at the ground alone
-  const land = asked.get("land"), scale = Number(asked.get("scale") ?? battle.scale), scenario = land ? { ...battle, scale, ground: groundOf(land, scale, width, height, middle) } : battle;
+  const land = asked.get("land"), scale = Number(asked.get("scale") ?? battle.scale), scenario = land ? { ...battle, scale, ground: groundOf(land, scale, width, height, { x, y }) } : battle;
   const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`)).trials[asked.get("plan")].plan : scenario.armies[0].plan;
   const recording = (window.recording = simulate(scenario, [plan, scenario.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, scenario));
   const { muster, stage } = field, K = scenario.scale, corner = cornerOf(scenario), tps = muster.roster.ticks_per_second, { camera, device } = stage;
-  /** Runs the film up to a second of the battle without drawing it, so that the camera is where a watcher would find it. It only goes on, never back. */
-  const FPS = 15;
-  let filmed = -1;
-  const film = async (time) => {
-    if (filmed < 0) {
-      field.look("plan"), field.show(recording, 0), field.look("watch"), field.show(recording, (filmed = 0));
-      while (!muster.around(0)) await new Promise((r) => setTimeout(r, 1));
-    }
-    while (filmed < time * K) {
-      field.direct().update(1 / FPS, filmed);
-      filmed = Math.min(time * K, filmed + Math.min(FASTEST, field.direct().speed(speedAt(camera.now.distance))) / FPS);
-      while (muster.watch(recording, filmed * tps, false), !muster.around(filmed * tps)) await new Promise((r) => setTimeout(r, 1));
-    }
-    field.direct().update(1 / FPS, time * K);
-    return { ...camera.now };
+  const later = (ms) => new Promise((r) => setTimeout(r, ms)), clock = performance.now.bind(performance), draw = stage.draw.bind(stage);
+  /** What was last drawn, as an address. Read at once, while the picture is still there. */
+  const picture = async () => {
+    const url = stage.canvas.toDataURL("image/png");
+    await device.queue.onSubmittedWorkDone();
+    return url;
   };
-  /** Draws one picture and answers with it. Without a `pose` it stands where the film has it; with one it is put by hand, at a place in metres of the scenario, from real metres away. */
+  /** Lays down the wear on the ground, which otherwise comes a little in every picture. */
+  const wear = (time) => {
+    for (let last = -1; last !== stage.land.seenTo; ) (last = stage.land.seenTo), stage.land.remember(time * K, 420 * K, 50);
+  };
+
+  const FPS = 15;
+  let time = -1, seconds = 0;
+  /** Goes on with the film as a viewer sees it, camera and words included, on a clock of its own and without drawing, until `done`; then draws one picture. */
+  window.film = async (done) => {
+    performance.now = () => 1e6 + seconds * 1000;
+    const show = async (draws) => {
+      stage.draw = draws ? draw : () => true;
+      while (muster.watch(recording, time * K * tps, false), !muster.around(time * K * tps)) await later(1);
+      field.show(recording, time);
+    };
+    if (time < 0) {
+      field.look("plan"), field.show(recording, 0), field.look("watch");
+      field.show(recording, (time = 0));
+      while (!muster.around(0)) await later(1);
+    }
+    const end = (recording.frames.length - 1) * recording.step;
+    while (time < end && !(done.time <= time || done.seconds <= seconds)) {
+      seconds += 1 / FPS;
+      time = Math.min(end, done.time ?? Infinity, time + field.pace() / FPS);
+      await show(false);
+    }
+    wear(time);
+    await show(true);
+    const url = await picture();
+    performance.now = clock;
+    return { url, time, seconds, about: field.direct().about, ended: time >= end };
+  };
+  /** Draws one picture with the camera put by hand, at a place in metres of the scenario, from real metres away. The map of the plan needs no place. */
   window.shoot = async (mode, time, pose) => {
-    const shot = mode === "watch" && !pose ? await film(time) : undefined;
+    stage.draw = draw;
     field.look(mode);
     field.show(recording, time);
-    while (mode === "watch" && !muster.around(time * K * tps)) await new Promise((r) => setTimeout(r, 20));
-    const at = () => (pose ? { ...pose, x: corner.x + pose.x * K, y: corner.y + pose.y * K } : shot ?? camera.want);
-    camera.jump(at());
-    // the wear on the ground is laid down a little in every picture
-    for (let last = -1; mode === "watch" && last !== stage.land.seenTo; ) (last = stage.land.seenTo), stage.land.remember(time * K, 420 * K, 50);
+    while (mode === "watch" && !muster.around(time * K * tps)) await later(20);
+    if (mode === "watch") wear(time);
     let url = "";
     for (let k = 0; k < 2; k++) {
-      camera.jump(at());
-      const began = performance.now();
       field.show(recording, time);
-      if (pose || shot) (camera.jump(at()), stage.draw(time * K, performance.now()));
-      const sheet = Object.assign(document.createElement("canvas"), { width: stage.canvas.width, height: stage.canvas.height }), ink = sheet.getContext("2d");
-      // read at once, while the picture is still there
-      const picture = Object.assign(new Image(), { src: stage.canvas.toDataURL("image/png") });
-      await picture.decode();
-      ink.drawImage(picture, 0, 0);
-      url = sheet.toDataURL("image/png");
-      await device.queue.onSubmittedWorkDone();
-      window.took = performance.now() - began;
+      if (pose) camera.jump({ ...pose, x: corner.x + pose.x * K, y: corner.y + pose.y * K }), stage.draw(time * K, performance.now());
+      url = await picture();
     }
-    return url;
+    return { url };
   };
   window.ready = true;
 </script>
