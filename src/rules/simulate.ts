@@ -188,7 +188,7 @@ class Battle {
     if (face !== 0) on[face] = FILES - files + on[face];
     const metres = (face === 0 ? files : FILES) * each;
     // Skirmishers are hurt in passing. They cannot stop anybody.
-    const wide = metres * (j === a.lastFoe ? 2 : 1);
+    const wide = metres * (j !== a.lastFoe ? 1 : metres < RULES.pinned ? 2 : 100);
     if (!b.kind.shy && this.beats(a, wide, a.wide, j, a.frontFoe)) [a.frontFoe, a.frontFace, a.metres, a.wide] = [j, face, metres, wide];
 
     let harm = 0;
@@ -277,10 +277,14 @@ class Battle {
     }
 
     b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
-    if (!b.held && b.lastFoe >= 0 && this.time - b.fought < 2 && (b.striker < 0 || b.striker === b.lastFoe) && this.bodies[b.lastFoe].fled < 0 && gap(b, this.bodies[b.lastFoe], RULES.reach * 3) < Infinity) {
-      // He is out of reach for a moment only: it follows him up.
-      [b.frontFoe, b.frontFace, b.held] = [b.lastFoe, b.lastFace, true];
+    const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe) ? null : this.bodies[b.lastFoe];
+    const lately = this.time - b.fought;
+    if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
+      // He is out of reach for a moment only: it turns to him and follows him up.
+      [b.frontFoe, b.held] = [b.lastFoe, true];
     }
+    const mate = b.mate >= 0 && this.time < b.stays ? this.bodies[b.mate] : null;
+    if (mate && mate.fled < 0 && before[b.mate].pinned && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, RULES.reach * 3) < Infinity) return this.support(b, b.mate);
     if (b.held && !b.gives) {
       const ahead = this.friendAhead(i, b, before);
       if (ahead >= 0 && this.bodies[ahead].frontFoe === b.frontFoe) return this.support(b, ahead);
@@ -288,15 +292,16 @@ class Battle {
     if (b.held) {
       const foe = this.bodies[b.frontFoe];
       const [nx, ny] = normal(foe, b.frontFace);
-      b.wx = -nx;
-      b.wy = -ny;
+      if (b.metres > 0) [b.wx, b.wy] = [-nx, -ny];
+      else this.lookAt(b, foe);
       b.rate = RULES.square;
       if (b.gives) {
         b.struck = true;
         if (this.step(b, RULES.give, false)) return say("fallBack", "gives", b.frontFoe);
       }
-      b.vx = b.fx * RULES.press;
-      b.vy = b.fy * RULES.press;
+      const pace = b.metres > 0 || gap(b, foe, RULES.reach) < Infinity ? RULES.press : b.kind.speed;
+      b.vx = b.fx * pace;
+      b.vy = b.fy * pace;
       return say("fight", KEEPS.has(b.because) ? b.because : "meets", b.frontFoe);
     }
     const struckBy = b.striker >= 0 ? b.striker : b.touch;
@@ -313,11 +318,6 @@ class Battle {
 
     const shot = this.aim(i, b);
     if (b.gives && b.next < b.route.length) return say(shot >= 0 ? "shoot" : "stand", b.struck ? "gives" : "hold", shot);
-    if (b.shuns >= 0 && b.next < b.route.length && !this.horn) {
-      const foe = this.bodies[b.shuns];
-      if (foe.fled < 0 && !before[b.shuns].pinned && this.clear(b, foe) < 2.5 * this.room(foe)) return this.hold(i, b, shot, before, say);
-      b.shuns = -1;
-    }
     if (b.next < b.route.length && b.kind.shy && shot >= 0) {
       this.lookAt(b, this.bodies[shot]);
       return say("shoot", "path", shot);
@@ -359,10 +359,12 @@ class Battle {
     for (const j of this.sides[1 - b.unit.side]) {
       const foe = this.bodies[j];
       // Whoever is busy with a friend will not come.
-      if (foe.fled >= 0 || foe.kind.shy || (before[j].pinned && b.striker !== j)) continue;
+      const from = b.because === "evades" && j === b.foe;
+      if (foe.fled >= 0 || foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) continue;
       const room = this.room(foe) * (b.because === "evades" ? 2 : 1);
       const g = this.clear(b, foe);
-      if (g < room && g < closest) [closest, close] = [g, j];
+      const much = from ? g * 0.6 : g;
+      if (g < room && much < closest) [closest, close] = [much, j];
     }
     if (close < 0) return false;
     const foe = this.bodies[close];
@@ -381,7 +383,6 @@ class Battle {
     this.go(b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
     // Where it stops is its new place. Going back would only bring it before the same enemy again.
     b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
-    b.shuns = close;
     say("fallBack", "evades", close);
     return true;
   }
@@ -450,7 +451,8 @@ class Battle {
     if (!b.kind.charge || b.run < RULES.run) return ["march"];
     for (const j of this.sides[1 - b.unit.side]) {
       const foe = this.bodies[j];
-      if (foe.fled < 0 && gapTo(foe, b.x + b.fx * (b.halfDepth + 20), b.y + b.fy * (b.halfDepth + 20)) < 15) return ["charge"];
+      if (foe.fled >= 0) continue;
+      for (const on of [5, 20]) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (b.doing === "charge" ? 20 : 15)) return ["charge"];
     }
     return ["march"];
   }
@@ -514,9 +516,11 @@ class Battle {
       const [dx, dy] = [f.x - b.x, f.y - b.y];
       const [mine, his] = [dx * b.fx + dy * b.fy, dx * f.fx + dy * f.fy];
       if (mine < 1 || his < 1) continue;
-      const room = mine - b.halfDepth - f.halfDepth;
-      const beside = b.halfWidth + f.halfWidth - Math.abs(dy * b.fx - dx * b.fy);
-      if (room < (b.because === "supports" ? 10 : 4) && beside > 0.3 * Math.min(b.halfWidth, f.halfWidth) * 2 && (best < 0 || this.nearer(b, j, best))) best = j;
+      // As the friend sees it, so that turning to line up with him changes nothing.
+      const room = his - b.halfDepth - f.halfDepth;
+      const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
+      const stays = b.because === "supports";
+      if (room < (stays ? 10 : 4) && beside > (stays ? 0.3 : 0.6) * Math.min(b.halfWidth, f.halfWidth) && (best < 0 || this.nearer(b, j, best))) best = j;
     }
     return best;
   }
@@ -531,6 +535,8 @@ class Battle {
     b.wx = f.fx;
     b.wy = f.fy;
     b.behind = j;
+    // Once behind him it stays a while, or every step he takes would send it off again.
+    if (b.mate !== j || this.time > b.stays) [b.mate, b.stays] = [j, this.time + RULES.stays];
     b.doing = "support";
     b.because = "supports";
     b.foe = this.before[j].foe;
@@ -538,6 +544,7 @@ class Battle {
 
   /** The enemy it can reach soonest on a side that no friend has taken. */
   nearest(i: number, b: Body, before: Claim[]): number {
+    if (b.prey >= 0 && this.time < b.thinks && this.bodies[b.prey].fled < 0) return b.prey;
     let best = -1;
     let least = Infinity;
     let any = -1;
@@ -575,12 +582,21 @@ class Battle {
     return best;
   }
 
+  /** How far a unit stands from its place at one side of an enemy. */
+  toFace(b: Body, foe: Body, face: Face) {
+    const [nx, ny] = normal(foe, face);
+    const out = (face === 0 || face === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
+    return length(foe.x + nx * out - b.x, foe.y + ny * out - b.y);
+  }
+
   attack(i: number, b: Body, j: number, because: Cause, before: Claim[]) {
     const foe = this.bodies[j];
-    const free = this.freeFace(i, b, j, before);
+    const keeps = b.prey === j && this.time < b.thinks;
+    const free = keeps ? b.face : this.freeFace(i, b, j, before);
+    if (!keeps) b.thinks = this.time + RULES.thinks;
     const ahead = this.friendAhead(i, b, before);
-    if (free < 0 && ahead >= 0) return this.support(b, ahead);
     const face: Face = free === -1 ? b.face : free;
+    if (ahead >= 0 && (free < 0 || (before[ahead].foe === j && this.toFace(b, foe, face) < (b.because === "supports" ? 30 : 15)))) return this.support(b, ahead);
     if (b.prey !== j || b.face !== face) b.since = this.time;
     b.prey = j;
     b.face = face;
@@ -744,10 +760,11 @@ class Battle {
         const share = !friends ? b.weight / (a.weight + b.weight) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
         // Half at a time, or a unit between two enemies would be thrown to and fro.
         const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
-        pushX[i] += o.x * most * share;
-        pushY[i] += o.y * most * share;
-        pushX[j] -= o.x * most * (1 - share);
-        pushY[j] -= o.y * most * (1 - share);
+        const to = friends ? [this.within(a, o.x, o.y), this.within(b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
+        pushX[i] += to[0][0] * most * share;
+        pushY[i] += to[0][1] * most * share;
+        pushX[j] += to[1][0] * most * (1 - share);
+        pushY[j] += to[1][1] * most * (1 - share);
       }
     }
     this.bodies.forEach((b, i) => {
@@ -756,6 +773,16 @@ class Battle {
       // Making room for a friend moves its place too, or it would walk straight back into him.
       if (b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
     });
+  }
+
+  /** Where a friend may push a unit: not back out of its fight, only along its front. */
+  within(b: Body, x: number, y: number): [number, number] {
+    const back = -(x * b.fx + y * b.fy);
+    if (back <= 0 || b.doing !== "fight" || b.frontFoe < 0) return [x, y];
+    // The closer it stands to its enemy, the more room it has to give.
+    const close = overlap(b, this.bodies[b.frontFoe], 1.5);
+    const kept = back * (1 - Math.min(1, close ? close.deep : 0));
+    return [x + kept * b.fx, y + kept * b.fy];
   }
 
   /** Puts a unit there, or as near as the river and the edge of the field allow. */

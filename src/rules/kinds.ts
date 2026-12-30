@@ -45,6 +45,10 @@ export const RULES = {
   lap: 8,
   /** A unit is held in front once this many metres of its front fight. Then it cannot turn. */
   pinned: 5,
+  /** For how many seconds at least a unit backs up a friend once it has begun. */
+  stays: 4,
+  /** For how many seconds it keeps to the enemy it has chosen before it looks again. */
+  thinks: 2,
   /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
   press: 1.4,
   /** How fast friends who stand or fight on the same ground sort themselves out. */
