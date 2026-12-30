@@ -100,7 +100,7 @@ export class Attempts {
   /** All that the rules read of the battle. New words in it take no try away. */
   private foughtBy = () => {
     const { units, goal } = this.scenario;
-    return this.drawnOn() + JSON.stringify([goal, units.map(({ side, kind, men, quality, companies }) => [side, kind, men, quality, companies])]);
+    return this.drawnOn() + JSON.stringify([goal, units.map(({ side, kind, men, quality, service, companies }) => [side, kind, men, quality, service, companies])]);
   };
   /** Only what the player drew himself is written down. */
   private changed = (plan: Plan) => plan.filter((o) => JSON.stringify(o) !== JSON.stringify(this.scenario.armies[0].plan.find(({ unit }) => unit === o.unit)));

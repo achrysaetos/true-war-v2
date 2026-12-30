@@ -60,7 +60,7 @@ export function touch(war: Battle) {
     b.frontFoe = b.striker = b.touch = -1;
     b.hit = 0;
     const heart = b.health < b.fresh * RULES.falters.below ? RULES.falters.weight : 1;
-    b.weight = b.fled < 0 ? (heart * b.unit.men * b.kind.mass) / (b.halfWidth * 2) : 0;
+    b.weight = b.fled < 0 ? (heart * b.men * b.kind.mass) / (b.halfWidth * 2) : 0;
   }
   for (const b of war.bodies) {
     if (b.behind < 0) continue;
@@ -157,7 +157,8 @@ function strike(war: Battle, i: number, j: number) {
       war.tell("charge", i, j);
     }
   }
-  done = trim(done * a.quality);
+  // Whoever has lost a tenth of his men strikes a tenth weaker.
+  done = trim((done * a.quality * a.men) / a.unit.men);
   b.harm += done;
   war.harmBy[j * war.bodies.length + i] += done;
   if (war.beats(b, harm, b.strike, i, b.striker)) [b.striker, b.strike] = [i, harm];

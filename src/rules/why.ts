@@ -10,6 +10,7 @@ const SAYS: Record<Exclude<Cause, "hold">, (foe: string, ordered: string) => str
   strikes: (foe) => `Striking ${foe}, who came within reach of its place.`,
   returns: () => "Going back to its place.",
   next: (foe) => `It has done what it was ordered, so it goes for the nearest enemy, ${foe}.`,
+  chases: (foe) => `Riding down ${foe}, whom it has just broken. Then it goes back to its orders.`,
   supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
   gives: (foe, ordered) => `Giving ground slowly before ${foe}, ${ordered}.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,

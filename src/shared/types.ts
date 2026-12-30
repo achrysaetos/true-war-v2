@@ -16,6 +16,9 @@ export type Side = 0 | 1;
 export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels"
   | "bowmen" | "pikes" | "chariots" | "elephants" | "engines" | "baggage";
 
+/** How long its men have been under arms together: never trained, a levy like most, for a season, or for two years or more. */
+export type Service = "none" | "ordinary" | "season" | "years";
+
 export interface Unit {
   id: string;
   side: Side;
@@ -26,6 +29,8 @@ export interface Unit {
   men: number;
   /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
   quality?: number;
+  /** "ordinary" when left out. */
+  service?: Service;
   /** The share of its staying power it starts with, as when its men are hungry or frozen. 1 when left out. */
   fresh?: number;
   /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */
@@ -174,7 +179,7 @@ export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot"
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
   | "hold" | "path" | "lurks" | "forms" | "halts" | "target"
-  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "cornered" | "spent" | "done" | "shies" | "refills" | "horn" | "broken" | "over";
+  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "cornered" | "chases" | "spent" | "done" | "shies" | "refills" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */
 export interface UnitState extends Formation {

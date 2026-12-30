@@ -446,11 +446,40 @@ test("fright alone makes a unit falter, but not run", () => {
     suffer(20);
   }
   near(b.health / b.fresh, RULES.falters.below, 0.001, "morale after the fright");
+  assert.equal(b.men, b.unit.men);
   b.harm = b.fresh / 2;
   assert.ok(suffer(TICK) > 0.2, "one blow takes some seconds to tell");
   b.harm = b.fresh / 2;
   suffer(20);
   assert.equal(b.because, "broken");
+});
+
+test("trained men hold longer than raw ones, and lose more of their number before they run", () => {
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 200) }, { id: "b", side: 1, at: v(400, 500) });
+  const after = (["none", "ordinary", "season", "years"] as const).map((service) => {
+    const [mine, his] = scenario.units;
+    const war = new Battle({ ...scenario, units: [{ ...mine, service }, his] }, [scenario.armies[0].plan, scenario.armies[1].plan]);
+    const [b] = war.bodies;
+    let seconds = 0;
+    for (; b.health > 0; seconds += TICK) {
+      b.harm = 1;
+      hurt(war);
+    }
+    return { seconds, lost: 1 - b.men / b.unit.men };
+  });
+  for (const [i, { seconds, lost }] of after.slice(1).entries()) assert.ok(seconds > after[i].seconds && lost > after[i].lost);
+  assert.ok(after.every(({ lost }) => lost > 0.05 && lost < 0.2));
+});
+
+test("horse rides down the enemy it has broken, and then goes on with its order", () => {
+  const { track } = field(
+    { id: "horse", side: 0, kind: "cavalry", men: 900, width: 60, at: v(200, 200), path: [v(200, 330), v(200, 420), v(600, 420)] },
+    { id: "breaks", side: 1, kind: "cavalry", at: v(200, 320), men: 60 }, { id: "far", side: 1, at: v(700, 560), men: 900 },
+  );
+  const horse = track("horse"), rides = horse.filter((s) => s.because === "chases");
+  near(rides.length * 0.4, RULES.rideDown, 0.5, "seconds of pursuit");
+  assert.ok(rides.every((s) => s.doing === "pursue"));
+  assert.equal(horse[horse.findLastIndex((s) => s.because === "chases") + 1].because, "path");
 });
 
 test("pikes hold their front, and fall fast when their back is struck or their ground is broken", () => {

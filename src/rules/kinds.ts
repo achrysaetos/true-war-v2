@@ -141,10 +141,13 @@ export const RULES = {
   blow: 0.35,
   /** A wedge charges and strikes this many times as hard. */
   wedge: 1.5,
-  /** Share of a unit's men down when its morale is gone. */
-  fallen: 0.35,
-  /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */
-  cutDown: { share: 0.05, within: 15 },
+  /** By service: how much longer than ordinary men they hold, and the share of them down when wounds alone have taken their morale.
+   * In hoplite battles the losers lost about 14% in all and the winners 5% (Krentz 1985). How far service shifts this is a guess. */
+  service: { none: { holds: 0.85, falls: 0.08 }, ordinary: { holds: 1, falls: 0.11 }, season: { holds: 1.05, falls: 0.14 }, years: { holds: 1.15, falls: 0.18 } },
+  /** Horse rides after the enemy it has broken for this many seconds, then goes back to its orders. At 0 it never does. */
+  rideDown: 6,
+  /** Share of a fleeing unit cut down each second with an enemy this near, in metres, on foot or on horseback. */
+  cutDown: { foot: 0.035, horse: 0.07, within: 15 },
   /** Beaten men who get no farther than this many metres in so many seconds, with enemies or water all round, scatter and are gone. */
   caught: { metres: 12, seconds: 12 },
   /** A unit that struck from its place goes back once its enemy is this many rings away. */
@@ -181,6 +184,8 @@ export const RULES = {
   steady: 0.6,
   /** Whoever flees is this many times as fast as on the march. */
   flight: 1.6,
+  /** Then the winners go after those who run from this near, in metres, at this share of their speed. Nobody is harmed any more. */
+  follows: { within: 250, pace: 0.6 },
   /** Seconds shown after an army breaks. */
   after: 16,
   /** The end spreads through a beaten army from those who ran first, so many metres a second, and reaches everyone within so many seconds. */
