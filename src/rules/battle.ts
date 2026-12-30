@@ -140,6 +140,11 @@ export class Battle {
     return b.unit.side === 0 ? [this.home.x, this.home.y] : [-this.home.x, -this.home.y];
   }
 
+  /** Whether a wall stands between a unit and an enemy, nearer to the unit. Whoever comes to storm it has it nearer to the enemy. */
+  mans(b: Body, foe: Body) {
+    return this.ways !== null && this.ways.walled(b, { x: (b.x + foe.x) / 2, y: (b.y + foe.y) / 2 });
+  }
+
   /** Whether a unit holds its place with a wall between it and an enemy. */
   shelters(b: Body, foe: Body) {
     return b.next >= b.route.length && length(b.post.x - b.x, b.post.y - b.y) < 10 && this.ways!.walled(b, foe);
