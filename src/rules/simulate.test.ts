@@ -143,6 +143,16 @@ test("foot that holds its place does not leave it for horse riding past", () => 
   for (const s of track("spears").slice(0, 100)) assert.ok(s.at.y < 255, `it went to ${s.at.y}`);
 });
 
+test("a waiting unit turns to horse about to reach it, though the horse goes for its neighbour", () => {
+  const { recording, track, when } = field(
+    { id: "left", side: 0, kind: "spears", at: v(270, 200), width: 50 },
+    { id: "right", side: 0, kind: "spears", at: v(325, 200), width: 50 },
+    { id: "horse", side: 1, kind: "lancer", at: v(450, 420), width: 50, path: [v(450, 200), v(300, 120)] },
+  );
+  const met = Math.min(...["contact", "flank", "rear"].map((kind) => when("horse", kind)));
+  assert.ok(Math.sin(at(recording, track("right"), met - 0.4).facing) < -0.7, "it showed him its back");
+});
+
 test("archers driven to the edge of the field turn to face in time, and stay with that", () => {
   const { recording, track, when } = field(
     { id: "archers", side: 0, kind: "skirmisher", at: v(400, 60) },

@@ -87,8 +87,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   }
   const mate = b.mate >= 0 && war.time < b.stays ? war.bodies[b.mate] : null;
   if (mate && mate.fled < 0 && (before[b.mate].pinned || before[b.mate].doing === "support") && (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return backUp(war, b, b.mate);
-  // Whoever fights in front himself does so for a while before he falls in behind a friend.
-  if (b.held && !b.gives && !(b.doing === "fight" && war.time < b.stays + RULES.stays)) {
+  if (b.held && !b.gives) {
     const ahead = friendAhead(war, i, b, before);
     if (ahead >= 0 && war.bodies[ahead].frontFoe === b.frontFoe) return backUp(war, b, ahead);
   }
