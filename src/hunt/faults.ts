@@ -256,13 +256,16 @@ function place(c: Case, point: (p: Vec) => Vec, angle: (a: number) => number): C
   return { ...c, plans: [plan(c.plans[0]), plan(c.plans[1])], scenario: { ...scenario, armies: [army(scenario.armies[0]), army(scenario.armies[1])], ground: { ...scenario.ground, areas: scenario.ground.areas.map((a) => ({ ...a, outline: a.outline.map(point) })) } } };
 }
 
+/** The far edge of the field, to the millimetre that the rules round to. Half a step off, a crowded battle takes another course. */
+const far = (edge: number) => Math.round(edge * 4096) / 4096;
+
 /** Left for right. */
-export const mirrored = (c: Case): Case => place(c, (p) => ({ x: c.scenario.ground.width - p.x, y: p.y }), (a) => Math.PI - a);
+export const mirrored = (c: Case): Case => place(c, (p) => ({ x: far(c.scenario.ground.width) - p.x, y: p.y }), (a) => Math.PI - a);
 
 /** The field turned half round and the armies' sides exchanged, so that red's battle is now the player's. */
 export function exchanged(c: Case): Case {
   const { width, height } = c.scenario.ground;
-  const t = place(c, (p) => ({ x: width - p.x, y: height - p.y }), (a) => a + Math.PI);
+  const t = place(c, (p) => ({ x: far(width) - p.x, y: far(height) - p.y }), (a) => a + Math.PI);
   const units = t.scenario.units.map((u) => ({ ...u, side: u.side ? (0 as const) : (1 as const) }));
   const { goal } = t.scenario;
   return { ...t, plans: swapped(t.plans), scenario: { ...t.scenario, ...(goal && { goal: { ...goal, holds: goal.holds ? (0 as const) : (1 as const) } }), units, armies: swapped(t.scenario.armies) } };
