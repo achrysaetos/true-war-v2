@@ -1,7 +1,7 @@
 import { add, cross, mul, norm, sub, type V3 } from "../math.ts";
 
 /** What a face is made of. The numbers are read by wgsl/prop.ts. */
-export const Stuff = { Leaf: 0, Bark: 1, Plaster: 2, Tile: 3, Hide: 4, Straw: 5, Rock: 6, Dark: 7, Stake: 8, Earth: 9, Ashlar: 10, Birch: 11, Sod: 12, Bulk: 13 } as const;
+export const Stuff = { Leaf: 0, Bark: 1, Plaster: 2, Tile: 3, Hide: 4, Straw: 5, Rock: 6, Dark: 7, Stake: 8, Earth: 9, Ashlar: 10, Birch: 11, Bulk: 12 } as const;
 export type Stuff = (typeof Stuff)[keyof typeof Stuff];
 
 /** 24 bytes a corner: place in metres, normal, then stuff, brightness, how far wind moves it, and a hue of its own. */
@@ -303,113 +303,7 @@ function rampart(seed: number, cut: Cut): Folder {
   }
   return f;
 }
-/** How many states of ruin a palisade is drawn in, from sound to flat on the ground. */
-export const RUIN = 5;
-/** Three metres of breastwork along x, one and a half high: stakes woven with brushwood, every other one taller to stand behind. */
-function palisade(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 59), ruin = Math.floor((seed - 1) / 2) / (RUIN - 1), L = 1.52, n = cut === 0 ? 16 : cut === 1 ? 12 : 8, thick = cut === 2 ? 0.07 : 0.055;
-  let hole = 0;
-  for (let i = 0; i < n; i++) {
-    const x = -L + ((i + 0.5) / n) * 2 * L, tall = Math.floor((i / n) * 6) % 2 === 0 ? 1.62 : 1.2, torn = f.r() < ruin * 1.05;
-    hole = torn ? hole + 1 : 0;
-    const lean = torn ? f.r(0.9, 1.5) * (f.r() < 0.6 ? -1 : 1) : f.r(-0.05, 0.05) + ruin * f.r(-0.4, 0.2), h = tall * (torn ? f.r(0.5, 0.9) : f.r(0.95, 1.05)), side = f.r(-0.06, 0.06) * (torn ? 6 : 1);
-    if (torn && f.r() < ruin * 0.5) continue;
-    const tip: V3 = [x + side, Math.sin(lean) * h, Math.max(0.06, Math.cos(lean) * h)];
-    f.tube([x, 0, -0.35], tip, thick, thick * 0.9, cut === 0 ? 6 : 3, Stuff.Stake, 0.35 + 0.35 * f.r());
-    if (cut < 2) f.tube(tip, add(tip, mul(norm(sub(tip, [x, 0, 0])), 0.16)), thick * 0.9, 0.004, cut === 0 ? 6 : 3, Stuff.Stake, 0.8);
-  }
-  const bands = cut === 0 ? 11 : cut === 1 ? 6 : 3;
-  for (let b = 0; b < bands; b++) {
-    const z = 0.12 + (b / bands) * 1.0, r = cut === 0 ? 0.022 : cut === 1 ? 0.04 : 0.09;
-    if (cut === 2) {
-      if (f.r() >= ruin) f.box(0, 0, z, 2 * L, 0.07, 0.16, 0, Stuff.Bark, 0.55);
-    } else for (let i = 0; i < n - 1; i++) {
-      if (f.r() < ruin * 1.2) continue;
-      const x0 = -L + ((i + 0.5) / n) * 2 * L, x1 = -L + ((i + 1.5) / n) * 2 * L, w = (i + b) % 2 ? 0.07 : -0.07;
-      f.tube([x0, w, z], [x1, -w, z + f.r(-0.02, 0.02)], r, r, 3, Stuff.Bark, 0.4 + 0.3 * f.r());
-    }
-  }
-  return f;
-}
-/** How many states the boughs before a palisade are drawn in, from whole to the last few. */
-export const LOPPED = 3;
-/** Three metres of forked boughs along x, their sharpened ends a metre out from the foot of a palisade and a little down. */
-function boughs(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 61), lost = (Math.floor((seed - 1) / 2) / LOPPED) * 1.1, n = 6, w = cut === 0 ? 0.034 : cut === 1 ? 0.04 : 0.06, sides = cut === 0 ? 5 : 3;
-  for (let i = 0; i < n; i++) {
-    const x = -1.5 + ((i + f.r(0.3, 0.7)) / n) * 3, gone = f.r() < lost, fork: V3 = [x + f.r(-0.06, 0.06), -0.38, f.r(0, 0.1)];
-    if (gone) continue;
-    f.tube([x, 0.45, 0.02], fork, w * 1.3, w * 1.1, sides, Stuff.Bark, 0.45);
-    for (let k = 0; k < (cut === 2 ? 2 : 4); k++) {
-      const a = -1.57 + (k - 1.5) * 0.5 + f.r(-0.12, 0.12), mid = add(fork, [Math.cos(a) * 0.32, Math.sin(a) * 0.32, f.r(-0.06, 0.16)]), tip = add(mid, [Math.cos(a) * 0.12 + f.r(-0.08, 0.08), Math.sin(a) * 0.32, f.r(-0.04, 0.16)]);
-      f.tube(fork, mid, w, w * 0.75, sides, Stuff.Bark, 0.5);
-      f.tube(mid, tip, w * 0.75, 0.003, sides, Stuff.Stake, 0.95);
-    }
-  }
-  return f;
-}
-/** A roofless timber tower with a floor to throw from. */
-function tower(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 37), H = 2.8, W = 1.45, sides = cut === 0 ? 7 : 4, posts: [number, number][] = [[-W, -W], [W, -W], [W, W], [-W, W]];
-  posts.forEach(([x, y], i) => {
-    const [x2, y2] = posts[(i + 1) % 4]!;
-    f.tube([x * 1.08, y * 1.08, -1.2], [x, y, H + 1.45], 0.12, 0.10, sides, Stuff.Stake, 0.45);
-    for (const z of [0.1, H]) f.tube([x, y, z], [x2, y2, z], 0.09, 0.09, sides, Stuff.Stake, 0.5);
-    if (cut < 2) (f.tube([x, y, 0.1], [x2, y2, H], 0.055, 0.055, 4, Stuff.Stake, 0.4), f.tube([x2, y2, 0.1], [x, y, H], 0.055, 0.055, 4, Stuff.Stake, 0.4));
-    // planks around the floor, breast high
-    const n = cut === 2 ? 1 : 9, dx = (x2 - x) / n, dy = (y2 - y) / n, yaw = Math.atan2(dy, dx);
-    for (let k = 0; k < n; k++) f.box(x + dx * (k + 0.5), y + dy * (k + 0.5), H + 0.05, Math.hypot(dx, dy) * 0.94, 0.06, cut === 2 ? 1.15 : f.r(1.02, 1.24), yaw, Stuff.Stake, 0.4 + 0.3 * f.r());
-  });
-  const n = cut === 2 ? 1 : 8;
-  for (let k = 0; k < n; k++) f.box(0, -W + ((k + 0.5) / n) * 2 * W, H, 2 * W + 0.3, ((2 * W) / n) * 0.94, 0.07, 0, Stuff.Stake, 0.55 + 0.2 * f.r());
-  if (cut < 2) {
-    for (const x of [-0.25, 0.25]) f.tube([x, W + 0.75, -0.1], [x, W + 0.05, H + 0.7], 0.04, 0.04, 4, Stuff.Stake, 0.6);
-    for (let k = 0; k < 9; k++) f.tube([-0.25, W + 0.7 - k * 0.075, 0.25 + k * 0.33], [0.25, W + 0.7 - k * 0.075, 0.25 + k * 0.33], 0.025, 0.025, 3, Stuff.Stake, 0.6);
-  }
-  return f;
-}
-/** A light bolt-thrower on its stand, at breast height on a tower's floor and pointing at the enemy, who is at -y. */
-function scorpion(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 53), floor = 2.87, z = floor + 1.28, sides = cut === 0 ? 6 : 4;
-  for (const [x, y] of [[0, -0.75], [-0.42, 0.25], [0.42, 0.25]] as const) f.tube([x, y - 0.35, floor], [0, -0.4, z - 0.1], 0.04, 0.035, sides, Stuff.Stake, 0.5);
-  f.tube([0, 0.65, z - 0.12], [0, -0.95, z], 0.06, 0.06, 4, Stuff.Stake, 0.6);
-  // two upright springs of twisted sinew in a frame, and an arm drawn back from each
-  for (const side of [-1, 1]) {
-    f.tube([side * 0.2, -0.85, z - 0.24], [side * 0.2, -0.85, z + 0.26], 0.07, 0.07, sides, Stuff.Hide, 0.6);
-    f.tube([side * 0.2, -0.85, z], [side * 0.62, -0.62, z], 0.035, 0.02, sides, Stuff.Stake, 0.45);
-    if (cut < 2) f.tube([side * 0.62, -0.62, z], [0, 0.2, z + 0.05], 0.008, 0.008, 3, Stuff.Straw, 0.7);
-  }
-  for (const up of [-0.27, 0.27]) f.box(0, -0.85, z + up - 0.03, 0.62, 0.2, 0.06, 0, Stuff.Stake, 0.5);
-  if (cut < 2) f.tube([0, 0.2, z + 0.07], [0, -0.95, z + 0.08], 0.014, 0.014, 4, Stuff.Bark, 0.4);
-  return f;
-}
-/** Three metres of one row of forked boughs, sunk in the ground with their sharpened ends out. */
-function cippi(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 43), n = cut === 0 ? 7 : cut === 1 ? 5 : 3, w = cut === 0 ? 0.022 : cut === 1 ? 0.03 : 0.055;
-  for (let i = 0; i < n; i++) {
-    const x = -1.5 + ((i + f.r(0.2, 0.8)) / n) * 3, y = f.r(-0.3, 0.3), fork: V3 = [x, y - 0.08, f.r(0.05, 0.16)];
-    f.tube([x, y, -0.2], fork, w * 1.3, w * 1.1, cut === 0 ? 5 : 3, Stuff.Bark, 0.5);
-    for (let k = 0; k < (cut === 2 ? 2 : 4); k++) {
-      const a = -1.57 + f.r(-1.1, 1.1), out = f.r(0.3, 0.55), mid = add(fork, [Math.cos(a) * out * 0.6, Math.sin(a) * out * 0.6, f.r(0.12, 0.3)]), tip = add(mid, [Math.cos(a) * out * 0.6, Math.sin(a) * out * 0.6, f.r(0.06, 0.25)]);
-      f.tube(fork, mid, w, w * 0.8, cut === 0 ? 5 : 3, Stuff.Bark, 0.55);
-      f.tube(mid, tip, w * 0.8, 0.002, cut === 0 ? 5 : 3, Stuff.Stake, 0.95);
-    }
-  }
-  return f;
-}
-/** Bundles of brushwood and a hurdle, thrown down in a ditch. */
-function bundles(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 47), n = cut === 2 ? 4 : 7;
-  for (let i = 0; i < n; i++) {
-    const a = f.r(-0.6, 0.6) + (i % 3 === 0 ? 1.4 : 0), x = f.r(-1.3, 1.3), y = f.r(-0.45, 0.45), z = 0.02 + 0.1 * (i % 3), long = f.r(0.7, 1.0), c = Math.cos(a) * long, s = Math.sin(a) * long, twigs = cut === 0 ? 11 : cut === 1 ? 5 : 1;
-    for (let k = 0; k < twigs; k++) {
-      const u = twigs > 1 ? f.r(-0.13, 0.13) : 0, v = twigs > 1 ? f.r(0, 0.22) : 0.1, w = twigs > 1 ? (cut === 0 ? 0.018 : 0.04) : 0.13, tilt = f.r(-0.06, 0.06);
-      f.tube([x - c - s * u, y - s + c * u, z + v - tilt], [x + c - s * u, y + s + c * u, z + v + tilt], w, w * 0.6, 3, Stuff.Bark, 0.4 + 0.45 * f.r());
-    }
-  }
-  return f;
-}
-/** Four metres of dressed stone wall along x, one metre high and one thick, stretched to fit. */
+export const LOPPED = 3;/** A roofless timber tower with a floor to throw from. *//** A light bolt-thrower on its stand, at breast height on a tower's floor and pointing at the enemy, who is at -y. *//** Three metres of one row of forked boughs, sunk in the ground with their sharpened ends out. *//** Bundles of brushwood and a hurdle, thrown down in a ditch. *//** Four metres of dressed stone wall along x, one metre high and one thick, stretched to fit. */
 function masonry(seed: number, cut: Cut): Folder {
   const f = new Folder(seed * 29), L = 2.02;
   f.quad([-L, -0.5, -1], [L, -0.5, -1], [L, -0.5, 1], [-L, -0.5, 1], Stuff.Ashlar);
@@ -419,59 +313,6 @@ function masonry(seed: number, cut: Cut): Folder {
   if (cut < 2) for (let i = 0; i < 4; i++) f.box(-1.5 + i, 0, 1, 0.98, f.r(0.9, 1.12), f.r(0.03, 0.13), 0, Stuff.Ashlar, 0.6);
   return f;
 }
-/** The steep face of a turf bank, three metres along x and one metre high: sods laid in courses, with ragged grass along the lip. It leans back over the earth behind it, towards y. */
-function sods(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 37), L = 1.53, prof: [number, number][] = [[-0.08, -0.35], [0.0, 0.0], [0.26, 0.52], [0.44, 0.95], [0.56, 1.03], [1.2, 0.97]], bits = cut === 0 ? 10 : cut === 1 ? 5 : 1;
-  const at = (i: number, j: number): V3 => { const [y, z] = prof[j]!, x = -L + (2 * L * i) / bits, w = i % bits ? Math.sin(i * 7.3 + j * 3.1 + seed) * 0.035 : 0; return [x, y + w, z + (j > 2 ? w * 0.8 : 0)]; };
-  for (let i = 0; i < bits; i++) for (let j = 0; j < 5; j++) f.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), Stuff.Sod, j > 2 ? 0.95 : 0.5);
-  for (let i = 0; i < [70, 24, 0][cut]!; i++) {
-    const x = f.r(-L, L), y = f.r(0.40, 0.62), h = f.r(0.05, 0.13), lean = f.r(-0.05, 0.05);
-    f.tri([x - 0.012, y, 0.96], [x + 0.012, y, 0.96], [x + lean, y - f.r(0, 0.08), 1 + h], Stuff.Sod, 0.95);
-  }
-  return f;
-}
-
-/** A war galley drawn up with her stern to the land at -x and her ram out over the water: about 36 metres long, 5 wide, the deck a man and a half above it. Mast and sails are ashore, as before any fight. */
-function galley(seed: number, cut: Cut): Folder {
-  const f = new Folder(seed * 71), n = [26, 14, 6][cut]!, L = 18;
-  const beam = (t: number): number => 2.5 * Math.min(1, 1.25 * Math.sin(Math.PI * Math.min(1, 0.02 + t * 0.95)) ** 0.55), rise = (t: number): number => 5.2 * Math.max(0, 0.16 - t) ** 1.2 * 7 + 1.4 * Math.max(0, t - 0.93) * 14;
-  // from the keel up to the rail: how far out, and how high
-  const ribs: [number, number][] = [[0.04, -1.1], [0.62, -0.55], [0.86, 0.35], [0.84, 1.1], [1, 1.35], [1, 2.2]];
-  const at = (i: number, j: number, k: number): V3 => { const t = i / n, [out, z] = ribs[j]!; return [-L + 2 * L * t, k * out * beam(t), z + rise(t) * (z + 1.1) / 3.3]; };
-  for (let i = 0; i < n; i++)
-    for (const k of [1, -1]) {
-      for (let j = 0; j < 5; j++) {
-        const q = [at(i, j, k), at(i + 1, j, k), at(i + 1, j + 1, k), at(i, j + 1, k)] as [V3, V3, V3, V3];
-        if (k > 0) q.reverse();
-        f.quad(...q, Stuff.Stake, j < 2 ? 0.12 : j === 3 ? 0.2 : 0.62);
-      }
-      const deck = [at(i, 5, k), at(i + 1, 5, k), at(i + 1, 5, 0), at(i, 5, 0)] as [V3, V3, V3, V3];
-      if (k < 0) deck.reverse();
-      f.quad(...deck, Stuff.Stake, 0.85);
-    }
-  // the stern post sweeps up and forward into a fan, which was taken as a trophy
-  const post = at(0, 5, 0), fan = cut === 2 ? 1 : 4;
-  for (let i = 0; i < fan; i++) {
-    const a: V3 = [post[0] - 0.7, 0, post[2] + 1.5 + i * 0.1], b: V3 = [post[0] + 0.5 + i * 0.35, 0, post[2] + 3 - i * 0.12];
-    f.tube(add(post, [0, 0, -0.5]), a, 0.16, 0.13, cut === 0 ? 6 : 4, Stuff.Stake, 0.5);
-    f.tube(a, b, 0.12, 0.05, cut === 0 ? 6 : 4, Stuff.Stake, 0.7);
-  }
-  f.tube([L - 1, 0, -0.35], [L + 1.9, 0, -0.3], 0.34, 0.16, cut === 0 ? 8 : 4, Stuff.Bark, 0.3);
-  if (cut === 2) return f;
-  for (const k of [1, -1]) {
-    f.tube([-L + 3.2, k * 2, 2.7], [-L + 0.4, k * 2.9, -0.7], 0.08, 0.07, 4, Stuff.Stake, 0.7);
-    f.quad([-L + 0.9, k * 2.85, -0.3], [-L + 0.2, k * 2.95, -0.9], [-L - 0.2, k * 2.95, -0.5], [-L + 0.4, k * 2.85, 0.1], Stuff.Stake, 0.8);
-    f.tube([-L - 0.4, k * 0.6, -0.4], [-L + 1.6, k * 0.6, post[2] - 0.6], 0.05, 0.05, 4, Stuff.Stake, 0.6);
-    for (let i = 0; i < (cut === 0 ? 27 : 9); i++) {
-      const x = -L + 6 + ((i + 0.5) / (cut === 0 ? 27 : 9)) * 24, y = k * beam((x + L) / (2 * L)) * 1.012;
-      const o = (dx: number, z: number): V3 => [x + dx, y, z], q = [o(-0.17, 1.5), o(0.17, 1.5), o(0.17, 1.85), o(-0.17, 1.85)] as [V3, V3, V3, V3];
-      if (k > 0) q.reverse();
-      f.quad(...q, Stuff.Dark);
-    }
-  }
-  return f;
-}
-
 export const MODELS = {
   willow: (s: number, c: Cut) => tree("willow", s, c),
   poplar: (s: number, c: Cut) => tree("poplar", s, c),
@@ -486,7 +327,6 @@ export const MODELS = {
   alder: (s: number, c: Cut) => tree("alder", s, c),
   birch: (s: number, c: Cut) => tree("birch", s, c),
   fern,
-  sods,
   reed,
   rock,
   house: (s: number, c: Cut) => house(s, c),
@@ -496,19 +336,11 @@ export const MODELS = {
   punicTent: (s: number, c: Cut) => tent(s, c, false),
   rampart,
   masonry,
-  palisade,
-  boughs,
-  tower,
-  scorpion,
-  cippi,
-  bundles,
-  galley,
 } satisfies Record<string, (seed: number, cut: Cut) => Folder>;
 export type Model = keyof typeof MODELS;
 /** Different shapes of each model, and about how tall it stands, which decides when a simpler cut will do. */
 export const FORMS: Record<Model, { shapes: number; tall: number }> = {
   willow: { shapes: 3, tall: 6.5 }, poplar: { shapes: 2, tall: 13 }, olive: { shapes: 3, tall: 4.6 }, oak: { shapes: 3, tall: 8 }, pine: { shapes: 3, tall: 9 }, cypress: { shapes: 1, tall: 11 }, scrub: { shapes: 3, tall: 1.6 }, thorn: { shapes: 2, tall: 1.6 }, reed: { shapes: 2, tall: 2 },
-  rock: { shapes: 3, tall: 1.4 }, house: { shapes: 6, tall: 9 }, ruin: { shapes: 6, tall: 7 }, stack: { shapes: 2, tall: 4 }, romanTent: { shapes: 8, tall: 3 }, punicTent: { shapes: 4, tall: 3 }, rampart: { shapes: 2, tall: 5 }, masonry: { shapes: 1, tall: 5 }, sods: { shapes: 2, tall: 3 },
+  rock: { shapes: 3, tall: 1.4 }, house: { shapes: 6, tall: 9 }, ruin: { shapes: 6, tall: 7 }, stack: { shapes: 2, tall: 4 }, romanTent: { shapes: 8, tall: 3 }, punicTent: { shapes: 4, tall: 3 }, rampart: { shapes: 2, tall: 5 }, masonry: { shapes: 1, tall: 5 },
   highOak: { shapes: 3, tall: 19 }, beech: { shapes: 3, tall: 21 }, alder: { shapes: 3, tall: 13 }, birch: { shapes: 3, tall: 14 }, fern: { shapes: 3, tall: 0.8 },
-  palisade: { shapes: 2 * RUIN, tall: 1.8 }, boughs: { shapes: 2 * LOPPED, tall: 0.6 }, tower: { shapes: 2, tall: 5.5 }, scorpion: { shapes: 1, tall: 1.6 }, cippi: { shapes: 4, tall: 0.8 }, bundles: { shapes: 4, tall: 0.7 }, galley: { shapes: 2, tall: 7 },
 };

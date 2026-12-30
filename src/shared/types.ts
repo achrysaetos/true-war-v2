@@ -1,3 +1,5 @@
+import type { LandName } from "../ground/lands.ts";
+
 /**
  * What the parts of the game say to each other. Positions are metres on the field, x to the right and y up the map,
  * from its lower left corner. Angles are radians, 0 to the right and growing anticlockwise. Time is seconds as watched.
@@ -46,14 +48,17 @@ export interface Order {
 /** One order for every unit of a side, in the order the player drew them. */
 export type Plan = Order[];
 
+/** Nobody enters a river, the sea, a cliff or a wall. The rest slows whoever crosses it. */
 export interface Area {
-  kind: "river" | "hill" | "woods" | "marsh";
+  kind: "river" | "ford" | "sea" | "cliff" | "wall" | "hill" | "woods" | "marsh";
   outline: Vec[];
 }
 
 export interface Ground {
   width: number;
   height: number;
+  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
+  land?: LandName;
   areas: Area[];
 }
 

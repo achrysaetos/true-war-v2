@@ -141,6 +141,10 @@ export class BattleStage {
       return [w / 2 + (dot(d, e.right) / z) * e.focal * (h / 2), h / 2 - (dot(d, e.up) / z) * e.focal * (h / 2)];
     };
   }
+  /** Takes farms and trees away from where units stand. */
+  clear(posts: [number, number][]): void {
+    this.land.clear(posts);
+  }
   /** The ground's height at a place, in metres. */
   height(x: number, y: number): number {
     return this.land.height(x, y);

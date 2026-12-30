@@ -7,7 +7,7 @@ struct Place {
   paper: vec4f,
   earth: vec4f,                                          // and how green the grass is
   plotA: vec4f, plotB: vec4f, straw: vec4f,
-  green: vec4f,                                          // and whether banks are faced with turf
+  green: vec4f,
   mix_: vec4f,                                           // farmed, grassy, stony, sandy
   field: vec4f,                                          // the armies' field in metres, finest mesh step, metres of country a cell
   wind: vec4f,                                           // metres a second, then its strength, then how wet the ground is
@@ -112,7 +112,7 @@ fn crag(w: vec3f, turned: f32, size: f32, px: f32) -> vec3f {
   let farm = L.mix_.x; let grassy = L.mix_.y; let stony = L.mix_.z; let sandy = L.mix_.w;
 
   // feet: straw broken first in patches, then all of it, down to the pale silt
-  let W = wearAt(p); let tooth = 0.5 + g2 * 0.95 + g1 * 0.5 * nearK + g3 * 0.5; let trod = max(troddenAt(p, W.r), ink.z * 0.8 * (1.0 - L.green.w)); let bare = smoothstep(tooth - 0.30, tooth + 0.30, trod * 1.12) * smoothstep(0.0, 0.16, trod);
+  let W = wearAt(p); let tooth = 0.5 + g2 * 0.95 + g1 * 0.5 * nearK + g3 * 0.5; let trod = max(troddenAt(p, W.r), ink.z * 0.8); let bare = smoothstep(tooth - 0.30, tooth + 0.30, trod * 1.12) * smoothstep(0.0, 0.16, trod);
 
   var c = L.paper.rgb; var bump = vec2f(0.0); let steep = smoothstep(0.34, 0.62, slope + g2 * 0.16 + g3 * 0.10) * (0.35 + 0.65 * max(stony, 0.4)) * (1.0 - ink.z);
   let dry = smoothstep(4.0, 40.0, bank + g2 * 26.0); let level = 1.0 - smoothstep(0.07, 0.20, slope);
@@ -165,8 +165,7 @@ fn crag(w: vec3f, turned: f32, size: f32, px: f32) -> vec3f {
   let worked = smoothstep(0.3, 0.7, ink.z); let face = worked * smoothstep(0.30, 0.85, slope); let sunk = worked * smoothstep(-0.25, -1.1, S.w);
   if (worked > 0.01) {
     let level_ = vec2f(-grad.y, grad.x) / max(slope, 0.01); let u = dot(p, level_); let streak = textureSampleLevel(grainMap, tiled, vec2f(u / 1.3, o.world.z / 9.0), 0.0).r - 0.5;
-    let raw = L.earth.rgb * (0.93 + streak * 0.30 * midK + g1 * 0.16 * nearK); c = mix(c, raw, max(face * 0.75, sunk * 0.8) * (1.0 - L.green.w)); c *= 1.0 - 0.17 * sunk;
-    c = mix(c, L.green.rgb * (1.02 + g2 * 0.15 + g1 * 0.2 * nearK), max(face, worked * smoothstep(0.1, 0.6, S.w)) * L.green.w * 0.8);
+    let raw = L.earth.rgb * (0.93 + streak * 0.30 * midK + g1 * 0.16 * nearK); c = mix(c, raw, max(face * 0.75, sunk * 0.8)); c *= 1.0 - 0.17 * sunk;
   }
   // roads
   let lane = smoothstep(0.35, 0.65, ink.x + g2 * 0.35 + g1 * 0.12 * nearK); c = mix(c, mix(L.paper.rgb, L.earth.rgb, 0.45) * (1.0 + g1 * 0.14 * nearK + g2 * 0.10), lane * 0.85);

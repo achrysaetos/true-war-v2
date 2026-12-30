@@ -89,9 +89,13 @@ export const RULES = {
   after: 12,
 };
 
-/** Share of its speed a unit keeps on this ground. Nobody crosses a river. */
+/** Share of its speed a unit keeps on this ground. Nobody enters where it is 0. */
 export const PACE: Record<Area["kind"], { foot: number; horse: number }> = {
   river: { foot: 0, horse: 0 },
+  sea: { foot: 0, horse: 0 },
+  cliff: { foot: 0, horse: 0 },
+  wall: { foot: 0, horse: 0 },
+  ford: { foot: 0.6, horse: 0.7 },
   hill: { foot: 0.75, horse: 0.6 },
   woods: { foot: 0.7, horse: 0.4 },
   marsh: { foot: 0.5, horse: 0.35 },
