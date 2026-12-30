@@ -13,7 +13,7 @@ export interface Vec {
 export type Side = 0 | 1;
 
 /** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
-export type Kind = "heavy" | "light" | "skirmisher" | "cavalry" | "lightCavalry";
+export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels";
 
 export interface Unit {
   id: string;
@@ -21,10 +21,31 @@ export interface Unit {
   name: string;
   kind: Kind;
   people: string;
-  /** Its strength in the rules. The field shows more: see `stands`. */
+  /** Its strength in the rules, which need not be whole. The field shows more: see `heads`. */
   men: number;
   /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
   quality?: number;
+  /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
+  group?: string;
+  /** How its men are ranked. Left out, they stand in one solid block. */
+  companies?: Companies;
+}
+
+/**
+ * The bodies a unit is drawn up in, such as maniples: how many, and the files and ranks of each. Lengths are metres of the
+ * field, like all others. The rules know the unit's outline and nothing about its companies.
+ */
+export interface Companies {
+  count: number;
+  files: number;
+  ranks: number;
+  /** From man to man along the front, and from rank to rank. */
+  spacing: [file: number, rank: number];
+  /** Open ground between two companies side by side, and between one line of them and the next. */
+  gap: number;
+  behind: number;
+  /** Who stands in the first company, the second and so on, over and over. Left out, all are the unit's `people`. */
+  peoples?: string[];
 }
 
 /** A formation: the middle of its body, the way it faces, and how wide its front is. Its depth follows from its men. */
@@ -50,7 +71,8 @@ export type Plan = Order[];
 
 /** Nobody enters a river, the sea, a cliff or a wall. The rest slows whoever crosses it. */
 export interface Area {
-  kind: "river" | "ford" | "sea" | "cliff" | "wall" | "hill" | "woods" | "marsh";
+  /** Nobody crosses a river, the sea, a cliff or a wall. A ford slows. A wall shelters those who hold it, and is at most 3 m thick. */
+  kind: "river" | "hill" | "woods" | "marsh" | "cliff" | "sea" | "wall" | "ford";
   outline: Vec[];
 }
 
@@ -73,12 +95,20 @@ export interface Scenario {
   ground: Ground;
   armies: [Army, Army];
   units: Unit[];
+  /** The wings and lines that units belong to, by `Unit.group`. */
+  groups?: Record<string, Group>;
+}
+
+export interface Group {
+  name: string;
+  /** Who leads it, and the unit he rides with. */
+  leader?: { name: string; with: string };
 }
 
 export interface Army {
   name: string;
   general: string;
-  /** Real men on the field, shared out over its units by their `men`. Each of them is drawn. */
+  /** Real men on the field, each of them drawn. Units without `companies` share them out by their `men`. */
   strength: number;
   /** Where this side may set up. */
   zone: { min: Vec; max: Vec };
@@ -89,13 +119,16 @@ export interface Army {
 /** How many real men one man of the rules stands for. */
 export const stands = ({ armies, units }: Scenario, side: Side) => armies[side].strength / units.reduce((n, u) => n + (u.side === side ? u.men : 0), 0);
 
+/** The real men of a unit. */
+export const heads = (scenario: Scenario, unit: Unit) => (unit.companies ? unit.companies.count * unit.companies.files * unit.companies.ranks : Math.round(unit.men * stands(scenario, unit.side)));
+
 /** "support" stands close behind a friend's fight, "fallBack" gives ground in order, "pursue" goes after a beaten enemy. */
 export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot" | "fallBack" | "pursue" | "rout" | "gone";
 
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
   | "hold" | "path" | "target"
-  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "horn" | "broken" | "over";
+  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "refills" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */
 export interface UnitState extends Formation {

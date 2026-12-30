@@ -9,16 +9,34 @@
     "hunt": "node --experimental-strip-types --no-warnings src/hunt/hunt.ts",
     "try": "node --experimental-strip-types --no-warnings src/battles/try.ts",
     "tell": "node --experimental-strip-types --no-warnings src/battles/tell.ts",
+    "unused": "knip",
     "test": "node --experimental-strip-types --no-warnings --test 'src/**/*.test.ts'"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@webgpu/types": "^0.1.74",
+    "knip": "^6.59.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^6.0.1",
     "@fontsource/libre-caslon-text": "^6.0.0"
+  },
+  "knip": {
+    "entry": [
+      "src/app/main.ts",
+      "dev/**/*.mjs",
+      "src/view/sound/tools/render.ts",
+      "src/view/sound/tools/offline.ts"
+    ],
+    "ignoreExportsUsedInFile": true,
+    "ignoreDependencies": [
+      "@fontsource/.*",
+      "playwright"
+    ],
+    "exclude": [
+      "duplicates"
+    ]
   }
 }

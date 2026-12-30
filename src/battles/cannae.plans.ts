@@ -1,27 +1,9 @@
-import type { Order, Plan, Vec } from "../shared/types.ts";
+import type { Vec } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
-
-/** A plan a player might draw at Cannae, and what a sensible player expects of it. */
-export interface Trial {
-  name: string;
-  /** Null where a sensible player would call it a close thing. */
-  wins: boolean | null;
-  plan: Plan;
-}
+import { type Change, drawer, type Trial } from "./trials.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
-type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
-
-/** The starting line with some units placed or sent elsewhere. */
-export function draw(changes: Record<string, Change>): Plan {
-  const plan = cannae.armies[0].plan;
-  for (const id in changes) if (!plan.some((o) => o.unit === id)) throw new Error(`No unit ${id}`);
-  return plan.map((o): Order => {
-    const { path = o.path, target, ...start } = changes[o.unit] ?? {};
-    return { ...o, start: { ...o.start, ...start }, path, ...(target && { target }) };
-  });
-}
-
+const draw = drawer(cannae);
 const line = ["gauls-1", "iberians-1", "gauls-2", "iberians-2", "gauls-3"];
 const foot = [...line, "libyans-1", "libyans-2", "libyans-3", "libyans-4"];
 const light = ["slingers", "javelins"];
@@ -63,6 +45,13 @@ export const hannibal = draw({
   ...jaws,
   ...numidians,
 });
+
+export const groups: [string, RegExp][] = [
+  ["all", /./],
+  ["horse", /hasdrubal|numidians/],
+  ["Libyans", /libyans/],
+  ["centre", /gauls|iberians/],
+];
 
 export const trials: Trial[] = [
   { name: "Hannibal's trap", wins: true, plan: hannibal },
@@ -112,17 +101,3 @@ export const trials: Trial[] = [
     }),
   },
 ];
-
-/** The same plan with one group of units shifted together, as an unsteady hand would draw it. */
-export function nudge(plan: Plan, ids: (id: string) => boolean, by: Vec): Plan {
-  const move = (p: Vec) => v(p.x + by.x, p.y + by.y);
-  return plan.map((o) => (ids(o.unit) ? { ...o, start: { ...o.start, at: move(o.start.at) }, path: o.path.map(move) } : o));
-}
-
-/** The same plan as a hand would copy it: every point off by up to this many metres. The same seed always gives the same copy. */
-export function redraw(plan: Plan, seed: number, off: number): Plan {
-  let s = seed * 7919 + 17;
-  const next = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const near = (p: Vec) => v(p.x + (next() * 2 - 1) * off, p.y + (next() * 2 - 1) * off);
-  return plan.map((o) => ({ ...o, start: { ...o.start, at: near(o.start.at) }, path: o.path.map(near) }));
-}
