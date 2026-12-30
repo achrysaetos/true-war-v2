@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>html, body { margin: 0; height: 100%; background: #f7f3ea } #field { position: fixed; inset: 0 } #field canvas { position: absolute; inset: 0; width: 100%; height: 100% }</style>
+<div id="field"></div>
+<script type="module">
+  import "/src/app/style.css";
+  import { cannae } from "/src/battles/cannae.ts";
+  import { trials } from "/src/battles/cannae.plans.ts";
+  import { simulate } from "/src/rules/simulate.ts";
+  import { paint } from "/src/view/field.ts";
+  const asked = new URLSearchParams(location.search), plan = trials[asked.get("plan")]?.plan ?? cannae.armies[0].plan;
+  const recording = (window.recording = simulate(cannae, [plan, cannae.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, cannae));
+  const { muster, stage } = field, { camera, device } = stage;
+  /** Draws one picture and answers with it. `pose` stands the camera by hand, in metres of the field. */
+  window.shoot = async (mode, time, pose) => {
+    field.look(mode);
+    field.show(recording, time);
+    while (mode === "watch" && !muster.around(time * 10)) muster.work(time * 10);
+    const at = () => (pose ? { ...pose, x: pose.x - cannae.ground.width / 2, y: pose.y - cannae.ground.height / 2 } : camera.want);
+    camera.jump(at());
+    // the wear on the ground is laid down a little in every picture
+    for (let last = -1; mode === "watch" && last !== stage.land.seenTo; ) (last = stage.land.seenTo), stage.land.remember(time * 10, 360, 50);
+    let url = "";
+    for (let k = 0; k < 2; k++) {
+      camera.jump(at());
+      const began = performance.now();
+      field.show(recording, time);
+      if (pose) (camera.jump(at()), stage.draw(time, performance.now()));
+      url = stage.canvas.toDataURL("image/png");
+      await device.queue.onSubmittedWorkDone();
+      window.took = performance.now() - began;
+    }
+    return url;
+  };
+  window.ready = true;
+</script>

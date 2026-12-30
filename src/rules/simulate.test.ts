@@ -155,6 +155,20 @@ test("nobody chases: after breaking its enemy a unit goes on along its arrow", (
   assert.ok(track("horse").some((s) => Math.hypot(s.at.x - 500, s.at.y - 400) < 2));
 });
 
+test("light horse slips away from heavier horse, and strikes an enemy who is busy", () => {
+  const chased = field(
+    { id: "light", side: 0, kind: "lightCavalry", men: 160, width: 60, at: v(400, 350) },
+    { id: "heavy", side: 1, kind: "cavalry", men: 200, width: 60, at: v(400, 550), target: "light" },
+  );
+  assert.ok(chased.when("heavy", "contact") > 35 && chased.when("heavy", "rear") > 35);
+  const behind = field(
+    { id: "light", side: 0, kind: "lightCavalry", men: 160, width: 60, at: v(550, 300), path: [v(550, 420), v(400, 385)] },
+    { id: "anvil", side: 0, at: v(400, 250), path: [v(400, 300)] },
+    { id: "legion", side: 1, at: v(400, 340), path: [v(400, 100)] },
+  );
+  assert.ok(behind.when("light", "rear") < 90);
+});
+
 test("a target is followed wherever it goes", () => {
   const { recording } = field(
     { id: "hunter", side: 0, kind: "cavalry", men: 300, at: v(100, 100), target: "prey" },

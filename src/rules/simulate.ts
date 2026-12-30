@@ -257,7 +257,7 @@ class Battle {
       else say("fallBack", "spent");
       return;
     }
-    if (b.missiles > 0 && !this.horn && (b.kind.shy || b.next >= b.route.length) && this.evade(b, say)) {
+    if (b.missiles > 0 && !this.horn && (b.kind.shy || b.next >= b.route.length) && this.evade(b, before, say)) {
       this.aim(i, b);
       return;
     }
@@ -314,15 +314,16 @@ class Battle {
     this.hold(i, b, shot, before, say);
   }
 
-  /** Missile troops keep their distance while they have something to throw. False when nobody is near or there is no room. */
-  evade(b: Body, say: (doing: Doing, because: Cause, foe?: number) => void): boolean {
-    const near = b.because === "evades" ? RULES.evade * 2 : RULES.evade;
+  /** Missile troops keep their distance while they have something to throw. False when nobody is near, or when it is caught. */
+  evade(b: Body, before: Claim[], say: (doing: Doing, because: Cause, foe?: number) => void): boolean {
     let close = -1;
     let closest = Infinity;
     for (const j of this.sides[1 - b.unit.side]) {
       const foe = this.bodies[j];
-      if (foe.fled >= 0 || foe.kind.shy) continue;
-      const g = gap(b, foe, near);
+      // Whoever is busy with a friend will not come.
+      if (foe.fled >= 0 || foe.kind.shy || (before[j].pinned && b.striker !== j)) continue;
+      const room = (RULES.evade.metres + RULES.evade.seconds * foe.kind.speed) * (b.because === "evades" ? 2 : 1);
+      const g = gap(b, foe, room);
       if (g < closest) [closest, close] = [g, j];
     }
     if (close < 0) return false;
@@ -332,7 +333,13 @@ class Battle {
     const [ax, ay] = [(b.x - foe.x) / apart + hx, (b.y - foe.y) / apart + hy];
     const far = length(ax, ay);
     const [nx, ny] = far > 0.1 ? [ax / far, ay / far] : [hx, hy];
-    if (!this.inside(b, b.x + nx * 5, b.y + ny * 5)) return false;
+    if (!this.inside(b, b.x + nx * 5, b.y + ny * 5)) {
+      // Nowhere left to go: it turns and waits for him.
+      if (b.metres > 0 || b.striker >= 0) return false;
+      this.lookAt(b, foe);
+      say("stand", "hold", close);
+      return true;
+    }
     this.go(b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
     say("fallBack", "evades", close);
     return true;
@@ -350,7 +357,8 @@ class Battle {
       const g = gap(b, foe, 80);
       if (g < closest) [closest, close] = [g, j];
     }
-    if (shot >= 0 && !this.horn && b.because !== "returns") {
+    const chance = close >= 0 && closest <= b.kind.ring && before[close].pinned;
+    if (shot >= 0 && !chance && !this.horn && b.because !== "returns") {
       this.lookAt(b, this.bodies[shot]);
       return say("shoot", "hold", shot);
     }
