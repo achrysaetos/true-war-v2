@@ -1,6 +1,5 @@
-/** Fights whole wars with the commander's own plans, and at Zama with one that wins, copied by an unsteady hand, and the new men given out in several ways. `npm run war [-- copies]` */
-import { redraw } from "../battles/trials.ts";
-import { others } from "../battles/zama.plans.ts";
+/** Fights whole wars with every plan that is meant to win, copied by an unsteady hand, and the new men given out in several ways. `npm run war [-- copies]` */
+import { redraw, trialsOf } from "../battles/trials.ts";
 import { simulate } from "../rules/simulate.ts";
 import { hannibal as war } from "./hannibal.ts";
 import { after, field, muster, type Roll } from "./war.ts";
@@ -8,11 +7,11 @@ import { after, field, muster, type Roll } from "./war.ts";
 const ways: Record<string, (roll: Roll) => string[]> = {
   "nobody takes new men": () => [],
   "the weakest first": (roll) => Object.keys(roll).sort((a, b) => roll[a].strength - roll[b].strength),
-  "those without a mark": (roll) => Object.keys(roll).filter((id) => !roll[id].marks).sort((a, b) => roll[a].strength - roll[b].strength),
+  "those who lost a fifth": (roll) => Object.keys(roll).filter((id) => roll[id].strength < 0.8).sort((a, b) => roll[a].strength - roll[b].strength),
 };
-/** Hannibal's own plan loses at Zama. */
-const better = others.find((t) => t.wins)!.plan;
-const copies = Number(process.argv[2] ?? 10);
+/** In every battle he leads the army of the war, which at Zama is the other one. */
+const plans = await Promise.all(war.chapters.map(async ({ battle }) => (await trialsOf(battle.id, battle.armies[0].name !== war.army)).trials.filter((t) => t.wins)));
+const copies = Number(process.argv[2] ?? 24);
 for (const [name, give] of Object.entries(ways)) {
   const won = war.chapters.map(() => 0);
   const left = war.chapters.map(() => 0);
@@ -22,7 +21,7 @@ for (const [name, give] of Object.entries(ways)) {
     for (const [k, chapter] of war.chapters.entries()) {
       const { rows } = muster(war, chapter, roll, give(roll));
       const scenario = field(war, chapter, rows);
-      const recording = simulate(scenario, [redraw(chapter.battle.id === "zama" ? better : scenario.armies[0].plan, seed, 3), scenario.armies[1].plan]);
+      const recording = simulate(scenario, [redraw(plans[k][(seed * 7 + k * 3) % plans[k].length].plan, seed, 3), scenario.armies[1].plan]);
       const share = (r: Roll, of: (id: string) => number) => Object.keys(r).reduce((n, id) => n + of(id), 0) / Object.keys(r).length;
       roll = after(roll, chapter, rows, scenario, recording);
       came[k] += scenario.armies[0].strength;

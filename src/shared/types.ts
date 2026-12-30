@@ -100,7 +100,7 @@ export interface Ground {
   height: number;
   /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
-  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land\'s own middle. */
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
   middle?: Vec;
   areas: Area[];
   /** Nobody sees an enemy farther off than this many metres before the two have met. */
@@ -136,6 +136,14 @@ export interface Group {
   name: string;
   /** Who leads it, and the unit he rides with. */
   leader?: { name: string; with: string };
+  /** Where it may set up, when that is not where the rest of its army may. */
+  zone?: Zone;
+}
+
+/** A part of the field, by two of its corners. */
+export interface Zone {
+  min: Vec;
+  max: Vec;
 }
 
 export interface Army {
@@ -146,13 +154,16 @@ export interface Army {
   /** Real men on the field, each of them drawn. Units without `companies` share them out by their `men`. */
   strength: number;
   /** Where this side may set up. */
-  zone: { min: Vec; max: Vec };
+  zone: Zone;
   /** What history did. The enemy fights by it, and the player starts from it. */
   plan: Plan;
 }
 
 /** How many real men one man of the rules stands for. */
 export const stands = ({ armies, units }: Scenario, side: Side) => armies[side].strength / units.reduce((n, u) => n + (u.side === side ? u.men : 0), 0);
+
+/** Where a unit may set up. */
+export const zoneOf = ({ armies, groups }: Scenario, { side, group }: Unit): Zone => (group && groups?.[group]?.zone) || armies[side].zone;
 
 /** The real men of a unit. */
 export const heads = (scenario: Scenario, unit: Unit) => (unit.companies ? unit.companies.count * unit.companies.files * unit.companies.ranks : Math.round(unit.men * stands(scenario, unit.side)));
