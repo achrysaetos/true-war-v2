@@ -79,6 +79,9 @@ const sempronius = plan(1, (id, here) => {
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
+/** Hannibal's camp side, the thorns by the stream, and the bank the Romans came over. */
+const CAMP = { min: v(10, 10), max: v(400, 750) }, THORNS = { min: v(400, 20), max: v(900, 120) }, BANK = { min: v(490, 200), max: v(1020, 750) };
+
 export const trebia: Scenario = {
   id: "trebia",
   title: "The Trebia",
@@ -102,22 +105,22 @@ export const trebia: Scenario = {
   ],
   units,
   groups: {
-    africans: { name: "Africans" },
-    celts: { name: "Gauls", leader: { name: "Hannibal", with: "celts-2" } },
-    iberians: { name: "Iberians" },
-    light: { name: "Slingers and spearmen" },
-    "heavy-left": { name: "Left horse" },
-    "numidians-left": { name: "Left Numidians" },
-    "heavy-right": { name: "Right horse" },
-    "numidians-right": { name: "Right Numidians" },
-    mago: { name: "Mago's hidden men", leader: { name: "Mago", with: "mago-foot" } },
-    elephants: { name: "Elephants" },
-    "allies-right": { name: "Right allies" },
-    legions: { name: "Roman legions", leader: { name: "Sempronius", with: "legions-1" } },
-    "allies-left": { name: "Left allies" },
-    triarii: { name: "Triarii" },
-    velites: { name: "Velites" },
-    "horse-right": { name: "Roman horse" },
-    "horse-left": { name: "Allied horse" },
+    africans: { name: "Africans", zone: CAMP },
+    celts: { name: "Gauls", leader: { name: "Hannibal", with: "celts-2" }, zone: CAMP },
+    iberians: { name: "Iberians", zone: CAMP },
+    light: { name: "Slingers and spearmen", zone: CAMP },
+    "heavy-left": { name: "Left horse", zone: CAMP },
+    "numidians-left": { name: "Left Numidians", zone: CAMP },
+    "heavy-right": { name: "Right horse", zone: CAMP },
+    "numidians-right": { name: "Right Numidians", zone: CAMP },
+    mago: { name: "Mago's hidden men", leader: { name: "Mago", with: "mago-foot" }, zone: THORNS },
+    elephants: { name: "Elephants", zone: CAMP },
+    "allies-right": { name: "Right allies", zone: BANK },
+    legions: { name: "Roman legions", leader: { name: "Sempronius", with: "legions-1" }, zone: BANK },
+    "allies-left": { name: "Left allies", zone: BANK },
+    triarii: { name: "Triarii", zone: BANK },
+    velites: { name: "Velites", zone: BANK },
+    "horse-right": { name: "Roman horse", zone: BANK },
+    "horse-left": { name: "Allied horse", zone: BANK },
   },
 };

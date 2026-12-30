@@ -92,6 +92,9 @@ const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.comp
 
 const ground = groundOf("issus", SCALE, WIDTH, HEIGHT);
 
+/** Darius stands behind the river. Only some of his light men wait on the mountain beyond it. */
+const NORTH = { min: v(60, 320), max: v(980, 540) }, HEIGHTS = { min: v(840, 140), max: v(980, 320) };
+
 export const issus: Scenario = {
   id: "issus",
   title: "Issus",
@@ -118,15 +121,15 @@ export const issus: Scenario = {
     archers: { name: "Archers", leader: { name: "Antiochus", with: "archers" } },
     agrianians: { name: "Guard against the mountain", leader: { name: "Attalus", with: "agrianians" } },
     reserve: { name: "Hired and allied Greeks" },
-    nabarzanes: { name: "Persian horse by the sea", leader: { name: "Nabarzanes", with: "nabarzanes-1" } },
-    "cardaces-right": { name: "Right Cardacians" },
-    greeks: { name: "Hired Greeks of the king", leader: { name: "Thymondas", with: "greeks-1" } },
-    "cardaces-left": { name: "Left Cardacians", leader: { name: "Aristomedes", with: "cardaces-left-1" } },
-    bowmen: { name: "Archers and slingers" },
-    "left-horse": { name: "Medes and Hyrcanians on horseback" },
-    darius: { name: "The king and his guards", leader: { name: "Darius", with: "darius" } },
-    kinsmen: { name: "Royal kinsmen" },
-    levies: { name: "Levies of many peoples" },
-    mountain: { name: "Men on the mountain" },
+    nabarzanes: { name: "Persian horse by the sea", leader: { name: "Nabarzanes", with: "nabarzanes-1" }, zone: NORTH },
+    "cardaces-right": { name: "Right Cardacians", zone: NORTH },
+    greeks: { name: "Hired Greeks of the king", leader: { name: "Thymondas", with: "greeks-1" }, zone: NORTH },
+    "cardaces-left": { name: "Left Cardacians", leader: { name: "Aristomedes", with: "cardaces-left-1" }, zone: NORTH },
+    bowmen: { name: "Archers and slingers", zone: NORTH },
+    "left-horse": { name: "Medes and Hyrcanians on horseback", zone: NORTH },
+    darius: { name: "The king and his guards", leader: { name: "Darius", with: "darius" }, zone: NORTH },
+    kinsmen: { name: "Royal kinsmen", zone: NORTH },
+    levies: { name: "Levies of many peoples", zone: NORTH },
+    mountain: { name: "Men on the mountain", zone: HEIGHTS },
   },
 };

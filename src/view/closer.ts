@@ -12,8 +12,8 @@ export function whole(page: Vec, field: Vec): Fit {
 }
 type Fit = { scale: number; middle: Vec };
 
-/** Pixels round every man that his name may take. */
-const NAME = { x: 40, y: 26 };
+/** Pixels round every man that his name may take. Most names need the wide berth, which they get where the map can move without growing smaller. */
+const NAME = { x: 40, y: 26 }, WIDE = { x: 110, y: 26 };
 /** The map is never drawn smaller than this share of its size to make way for words. */
 const LEAST = 0.7;
 
@@ -23,15 +23,15 @@ const LEAST = 0.7;
  */
 export function beside(page: Vec, field: Vec, words: Vec, places: Vec[]): Fit {
   const all = whole(page, field);
-  for (let share = 1; share >= LEAST; share -= 0.02) {
+  for (const { share, name } of [{ share: 1, name: WIDE }, ...Array.from({ length: 1 + Math.round((1 - LEAST) / 0.02) }, (_, i) => ({ share: 1 - i * 0.02, name: NAME }))]) {
     const scale = all.scale * share, room = { x: page.x - SIDE - (field.x * scale) / 2, y: page.y - BAR - (field.y * scale) / 2 };
     const start = { x: Math.min(all.middle.x, room.x), y: Math.min(all.middle.y, room.y) };
-    const hidden = (by: Vec) => places.filter((p) => start.x + by.x + p.x * scale < words.x + NAME.x && start.y + by.y - p.y * scale < words.y + NAME.y);
+    const hidden = (by: Vec) => places.filter((p) => start.x + by.x + p.x * scale < words.x + name.x && start.y + by.y - p.y * scale < words.y + name.y);
     const reach = (axis: "x" | "y") => {
       const by = { x: 0, y: 0 };
       for (let under = hidden(by); under.length; under = hidden(by)) {
-        by[axis] += axis === "x" ? words.x + NAME.x - (start.x + by.x) - Math.min(...under.map((p) => p.x * scale)) + 0.01
-          : words.y + NAME.y - (start.y + by.y) + Math.max(...under.map((p) => p.y * scale)) + 0.01;
+        by[axis] += axis === "x" ? words.x + name.x - (start.x + by.x) - Math.min(...under.map((p) => p.x * scale)) + 0.01
+          : words.y + name.y - (start.y + by.y) + Math.max(...under.map((p) => p.y * scale)) + 0.01;
       }
       return by;
     };

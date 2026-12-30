@@ -1,4 +1,5 @@
 import { KINDS, PACE } from "../rules/kinds.ts";
+import { waysOf, type Ways } from "../rules/ways.ts";
 import { layout, widths } from "../shared/formation.ts";
 import type { Move } from "./foresight.ts";
 import { type Order, type Scenario, type Unit, type UnitState, type Vec, type Zone, zoneOf } from "../shared/types.ts";
@@ -20,7 +21,7 @@ export type Grip =
 
 export type Sheet = { orders: Orders; picked: string[] };
 /** Units that act as one: a wing, a line, or a unit that was taken out. They share one arrow. */
-export type Piece = { units: string[]; places: Vec[]; frame: Block; path: Vec[] };
+export type Piece = { units: string[]; places: Vec[]; frame: Block; path: Vec[]; target?: string };
 
 /** Within four degrees counts as straight. */
 const STRAIGHT = Math.PI / 45;
@@ -39,6 +40,7 @@ export class Hand {
   private readonly enemy: Orders;
   /** Rivers, and whatever else no foot can cross. */
   private readonly barred: Barred;
+  private readonly ways: Ways | null;
   /** In the middle of a battle: how everyone stands. Nobody can be placed any more, only sent, turned and widened. */
   private readonly now?: Map<string, UnitState>;
   constructor(scenario: Scenario, metres: number, midway?: UnitState[]) {
@@ -49,6 +51,7 @@ export class Hand {
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.homes = new Map(scenario.units.map((u) => [u.id, midway ? this.field : zoneOf(scenario, u)]));
     this.barred = { outlines: scenario.ground.areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
+    this.ways = waysOf(scenario.ground, false);
     this.enemy = byUnit(scenario.armies[1].plan);
   }
 
@@ -115,8 +118,8 @@ export class Hand {
   }
 
   /** Whether a piece will give ground step by step along its arrow. In the middle of a battle only those who are fighting do. */
-  givesGround({ units, frame, path }: Pick<Piece, "units" | "frame" | "path">) {
-    return givesGround(frame, path) && (!this.now || units.some((id) => this.isFighting(id)));
+  givesGround({ units, frame, path, target }: Pick<Piece, "units" | "frame" | "path" | "target">) {
+    return givesGround(frame, path, target) && (!this.now || units.some((id) => this.isFighting(id)));
   }
 
   private readonly land = (p: Vec) => clearOf(p, this.barred) ?? p;
@@ -155,15 +158,16 @@ export class Hand {
     const able = all.some((o) => this.moves(o.unit)) ? all.filter((o) => this.moves(o.unit)) : all;
     // Units that stand far apart have nobody in their middle, so their arrow starts from one of them.
     if (all.reduce((sum, o) => sum + o.start.width, 0) < frame.width * 0.35) {
-      const [{ path }] = able;
-      return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame: this.block(able[0]), path };
+      const [{ path, target }] = able;
+      return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame: this.block(able[0]), path, ...(target && { target }) };
     }
     const steps = able[0].path.length;
     const path = able.every((o) => o.path.length === steps)
       ? all[0].path.map((_, i) => middle(able.map((o) => o.path[i])))
       // Someone had to go round something: the arrow is that of whoever stands nearest the middle, and of the first when two stand as near.
       : able.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) - 1 ? b : a)).path;
-    return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path };
+    const target = able.find((o) => o.target)?.target;
+    return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path, ...(target && { target }) };
   }
 
   private pieceOf(orders: Orders, unit: string) {
@@ -204,9 +208,20 @@ export class Hand {
     if (lanes.filter(({ from }) => Math.abs(dot(from, right)) > frame.width / 8).length < 2 || all.length < 3) return ends;
     const central = lanes.filter(({ from, block }) => Math.abs(dot(from, right)) <= block.width);
     // Behind them, or before them when their arrow leads backwards.
-    const side = all.some((o) => givesGround(o.start, o.path)) ? 1 : -1;
+    const side = all.some((o) => givesGround(o.start, o.path, o.target)) ? 1 : -1;
     const edge = Math.max(-frame.depth / 2, ...central.map(({ from, block }) => side * dot(from, ahead) + block.depth / 2));
     return { ...ends, middle: add(frame.at, ahead, side * (edge + 14 * this.metres)) };
+  }
+
+  /** Whose body lies under the hand, and how far off it is. */
+  under({ orders }: Sheet, p: Vec): { unit: string; off: number } | undefined {
+    // Small units can be grabbed a little outside, up to a mark of 28 pixels, or 44 for a finger. The nearest one wins.
+    const room = (this.touch ? 22 : 14) * this.metres;
+    return Object.values(orders).map((order) => {
+      const block = this.block(order);
+      const grown = { ...block, width: Math.max(block.width + 10 * this.metres, room * 2), depth: Math.max(block.depth + 10 * this.metres, room * 2) };
+      return { unit: order.unit, off: outside(p, block), centre: apart(p, block.at), near: inside(p, grown) };
+    }).filter((u) => u.near).sort((a, b) => a.off - b.off || a.centre - b.centre)[0];
   }
 
   /** What lies under the hand, smallest things first. */
@@ -214,30 +229,30 @@ export class Hand {
     const near = (this.touch ? 26 : 14) * this.metres;
     const handles = this.handles(sheet);
     const pieces = this.pieces(sheet.orders);
-    const spots: { grip: Grip; off: number }[] = [];
+    const chosen = (piece: Piece) => piece.units.some((id) => sheet.picked.includes(id));
+    const spots: { grip: Grip; off: number; of?: Piece }[] = [];
     if (handles) {
       spots.push({ grip: { on: "end", right: false }, off: apart(p, handles.left) });
       spots.push({ grip: { on: "end", right: true }, off: apart(p, handles.right) });
       if (handles.middle) spots.push({ grip: { on: "middle" }, off: apart(p, handles.middle) });
     }
     for (const piece of pieces) if (piece.units.some((id) => this.moves(id)))
-      spots.push({ grip: { on: "arrow", unit: piece.units[0], kept: [piece.frame.at, ...piece.path] }, off: apart(p, this.tip(piece)) });
-    const spot = spots.sort((a, b) => a.off - b.off)[0];
-    // Small units can be grabbed a little outside, up to a mark of 28 pixels, or 44 for a finger. The nearest one wins.
-    const room = (this.touch ? 22 : 14) * this.metres;
-    const body = Object.values(sheet.orders).map((order) => {
-      const block = this.block(order);
-      const grown = { ...block, width: Math.max(block.width + 10 * this.metres, room * 2), depth: Math.max(block.depth + 10 * this.metres, room * 2) };
-      return { unit: order.unit, off: outside(p, block), centre: apart(p, block.at), near: inside(p, grown) };
-    }).filter((u) => u.near).sort((a, b) => a.off - b.off || a.centre - b.centre)[0];
+      spots.push({ grip: { on: "arrow", unit: piece.units[0], kept: [piece.frame.at, ...piece.path] }, off: apart(p, this.tip(piece)), of: piece });
+    // Where arrows end together, as those of a marching column do, the hand takes that of whoever is picked.
+    const rank = ({ of, off }: { of?: Piece; off: number }) => (of && !chosen(of) ? off + near / 2 : off);
+    const spot = spots.sort((a, b) => rank(a) - rank(b))[0];
+    const body = this.under(sheet, p);
     // On the unit itself a handle must be right under the hand to come before it.
-    if (spot && spot.off <= (body?.off === 0 ? Math.min(near, 8 * this.metres) : near)) return spot.grip;
+    // The head of somebody else's arrow does not come before the man it lies on.
+    const covered = body?.off === 0 && spot?.of && !chosen(spot.of) && !spot.of.units.includes(body.unit);
+    if (spot && !covered && spot.off <= (body?.off === 0 ? Math.min(near, 8 * this.metres) : near)) return spot.grip;
     if (body) return { on: "body", unit: body.unit };
 
     const foe = this.enemyAt(p)?.[0].unit;
     let best: Grip = { on: "ground", ...(foe && { foe }) };
     let least = near * 0.7;
-    for (const { units, frame, path } of pieces) {
+    for (const piece of [...pieces].sort((a, b) => Number(chosen(b)) - Number(chosen(a)))) {
+      const { units, frame, path } = piece;
       const line = [frame.at, ...path];
       for (let i = 1; i < line.length; i++) {
         const spotOn = nearestOn(p, line[i - 1], line[i]);
@@ -347,11 +362,11 @@ export class Hand {
   private reached(orders: Orders, picked: string[]): Orders {
     const next: Record<string, Order> = { ...orders };
     for (const id of picked) {
-      const { start, path } = orders[id];
+      const { start, path, target } = orders[id];
       const { at } = start;
       if (!path.length || this.isOpen([at, path[0]])) continue;
       const round = this.draw([at], path.slice(0, 1));
-      const same = givesGround(start, round) === givesGround(start, path);
+      const same = givesGround(start, round, target) === givesGround(start, path, target);
       if (round.length && same && apart(round.at(-1)!, path[0]) < 12 * this.metres) next[id] = { ...orders[id], path: [...round, ...path.slice(1)] };
     }
     return next;
@@ -359,7 +374,22 @@ export class Hand {
 
   /** The line a hand draws, without its shake and round whatever nobody can cross. */
   private draw(from: Vec[], way: Vec[]): Vec[] {
-    return steady(trace(from, way, 6 * this.metres, this.barred), 4 * this.metres, this.barred).slice(1);
+    const line = trace(from, way, 6 * this.metres, this.barred);
+    const to = way.at(-1);
+    // A stroke through something nobody can cross means the ground beyond it, so the arrow takes the way round.
+    if (to && !this.isBarred(to) && apart(to, line.at(-1)!) > 12 * this.metres) line.push(...this.round(line.at(-1)!, to));
+    return steady(line, 4 * this.metres, this.barred).slice(1);
+  }
+
+  /** The bends of the shortest way between two places that see nothing of each other, or none when there is no way. */
+  private round(from: Vec, to: Vec): Vec[] {
+    const bends: Vec[] = [];
+    for (let at: Vec | null = from; at; ) {
+      at = this.ways?.way(at, to) ?? null;
+      if (at) bends.push(at);
+      if (bends.length > 40) return [];
+    }
+    return this.ways?.open(bends.at(-1) ?? from, to) ? [...bends, to] : [];
   }
 
   /**
@@ -368,13 +398,13 @@ export class Hand {
    */
   private onward(orders: Orders, placed: Orders, picked: string[]): Orders {
     const next: Record<string, Order> = { ...placed };
-    for (const { units, frame, path } of this.pieces(placed)) {
+    for (const { units, frame, path, target } of this.pieces(placed)) {
       const moved = units.filter((id) => picked.includes(id));
       if (!moved.length || !path.length) continue;
-      const lies = (i: number) => (i + 1 < path.length && inside(path[i], frame)) || givesGround(frame, path.slice(i))
-        || moved.some((id) => givesGround(placed[id].start, orders[id].path.slice(i)));
+      const lies = (i: number) => (i + 1 < path.length && inside(path[i], frame)) || givesGround(frame, path.slice(i), target)
+        || moved.some((id) => givesGround(placed[id].start, orders[id].path.slice(i), orders[id].target));
       const steps = Math.min(...moved.map((id) => orders[id].path.length));
-      const gave = givesGround(orders[moved[0]].start, orders[moved[0]].path);
+      const gave = givesGround(orders[moved[0]].start, orders[moved[0]].path, orders[moved[0]].target);
       const past = gave ? -1 : path.slice(0, steps).findIndex((_, i) => !lies(i));
       for (const id of moved) next[id] = { ...placed[id], path: past >= 0 ? orders[id].path.slice(past)
         : orders[id].path.map((p) => this.land(held(add(p, minus(placed[id].start.at, orders[id].start.at)), this.field))) };
@@ -508,7 +538,7 @@ export class Hand {
       const from = minus(start.at, frame.at);
       const line = drawn.map((p, i) => this.land(held(add(p, turn(from, turns[i])), this.field)));
       const path = this.isOpen([start.at, ...line]) ? line : this.draw([start.at], line);
-      const target = rest.length ? old : KINDS[this.units.get(id)!.kind].counts && foe ? nearest(path.at(-1) ?? start.at, foe).unit : undefined;
+      const target = rest.length ? old : KINDS[this.units.get(id)!.kind].attack > 0 && foe ? nearest(path.at(-1) ?? start.at, foe).unit : undefined;
       // Called back in the middle of a battle, they face the enemy again when they get there.
       const end = this.now && !target && givesGround(start, path) ? { facing: start.facing, width: start.width } : undefined;
       next[id] = { ...order, path, ...(end && { end }), ...(target && { target }) };
@@ -565,6 +595,6 @@ const held = (p: Vec, a: Zone) => point(Math.max(a.min.x, Math.min(a.max.x, p.x)
 const stand = (order: Order, to: Vec): Order => ({ ...order, start: { ...order.start, at: to } });
 export const byUnit = (plan: readonly Order[]): Orders => Object.fromEntries(plan.map((o) => [o.unit, o]));
 
-/** An arrow that starts backwards: they hold until struck, then give ground along it. The rules read it the same way. */
-export const givesGround = ({ at, facing }: Pick<Block, "at" | "facing">, path: Vec[]) =>
-  path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3;
+/** An arrow that starts backwards: they hold until struck, then give ground along it, unless it ends on an enemy. The rules read it the same way. */
+export const givesGround = ({ at, facing }: Pick<Block, "at" | "facing">, path: Vec[], target?: string) =>
+  !target && path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3;

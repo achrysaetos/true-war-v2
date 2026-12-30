@@ -74,6 +74,10 @@ const mardonius = plan(1, {
   "theban-horse": [[-560, -300], [-800, -700]],
 });
 
+/** The Greeks are cut in two, Spartans here and Athenians there, and each half has half of the Persian army before it. */
+const SPRING = { min: { x: 330, y: 2.5 }, max: { x: 597.5, y: 150 } }, TOWN = { min: { x: 2.5, y: 2.5 }, max: { x: 330, y: 230 } };
+const RIDGE = { min: { x: 330, y: 185 }, max: { x: 597.5, y: 497.5 } }, STREAM = { min: { x: 2.5, y: 290 }, max: { x: 400, y: 497.5 } };
+
 export const plataea: Scenario = {
   id: "plataea",
   title: "Plataea",
@@ -98,19 +102,19 @@ export const plataea: Scenario = {
   ],
   units: placed.map((p) => p.unit),
   groups: {
-    tegeans: { name: "Tegeans" },
-    spartans: { name: "Lacedaemonians", leader: { name: "Pausanias", with: "spartans" } },
-    amompharetus: { name: "Men of Amompharetus", leader: { name: "Amompharetus", with: "amompharetus" } },
-    helots: { name: "Helots" },
-    athenians: { name: "Athenians", leader: { name: "Aristides", with: "athenians-right" } },
-    corinthians: { name: "Men of Corinth and its neighbors" },
-    megarians: { name: "Men of Megara and its neighbors" },
-    persians: { name: "Persians", leader: { name: "Mardonius", with: "picked" } },
-    horse: { name: "Persian and Saka horse" },
-    medes: { name: "Medes" },
-    artabazus: { name: "Army of Artabazus", leader: { name: "Artabazus", with: "artabazus" } },
-    thebans: { name: "Thebans and Boeotians" },
-    northerners: { name: "Greeks of the north" },
-    "theban-horse": { name: "Horse of Thebes", leader: { name: "Asopodorus", with: "theban-horse" } },
+    tegeans: { name: "Tegeans", zone: SPRING },
+    spartans: { name: "Lacedaemonians", leader: { name: "Pausanias", with: "spartans" }, zone: SPRING },
+    amompharetus: { name: "Men of Amompharetus", leader: { name: "Amompharetus", with: "amompharetus" }, zone: SPRING },
+    helots: { name: "Helots", zone: SPRING },
+    athenians: { name: "Athenians", leader: { name: "Aristides", with: "athenians-right" }, zone: TOWN },
+    corinthians: { name: "Men of Corinth and its neighbors", zone: TOWN },
+    megarians: { name: "Men of Megara and its neighbors", zone: TOWN },
+    persians: { name: "Persians", leader: { name: "Mardonius", with: "picked" }, zone: RIDGE },
+    horse: { name: "Persian and Saka horse", zone: RIDGE },
+    medes: { name: "Medes", zone: RIDGE },
+    artabazus: { name: "Army of Artabazus", leader: { name: "Artabazus", with: "artabazus" }, zone: RIDGE },
+    thebans: { name: "Thebans and Boeotians", zone: STREAM },
+    northerners: { name: "Greeks of the north", zone: STREAM },
+    "theban-horse": { name: "Horse of Thebes", leader: { name: "Asopodorus", with: "theban-horse" }, zone: STREAM },
   },
 };
