@@ -37,18 +37,18 @@ const { units, plan } = deploy(armies, SCALE, CORNER);
  * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(223, 500), v(360, 545), v(410, 525)],
+  "hasdrubal-1": [v(223, 500), v(360, 545), v(399, 503)],
   "hasdrubal-2": [v(280, 510), v(340, 560), v(478, 491)],
-  "libyans-1": [v(305, 249)],
-  "libyans-2": [v(424, 210)],
+  "libyans-1": [v(296, 249)],
+  "libyans-2": [v(424, 195)],
   "libyans-3": [v(677, 249)],
-  "libyans-4": [v(696, 242)],
-  "numidians-1": [v(827, 370)],
-  "numidians-2": [v(907, 370)],
+  "libyans-4": [v(696, 229)],
+  "numidians-1": [v(809, 385)],
+  "numidians-2": [v(907, 383)],
 };
 const hannibal = plan(0, (id, at) => {
   if (id.startsWith("centre")) {
-    const back = 90 - Math.abs(at.x - 487) * 0.58;
+    const back = 79 - Math.abs(at.x - 487) * 0.58;
     return { path: back < 5 ? [] : [v(at.x, at.y - back)] };
   }
   if (id.startsWith("light")) return { path: [v(at.x, 160)] };
@@ -78,13 +78,13 @@ export const cannae: Scenario = {
     {
       name: "Rome", general: "Varro",
       story:
-        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 5:00 from now, and before his riders come round behind you.",
+        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 3:30 from now, and before his riders come round behind you.",
       strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro,
     },
   ],
   units,
   // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
-  other: { goal: { holds: 0, until: 300 } },
+  other: { goal: { holds: 0, until: 210 } },
   groups: {
     hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },

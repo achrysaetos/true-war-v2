@@ -48,7 +48,7 @@ const scipio = plan(0, (id, here) => {
   if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-80, 40)] };
   if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-85, -330), at(-35, 50)] };
   if (id === "velites-rear-1") return { path: [at(200, 60), at(200, -60)] };
-  if (id === "velites-rear-2") return { path: [at(-60, 200), at(-60, -160)] };
+  if (id === "velites-rear-2") return { path: [at(-60, -160)] };
   if (id.startsWith("velites")) return { path: [v(here.x, at(0, -160).y)] };
   if (id === "numidian-foot-1") return { path: [v(here.x, at(0, 90).y), at(-225, 40)] };
   if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-205, -75)] };

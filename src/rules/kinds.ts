@@ -81,6 +81,8 @@ export const RULES = {
   narrow: 4,
   /** How many metres before a gap it begins to narrow. */
   foresees: 15,
+  /** Whoever fights does not press on where the ground leaves room for less than this part of its front. */
+  gate: 0.6,
   /** Metres between two bodies that fight. */
   reach: 3,
   /** How far a wider front laps round the end of a narrower one, in metres. */
@@ -154,6 +156,16 @@ export const RULES = {
   rough: 0.7,
   /** Once all enemies have fought for this many seconds, whoever is free goes for them. */
   helps: 10,
+  /** Metres that a beaten unit walks farther for every enemy in its way. */
+  barred: 100,
+  /** How near a halted column closes up to the friends before it, in metres. */
+  closeUp: 5,
+  /** Seconds a unit keeps to a choice in a fight: the enemy before its front, or no longer to stand behind a friend. */
+  minds: 2.5,
+  /** Behind a friend on the same way a unit keeps to this share of its pace until he is clear of it. */
+  fallsIn: 0.5,
+  /** How far off a unit at the end of its arrow sees friends in need of help, and enemies it has to watch. */
+  near: 100,
   /** After this many seconds without a fight or a march, the horn sends forward everyone who has to win. */
   quiet: 5,
   /** Evening, in seconds. */

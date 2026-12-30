@@ -481,7 +481,9 @@ test("a marching column struck from the side becomes a line that faces its enemy
   const formed = track("column").findIndex((s, i, all) => i > 0 && s.width > all[i - 1].width + 20);
   const [before, after] = [track("column")[formed - 1], track("column")[formed]];
   near(Math.hypot(before.at.x - after.at.x, before.at.y - after.at.y), 0, 1.5, "moved");
-  near(after.facing, UP, 0.01, "faces him");
+  // A quarter turn first, and then it keeps its front to him as he comes.
+  const [turned, foe] = [track("column")[formed + 5], track("foe")[formed + 5]];
+  near(turned.facing, atan2(foe.at.y - turned.at.y, foe.at.x - turned.at.x), 0.03, "faces him");
   near(after.width, before.depth, 1, "as wide as it was long");
   assert.ok(formed * 0.4 < when("column", "contact"));
 });
@@ -489,4 +491,57 @@ test("a marching column struck from the side becomes a line that faces its enemy
 test("a marching column that meets an enemy ahead widens before him", () => {
   const { track } = field({ id: "column", side: 0, at: v(400, 100), width: 12, men: 600, column: true, path: [v(400, 500)] }, { id: "foe", side: 1, at: v(400, 380), path: [v(400, 100)] });
   assert.ok(track("column").some((s) => s.doing === "fight" && s.width > 30 && Math.abs(s.facing - UP) < 0.1));
+});
+
+test("whoever is sent against men behind a rampart storms it", () => {
+  const rampart = box("rampart", 0, 306, 800, 6);
+  const { track, when } = battle([rampart], { id: "guards", side: 0, at: v(400, 296), men: 200 }, { id: "comes", side: 1, at: v(400, 420), men: 900, path: [v(400, 330)], target: "guards" }, far, { id: "rest", side: 0, at: v(20, 20), men: 400 });
+  assert.ok(when("comes", "contact") < 60 && when("guards", "break") < Infinity);
+  assert.ok(track("comes").some((s) => s.doing === "fight"));
+});
+
+test("a second line stays behind the friend who fights before it, and steps in when he breaks", () => {
+  const { track, when, recording } = field(
+    { id: "first", side: 0, at: v(400, 270), men: 300 },
+    { id: "second", side: 0, at: v(400, 235), men: 600 },
+    { id: "comes", side: 1, at: v(400, 400), men: 900, path: [v(400, 200)] },
+    far,
+  );
+  const [met, broke] = [when("first", "contact"), when("first", "break")];
+  assert.ok(met < broke && broke < Infinity);
+  for (let t = met; t < broke; t += recording.step) {
+    const [a, b] = [at(recording, track("first"), t), at(recording, track("second"), t)];
+    assert.ok(b.at.y < a.at.y && b.doing !== "fight", `${t}`);
+  }
+  assert.ok(track("second").some((s) => s.doing === "fight"));
+});
+
+test("a battle does not depend on the order in which the units are listed", () => {
+  const put: Put[] = [
+    { id: "a", side: 0, at: v(340, 200), path: [v(340, 420)] },
+    { id: "b", side: 0, at: v(400, 200), path: [v(420, 420)], men: 500 },
+    { id: "c", side: 0, at: v(380, 160), path: [v(380, 420)] },
+    { id: "d", side: 1, at: v(350, 420), path: [v(360, 180)], men: 600 },
+    { id: "e", side: 1, at: v(430, 430), path: [v(410, 180)], men: 450 },
+    { id: "f", side: 1, kind: "cavalry", at: v(560, 430), path: [v(480, 200)] },
+  ];
+  const [one, other] = [field(...put), field(...put.toReversed())];
+  for (const { id } of put) {
+    const [a, b] = [one.track(id).at(-1)!, other.track(id).at(-1)!];
+    near(Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y), 0, 0.01, id);
+    assert.equal(one.when(id, "break"), other.when(id, "break"));
+  }
+});
+
+test("whoever fights before a gate does not press his whole front through the wall, and gets through the gate once his enemy draws off", () => {
+  const walls = [box("wall", 0, 300, 394, 3), box("wall", 406, 300, 394, 3)];
+  const { track } = battle(walls,
+    { id: "guards", side: 0, at: v(400, 325), men: 400, width: 10, facing: UP, path: [v(400, 230)] },
+    { id: "comes", side: 1, at: v(400, 420), men: 500, width: 30, path: [v(400, 150)] },
+    far, { id: "rest", side: 0, at: v(20, 20), men: 400 });
+  // Only while the guards draw off: later they push him back.
+  const comes = track("comes").slice(0, track("guards").findLastIndex((s) => s.doing === "fallBack"));
+  // Wherever it lies across the wall, it has given up most of what does not fit through the gate of 12 m, and a few metres still go as it narrows.
+  for (const [k, s] of comes.entries()) if (s.doing !== "rout" && s.at.y - s.depth / 2 < 299 && s.at.y + s.depth / 2 > 304) assert.ok(s.width <= 12 / RULES.gate + 3, `${s.width} m wide in the wall, at frame ${k}`);
+  assert.ok(comes.some((s) => s.doing === "fight") && comes.at(-1)!.at.y < 290);
 });

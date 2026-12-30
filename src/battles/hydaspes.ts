@@ -49,9 +49,10 @@ const orders: Record<string, Partial<Order>> = {
   archers: { path: [v(1007, 428)], target: "elephants-left" },
   agrianians: { path: [v(908, 133)], target: "elephants-centre" },
   "shield-bearers-1": { path: [v(1068, 290)], target: "elephants-left" },
+  "shield-bearers-2": { path: [v(1130, 215)], target: "foot-left-2" },
   "craterus-1": { path: [v(1493, 1010), v(1338, 861)], target: "archers-left-1" },
   "craterus-2": { path: [v(1445, 1078), v(1239, 920)], target: "archers-left-2" },
-  "craterus-horse": { path: [v(1640, 1010), v(1500, 930)], target: "camp-foot" },
+  "craterus-horse": { path: [v(1640, 1010), v(1480, 860)], target: "archers-left-2" },
   "taxilans-1": { path: [v(1560, 1040)], target: "camp-elephants" },
   "taxilans-2": { path: [v(1560, 1060)], target: "camp-foot" },
 };
@@ -62,6 +63,8 @@ const sallies = (id: string, at: Vec): Partial<Order> => {
   if (id === "elephants-right" || id === "foot-right-1") return { path: [v(at.x, at.y - 250)], target: "phalanx-1" };
   if (id === "foot-right-2") return { path: [v(at.x, at.y - 250), v(560, 300)], target: "phalanx-1" };
   if (id === "archers-right-1") return { path: [v(at.x, at.y - 250)], target: "agrianians" };
+  if (id === "archers-right-2") return { path: [v(at.x, at.y - 250), v(560, 330)], target: "phalanx-1" };
+  if (id.startsWith("foot-centre") || id.startsWith("archers-centre")) return { path: [v(at.x, at.y - 460)], target: id.endsWith("1") ? "phalanx-2" : "phalanx-1" };
   if (id.startsWith("elephants")) return { path: [v(at.x, at.y - 460)] };
   if (id.startsWith("foot") || id.startsWith("archers")) return { path: [v(at.x, at.y - 460)] };
   if (id === "horse-left-1") return { target: "companions-2" };

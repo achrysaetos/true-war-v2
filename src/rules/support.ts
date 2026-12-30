@@ -8,6 +8,7 @@ import { go } from "./walk.ts";
 
 /** A friend in the way who is fighting, or waiting behind one who is. */
 export function friendAhead(war: Battle, i: number, b: Body, before: Claim[]): number {
+  if (war.time < b.alone) return -1;
   let best = -1;
   const list = war.beside[i];
   for (let at = 1; at <= list[0]; at++) {
@@ -26,7 +27,7 @@ export function friendAhead(war: Battle, i: number, b: Body, before: Claim[]): n
     if (room >= (stays ? 10 : 4) || beside <= (stays ? -2 : 0.3) || (best >= 0 && (best === b.mate || (j !== b.mate && !war.nearer(b, j, best))))) continue;
     // Whoever has most of his front clear of the friend, and the ground to use it, goes on beside him.
     const least = Math.max((stays ? 0.6 : 0.9) * Math.min(b.halfWidth, f.halfWidth), (stays ? 0.5 : 0.8) * b.halfWidth);
-    if (beside > least || closed(war, b, f, dy * f.fx - dx * f.fy, stays)) best = j;
+    if (Math.min(beside, 2 * f.halfWidth) > least || closed(war, b, f, dy * f.fx - dx * f.fy, stays)) best = j;
   }
   return best;
 }
@@ -38,13 +39,30 @@ function closed(war: Battle, b: Body, f: Body, aside: number, stays: boolean) {
   return (aside > 0 ? right : left) - f.halfWidth < b.full * (stays ? 1 : 0.75);
 }
 
+/** The friend who fights the same enemy on the same ground, where water, cliffs or walls leave no room for both. The narrower and weaker gives way. */
+export function crowdedBy(war: Battle, i: number, b: Body, before: Claim[]): number {
+  if (!b.ways) return -1;
+  const list = war.beside[i];
+  const worth = (u: Body) => u.full * u.health;
+  for (let at = 1; at <= list[0]; at++) {
+    const j = list[at];
+    const f = war.bodies[j];
+    if (f.unit.side !== b.unit.side || f.fled >= 0 || f.kind.shy || !before[j].pinned || before[j].doing !== "fight" || f.frontFoe !== b.frontFoe || f.fx * b.fx + f.fy * b.fy < 0.9) continue;
+    if (worth(f) < worth(b) || (worth(f) === worth(b) && f.unit.id > b.unit.id)) continue;
+    const [dx, dy] = [f.x - b.x, f.y - b.y];
+    const aside = dy * f.fx - dx * f.fy;
+    if (Math.abs(dx * f.fx + dy * f.fy) < b.halfDepth + f.halfDepth && b.halfWidth + f.halfWidth - Math.abs(aside) > Math.min(b.halfWidth, f.halfWidth) && closed(war, b, f, aside, false)) return j;
+  }
+  return -1;
+}
+
 export function backUp(war: Battle, i: number, b: Body, j: number) {
   const f = war.bodies[j];
   if (war.before[j].doing === "support") return trail(war, i, b, j);
   // It lines up behind him and keeps step.
   const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
   // It steps back only when he is driven into it.
-  const pace = clamp((room > 0 ? room : Math.min(0, room + 5)) / 2, -RULES.press * 2, RULES.press * 2);
+  const pace = clamp((room > 0 ? room : Math.min(0, room + 1.5)) / 2, -RULES.press * 2, RULES.press * 2);
   b.vx = f.fx * pace;
   b.vy = f.fy * pace;
   b.wx = f.fx;
@@ -77,14 +95,14 @@ function settleBehind(war: Battle, b: Body, j: number) {
   b.foe = war.before[j].foe;
 }
 
-/** Whether a friend who fights stands between a unit and an enemy, so that it would have to run through him. */
+/** Whether a unit stands behind a friend who fights with his front to an enemy, so that it would have to run through him. */
 export function screened(war: Battle, i: number, b: Body, j: number, before: Claim[]): boolean {
   const foe = war.bodies[j];
   const far = length(foe.x - b.x, foe.y - b.y) || 1;
   const [nx, ny] = [(foe.x - b.x) / far, (foe.y - b.y) / far];
   return war.sides[b.unit.side].some((k) => {
     const f = war.bodies[k];
-    if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned) return false;
+    if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned || f.fx * nx + f.fy * ny < 0.6) return false;
     const [dx, dy] = [f.x - b.x, f.y - b.y];
     const along = dx * nx + dy * ny;
     return along > 1 && along < far && Math.abs(dy * nx - dx * ny) < RULES.screen * (b.halfWidth + f.halfWidth);
@@ -93,13 +111,15 @@ export function screened(war: Battle, i: number, b: Body, j: number, before: Cla
 
 /** The nearest foot fighting before a unit that waits behind it, and not backed up by another yet. */
 export function fightingAhead(war: Battle, i: number, b: Body, before: Claim[]): number {
+  // On its way to one friend it keeps to him.
+  const keeps = b.because === "supports" ? b.mate : -1;
   const [best] = war.closest(b, war.sides[b.unit.side], (f, j) => {
-    if (j === i || f.kind.shy || f.kind.mounted || !before[j].pinned || f.fx * b.fx + f.fy * b.fy < 0.6) return Infinity;
-    if (war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && war.bodies[k].mate === j && war.bodies[k].because === "supports")) return Infinity;
+    if (j === i || f.kind.shy || f.kind.mounted || !before[j].pinned || f.fx * b.fx + f.fy * b.fy < (j === keeps ? 0.3 : 0.6)) return Infinity;
+    if (j !== keeps && war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && before[k].mate === j && war.nearer(f, k, i))) return Infinity;
     const [dx, dy] = [f.x - b.x, f.y - b.y];
     const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
     const room = dx * f.fx + dy * f.fy;
-    return room > 1 && beside > 0.6 * Math.min(b.halfWidth, f.halfWidth) ? room : Infinity;
+    return room > 1 && beside > (j === keeps ? 0.3 : 0.6) * Math.min(b.halfWidth, f.halfWidth) ? room - (j === keeps ? 30 : 0) : Infinity;
   }, RULES.reserve);
   return best;
 }
