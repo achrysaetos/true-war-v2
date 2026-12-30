@@ -1,4 +1,4 @@
-import { lerp, smooth, type V3 } from "./math.ts";
+import { clamp, lerp, smooth, type V3 } from "./math.ts";
 
 /** Sun and air for a minute of the day at a place and time of year. Where a scenario names neither: Cannae, 41 degrees north on the first of July. */
 export function daylight(minute: number, ground: { north?: number; latitude?: number | null; season?: number | null }, rain = 0): { sun: V3; color: V3; sky: V3; haze: V3 } {
@@ -17,4 +17,11 @@ export function daylight(minute: number, ground: { north?: number; latitude?: nu
     sky: veil(mix(mix([0.405, 0.41, 0.475], [0.415, 0.40, 0.49], low), [0.30, 0.30, 0.42], dusk), 2.18, [1.03, 1.02, 0.95]),
     haze: veil(mix(mix([0.935, 0.916, 0.872], [0.92, 0.855, 0.77], low), [0.60, 0.50, 0.47], dusk), 0.88, [0.97, 1, 1.05]),
   };
+}
+
+/** Fog as the picture shows it: how much of the light each metre takes, and its upper edge. The watcher sees a third farther in it than the men, because he has to follow what they cannot. */
+export function fogAt(fog: { sight: number; top: number; lifts: readonly [number, number] } | null | undefined, minute: number, share?: number): [number, number] {
+  if (!fog) return [0, 0];
+  const [from, gone] = fog.lifts;
+  return [(2.2 / fog.sight) * (share ?? clamp((gone - minute) / Math.max(gone - from, 0.01))), fog.top];
 }

@@ -92,11 +92,11 @@ export interface Area {
 export interface Ground {
   width: number;
   height: number;
-  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
+  /** The country the field is part of, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
+  middle?: Vec;
   areas: Area[];
-  /** Nobody sees farther than `sight` metres in it. */
-  fog?: { sight: number };
 }
 
 export interface Scenario {

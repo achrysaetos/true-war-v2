@@ -1,5 +1,5 @@
 import { Air } from "./air.ts";
-import { daylight } from "./daylight.ts";
+import { daylight, fogAt } from "./daylight.ts";
 import { Camera, DOWN, FOV } from "./camera.ts";
 import { Crowd } from "./crowd.ts";
 import { COLOR, DEPTH, Gpu, SAMPLES, type Program } from "./gpu.ts";
@@ -194,7 +194,7 @@ export class BattleStage {
     this.last = clock;
     this.rested = false;
     this.sway += dt;
-    const now = this.crowd.seek(t);
+    const tps = this.rec.roster.ticks_per_second, tick = t * tps, now = this.crowd.seek(t);
     if (!now) return false;
     const longest = this.rec.roster.scenario.longest * 60;
     this.land.remember(t + 30, longest);
@@ -205,8 +205,6 @@ export class BattleStage {
     this.eyeWas = e.eye;
     const near = clamp(c.distance * 0.06, 0.12, 12), vp = mat(perspective(e.focal, aspect, near), view(e.eye, e.right, e.up, e.forward));
     const day = daylight(this.rec.roster.scenario.starts + t / 60, this.rec.roster.scenario.ground, this.land.survey.place.rain);
-    // the watcher sees a third farther in fog than the men, because he has to follow what they cannot
-    const { ground } = this.rec.roster.scenario, thick = ground.fog ? 2.2 / ground.fog.sight : 0;
     const f = new Float32Array(FRAME / 4), u = new Uint32Array(f.buffer);
     f.set(vp, 0);
     const span0 = clamp(c.distance * 1.15, 7, 170), span1 = span0 * 4.6, ahead: V3 = norm([e.forward[0], e.forward[1], 0.0001]);
@@ -222,7 +220,7 @@ export class BattleStage {
     f.set([...day.sky, e.eye[2] - this.land.height(e.eye[0], e.eye[1])], 72);
     f.set([...day.haze, 620 + c.distance * 2.6], 76);
     f.set([...this.land.sheet, longest, this.land.contour], 80);
-    f.set([texel[0]!, texel[1]!, thick, this.land.survey.place.mist], 84);
+    f.set([texel[0]!, texel[1]!, ...fogAt(this.rec.roster.scenario.ground.fog, t / 60)], 84);
     f.set([c.distance, 17 * (1 - smooth(6, 26, c.distance)), 5.5, near], 88);
     f.set([W, H, 1], 92);
     u[95] = NOBODY;
@@ -235,7 +233,7 @@ export class BattleStage {
     const enc = this.device.createCommandEncoder();
     this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone, 1 / (c.distance * pixel), f[75]! - this.land.survey.relief, f[63]!);
     this.crowd.countShadows(enc);
-    this.land.prepare(enc, this.frameGroup, { eye: e.eye, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, day.sun);
+    this.land.prepare(enc, this.frameGroup, { eye: e.eye, target: e.target, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, tick, day.sun);
     this.shadowViews.forEach((v, k) => {
       const p = enc.beginRenderPass({ label: "from the sun", colorAttachments: [], depthStencilAttachment: { view: v, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
       p.setBindGroup(0, this.castGroup);
