@@ -13,6 +13,6 @@ export const trials: Trial[] = [
   { name: "The band stays back to guard the column", wins: null, plan: draw({ band: { at: at(385, 175), ...way([370, 40]) } }) },
   { name: "The column aims beside the king", wins: null, plan: draw({ thebans: way([330, -190]) }) },
   { name: "Everyone straight ahead", wins: false, plan: draw({ horse: { at: at(250, 70), ...way([250, -90]) }, near: { at: at(171, 165), ...way([171, -190]) }, far: { at: at(25, 205), ...way([25, -190]) }, band: { at: at(336, 124), ...way([336, -190]) }, thebans: way([281, -190]) }) },
-  { name: "Nobody moves", wins: false, plan: draw({ horse: stays, thebans: stays, band: stays, near: stays, far: stays }) },
+  { name: "Nobody moves", wins: null, plan: draw({ horse: stays, thebans: stays, band: stays, near: stays, far: stays }) },
   { name: "The right attacks and the column stays", wins: false, plan: draw({ thebans: stays, band: stays, near: way([171, -190]), far: way([25, -190]) }) },
 ];

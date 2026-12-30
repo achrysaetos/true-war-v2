@@ -18,8 +18,8 @@ const SPEARS = { files: 16, ranks: 8, gap: 1 }, SHIELDS = { files: 10, ranks: 12
 const armies: Division[] = [
   line(0, "tegeans", 490, -1120, 0, { ...SPEARS, of: ["hoplite"], abreast: 3, units: [{ id: "tegeans", name: "Tegeans", abreast: 3 }] }),
   line(0, "spartans", 593, -1120, 0, { ...SPEARS, of: ["perioikos-479"], abreast: 10, units: [{ id: "perioikoi", name: "Lacedaemonians of the towns", abreast: 10 }] }),
-  line(0, "spartans", 735, -1120, 0, { ...SPEARS, of: ["spartan"], abreast: 8, units: [{ id: "spartans", name: "Spartans", abreast: 8 }] }),
-  line(0, "amompharetus", 735, -950, 180, { ...SPEARS, of: ["spartan"], abreast: 2, units: [{ id: "amompharetus", name: "Men of Amompharetus", abreast: 2 }] }),
+  line(0, "spartans", 735, -1120, 0, { ...SPEARS, of: ["spartan-479"], abreast: 8, units: [{ id: "spartans", name: "Spartans", abreast: 8 }] }),
+  line(0, "amompharetus", 735, -950, 180, { ...SPEARS, of: ["spartan-479"], abreast: 2, units: [{ id: "amompharetus", name: "Men of Amompharetus", abreast: 2 }] }),
   line(0, "helots", 640, -1154, 0, { of: ["helot-479"], abreast: 10, files: 16, ranks: 8, gap: 2, lines: 2, back: 24, units: [{ id: "helots-west", name: "Helots on the left", abreast: 5 }, { id: "helots-east", name: "Helots on the right", abreast: 5 }] }),
   line(0, "athenians", -406.4, -556.3, 30, { ...SPEARS, of: ["plataean-490", ...Array(16).fill("athenian-490")], abreast: 17, units: [{ id: "athenians-left", name: "Plataeans and Athenians", abreast: 9 }, { id: "athenians-right", name: "Athenians", abreast: 8 }] }),
   line(0, "athenians", -424, -602, 30, { of: ["athenian-archer-479"], abreast: 2, files: 20, ranks: 5, gap: 3, units: [{ id: "archers", name: "Archers of Athens", abreast: 2 }] }),

@@ -50,6 +50,7 @@ const MEN = {
   "allied-horse-371": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.8 },
   "peltast-371": { kind: "skirmisher", spacing: [1.8, 2.2] },
   "hired-peltast-371": { kind: "skirmisher", spacing: [1.8, 2.2] },
+  "spartan-479": { kind: "spears", spacing: [0.92, 1.3], quality: 1.7 },
   "perioikos-479": { kind: "spears", spacing: [0.92, 1.3], quality: 1.2 },
   "athenian-archer-479": { kind: "skirmisher", spacing: [1.8, 2.2] },
   "helot-479": { kind: "skirmisher", spacing: [1.8, 2.2] },
