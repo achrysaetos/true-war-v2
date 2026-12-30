@@ -1,5 +1,5 @@
 // Carries the ground of version 1's battles over: reads its scenarios and writes src/ground/lands/NAME.ts, with what the
-// rules know of each worked out anew. Run it again after a change to src/ground/areas.ts.
+// rules know of each worked out anew, and its heights beside it in src/ground/heights. Run it again after a change to src/ground/areas.ts.
 //   npm run carry -- ../true-war/data/scenarios [NAME ...]
 // A new land also needs its line in src/ground/lands.ts, and src/view/land/places/NAME.ts from version 1's viewer.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -53,19 +53,20 @@ for (const name of (asked.length ? asked : Object.keys(BATTLES)) as LandName[]) 
   const unknown = Object.keys(ground).filter((k) => !CARRIED.includes(k));
   if (unknown.length) throw new Error(`${old}: nothing here carries ${unknown.join(", ")}`);
   const { size, river, sea, walls = [], works = [], cover = [], springs = [], fog, north = 0, dust = 0.5, wet = 0, latitude, season, wind } = ground;
-  const drawn: Omit<Land, "areas"> = {
-    size, grown: 1, ...measured(ground), ...(river && { river: winding(river, size) }), ...(typeof sea === "number" && { sea }), walls, springs,
+  const { cell, unit, heights } = measured(ground), drawn: Omit<Land, "areas" | "heights"> = {
+    size, grown: 1, cell, unit, ...(river && { river: winding(river, size) }), ...(typeof sea === "number" && { sea }), walls, springs,
     works: works.map(({ line, ditch, bank, fence, boughs, stakes, towers }) => ({ line, ditch, bank, fence, boughs, stakes, towers })), ...(fog && { fog }),
     cover: cover.map(({ kind, edge, height, trees }) => ({ kind, edge, height, ...(trees && { trees }) })),
     starts, north, dust, wet, ...(latitude !== undefined && { latitude }), ...(season !== undefined && { season }), ...(wind && { wind }),
   };
-  const land = grown({ ...drawn, areas: areasOf(drawn, heightsOf(drawn), wades, shore) }, by), { areas } = land;
-  writeFileSync(new URL(`../../src/ground/lands/${name}.ts`, import.meta.url), `// Written by dev/ground/carry.ts from version 1's ${old}.json.\nimport type { Land } from "../land.ts";\n\nexport const ${name}: Land = ${told(land)};\n`);
+  const land = grown({ ...drawn, areas: areasOf(drawn, heightsOf(drawn, heights), wades, shore) }, by), { areas } = land;
+  writeFileSync(new URL(`../../src/ground/lands/${name}.ts`, import.meta.url), `// Written by dev/ground/carry.ts from version 1's ${old}.json.\nimport type { Land } from "../land.ts";\n\nexport const ${name}: Land = ${told(name, land)};\n`);
+  writeFileSync(new URL(`../../src/ground/heights/${name}.ts`, import.meta.url), `// Written by dev/ground/carry.ts from version 1's ${old}.json.\nexport const heights = ${JSON.stringify(heights)};\n`);
   console.log(name, land.size.map(Math.round).join(" by "), Object.entries(Object.groupBy(areas, (a) => a.kind)).map(([k, all]) => `${k} ${all!.length} (${all!.reduce((n, a) => n + a.outline.length, 0)} points)`).join(", "));
 }
 
 /** The same country with every length and height this many times as large. */
-function grown(land: Land, by: number): Land {
+function grown(land: Omit<Land, "heights">, by: number): Omit<Land, "heights"> {
   const far = ([x, y]: Point): Point => hundredths([x * by, y * by]), { size, cell, unit, river, sea, walls, works, cover, springs, fog, areas } = land;
   return {
     ...land, size: [size[0] * by, size[1] * by], grown: by, cell: cell * by, unit: unit * by,
@@ -76,13 +77,13 @@ function grown(land: Land, by: number): Land {
 }
 
 /** One line for each entry, and one for each area. */
-function told(land: Land): string {
+function told(name: string, land: Omit<Land, "heights">): string {
   const { areas, ...rest } = land;
-  return `{\n${Object.entries(rest).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},\n`).join("")}  areas: [\n${areas.map((a) => `    ${JSON.stringify(a)},\n`).join("")}  ],\n}`;
+  return `{\n${Object.entries(rest).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},\n${k === "unit" ? `  heights: () => import("../heights/${name}.ts"),\n` : ""}`).join("")}  areas: [\n${areas.map((a) => `    ${JSON.stringify(a)},\n`).join("")}  ],\n}`;
 }
 
 /** Heights as measured, or, where version 1 shaped the ground by a slope and round hills, those worked out finely. */
-function measured({ size, slope = [0, 0], hills = [], relief }: Old): Pick<Land, "cell" | "unit" | "heights"> {
+function measured({ size, slope = [0, 0], hills = [], relief }: Old): Pick<Land, "cell" | "unit"> & { heights: string } {
   if (relief && (slope.some(Boolean) || hills.length)) throw new Error("both measured and shaped");
   if (relief) return { cell: relief.cell, unit: 0.1, heights: relief.decimetres.join(" ") };
   const cell = 20, [cols, rows] = size.map((m) => Math.round(m / cell) + 1);

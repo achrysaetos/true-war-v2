@@ -10,7 +10,12 @@ const alike = (kind: string): boolean => !!DRESS[kind]?.alike;
 export const northern = (kind: string): boolean => /^(gaul|german)/.test(DRESS[kind]?.figures[0] ?? "");
 /** Whose officers, standards and horns a people has, wherever its army stands. Riders all look alike, so this is about men on foot. */
 const nationOf = (kind: string): "roman" | "gaul" | "punic" => (northern(kind) ? "gaul" : /^(legionary|triarius|veles|auxiliary|roman)/.test(dressOf(kind).figures[0]!) ? "roman" : "punic");
-export const leaderDress = (kind: string): string => (alike(kind) ? kind : northern(kind) ? `${kind}+chief` : (DRESS[kind]?.officer ?? `${nationOf(kind)}-officer`));
+export const leaderDress = (kind: string): string => {
+  if (alike(kind)) return kind;
+  if (northern(kind)) return `${kind}+chief`;
+  const officer = DRESS[kind]?.officer ?? `${nationOf(kind)}-officer`, [, hue] = kind.split("~");
+  return hue && DRESS[`${officer}~${hue}`] ? `${officer}~${hue}` : officer;
+};
 /** `kind` may end in "+standard" or "+trumpet" for the man who carries one, or in "+chief". */
 export function dressOf(kind: string): Dress {
   const [people, carries] = kind.split("+") as [string, string?], own = DRESS[people];

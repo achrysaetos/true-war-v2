@@ -64,7 +64,12 @@
 .leaf nav.many small { font-size: 14px; }
 .leaf nav [aria-current] { color: var(--madder); }
 .falling .margin, .falling .leaf, .falling .map-credit, .falling .marks-on-map { opacity: 0; pointer-events: none; }
+.laid .leaf > nav { display: none; }
+.laid .leaf { width: min(700px, calc(100vw - 40px)); }
+.laid .margin { width: 960px; background: linear-gradient(90deg, #f7f3ea 680px, #f7f3ead0 780px, #f7f3ea00); }
 @media (max-width: 760px) {
+  .laid .margin { width: auto; inset: 26vh 0 0; }
+  .laid .leaf { top: 34vh; }
   .margin { inset: 40vh 0 0; width: auto; background: linear-gradient(#f7f3ea00, #f7f3ea 16%); }
   .leaf { top: 50vh; padding-top: 0; gap: 14px; }
   .leaf h1 { font-size: 34px; }

@@ -1,0 +1,23 @@
+.own h3 { font: 400 17px/1.3 var(--caslon); color: var(--madder); margin: 0 0 4px; }
+.own h2 { margin-bottom: 6px; }
+.own .fields { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 10px 0 14px; }
+.own .fields button { font: 400 20px var(--caslon); padding: 0; min-height: 40px; }
+.own .fields [aria-pressed="true"] { color: var(--madder); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.own .hosts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 44px; }
+.own select { font: 500 18px var(--sans); color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; width: calc(100% + 4px); margin-left: -4px; min-height: 40px; padding: 0; cursor: pointer; }
+.own select.add { font-size: 16px; color: var(--soft); border: 0; }
+.own ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.own li { display: grid; grid-template-columns: 1fr 34px 22px 34px; align-items: center; min-height: 36px; }
+.own li span { line-height: 1.15; }
+.own li small { color: var(--soft); font-size: 15px; margin-left: 7px; }
+.own li b { font-weight: 500; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+.own li button { padding: 0; min-height: 36px; font-size: 22px; line-height: 1; }
+.own :disabled { opacity: 0.3; cursor: default; }
+.own p.sum { font-size: 16px; color: var(--soft); }
+.own .ways .main { max-width: 340px; }
+.own .aside { display: flex; flex-wrap: wrap; gap: 0 26px; }
+@media (max-width: 760px) {
+  .own .hosts { grid-template-columns: 1fr; }
+  .own li { min-height: 44px; grid-template-columns: 1fr 44px 24px 44px; }
+  .own li button { min-height: 44px; }
+}
