@@ -84,13 +84,11 @@ export const hydaspes: Scenario = {
   id: "hydaspes",
   title: "The Hydaspes",
   date: "May, 326 BC",
-  story:
-    "You are Alexander. In the night you crossed the river upstream in a thunderstorm, and now Porus turns to meet you with his elephants in one long line. Horses will not face them. He has left a few at the ford, because Craterus still waits on the far side.",
   scale: SCALE,
   ground: groundOf("hydaspes", SCALE, WIDTH, HEIGHT),
   armies: [
-    { name: "Macedon", general: "Alexander", strength: men(0), zone: { min: v(180, 40), max: v(1780, 1240) }, plan: alexander },
-    { name: "India", general: "Porus", strength: men(1), zone: { min: v(180, 560), max: v(1560, 1200) }, plan: porus },
+    { name: "Macedon", general: "Alexander", story: "You are Alexander. In the night you crossed the river upstream in a thunderstorm, and now Porus turns to meet you with his elephants in one long line. Horses will not face them. He has left a few at the ford, because Craterus still waits on the far side.", strength: men(0), zone: { min: v(180, 40), max: v(1780, 1240) }, plan: alexander },
+    { name: "India", general: "Porus", story: "Alexander has crossed the river by night and comes along your bank. You are Porus. Your elephants stand before the foot like towers of a wall, but your horse is weaker than his, and he will try to come round it.", strength: men(1), zone: { min: v(180, 560), max: v(1560, 1200) }, plan: porus },
   ],
   units,
   groups: {

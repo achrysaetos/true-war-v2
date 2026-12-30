@@ -98,13 +98,11 @@ export const gaugamela: Scenario = {
   id: "gaugamela",
   title: "Gaugamela",
   date: "1 October, 331 BC",
-  story:
-    "Darius has levelled the plain for his chariots and called in horsemen from half of Asia. His line reaches far beyond both ends of yours. You are Alexander. The horse beside the king will ride after you wherever you go, and if he falls, his army will not stand for long.",
   scale: SCALE,
   ground: groundOf("gaugamela", SCALE, WIDTH, HEIGHT),
   armies: [
-    { name: "Macedon", general: "Alexander", strength: men(0), zone: { min: v(180, 20), max: v(1020, 330) }, plan: alexander },
-    { name: "Persia", general: "Darius", strength: men(1), zone: { min: v(180, 640), max: v(1020, 980) }, plan: darius },
+    { name: "Macedon", general: "Alexander", story: "Darius has levelled the plain for his chariots and called in horsemen from half of Asia. His line reaches far beyond both ends of yours. You are Alexander. The horse beside the king will ride after you wherever you go, and if he falls, his army will not stand for long.", strength: men(0), zone: { min: v(180, 20), max: v(1020, 330) }, plan: alexander },
+    { name: "Persia", general: "Darius", story: "You have levelled the plain for your chariots and called in horsemen from half of Asia, and your line reaches far beyond both ends of theirs. You are Darius. Alexander means to ride at you through any hole he finds beside you, so leave him none.", strength: men(1), zone: { min: v(180, 640), max: v(1020, 980) }, plan: darius },
   ],
   units,
   groups: {

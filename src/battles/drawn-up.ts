@@ -68,9 +68,9 @@ const MEN = {
   "indian-foot": { kind: "light", spacing: [1, 1.4] },
   "indian-archer": { kind: "bowmen", spacing: [1.2, 1.6] },
   "indian-horse": { kind: "cavalry", spacing: [1.8, 3.4], quality: 0.8 },
-  "indian-chariot": { kind: "lightCavalry", spacing: [7, 7] },
-  "indian-elephant": { kind: "elephants", spacing: [14, 8] },
-  "scythed-chariot": { kind: "chariots", spacing: [7, 7] },
+  "indian-chariot": { kind: "lightCavalry", spacing: [12, 14] },
+  "indian-elephant": { kind: "elephants", spacing: [14, 14] },
+  "scythed-chariot": { kind: "chariots", spacing: [12, 14] },
 } satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
 export type Soldier = keyof typeof MEN;
 

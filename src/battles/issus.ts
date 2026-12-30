@@ -85,14 +85,12 @@ export const issus: Scenario = {
   id: "issus",
   title: "Issus",
   date: "November, 333 BC",
-  story:
-    "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.",
   scale: SCALE,
   goal: { holds: 1, until: 330 },
   ground: groundOf("issus", SCALE, WIDTH, HEIGHT),
   armies: [
-    { name: "Macedon", general: "Alexander", strength: men(0), zone: { min: v(60, 20), max: v(840, 250) }, plan: alexander },
-    { name: "Persia", general: "Darius", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
+    { name: "Macedon", general: "Alexander", story: "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.", strength: men(0), zone: { min: v(60, 20), max: v(840, 250) }, plan: alexander },
+    { name: "Persia", general: "Darius", story: "You have come down behind Alexander and stand across his road home, with a river before your line and hills on one side. You are Darius. Hold the bank until evening, and use your horse by the sea, where the ground is open.", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
   ],
   units,
   groups: {
