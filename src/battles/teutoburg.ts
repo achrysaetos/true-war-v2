@@ -21,7 +21,7 @@ const BAND = { files: 24, ranks: 12, gap: 4, lines: 2, back: 16 }, CENTURIES = {
 const legion = (x: number, id: string, name: string) => [0, 1, 2].map((n) => marching(x + n * 60, "legionary-9", id, `${id}-${n + 1}`, name, CENTURIES));
 
 const armies: Division[] = [
-  bands(0, -86, "german-noble", "companions", "Arminius and his companions", { ...BAND, ranks: 10 }, 2),
+  bands(0, -86, "german-noble", "companions", "Arminius's companions", { ...BAND, ranks: 10 }, 2),
   bands(-128, -80, "german", "cherusci-west", "Western Cherusci", BAND, 4, 3),
   bands(128, -80, "german", "cherusci-east", "Eastern Cherusci", BAND, 3, 4),
   bands(0, -52, "german-youth", "youths", "Young javelin men", { files: 17, ranks: 5, gap: 4, lines: 2, back: 9 }, 6, 6),
@@ -58,16 +58,21 @@ const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
 
 export const teutoburg: Scenario = {
   id: "teutoburg",
-  title: "Teutoburg Forest",
+  title: "The Teutoburg Forest",
   date: "September, AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 300 },
-  // Against a player, half the Chatti and the Bructeri wait among the trees until they see how it goes.
-  other: { plan: arminius.map((o) => (/(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] } : o)) },
+  // Against a player, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
+  other: {
+    plan: arminius.map((o) =>
+      /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
+      : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 25) } }
+      : o),
+  },
   armies: [
     {
-      name: "The Germans", general: "Arminius",
+      name: "Germania", general: "Arminius",
       story:
         "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another.",
       strength: men(0), zone: { min: v(10, 10), max: v(1290, 255) }, plan: arminius,
@@ -81,7 +86,7 @@ export const teutoburg: Scenario = {
   ],
   units,
   groups: {
-    companions: { name: "Arminius and his companions", leader: { name: "Arminius", with: "companions" } },
+    companions: { name: "Arminius's companions", leader: { name: "Arminius", with: "companions" } },
     "cherusci-west": { name: "Western Cherusci" },
     "cherusci-east": { name: "Eastern Cherusci", leader: { name: "Segimer", with: "cherusci-east-1" } },
     youths: { name: "Young javelin men" },

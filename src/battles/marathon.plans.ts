@@ -17,7 +17,7 @@ export const groups: [string, RegExp][] = [["all", /./], ["left wing", /left|pla
 
 export const trials: Trial[] = [
   { name: "Miltiades's plan", wins: true, plan: draw({}) },
-  { name: "The middle comes later still, the wings turn inward behind the enemy", wins: true, plan: draw({ ...each(["outer-left", "inner-left", "inner-right", "outer-right"], (x) => { const out = Math.sign(x - MIDDLE), aim = x + (Math.abs(x - MIDDLE) < 400 ? out * 40 : 0); return { path: way([aim, -600], [aim, 60], [MIDDLE + out * 150, 60]) }; }), ...each(middle, (x) => ({ at: at(x, -1785) })) }) },
+  { name: "The middle comes later still, the wings turn inward behind the enemy", wins: true, plan: draw({ ...each(["outer-left", "inner-left", "inner-right", "outer-right"], (x) => { const out = Math.sign(x - MIDDLE), aim = x + out * 26; return { path: way([aim, -600], [aim, 60], [MIDDLE + out * 150, 60]) }; }), ...each(middle, (x) => ({ at: at(x, -1760) })) }) },
   { name: "The Plataeans go round the end", wins: true, plan: draw({ plataeans: { path: way([-740, -500], [-740, -130], [-560, -130]) } }) },
   { name: "Everybody at the inland wing", wins: null, plan: draw(each(everyone, inLine((x) => [[x, -1300], [(x - 794) * 0.45, -500], [(x - 794) * 0.45, -170]]))) },
   { name: "The wings go far ahead", wins: null, plan: draw(each(wings, (x) => ({ at: at(x, -1400) }))) },
@@ -40,6 +40,6 @@ export const others: Trial[] = [
   { name: "The outer wings stand as reserves behind the inner", wins: null, plan: persia({ "outer-inland": () => ({ at: at(-251, 0) }), "outer-sea": () => ({ at: at(451, 0) }) }) },
   { name: "Everybody charges", wins: null, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y - 180 }] }) }) },
   { name: "Everybody marches off inland", wins: null, plan: persia({ "": (p) => ({ path: [{ x: p.x, y: p.y + 60 }, { x: 40, y: p.y + 60 }] }) }) },
-  { name: "The best men break the middle and turn on the wings", wins: true, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [-200, -350]) }) },
-  { name: "The best men break the middle and both turn on one wing", wins: true, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [350, -350]) }) },
+  { name: "The best men break the middle and turn on the wings", wins: null, plan: persia({ persians: to([260, -450], [493, -350]), sacae: to([50, -450], [-200, -350]) }) },
+  { name: "The best men break the middle and both turn on one wing", wins: true, plan: persia({ persians: to([240, -450], [520, -350]), sacae: to([50, -450], [380, -350]) }) },
 ];

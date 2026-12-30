@@ -20,7 +20,7 @@ const LINE = 290;
 const LEGION = { of: ["legionary" as const], abreast: 15, files: 10, ranks: 29, gap: 3.9, lines: 2, back: 96 };
 const HORSE = { files: 28, ranks: 17 };
 const armies: Division[] = [
-  division(0, "africans", -130, 112, { of: ["libyan-218"], abreast: 15, files: 10, ranks: 32, gap: 1.3, units: cut("africans", "Africans", 8, 7) }),
+  division(0, "africans", -130, 112, { of: ["libyan-218"], abreast: 15, files: 10, ranks: 32, gap: 1.3, units: cut("africans", "Libyans", 8, 7) }),
   division(0, "celts", -130, 0, { of: ["gaul"], abreast: 24, files: 19, ranks: 20, gap: 0.4, units: cut("celts", "Gauls", 6, 6, 6, 6) }),
   division(0, "iberians", -130, -133, { of: ["iberian"], abreast: 15, files: 19, ranks: 20, gap: 0.4, units: cut("iberians", "Iberians", 7, 8) }),
   division(0, "light", -65, 0, { of: ["spearman", "balearic", "spearman"], abreast: 18, files: 27, ranks: 17, gap: 5.3, units: cut("light", "Slingers and spearmen", 6, 6, 6) }),
@@ -51,15 +51,15 @@ export const drawnUp = plan(0, () => ({}));
 const hannibal = plan(0, (id, here) => {
   if (id === "heavy-left") return { path: [at(240, 190), at(180, 60)] };
   if (id === "heavy-right") return { path: [at(240, -190), at(180, -60)] };
-  if (id === "numidians-left") return { path: [at(180, 265), at(320, 150), at(0, 125)] };
-  if (id === "numidians-right") return { path: [at(180, -280), at(320, -150), at(20, -120)] };
+  if (id === "numidians-left") return { path: [at(180, 265), at(300, 200), at(330, 60)] };
+  if (id === "numidians-right") return { path: [at(180, -280), at(300, -200), at(330, -60)] };
   if (id === "mago-foot") return { path: [at(130, -230), at(-10, -60)] };
-  if (id === "mago-horse") return { path: [at(300, -120), at(230, 0), at(80, 0)] };
+  if (id === "mago-horse") return { path: [at(400, -250), at(380, -80), at(250, 0), at(80, 0)] };
   if (id === "light-1") return { path: [at(-20, 165)] };
   if (id === "light-3") return { path: [at(-20, -185)] };
   if (id === "light-2") return {};
-  if (id === "elephants-left") return { target: "allies-right-2" };
-  if (id === "elephants-right") return { target: "allies-left-1" };
+  if (id === "elephants-left") return { path: [at(150, 112)] };
+  if (id === "elephants-right") return { path: [at(150, -133)] };
   if (id === "africans-1" || id === "iberians-2") return { path: [v(here.x + 100, here.y + (id === "africans-1" ? -15 : 30))] };
   return { path: [v(here.x + 70, here.y)] };
 });
@@ -98,7 +98,7 @@ export const trebia: Scenario = {
   ],
   units,
   groups: {
-    africans: { name: "Africans", zone: CAMP },
+    africans: { name: "Libyans", zone: CAMP },
     celts: { name: "Gauls", leader: { name: "Hannibal", with: "celts-2" }, zone: CAMP },
     iberians: { name: "Iberians", zone: CAMP },
     light: { name: "Slingers and spearmen", zone: CAMP },

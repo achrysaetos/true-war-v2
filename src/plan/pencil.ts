@@ -106,7 +106,7 @@ export class Pencil {
     }
   }
 
-  /** Names every line beside it, behind if there is room and clear of the story, arrows and crosses if it can be. It leaves out a name that would lie on anybody or leave the page. */
+  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody or on the story, or leave the page. */
   private names(orders: Orders, crosses: Foresight["meetings"]) {
     const { on, hand } = this;
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
@@ -123,7 +123,8 @@ export class Pencil {
         return Array.from({ length: steps }, (_, k) => spotted(add(line[i], minus(p, line[i]), (k + 1) / steps), 9));
       });
     });
-    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
+    // The italic joins s and p like an old long s, which reads as a misprint. Letters set apart by a hair are not joined.
+    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px", textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
     for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
       const name = hand.called(units);
       const own = bodies[side][i], most = together(own);
@@ -140,9 +141,9 @@ export class Pencil {
       const others = bodies.flat().filter((all) => all !== own).flat();
       const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
       const shown = ({ l, r, t, b }: Room) => l >= 4 && r <= wide - 4 && t >= 4 && b <= high - 4;
-      const free = spots.filter((p) => shown(lies(p)) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
+      const free = spots.filter((p) => shown(lies(p)) && !touches(lies(p), story) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
       const over = (p: Vec, all: Room[]) => all.filter((other) => touches(lies(p), other)).length;
-      const hidden = (p: Vec) => over(p, [story]) * 1000 + over(p, marks) * 100 + over(p, arrows);
+      const hidden = (p: Vec) => over(p, marks) * 100 + over(p, arrows);
       const [spot] = free.sort((a, b) => hidden(a) - hidden(b));
       if (!spot) continue;
       taken.push(lies(spot));
@@ -293,7 +294,7 @@ export class Pencil {
       on.stroke();
     }
     const words = clock(seconds);
-    Object.assign(on, { font: `500 14px ${LOOK.figures}`, textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
+    Object.assign(on, { font: `500 14px ${LOOK.figures}`, letterSpacing: "0px", textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
     on.strokeText(words, x + 12, y);
     on.fillText(words, x + 12, y);
   }

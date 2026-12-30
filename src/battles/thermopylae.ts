@@ -59,7 +59,7 @@ export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = 
   spartans: { at: at(18, 12), facing: WEST, path: [] },
   "thespians-1": { at: at(45, 35), facing: WEST, path: [] },
   "thespians-2": { at: at(60, 85), facing: WEST, path: [] },
-  thebans: { at: at(60, 130) },
+  thebans: { at: at(75, 125) },
 };
 const gate = leonidas.map(({ start, path, ...o }): Order => {
   const { path: way = path, ...stands } = GATE[o.unit] ?? {};
@@ -97,13 +97,13 @@ export const thermopylae: Scenario = {
     {
       name: "Persia", general: "Xerxes",
       story:
-        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 6:00 from now.",
+        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 6:20 from now.",
       strength: 10700, zone: { min: at(-790, -430), max: at(860, 0) }, plan: xerxes,
     },
   ],
   units,
   // Out in front of the wall Leonidas falls to any plan, so whoever leads Persia finds him in the gate.
-  other: { goal: { holds: 0, until: 360, past: true, last: true }, plan: gate },
+  other: { goal: { holds: 0, until: 380, past: true, last: true }, plan: gate },
   groups: {
     spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
     thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },

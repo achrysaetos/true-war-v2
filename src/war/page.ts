@@ -3,6 +3,7 @@ import type { Match } from "../app/battle.ts";
 import type { Leaf } from "../atlas/atlas.ts";
 import { svg } from "../app/dom.ts";
 import { h } from "../atlas/dom.ts";
+import { PLAIN } from "./deeds.ts";
 import { type Chapter, count, field, marchOn, MOST_MARKS, muster, survivors, type Progress, type Row, rollBefore, spelled, after, type War } from "./war.ts";
 
 /** Marks to a line in the drawing of a body, and lines from its first rank to its last. */
@@ -44,18 +45,24 @@ export function matchOf(war: War, at: number): Match {
   const progress = kept(war);
   const { rows } = muster(war, chapter, rollBefore(progress, at), progress.filled[at] ?? []);
   const scenario = field(war, chapter, rows);
+  const back = { label: "Back to the army", go: go(address(war, at)) };
   return {
     scenario,
+    back,
     keep: `${war.id}-${at + 1}`,
+    stake: ({ outcome }, turned) => {
+      if (outcome.winner !== 0) return "Your army is as it was before the battle.";
+      if (turned) return "To march on, win without new orders.";
+      return at + 1 < war.chapters.length ? `Those you lost will be missing at ${inside(war.chapters[at + 1].battle.title)}.` : "";
+    },
     onward: (_, recording) => {
-      const army = { label: "Back to the army", go: go(address(war, at)) };
-      if (recording.outcome.winner !== 0) return [army];
+      if (recording.outcome.winner !== 0) return [back];
       const again = progress.rolls.length > at + 1;
       const march = () => {
         keep(war, marchOn(progress, at, after(rollBefore(progress, at), chapter, rows, scenario, recording)));
         location.hash = address(war, at + 1);
       };
-      return [{ label: again ? `March on, and fight ${war.chapters[at + 1].battle.title} anew` : "March on", go: march, main: true }];
+      return [{ label: again ? `March on, and fight ${inside(war.chapters[at + 1].battle.title)} anew` : at + 1 < war.chapters.length ? "March on" : "End the war", go: march, main: true }];
     },
   };
 }
@@ -66,6 +73,7 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
   const chapter: Chapter | undefined = war.chapters[at];
   const el = h("div", { class: chapter ? "army" : "army over" });
   const reached = progress.rolls.length;
+  const general = chapter?.battle.armies.find((a) => a.name === war.army)!.general;
 
   const nav = h(
     "nav",
@@ -78,7 +86,7 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
   function draw() {
     const filled = progress.filled[at] ?? [];
     const { rows, left } = chapter ? muster(war, chapter, rollBefore(progress, at), filled) : { rows: survivors(war, progress), left: 0 };
-    const joined = chapter?.joined;
+    const joined = chapter?.joined ?? 0;
     const fill = (id: string) => () => {
       progress.filled[at] = filled.includes(id) ? filled.filter((f) => f !== id) : [...filled, id];
       keep(war, progress);
@@ -87,13 +95,14 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
     };
     el.replaceChildren(
       h("header", {}, nav, h("h1", {}, chapter ? chapter.battle.title : "The war is won", chapter && " ", chapter && h("span", {}, chapter.battle.date)), h("p", {}, chapter ? chapter.story : war.end)),
-      ...(chapter && at ? [h("p", { class: "since" }, `What they did at ${inside(war.chapters[at - 1].battle.title)}, and who is left`)] : []),
-      h("ol", { class: "roll" }, ...rows.map((row) => line(row, !chapter, !!joined, left, filled.includes(row.id), fill(row.id)))),
+      ...(joined ? [h("p", { class: "ask", role: "status" }, ...asked(joined, left, rows))] : []),
+      ...(chapter ? [h("p", { class: "heads", "aria-hidden": "true" }, h("span", {}, at ? `At ${inside(war.chapters[at - 1].battle.title)}` : ""), h("span", {}, at ? "Who is left" : "Your men"), h("span", {}, `In ${general}'s plan`))] : []),
+      h("ol", { class: "roll" }, ...rows.map((row) => line(row, chapter?.next[row.id], !!joined, left, filled.includes(row.id), fill(row.id)))),
       h(
         "footer",
         {},
-        h("p", {}, ...(joined ? advice(joined, left, rows) : [chapter ? MARKS : `A body that was not at the last battle is shown as it stood after its own last one.`])),
-        chapter ? h("button", { class: "main", onclick: go(address(war, at, "battle")) }, `Lead them to ${inside(chapter.battle.title)}`) : null,
+        h("p", {}, ...(chapter ? [sprigs(1, 1), MARKS] : ["A body that was not at the last battle is shown as it stood after its own last one."])),
+        chapter ? h("button", { class: "main", onclick: go(address(war, at, "battle")) }, `Lead them to ${inside(chapter.battle.title)}`) : h("button", { onclick: go(address(war, 0)) }, "Begin the war again"),
       ),
     );
   }
@@ -107,18 +116,20 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
 /** A name as it stands inside a sentence. */
 const inside = (title: string) => title.replace(/^The /, "the ");
 
-/** Said until there is something else to decide. */
-const MARKS = "A body earns a mark in every battle it fights without breaking. Each makes it a tenth stronger. The fallen do not come back.";
+const MARKS = "Earned in every battle a body fights without breaking. Each makes it a tenth stronger.";
 
-const advice = ({ men, who }: NonNullable<Chapter["joined"]>, left: number, rows: Row[]) =>
-  left < men && !left
-    ? [`All ${count(men)} new men have their places.`]
-    : rows.every((r) => r.old + r.fresh === r.places)
-      ? [`Every place is filled.`]
-      : [`${count(men)} ${who} have joined you${left < men ? `, and ${count(left)} still wait for a place` : ""}. A body that takes them in loses a mark, a tenth of its strength.`];
+/** The one decision between two battles, and what is left of it. */
+const asked = (joined: number, left: number, rows: Row[]) =>
+  rows.every((r) => r.old + r.fresh === r.places)
+    ? [h("b", {}, "Every place is filled.")]
+    : !left
+      ? [h("b", {}, `All ${count(joined)} new men have their places.`), " Send some back to choose again."]
+      : left < joined
+        ? [h("b", {}, `${count(left)} new men are left.`), " Who gets them?"]
+        : [h("b", {}, `${count(joined)} new men have joined you,`), " too few for every empty place. Who gets them?"];
 
-/** One body: its name and marks, its ranks with the empty places, and the last thing it did, or all of them once the war is over. */
-function line(row: Row, over: boolean, open: boolean, left: number, filled: boolean, fill: () => void) {
+/** One body: its name and marks, its ranks with the empty places, the last thing it did and the next it has to do. Once the war is over, all that it did. */
+function line(row: Row, next: string | undefined, open: boolean, left: number, filled: boolean, fill: () => void) {
   const { name, places, old, fresh, marks, deeds } = row;
   const [last] = deeds.slice(-1);
   const empty = places - old;
@@ -129,22 +140,26 @@ function line(row: Row, over: boolean, open: boolean, left: number, filled: bool
       "div",
       { class: "who" },
       h("h2", {}, name, sprigs(marks)),
-      over ? h("ol", { class: "history" }, ...deeds.map((d) => h("li", {}, h("i", {}, d.battle), d.what))) : last && h("p", { title: deeds.map((d) => `${d.battle}: ${d.what}`).join("\n") }, last.what),
+      next ? last && h("p", {}, last.what) : h("p", {}, remembered(deeds)),
     ),
-    ranks(row),
-    h("p", { class: "count" }, h("b", {}, count(old + fresh)), old + fresh < places ? ` of ${count(places)} men` : " men"),
+    h("div", {}, ranks(row), h("p", { class: "count" }, h("b", {}, count(old + fresh)), old + fresh < places ? ` of ${count(places)} men` : " men")),
+    next && h("p", { class: "next" }, next),
     open && empty > 0 && (filled || left > 0)
       ? h("button", { "aria-pressed": String(filled), onclick: fill }, filled ? "Send back" : `Add ${count(Math.min(empty, left))}`)
       : h("span"),
   );
 }
 
+/** What a body did in the whole war, without the battles in which it only did its duty. */
+const remembered = (deeds: Row["deeds"]) =>
+  deeds.filter((d) => !PLAIN.includes(d.what)).map((d) => `${d.what} at ${inside(d.battle)}.`).join(" ") || "Held its ground to the end.";
+
 /** The marks a body has earned, and the ones it can still earn. */
-const sprigs = (marks: number) =>
+const sprigs = (marks: number, most = MOST_MARKS) =>
   svg(
     "svg",
-    { class: "marks-of", viewBox: `0 0 ${MOST_MARKS * 13} 16`, role: "img", "aria-label": spelled(marks) },
-    ...Array.from({ length: MOST_MARKS }, (_, i) => svg("path", { class: i < marks ? "earned" : "", d: `M${i * 13 + 6} 15 C${i * 13 + 0.5} 10 ${i * 13 + 1.5} 4 ${i * 13 + 6} 1 C${i * 13 + 10.5} 4 ${i * 13 + 11.5} 10 ${i * 13 + 6} 15Z` })),
+    { class: "marks-of", style: `width: ${(most * 34) / MOST_MARKS}px`, viewBox: `0 0 ${most * 13} 16`, role: "img", "aria-label": spelled(marks) },
+    ...Array.from({ length: most }, (_, i) => svg("path", { class: i < marks ? "earned" : "", d: `M${i * 13 + 6} 15 C${i * 13 + 0.5} 10 ${i * 13 + 1.5} 4 ${i * 13 + 6} 1 C${i * 13 + 10.5} 4 ${i * 13 + 11.5} 10 ${i * 13 + 6} 15Z` })),
   ) as unknown as HTMLElement;
 
 /** The body as it will stand: as wide as ever, with its rear ranks missing. New men are drawn hollow. */

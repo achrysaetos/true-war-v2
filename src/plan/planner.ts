@@ -6,6 +6,7 @@ import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from ".
 import { Pencil } from "./pencil.ts";
 import { KIND } from "../shared/called.ts";
 import { clock } from "../shared/moment.ts";
+import { drawnUp } from "../view/closer.ts";
 import { inksOf } from "../view/inks.ts";
 
 /** Seconds the opening moves take when they are played over the map, and the rest before they start again. */
@@ -25,6 +26,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
 
   const ink = canvas.getContext("2d")!;
   const hand = new Hand(scenario, 1, midway?.states);
+  hand.touch = matchMedia("(pointer: coarse)").matches;
+  const men = drawnUp(scenario);
   const pencil = new Pencil(ink, field, hand, inksOf(scenario));
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
@@ -93,7 +96,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     if (grip.on === "arrow") return [who(grip.unit), ...met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."]];
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = !hand.moves(grip.unit) ? (midway ? "They can't move." : "They can't march. Drag to place them, and they shoot from there.")
-      : alone ? "Drag to move them together. Click to take out one unit."
+      : alone ? `Drag to move them together. ${hand.touch ? "Tap" : "Click"} to take out one unit.`
       : midway ? "Drag them to where they should go now."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
     return [who(grip.unit), ...(met(grip.unit) ?? [next])];
@@ -288,7 +291,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       tell();
     },
     clearOf(words) {
-      field.clearOf(words);
+      field.clearOf(words, men);
+      pencil.words = words;
+    },
+    uncover(words) {
       pencil.words = words;
     },
     dispose() {

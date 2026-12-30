@@ -2,7 +2,8 @@ import "./ending.css";
 import { element, line, svg } from "../app/dom.ts";
 import { capital } from "../shared/called.ts";
 import { corners } from "../shared/formation.ts";
-import type { FieldView, Recording, Scenario, Side, Vec } from "../shared/types.ts";
+import { handheld } from "../shared/handheld.ts";
+import type { FieldView, Part, Recording, Scenario, Side, Vec } from "../shared/types.ts";
 import { lostBy } from "./measure.ts";
 import { type Moment, moments, nameOf, tell } from "./moments.ts";
 import { spoken } from "./spoken.ts";
@@ -46,6 +47,9 @@ const PACE = 10;
 const STUB = 46;
 /** Pixels a name takes beside the ring. */
 const NAMED = 44;
+/** Pixels kept free round the deciding fight on a phone, for the names, and above it for the buttons in the corner. */
+const ROUND = 44;
+const CORNER = 30;
 /** More arrows than this in one picture say nothing. */
 const ARROWS = 4;
 /** A way is drawn back from its end for as long as it is no longer than this many times the straight line. A half circle is 1.57. */
@@ -67,7 +71,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
 
   const box = element("section", { className: "ending" });
   const count = (side: Side) => lostBy(scenario, recording, side).toLocaleString("en");
-  box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><div class="told"><ol></ol><div class="here"><button class="again">Watch this moment</button><button class="branch">New orders from here</button></div></div><div class="ways"><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer>`;
+  box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><div class="words"><header><h1></h1><p></p></header><footer><div class="told"><ol></ol><div class="here"><button class="again">Watch this moment</button><button class="branch">New orders from here</button></div></div><div class="ways"><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer></div>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title.replace(/^The /, "the ")}`;
   find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
@@ -108,6 +112,20 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   /** How far the field and the ink stand below their places. */
   let slid = 0;
 
+  /** The part of the page that no words cover. */
+  const free = (): Part => {
+    const [head, foot, { clientWidth: right, clientHeight: high }] = [find<HTMLElement>("header"), find<HTMLElement>("footer"), box];
+    if (handheld({ x: right, y: high }) && right > high) return { left: find<HTMLElement>(".words").offsetWidth, top: CORNER, right, bottom: find<HTMLElement>(".ways").offsetTop - 12 };
+    return { left: 0, top: head.offsetHeight, right, bottom: foot.offsetTop + 20 };
+  };
+  /** On a phone the map shows only the deciding fight, in what the words leave of the page. */
+  const frame = () => {
+    const part = free();
+    if (!told.length || !handheld({ x: box.clientWidth, y: box.clientHeight })) return false;
+    field.frame(scene(recording, told[shown]), { left: part.left + ROUND, top: part.top + ROUND, right: part.right - ROUND, bottom: Math.max(part.top + ROUND + 40, part.bottom - ROUND) });
+    return true;
+  };
+
   const from = (m: Moment) => Math.max(0, m.time - LEAD);
   function show(i: number) {
     shown = i;
@@ -116,7 +134,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
     choices.forEach((c, n) => c.setAttribute("aria-pressed", String(n === i)));
     // From the very start it would be the plan itself.
     branch.hidden = !ways.branch || !from(told[i]);
-    draw = marks(find<SVGSVGElement>("svg"), field, scenario, recording, told[i]);
+    draw = marks(find<SVGSVGElement>("svg"), field, scenario, recording, told[i], free);
   }
 
   field.look("plan");
@@ -129,7 +147,9 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
       if (moment && time < moment.time) time = Math.min(moment.time, time + (seconds * (moment.time - from(moment))) / RUN);
       else if ((stood += seconds) > STAND && !alone && shown + 1 < told.length) show(shown + 1);
       field.show(recording, time);
-      slid += (draw(time) - slid) * (still ? 1 : Math.min(1, seconds * 4));
+      const framed = frame();
+      const slide = draw(time);
+      slid += ((framed ? 0 : slide) - slid) * (still ? 1 : Math.min(1, seconds * 4));
       ways.slide?.(slid);
       find<SVGSVGElement>("svg").style.transform = `translateY(${slid}px)`;
     },
@@ -141,7 +161,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
 }
 
 /** Ink over the field: the last stretch of the way the strikers came or the arc of their shots, a ring where the blow fell, their names, and paper over the rest. */
-function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { frames, step }: Recording, moment: Moment) {
+function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { frames, step }: Recording, moment: Moment, free: () => Part) {
   const { units } = scenario;
   const last = Math.round(moment.time / step);
   const veil = svg("rect", { class: "veil" });
@@ -190,21 +210,26 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     const fuller = crowd(at.y + under) - crowd(at.y + over);
     const fromBelow = field.toScreen(frames[last][moment.strikers[0] ?? moment.struck[0]].at).y > at.y;
     const lift = fuller > 0 || (fuller === 0 && fromBelow) ? over : under;
-    const [head, foot] = [sheet.parentElement!.querySelector("header")!.offsetHeight, sheet.parentElement!.querySelector("footer")!.offsetTop + 20];
+    const { left: side, top: head, bottom: foot } = free();
     const [above, below] = [at.y - radius - NAMED - head, foot - at.y - radius - NAMED];
     const slide = below < 0 ? Math.max(below, -Math.max(0, above)) : above < 0 ? Math.min(-above, below) : 0;
     /** What names may not lie over: the arrows, and the ring and the names before. */
-    const inked = routes.flatMap(({ unit, track }) => (shot ? arc(field.toScreen(frames[last][unit].at), field.toScreen(frames[last][aimOf(unit, last)].at)) : track.map((p) => field.toScreen(p.at))));
+    const inked = routes.flatMap(({ unit, track }) => {
+      const [here, aim] = [frames[last][unit].at, frames[last][aimOf(unit, last)].at].map(field.toScreen);
+      const way = track.map((p) => field.toScreen(p.at));
+      return dotted(shot ? arc(here, aim) : stays(way, here) ? stub(here, aim) : [...way, here]);
+    });
     const taken: Box[] = [];
     /** Those in the fight, whom a name should leave to be seen. */
     const men = [...new Set([...moment.struck, ...moment.strikers])].flatMap((u) => [frames[last][u].at, ...corners(frames[last][u], frames[last][u].depth)].map(field.toScreen));
-    /** Writes a name at the one of some places where it lies over no ink and hides the fewest. Of equal ones the first is taken. */
+    /** Writes a name at the one of some places where it lies over no ink and hides the fewest, not far from the first of them. */
     const write = (label: SVGElement, places: Vec[]) => {
       const half = (label as SVGTextElement).getComputedTextLength() / 2;
-      const kept = places.map(({ x, y }) => ({ x: Math.max(half + 12, Math.min(width - half - 12, x)), y: Math.max(head - slide, Math.min(foot - slide, y)) }));
+      const kept = places.map(({ x, y }) => ({ x: Math.max(side + half + 12, Math.min(width - half - 12, x)), y: Math.max(head - slide, Math.min(foot - slide, y)) }));
       const box = ({ x, y }: Vec): Box => ({ left: x - half - 4, right: x + half + 4, top: y - 16, bottom: y + 6 });
       const under = (list: Vec[], b: Box) => list.filter((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom).length;
-      const harm = (b: Box) => under(men, b) + (under(inked, b) || taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 1000 : 0);
+      const away = (b: Box) => Math.hypot((b.left + b.right) / 2 - kept[0].x, b.top + 16 - kept[0].y) / 40;
+      const harm = (b: Box) => under(men, b) + away(b) + (under(inked, b) ? 1000 : 0) + (taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 2000 : 0);
       const best = kept.reduce((a, b) => (harm(box(b)) < harm(box(a)) ? b : a));
       set(label, best);
       taken.push(box(best));
@@ -215,13 +240,9 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     taken.push({ left: at.x - radius, right: at.x + radius, top: at.y - radius, bottom: at.y + radius });
     for (const { unit, shape, track } of routes) {
       const [here, aim] = [now[unit].at, now[aimOf(unit, frame)].at].map(field.toScreen);
-      const end = field.toScreen(frames[last][unit].at);
       let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
       if (shot) way = now[unit].doing === "shoot" || frame === last ? arc(here, aim) : [here];
-      else if (track.every((p) => { const at = field.toScreen(p.at); return Math.hypot(at.x - end.x, at.y - end.y) < STUB; })) {
-        const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
-        way = [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
-      }
+      else if (stays(track.map((p) => field.toScreen(p.at)), field.toScreen(frames[last][unit].at))) way = stub(here, aim);
       set(shape, { d: arrow(rounded(way)) });
       const label = labels.get(unit);
       if (!label) continue;
@@ -229,18 +250,37 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
       // where the way comes out from under the title or the footer, if it began there
       const start = way.find((p) => p.y > head - slide && p.y < foot - slide) ?? way[0];
       const [x, y] = [start.x, start.y + (down > 0 ? 24 : -14)];
-      const to = beside(label, 14);
-      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
+      // the farther places clear the name of the struck, should both be written one below the other
+      const to = beside(label, 14), far = beside(label, beside(struck, 14));
+      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to, far, -far].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
     }
     return slide;
   };
 }
+
+const stays = (way: Vec[], end: Vec) => way.every((p) => Math.hypot(p.x - end.x, p.y - end.y) < STUB);
+/** A short way straight at the enemy, for those who hardly had to move. */
+const stub = (here: Vec, aim: Vec) => {
+  const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
+  return [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
+};
+/** The same line as points so close that no word fits between them. */
+const dotted = (way: Vec[]) => way.slice(1).flatMap((to, i) => {
+  const from = way[i], steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8) || 1;
+  return Array.from({ length: steps + 1 }, (_, k) => ({ x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps }));
+});
 
 interface Box {
   left: number;
   right: number;
   top: number;
   bottom: number;
+}
+
+/** The ground that a moment is told on: those struck, and the strikers with the last of their way if they came close. */
+function scene({ frames, step }: Recording, { time, struck, strikers, blow }: Moment): Vec[] {
+  const last = Math.round(time / step), men = (units: number[], at: number) => units.flatMap((u) => corners(frames[at][u], frames[at][u].depth));
+  return [...men([...struck, ...strikers.slice(0, ARROWS)], last), ...(blow === "volley" ? [] : strikers.slice(0, ARROWS)).flatMap((u) => stretch(track(frames.slice(0, last + 1).map((f) => f[u].at))).map((p) => p.at))];
 }
 
 /** The places a unit passed, without the small steps of a fight. */
