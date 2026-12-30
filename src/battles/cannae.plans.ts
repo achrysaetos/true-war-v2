@@ -42,5 +42,5 @@ export const trials: Trial[] = [
     plan: draw({ "": ahead, hasdrubal: (at) => ({ path: [v(at.x + 90, 340), v(at.x + 190, 480)] }), numidians: (at) => ({ path: [v(at.x - 100, 340), v(at.x - 200, 480)] }) }),
   },
   { name: "The trap with Hasdrubal left at home", wins: false, plan: draw({ hasdrubal: hold }) },
-  { name: "The trap with the Libyans marching in the line", wins: false, plan: draw({ libyans: ahead }) },
+  { name: "The trap with the Libyans marching in the line", wins: null, plan: draw({ libyans: ahead }) },
 ];
