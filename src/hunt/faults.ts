@@ -290,7 +290,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
   const { goal } = scenario;
   const flees = units.some((u, i) => u.side !== winner && recording.frames.at(-1)![i].doing === "rout");
   if (winner !== null && flees && !(goal && outcome.time >= goal.until)) {
-    const won = lead(scenario, frames.at(-2) ?? frames[0], (s) => s.men) * (winner ? -1 : 1);
+    const won = lead(scenario, recording.frames[Math.round(outcome.time / step)], (s) => s.men) * (winner ? -1 : 1);
     if (won < LIMIT.ahead) say("even", -1, frames.length - 1, 1 - won, `the winner has ${(won * 100).toFixed(0)}% more of its army standing`);
   }
 
