@@ -121,20 +121,10 @@ function choose(war: Battle, i: number, b: Body) {
   hold(war, i, b, shot, say);
 }
 
-/** The battle is decided. Whoever is steady in the beaten army marches off in good order, and the winners go some way after those who run. */
+/** The battle is decided. Whoever is steady in the beaten army marches off in good order. The winners stay, and the picture lets their men cheer. */
 function end(war: Battle, b: Body, say: Say) {
-  if (b.kind.speed === 0) return say("stand", "over");
-  if (b.unit.side !== war.winner) return war.time < b.yields ? say("stand", "over") : walkOff(war, b, say, "march", "over");
-  const { within, pace } = RULES.follows;
-  let [near, least] = [-1, within];
-  for (const j of war.sides[1 - b.unit.side]) {
-    const foe = war.bodies[j], metres = foe.doing === "rout" ? gapTo(foe, b.x, b.y) : Infinity;
-    if (metres < least || (near >= 0 && metres === least && war.nearer(b, j, near))) [near, least] = [j, metres];
-  }
-  if (near < 0 || b.kind.beast) return say("stand", "over");
-  const foe = war.bodies[near];
-  go(war, b, foe.x, foe.y, b.kind.speed * pace);
-  return say("pursue", "over", near);
+  if (war.time < b.yields || b.kind.speed === 0) return say("stand", "over");
+  return walkOff(war, b, say, "march", "over");
 }
 
 /** Horse rides after the enemy it has broken for a few seconds, unless another strikes it. */

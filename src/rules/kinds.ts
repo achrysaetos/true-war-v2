@@ -189,8 +189,6 @@ export const RULES = {
   steady: 0.6,
   /** Whoever flees is this many times as fast as on the march. */
   flight: 1.6,
-  /** Then the winners go after those who run from this near, in metres, at this share of their speed. Nobody is harmed any more. */
-  follows: { within: 250, pace: 0.6 },
   /** Seconds shown after an army breaks. */
   after: 16,
   /** The end spreads through a beaten army from those who ran first, so many metres a second, and reaches everyone within so many seconds. */
