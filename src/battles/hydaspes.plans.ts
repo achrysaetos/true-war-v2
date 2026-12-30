@@ -1,3 +1,4 @@
+import type { Vec } from "../shared/types.ts";
 import { alexander, drawnUp, hydaspes } from "./hydaspes.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
 import { v } from "./drawn-up.ts";
