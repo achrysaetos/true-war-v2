@@ -25,6 +25,12 @@ fn depthAt(p: vec2f) -> f32 { let q = clamp(vec2i(p), vec2i(0), vec2i(F.size) - 
       let b2 = clamp(abs(zz - F.focus.x) / max(zz, 0.01) * F.focus.y, 0.0, F.focus.z) * scale; let w = select(1.0, smoothstep(r - 1.0, r + 0.5, b2), zz < z + 0.3); sum += textureSampleLevel(picture, smoothly, (at.xy + o) / F.size, 0.0).rgb * w; wsum += w; }
     c = sum / wsum;
   }
+  // a bank of fog rises into the sky instead of ending where the land does
+  if (F.shadowSize.z > 0.0 && textureLoad(depthMap, vec2i(at.xy), 0) <= 0.0) {
+    let ray = normalize(F.forward.xyz + (F.right.xyz * (at.x - F.size.x * 0.5) - F.up.xyz * (at.y - F.size.y * 0.5)) * F.pixel);
+    let over = F.eye.z - F.shadowSize.w; let hides = 1.0 - exp(-F.shadowSize.z * max(-over, 3.0) / max(ray.z, 1e-3));
+    c = mix(c, pow(fogWhite(F.haze.rgb, 0.0, 0.0), vec3f(1.0 / 2.2)), hides * (1.0 - aboveFog(over)));
+  }
   // contact shade
   let world = clamp(0.42 / (z * F.pixel), 3.0 * scale, 70.0 * scale); let reach = max(0.42, world * z * F.pixel); var hid = 0.0;
   let bare = blade(raw.a);

@@ -86,7 +86,7 @@ export class Camera {
   eye(aspect: number): Eye {
     const p = this.now, cp = Math.cos(p.pitch), target: V3 = [p.x, p.y, this.height(p.x, p.y) + p.lift];
     let forward: V3 = [Math.sin(p.heading) * cp, Math.cos(p.heading) * cp, -Math.sin(p.pitch)];
-    const eye = add(target, mul(forward, -p.distance)), floor = this.height(eye[0], eye[1]) + 0.55;
+    const eye = add(target, mul(forward, -p.distance)), floor = this.height(eye[0], eye[1]) + Math.min(1.7, 0.45 + p.distance * 0.04);
     if (eye[2] < floor) {
       eye[2] = floor;
       forward = norm([target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]]);

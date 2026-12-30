@@ -57,8 +57,8 @@ export const hannibal: War = {
       battle: trasimene,
       story: "The winter has killed the elephants, and the marshes of the Arno have cost you an eye. But the Gauls have seen Rome beaten, and every body of your army has grown. A new consul follows you along the lake.",
       next: {
-        "libyans-1": "Bars the road ahead",
-        "libyans-2": "Bars the road ahead",
+        "libyans-1": "Comes down on the velites first",
+        "libyans-2": "Comes down on the velites first",
         iberians: "Falls on the head of the column",
         insubres: "Strikes the front half of the column",
         boii: "Strikes the rear half of the column",

@@ -45,7 +45,7 @@ fn aerialAt(c: vec3f, world: vec3f, least: f32) -> vec3f {
   let d = distance(world, F.eye);
   let f = 1.0 - exp(-pow(max(d - F.haze.w * 0.35, 0.0) / F.haze.w, 1.25));
   let far = mix(c, F.haze.rgb, clamp(f, 0.0, 1.0)); let clear = max(throughFog(world, d), least);
-  return mix(mix(F.haze.rgb, vec3f(0.95, 0.965, 0.98), 0.75), far, clear);
+  return mix(fogWhite(F.haze.rgb, aboveFog(F.eye.z - F.shadowSize.w), d), far, clear);
 }
 /** How far men are lost in fog, 0 to 1: so much sooner do they settle into the pigment of their people. */
 fn veiled(world: vec3f) -> f32 { return smoothstep(0.0, 0.4, 1.0 - throughFog(world, distance(world, F.eye))) * mix(0.5, 1.0, smoothstep(4.0, 24.0, F.height)); }
