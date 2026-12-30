@@ -97,7 +97,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (order.target) return ["They attack ", { ...who(order.target), about: undefined }, "."];
       return [order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground."];
     }
-    if (grip.on === "arrow") return met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."];
+    if (grip.on === "arrow") return [who(grip.unit), ...met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."]];
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
     const next = !hand.moves(grip.unit) ? (midway ? "They can't move." : "They can't march. Drag to place them, and they shoot from there.")
       : alone ? "Drag to move them together. Click to take out one unit."
@@ -213,7 +213,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const up = (e: PointerEvent) => {
     lift(e);
     if (!grab || e.pointerId !== grab.pointer) return;
-    if (grab.way.length === 1) {
+    const { grip } = grab;
+    const tapped = grab.way.length === 1;
+    if (tapped) {
       if (grab.grip.on === "body" && !e.shiftKey) sheet = hand.click(grab.before, grab.grip.unit);
     } else if (!same(sheet.orders, grab.from.orders)) {
       past.push(grab.from.orders);
@@ -221,7 +223,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       since = performance.now();
     }
     grab = undefined;
-    hover = e.pointerType === "mouse" ? hand.feel(sheet, at(e)) : { on: "ground" };
+    // A finger leaves nothing under it, but the line below goes on telling who was touched.
+    hover = e.pointerType === "mouse" ? hand.feel(sheet, at(e)) : tapped ? grip : { on: "ground" };
     tell();
   };
   const letGo = () => {
