@@ -12,11 +12,13 @@ import { REACHED, type Ways } from "./ways.ts";
 const AHEAD = [5, 20];
 
 const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.doing === "shoot" || b.doing === "support");
-/** Skirmishers on foot stand among their friends on purpose, and riders crowd round whoever brings them arrows. */
-const loose = (b: Body) => (b.kind.shy && !b.kind.mounted) || b.because === "refills";
+/** Skirmishers on foot, who stand among other friends on purpose. */
+const light = (b: Body) => b.kind.shy && !b.kind.mounted && b.kind.speed > 0;
+/** Whether two units take no notice of each other: skirmishers and others, and riders who crowd round whoever brings them arrows. */
+const mingle = (a: Body, b: Body) => light(a) !== light(b) || a.because === "refills" || b.because === "refills" || a.kind.carries || b.kind.carries;
 
-/** Riders who go the same way of their own accord keep beside each other, not in each other. */
-const flock = (a: Body, b: Body) => a.kind.shy && a.kind.mounted && b.kind.shy && b.kind.mounted && a.because !== "path" && b.because !== "path" && a.vx * b.vx + a.vy * b.vy > 0.7 * length(a.vx, a.vy) * length(b.vx, b.vy);
+/** Those who go the same way of their own accord keep beside each other, not in each other. */
+const flock = (a: Body, b: Body) => a.kind.mounted === b.kind.mounted && a.because !== "path" && b.because !== "path" && a.vx * b.vx + a.vy * b.vy > 0.7 * length(a.vx, a.vy) * length(b.vx, b.vy);
 
 /** Walks on along the drawn path. False once there is none left. */
 export function follow(war: Battle, b: Body, speed: number, turning: boolean): boolean {
@@ -26,6 +28,7 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
     const near = length(to.x - b.x, to.y - b.y);
     if (near > (last ? 1 : 4) && b.stuck < 3 && !(!last && beyond(war, b, to))) {
       go(war, b, to.x, to.y, speed, turning);
+      if (turning) fallIn(war, b);
       if (last) b.post = { x: to.x, y: to.y, fx: b.wx, fy: b.wy };
       return true;
     }
@@ -46,6 +49,24 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
   return false;
 }
 
+/** Behind a friend who walks the same way no slower it lets him go on ahead, or they would march in each other. */
+function fallIn(war: Battle, b: Body) {
+  const pace = length(b.vx, b.vy);
+  if (!pace || b.kind.shy) return;
+  const list = war.beside[war.bodies.indexOf(b)];
+  for (let at = 1; at <= list[0]; at++) {
+    const f = war.bodies[list[at]];
+    const before = war.before[list[at]];
+    if (f.unit.side !== b.unit.side || f.fled >= 0 || f.kind.shy || (before.doing !== "march" && before.doing !== "charge") || f.kind.speed < b.kind.speed || f.fx * b.fx + f.fy * b.fy < 0.8) continue;
+    const [dx, dy] = [f.x - b.x, f.y - b.y];
+    const ahead = dx * b.fx + dy * b.fy;
+    const beside = b.halfWidth + f.halfWidth - Math.abs(dy * b.fx - dx * b.fy);
+    if (ahead < 1 || ahead > b.halfDepth + f.halfDepth + 1 || beside < 0.3 * Math.min(b.halfWidth, f.halfWidth)) continue;
+    [b.vx, b.vy] = [b.vx * RULES.fallsIn, b.vy * RULES.fallsIn];
+    return;
+  }
+}
+
 /** Whether a fight has carried a unit past a point of its path, so that going back for it would make no sense. */
 function beyond(war: Battle, b: Body, to: Vec) {
   const [from, on] = [b.next ? b.route[b.next - 1] : b.order.start.at, b.route[b.next + 1]];
@@ -60,7 +81,7 @@ export function reshape(war: Battle, b: Body): boolean {
   b.forms = Math.abs(width - b.full) > 0.01 || b.fx * b.post.fx + b.fy * b.post.fy < 0.9999;
   if (!b.forms) return false;
   b.full += clamp(width - b.full, -8 * TICK, 8 * TICK);
-  if (!b.ways) resize(b, b.full);
+  if (!b.ways) b.recast = { fx: b.fx, fy: b.fy };
   b.wx = b.post.fx;
   b.wy = b.post.fy;
   return true;
@@ -109,6 +130,10 @@ export function gait(war: Battle, i: number, b: Body): Doing {
 export function move(war: Battle) {
   for (const b of war.bodies) {
     if (b.doing === "gone") continue;
+    if (b.recast) {
+      [b.fx, b.fy, b.recast] = [b.recast.fx, b.recast.fy, null];
+      resize(b, b.full);
+    }
     const across = b.fx * b.wy - b.fy * b.wx;
     const along = b.fx * b.wx + b.fy * b.wy;
     if (along < 0 || Math.abs(across) > 1e-4 * along) {
@@ -139,25 +164,27 @@ export function move(war: Battle) {
   pushY.fill(0);
   for (let i = 0; i < bodies.length; i++) {
     const a = bodies[i];
-    if (a.fled >= 0 || loose(a)) continue;
+    if (a.fled >= 0) continue;
     const list = war.beside[i];
     for (let at = 1; at <= list[0]; at++) {
       const j = list[at];
       if (j < i) continue;
       const b = bodies[j];
-      if (b.fled >= 0 || loose(b) || !near(a, b, 0)) continue;
+      if (b.fled >= 0 || mingle(a, b) || !near(a, b, 0)) continue;
       const friends = a.unit.side === b.unit.side;
       if (!friends && (a.kind.shy || b.kind.shy)) continue;
       // Friends may walk through each other, but not fight or stand on the same ground.
-      if (friends && !(settled(a) && settled(b)) && !flock(a, b)) continue;
+      if (friends && !(settled(a) && settled(b)) && !flock(a, b) && !(light(a) && a.because !== "path" && b.because !== "path")) continue;
       const o = overlap(a, b, friends ? 0 : 1);
-      if (!o || (friends && o.deep < 2)) continue;
+      // Ranks of friends may brush each other, thin lines less than deep ones.
+      const brush = Math.min(2, 0.8 * Math.min(a.halfDepth, b.halfDepth));
+      if (!o || (friends && o.deep < brush)) continue;
       // Nobody is driven from behind a wall, or into water, a cliff or a wall at his back.
       const firm = !friends && war.ways ? [war.shelters(a, b) || !war.footing(a.x + o.x, a.y + o.y, a.kind.mounted), war.shelters(b, a) || !war.footing(b.x - o.x, b.y - o.y, b.kind.mounted)] : null;
       const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
       // Half at a time, or a unit between two enemies would be thrown to and fro.
-      const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
-      const to: [number, number][] = friends ? [mayPush(war, a, o.x, o.y), mayPush(war, b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
+      const most = friends ? Math.min(o.deep - brush, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
+      const to: [number, number][] = friends ? [mayPush(war, a, b, o.x, o.y), mayPush(war, b, a, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
       if (friends) for (const [k, u] of [a, b].entries()) if (u.ways) to[k] = dry(u.ways, u, to[k]);
       // Rounded, so that the sum is the same in whatever order the units are listed.
       pushX[i] += trim(to[0][0] * most * share);
@@ -172,6 +199,13 @@ export function move(war: Battle) {
     // Making room for a friend moves its place too, or it would walk straight back into him.
     if (b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
   });
+}
+
+/** Whether the ground just before a unit is much too narrow for its front, as at a gate. */
+export function barred(b: Body) {
+  if (!b.ways) return false;
+  const [left, right] = b.ways.beside({ x: b.x + b.fx * (b.halfDepth + 1), y: b.y + b.fy * (b.halfDepth + 1) }, b.fx, b.fy, 3, 1, b.halfWidth);
+  return left + right < RULES.gate * 2 * b.halfWidth;
 }
 
 /** Takes the front that the ground leaves room for, and its own again where it can. */
@@ -208,8 +242,14 @@ function dry(ways: Ways, b: Body, [x, y]: [number, number]): [number, number] {
 }
 
 /** Where a friend may push a unit: not back out of its fight, only along its front. */
-function mayPush(war: Battle, b: Body, x: number, y: number): [number, number] {
+function mayPush(war: Battle, b: Body, f: Body, x: number, y: number): [number, number] {
   const back = -(x * b.fx + y * b.fy);
+  // Two who fight or wait on the same ground make room sideways, each to the hand on which it stands already.
+  const aside = (b.x - f.x) * b.fy - (b.y - f.y) * b.fx;
+  if (Math.abs(back) > 0.5 && Math.abs(aside) > 2 && b.doing === f.doing && (b.doing === "fight" || b.doing === "support")) {
+    const slide = Math.sign(aside) * Math.abs(back);
+    return [x + back * b.fx + slide * b.fy, y + back * b.fy - slide * b.fx];
+  }
   const foe = b.frontFoe >= 0 ? b.frontFoe : b.foe;
   if (back <= 0 || b.doing !== "fight" || foe < 0) return [x, y];
   // The closer it stands to its enemy, the more room it has to give.

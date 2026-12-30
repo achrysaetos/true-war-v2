@@ -29,15 +29,16 @@ export const createBlocks: CreateField = async (host, scenario) => {
     ink.fill();
   };
   return {
+    flat: "cannot",
     toScreen,
     toGround,
     pace: () => 1,
     look(how) {
       mode = how;
       closer.whole();
-      closer.clearOf({ x: 0, y: 0 });
     },
-    clearOf: (words) => closer.clearOf(words),
+    clearOf: (words, men) => closer.clearOf(words, men),
+    frame: (places, part) => closer.frame(places, part),
     zoom: (at, factor, to) => mode === "plan" && closer.zoom(at, factor, to),
     sound: (on) => sound.on(on),
     dispose() {

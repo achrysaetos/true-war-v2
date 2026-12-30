@@ -64,13 +64,14 @@ const orders: Record<string, Partial<Order>> = {
   numidians: { target: "thracian-horse" },
   "horse-right": { target: "thracian-horse" },
   greeks: { path: [v(720, 280)], target: "guard" },
+  cohorts: { path: [v(560, 290)], target: "bronze-1" },
   "second-principes-1": { path: [v(420, 200)], target: "white-1" },
   "second-principes-2": { path: [v(420, 200)], target: "bronze-5" },
   "second-principes-3": { path: [v(425, 190)], target: "bronze-5" },
   "velites-1": { path: [v(150, 190)] },
   "velites-2": { path: [v(560, 160)] },
 };
-export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : id === "cohorts" ? { path: [v(at.x, at.y - 60)] } : {}));
+export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : {}));
 
 /** Each body goes at the Romans as it comes from the camp: the Guard first, the Bronze-shields next, the White-shields last. */
 const perseus = plan(1, (id, at) => {
@@ -84,10 +85,10 @@ export const pydna: Scenario = {
   date: "22 June, 168 BC",
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
-  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope.
+  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope, and half of the right wing waits.
   other: {
     goal: { holds: 0, until: 420 },
-    plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : o)),
+    plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : /elephants-2|allies-right-second/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] } : o)),
   },
   armies: [
     {
@@ -107,8 +108,8 @@ export const pydna: Scenario = {
   groups: {
     outpost: { name: "Men at the stream" },
     velites: { name: "Velites" },
-    first: { name: "First legion", leader: { name: "Paullus", with: "first-triarii" } },
-    second: { name: "Second legion", leader: { name: "Postumius", with: "second-triarii" } },
+    first: { name: "First legion", leader: { name: "Postumius", with: "first-triarii" } },
+    second: { name: "Second legion", leader: { name: "Paullus", with: "second-triarii" } },
     "allies-right": { name: "Allies, right" },
     "allies-left": { name: "Allies, left" },
     elephants: { name: "Elephants" },
@@ -121,6 +122,6 @@ export const pydna: Scenario = {
     white: { name: "White-shields" },
     gauls: { name: "Gauls and Cretans" },
     "thracian-horse": { name: "Thracian horse", leader: { name: "Cotys", with: "thracian-horse" } },
-    "kings-horse": { name: "The King's horse", leader: { name: "Perseus", with: "kings-horse-1" } },
+    "kings-horse": { name: "The King's horse", leader: { name: "Perseus", with: "kings-horse-2" } },
   },
 };

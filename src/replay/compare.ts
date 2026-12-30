@@ -2,6 +2,7 @@ import "./replay.css";
 import { type Moment, moments, tell } from "../end/moments.ts";
 import { spoken } from "../end/spoken.ts";
 import { corners } from "../shared/formation.ts";
+import { handheld } from "../shared/handheld.ts";
 import { clock, duration, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
 import { type Attempt, names, parting } from "./attempts.ts";
@@ -77,6 +78,12 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
     }
     return kept.map(field.toScreen);
   };
+  const { width, height } = scenario.ground, whole = [{ x: 0, y: 0 }, { x: width, y: height }];
+  /** On a phone the words above and below take so much of the page that the map goes between them. */
+  function fit() {
+    const [head, foot] = [box.querySelector("header")!, box.querySelector("footer")!], { clientWidth: x, clientHeight: y } = box;
+    if (handheld({ x, y })) field.frame(whole, { left: x > y ? head.offsetWidth : 8, top: x > y ? 8 : head.offsetHeight - 12, right: x - 8, bottom: foot.offsetTop + 24 });
+  }
   function draw() {
     const [one, two] = [pair[full].recording, pair[1 - full].recording];
     const [here, there] = [moment(one, time), moment(two, time)];
@@ -108,6 +115,7 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
       if (!paused && time >= end) play(false);
       range.value = String(time);
       at.textContent = clock(time);
+      fit();
       field.show(pair[full].recording, time);
       draw();
     },

@@ -1,7 +1,7 @@
 import type { Roster } from "../footage.ts";
 import { clamp } from "../math.ts";
 import { placeOf } from "./places.ts";
-import { furnish } from "./props.ts";
+import { furnish, modelled, type Models } from "./props.ts";
 import { Survey } from "./survey.ts";
 
 /** What the survey of a battlefield starts from. */
@@ -11,6 +11,7 @@ export type Site = Pick<Roster, "scenario" | "ground">;
 export interface Country {
   survey: Survey;
   stands: ReturnType<typeof furnish>;
+  models: Models;
   /** `Survey.shape` and `Survey.water` as the graphics chip takes them. */
   shape: Uint16Array<ArrayBuffer>;
   water: Uint16Array<ArrayBuffer>;
@@ -19,8 +20,10 @@ export interface Country {
 }
 
 export function countryOf(site: Site): Country {
-  const survey = new Survey(site);
-  return { survey, stands: furnish(survey, site), shape: half(survey.shape), water: half(survey.water), grain: paperGrain() };
+  const survey = new Survey(site), stands = furnish(survey, site);
+  const made = { survey, stands, models: modelled(stands.things), shape: half(survey.shape), water: half(survey.water), grain: paperGrain() };
+  survey.shed();
+  return made;
 }
 
 /** The last country surveyed. Another battle on the same ground need not wait for it again. */
