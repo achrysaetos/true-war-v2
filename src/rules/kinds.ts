@@ -123,6 +123,10 @@ export const RULES = {
   fallen: 0.35,
   /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */
   cutDown: { share: 0.05, within: 15 },
+  /** It strikes enemies whom a friend already fights from this many times as far. */
+  busy: 1.5,
+  /** Foot that holds its place moves up behind friends fighting before it, this near, in metres. */
+  reserve: 80,
   /** A unit that struck from its place goes back once its enemy is this many rings away. */
   leash: 2,
   /** Missile troops step back when an enemy who is free to come is this near: some metres, and more the faster he is.

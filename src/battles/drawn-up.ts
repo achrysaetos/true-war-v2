@@ -5,7 +5,7 @@ import type { Companies, Kind, Side, Unit, Vec } from "../shared/types.ts";
 const MEN = {
   legionary: { kind: "heavy", spacing: [0.95, 1.3] },
   triarius: { kind: "heavy", spacing: [0.95, 1.3] },
-  libyan: { kind: "heavy", spacing: [0.95, 1.3] },
+  libyan: { kind: "heavy", spacing: [0.95, 1.3], quality: 1.2 },
   gaul: { kind: "light", spacing: [0.98, 1.4] },
   iberian: { kind: "light", spacing: [0.98, 1.4] },
   veles: { kind: "skirmisher", spacing: [2.4, 2.8] },
