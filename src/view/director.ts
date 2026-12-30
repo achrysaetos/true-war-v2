@@ -323,8 +323,6 @@ export class Director {
   /** Whether the picture shows where news happens, or the men it is about, near enough to be taken for them. */
   holds(m: Turning): boolean {
     if (this.flown > 0.1 && this.flown < 0.75 && this.goal && !this.shows(m, this.goal)) return false;
-    // where the lines have met in two places the picture is of both, and the middle of either may lie outside it
-    if (m.whole && this.spot.of === m.tick && this.flown >= 1) return true;
     return this.shows(m, this.camera.now);
   }
   private shows(m: Turning, { x, y, distance }: Pose): boolean {
@@ -703,6 +701,8 @@ export class Director {
     const at = m.tick / this.tps, whole = (m.whole || m.weight >= WHOLE) && this.arriving(m) === undefined, one = !whole && m.man !== undefined, heading = clamp(turn(0, this.camera.now.heading), -0.5, 0.5);
     const decides = m.weight >= 1 ? this.deciding(m) : undefined;
     let last: [number, number, number] = [m.x, m.y, 0];
+    // where the lines meet in two places far apart, nobody stands in the middle of them all, so the greater fight is seen
+    const met = m.whole ? this.lookout.foot(at) : [], men = met.reduce((n, u) => n + u.standing, 0), middle = (of: "x" | "y"): number => met.reduce((n, u) => n + u[of] * u.standing, 0) / (men || 1), apart = men > 0 && Math.hypot(middle("x") - m.x, middle("y") - m.y) > ENDS / 2;
     const box = (t: number, x: number, y: number): [number, number, number] => {
       let [n, sx, sy, sxx, syy] = [0, 0, 0, 0, 0];
       // a battle that is over is seen in those who won it and those who leave, together
@@ -718,7 +718,7 @@ export class Director {
       }
       const two = !whole && !one && this.last < at - 2 ? this.lookout.approach(this.last, at, m.x, m.y) : undefined;
       if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
-      const near = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => m.weight < 1 || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
+      const near = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => (m.weight < 1 && !(m.whole && apart)) || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
