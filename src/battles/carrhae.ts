@@ -63,8 +63,8 @@ const orders: Record<string, Partial<Order["start"]> & Partial<Order>> = {
   "camels-1": { path: [v(430, 400)] },
   "camels-2": { path: [v(650, 400)] },
   "camels-3": { path: [v(870, 400)] },
-  // The archers whom Publius goes for lead him away past the lancers, who wait beside his way. The other lancers stand before the camels in the west.
-  "east-front-1": { path: [v(921, 560), v(1050, 480), v(1100, 200)] },
+  // The archers whom Publius goes for lead him past the lancers, who wait beside his way, and then ride round to the square. The other lancers stand before the camels in the west.
+  "east-front-1": { path: [v(921, 540), v(1040, 440), v(1090, 280), v(1200, 330), v(1180, 760)], target: "square-left-1" },
   "lancers-1": { at: v(990, 380), facing: 0 },
   "lancers-2": { at: v(540, 440) },
 };
@@ -91,7 +91,7 @@ export const carrhae: Scenario = {
   title: "Carrhae",
   date: "June, 53 BC",
   scale: SCALE,
-  goal: { holds: 1, until: 300 },
+  goal: { holds: 1, until: 285 },
   ground: groundOf("carrhae", SCALE, 1300, 1300),
   armies: [
     {
@@ -103,7 +103,7 @@ export const carrhae: Scenario = {
     {
       name: "Rome", general: "Crassus",
       story:
-        "You are Crassus, in the open plain with seven legions in a hollow square. Surena's riders shoot from where your foot can't reach them, and camels bring them fresh arrows. Your son Publius has the only horse fast enough to go after them. Stand until evening, 5:00 from now.",
+        "You are Crassus, in the open plain with seven legions in a hollow square. Surena's riders shoot from where your foot can't reach them, and camels bring them fresh arrows. Your son Publius has the only horse fast enough to go after them. Stand until evening, 4:45 from now.",
       strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus,
     },
   ],

@@ -3,7 +3,7 @@ import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
 import { type Body, gap, gapTo, normal, overlap } from "./body.ts";
 import { RULES } from "./kinds.ts";
-import { aim, evade, refill, shy, stalk } from "./missiles.ts";
+import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
 import { backUp, friendAhead } from "./support.ts";
 import { length } from "./trig.ts";
@@ -25,6 +25,8 @@ export function decide(war: Battle) {
     claim.face = b.face;
     claim.since = b.since;
     claim.foe = b.foe;
+    claim.turns = b.because === "faces";
+    claim.spot = b.fled >= 0 ? null : (war.berth[i] ?? war.perch[i]);
     if (b.metres > 0) b.fought = war.time;
     claim.pinned = war.time - b.fought < 3;
   });
@@ -146,17 +148,29 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
 
   // Whoever cannot strike has no use for a target.
   if (b.quarry >= 0 && b.kind.attack > 0) {
-    if (war.bodies[b.quarry].fled < 0 && b.kind.shy) return stalk(war, b, b.quarry, shot, say);
+    if (war.bodies[b.quarry].fled < 0 && b.kind.shy) return stalk(war, i, b, b.quarry, shot, before, say);
     if (war.bodies[b.quarry].fled < 0) return attack(war, i, b, b.quarry, "target", before);
     b.quarry = -1;
     b.hunts = true;
   }
   if ((war.calls(b) || b.hunts) && b.kind.attack > 0) {
+    if (perches(b)) {
+      const mark = nextMark(war, i, b);
+      if (mark >= 0) return stalk(war, i, b, mark, shot, before, say);
+    }
     const near = nextEnemy(war, i, b, before);
     // Light horse looks for an enemy who is busy, and otherwise keeps to its missiles.
-    if (near >= 0 && b.kind.shy && b.kind.counts) return stalk(war, b, near, shot, say);
     if (near >= 0 && (war.calls(b) || b.missiles <= 0 || before[near].pinned) && (war.calls(b) || !stops(war, b, near, before))) return attack(war, i, b, near, war.calls(b) ? "horn" : "next", before);
     b.prey = -1;
+  }
+  if (perches(b) && !b.hunts) {
+    const back = length(b.post.x - b.x, b.post.y - b.y);
+    if (back > (b.because === "returns" ? 2 : 10) && war.perch[i] === null && cleared(war, b, before)) {
+      go(war, b, b.post.x, b.post.y, b.kind.speed);
+      return say("march", "returns", shot);
+    }
+    const mark = shot >= 0 && !war.perch[i] ? -1 : inSight(war, b);
+    if (mark >= 0) return stalk(war, i, b, mark, shot, before, say);
   }
   hold(war, i, b, shot, before, say);
 }

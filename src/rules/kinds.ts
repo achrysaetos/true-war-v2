@@ -46,7 +46,7 @@ export const KINDS: Record<Kind, Strength> = {
   skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.03, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 }, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
   cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.072, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
   lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.048, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 }, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.024, lasts: 90 }, guard: 1, cover: 1, refill: 8, carries: false, counts: true },
+  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.027, lasts: 90 }, guard: 1, cover: 0.6, refill: 8, carries: false, counts: true },
   lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.085, stay: 1.7, mass: 2, charge: 1, ring: 60, shy: false, missile: null, guard: 1, cover: 0.35, refill: 0, carries: false, counts: true },
   camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: true, counts: false },
   bowmen: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.03, stay: 1.3, mass: 0.8, charge: 0.2, ring: 45, shy: false, missile: { range: 80, attack: 0.006, lasts: 60 }, guard: 0.65, cover: 1, refill: 0, carries: false, counts: true },
@@ -69,6 +69,10 @@ export const RULES = {
   spread: 1.15,
   /** How near, as a share of its range, a unit that fights from afar goes to the enemy it was sent against. */
   stalk: 0.9,
+  /** Places round an enemy to shoot from: how near, as shares of the range, and how many metres two friends may share. The last row is for waiting.
+   * Beside whoever carries missiles this many rows are served at a time. With nobody in range it rides up to enemies in
+   * `sight`, in ranges from where its order left it. */
+  perch: { rows: [0.95, 0.76, 1.25], lap: 3, aside: 12, served: 2, sight: 2.3 },
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
   givingGround: 0.6,
   /** A unit that holds its place behind a wall takes this share of the harm from across it, and is not pushed back. */

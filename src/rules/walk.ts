@@ -15,6 +15,9 @@ const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.do
 /** Skirmishers on foot stand among their friends on purpose, and riders crowd round whoever brings them arrows. */
 const loose = (b: Body) => (b.kind.shy && !b.kind.mounted) || b.because === "refills";
 
+/** Riders who go the same way of their own accord keep beside each other, not in each other. */
+const flock = (a: Body, b: Body) => a.kind.shy && a.kind.mounted && b.kind.shy && b.kind.mounted && a.because !== "path" && b.because !== "path" && a.vx * b.vx + a.vy * b.vy > 0.7 * length(a.vx, a.vy) * length(b.vx, b.vy);
+
 /** Walks on along the drawn path. False once there is none left. */
 export function follow(war: Battle, b: Body, speed: number, turning: boolean): boolean {
   while (b.next < b.route.length) {
@@ -146,7 +149,7 @@ export function move(war: Battle) {
       const friends = a.unit.side === b.unit.side;
       if (!friends && (a.kind.shy || b.kind.shy)) continue;
       // Friends may walk through each other, but not fight or stand on the same ground.
-      if (friends && !(settled(a) && settled(b))) continue;
+      if (friends && !(settled(a) && settled(b)) && !flock(a, b)) continue;
       const o = overlap(a, b, friends ? 0 : 1);
       if (!o || (friends && o.deep < 2)) continue;
       // Nobody is driven from behind a wall, or into water, a cliff or a wall at his back.
