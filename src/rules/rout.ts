@@ -1,6 +1,6 @@
 import type { Cause, Side, Vec } from "../shared/types.ts";
 import { type Battle, TICK } from "./battle.ts";
-import { type Body, gap, gapTo, tidy, trim } from "./body.ts";
+import { type Body, gap, gapTo, tidy, trim, underWay } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
 import { REACHED } from "./ways.ts";
@@ -130,7 +130,7 @@ function busy(war: Battle, j: number) {
 
 /** Whether a unit at the end of its arrow has long enough watched a friend fight close by, with no other enemy near. */
 function watches(war: Battle, b: Body) {
-  if (b.fled >= 0 || !b.route.length || b.next < b.route.length || b.doing !== "stand" || b.because !== "hold") return (b.watches = 0) > 0;
+  if (b.fled >= 0 || !b.route.length || underWay(b) || b.doing !== "stand" || b.because !== "hold") return (b.watches = 0) > 0;
   let friend = false;
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];

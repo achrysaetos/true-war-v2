@@ -1,5 +1,5 @@
 import type { Cause, Doing, Happening, Scenario, Side, Simulate, UnitState, Vec } from "../shared/types.ts";
-import { type Body, type Face, muster, type Spot } from "./body.ts";
+import { type Body, type Face, muster, type Spot, underWay } from "./body.ts";
 import { type Footing, footingOf, woodsOf } from "./footing.ts";
 import { seenFrom } from "./sight.ts";
 import { length } from "./trig.ts";
@@ -47,9 +47,10 @@ export class Battle {
   xs: Float64Array;
   ys: Float64Array;
   rounds: Float64Array;
-  /** For each unit those within reach of a step, friend or foe, and the enemies it may have to watch. */
-  beside: Int32Array[];
-  foes: Int32Array[];
+  /** For each unit those within reach of a step, the friends among them, and the enemies it may have to watch. */
+  beside: number[][];
+  friends: number[][];
+  foes: number[][];
   pushX: Float64Array;
   pushY: Float64Array;
   /** The place each unit shoots from, and on its way to new arrows the one it takes beside whoever carries them. Friends leave both to it. */
@@ -76,9 +77,7 @@ export class Battle {
     this.frights = this.bodies.map(() => 0);
     this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false, turns: false, mate: -1, halts: false, spot: null }));
     [this.xs, this.ys, this.rounds] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-    // Each list begins with how long it is.
-    this.beside = this.bodies.map(() => new Int32Array(n + 1));
-    this.foes = this.bodies.map(() => new Int32Array(n + 1));
+    [this.beside, this.friends, this.foes] = [this.bodies.map(() => []), this.bodies.map(() => []), this.bodies.map(() => [])];
     this.perch = this.bodies.map(() => null);
     this.berth = this.bodies.map(() => null);
     this.sure = new Float64Array(n);
@@ -105,14 +104,6 @@ export class Battle {
     this.happenings.push({ time: this.time, kind, unit, foe, at: { x, y }, ...(what && { what }) });
   }
 
-  /** Those of its own side within reach of a step. */
-  friends(i: number): number[] {
-    const [list, { side }] = [this.beside[i], this.bodies[i].unit];
-    const found: number[] = [];
-    for (let at = 1; at <= list[0]; at++) if (this.bodies[list[at]].unit.side === side) found.push(list[at]);
-    return found;
-  }
-
   nearer(b: Body, j: number, k: number) {
     const [one, two] = [this.bodies[j], this.bodies[k]];
     const [near, other] = [length(one.x - b.x, one.y - b.y), length(two.x - b.x, two.y - b.y)];
@@ -121,11 +112,10 @@ export class Battle {
   }
 
   /** The one of `who` still in the field that `measure` finds nearest, and how near, or -1 when nobody is nearer than `most`. */
-  closest(b: Body, who: ArrayLike<number>, measure: (other: Body, j: number) => number, most = Infinity): [number, number] {
+  closest(b: Body, who: number[], measure: (other: Body, j: number) => number, most = Infinity): [number, number] {
     let best = -1;
     let least = most;
-    for (let at = 0; at < who.length; at++) {
-      const j = who[at];
+    for (const j of who) {
       const other = this.bodies[j];
       if (other.fled >= 0 || (other.hidden && other.unit.side !== b.unit.side)) continue;
       const g = measure(other, j);
@@ -155,7 +145,7 @@ export class Battle {
 
   /** Whether a unit holds its place with a wall between it and an enemy. */
   shelters(b: Body, foe: Body) {
-    return b.next >= b.route.length && length(b.post.x - b.x, b.post.y - b.y) < 10 && this.ways!.walled(b, foe);
+    return !underWay(b) && length(b.post.x - b.x, b.post.y - b.y) < 10 && this.ways!.walled(b, foe);
   }
 }
 
@@ -176,7 +166,8 @@ export interface Claim {
   spot: Spot | null;
 }
 
-export type Say = (doing: Doing, because: Cause, foe?: number) => void;
+/** Writes down what a unit does and why. Every step that settles it answers true. */
+export type Say = (doing: Doing, because: Cause, foe?: number) => true;
 
 function middle(bodies: Body[]): Vec {
   const sum = bodies.reduce((at, b) => ({ x: at.x + b.x, y: at.y + b.y }), { x: 0, y: 0 });

@@ -88,7 +88,8 @@ export function opens(war: Battle, i: number, b: Body, j: number): boolean {
   return b.kind.mounted && !screened(war, i, b, placeAt(foe, face, b));
 }
 
-export function attack(war: Battle, i: number, b: Body, j: number, because: Cause) {
+/** Goes for one side of an enemy, or falls in behind the friend who fights him. */
+export function attack(war: Battle, i: number, b: Body, j: number, because: Cause): true {
   const foe = war.bodies[j];
   const keeps = b.prey === j && war.time < b.thinks;
   const free = keeps ? b.face : freeFace(war, i, b, j);
@@ -107,7 +108,7 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
     // He is free to turn and meet it, or still far off, so there is no side to go round to yet.
     go(war, b, foe.x, foe.y, b.kind.speed);
     b.doing = gait(war, i, b);
-    return;
+    return true;
   }
   const [nx, ny] = normal(foe, face);
   const out = depthTo(foe, face) + b.halfDepth;
@@ -138,4 +139,5 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
     go(war, b, foe.x + nx * along - ny * hand * wide, foe.y + ny * along + nx * hand * wide, b.kind.speed);
   }
   b.doing = gait(war, i, b);
+  return true;
 }

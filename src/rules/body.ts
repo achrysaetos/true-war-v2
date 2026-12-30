@@ -269,3 +269,6 @@ export function seenBy(b: Pick<Body, "x" | "y" | "fx" | "fy">, { x, y }: Vec): [
   const [dx, dy] = [x - b.x, y - b.y];
   return [dx * b.fx + dy * b.fy, dy * b.fx - dx * b.fy];
 }
+
+/** Whether some of its drawn path is still before a unit. */
+export const underWay = (b: Body) => b.next < b.route.length;

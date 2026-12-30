@@ -16,7 +16,7 @@ function behind(b: Body, f: Body) {
 export function friendAhead(war: Battle, i: number, b: Body): number {
   if (war.time < b.alone) return -1;
   let best = -1;
-  for (const j of war.friends(i)) if (inTheWay(war, b, j) && (best < 0 || j === b.mate || (best !== b.mate && war.nearer(b, j, best)))) best = j;
+  for (const j of war.friends[i]) if (inTheWay(war, b, j) && (best < 0 || j === b.mate || (best !== b.mate && war.nearer(b, j, best)))) best = j;
   return best;
 }
 
@@ -45,7 +45,7 @@ function closed(b: Body, f: Body, right: number, stays: boolean) {
 export function crowdedBy(war: Battle, i: number, b: Body): number {
   if (!b.ways) return -1;
   const worth = (u: Body) => u.full * u.health;
-  for (const j of war.friends(i)) {
+  for (const j of war.friends[i]) {
     const f = war.bodies[j];
     if (f.fled >= 0 || f.kind.shy || !war.before[j].pinned || war.before[j].doing !== "fight" || f.frontFoe !== b.frontFoe || f.fx * b.fx + f.fy * b.fy < 0.9) continue;
     if (worth(f) < worth(b) || (worth(f) === worth(b) && f.unit.id > b.unit.id)) continue;
@@ -55,7 +55,8 @@ export function crowdedBy(war: Battle, i: number, b: Body): number {
   return -1;
 }
 
-export function backUp(war: Battle, i: number, b: Body, j: number) {
+/** Stands behind a friend who fights. */
+export function backUp(war: Battle, i: number, b: Body, j: number): true {
   const f = war.bodies[j];
   if (war.before[j].doing === "support") return trail(war, i, b, j);
   // It lines up behind him and keeps step.
@@ -66,13 +67,13 @@ export function backUp(war: Battle, i: number, b: Body, j: number) {
   b.vy = f.fy * pace;
   b.wx = f.fx;
   b.wy = f.fy;
-  settleBehind(war, b, j);
+  return settleBehind(war, b, j);
 }
 
 /** Those further back keep their own way and only close up, or the whole queue would swing round with its first. */
-function trail(war: Battle, i: number, b: Body, j: number) {
+function trail(war: Battle, i: number, b: Body, j: number): true {
   let room = 10;
-  for (const k of war.friends(i)) {
+  for (const k of war.friends[i]) {
     const f = war.bodies[k];
     if (f.fled >= 0 || f.kind.shy || seenBy(b, f)[0] < 1) continue;
     if (war.before[k].pinned || war.before[k].doing === "support") room = Math.min(room, gap(b, f, room + 1.5) - 1.5);
@@ -81,16 +82,17 @@ function trail(war: Battle, i: number, b: Body, j: number) {
   const to = b.route[b.next];
   if (to) go(war, b, to.x, to.y, pace);
   else [b.vx, b.vy] = [b.fx * pace, b.fy * pace];
-  settleBehind(war, b, j);
+  return settleBehind(war, b, j);
 }
 
-function settleBehind(war: Battle, b: Body, j: number) {
+function settleBehind(war: Battle, b: Body, j: number): true {
   b.behind = j;
   // Once behind him it stays a while, or every step he takes would send it off again.
   if (b.mate !== j || war.time > b.stays) [b.mate, b.stays] = [j, war.time + RULES.stays];
   b.doing = "support";
   b.because = "supports";
   b.foe = war.before[j].foe;
+  return true;
 }
 
 /** Whether a friend who fights with his front that way stands between a unit and a place, or an enemy, so that it would have to run through him. */
@@ -127,5 +129,5 @@ export function joinUp(war: Battle, i: number, b: Body, j: number, say: Say) {
   const back = f.halfDepth + b.halfDepth + 2;
   go(war, b, f.x - f.fx * back, f.y - f.fy * back, b.kind.speed);
   b.mate = j;
-  say("march", "supports", war.before[j].foe);
+  return say("march", "supports", war.before[j].foe);
 }

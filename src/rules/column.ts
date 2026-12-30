@@ -29,13 +29,12 @@ export function formUp(war: Battle, b: Body, say: Say): boolean {
   b.next = b.route.length;
   b.post = { x: b.x, y: b.y, fx, fy };
   [b.wx, b.wy] = [fx, fy];
-  say("stand", "forms", threat);
-  return true;
+  return say("stand", "forms", threat);
 }
 
 /** Whether a column that halted has closed up to those before it who fight or halted too. */
 export function closedUp(war: Battle, i: number, b: Body) {
-  return war.friends(i).some((j) => {
+  return war.friends[i].some((j) => {
     const f = war.bodies[j];
     return f.fled < 0 && war.before[j].halts && seenBy(b, f)[0] > 0 && gap(b, f, RULES.closeUp * (b.because === "halts" ? 2 : 1)) < Infinity;
   });

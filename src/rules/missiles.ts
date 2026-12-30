@@ -87,7 +87,7 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
     return say("march", because, j);
   }
   lookAt(b, shot >= 0 ? war.bodies[shot] : foe);
-  say("shoot", because, shot >= 0 ? shot : j);
+  return say("shoot", because, shot >= 0 ? shot : j);
 }
 
 /** Riders who shoot pick places of their own round the enemy. Skirmishers on foot stand among their friends. */
@@ -219,14 +219,12 @@ export function evade(war: Battle, b: Body, say: Say): boolean {
     // Nowhere left to go: it turns while there is time, and stays with that until he is gone.
     if (b.metres > 0 || b.striker >= 0) return false;
     lookAt(b, foe);
-    say("stand", "cornered", close);
-    return true;
+    return say("stand", "cornered", close);
   }
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
   // Where foot stops is its new place. Horse is quick enough to come back and throw again once he has turned round.
   if (!b.kind.mounted) b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
-  say("fallBack", "evades", close);
-  return true;
+  return say("fallBack", "evades", close);
 }
 
 /** Horse steps back before elephants, and waits until they are well away. False when none is near. */
@@ -239,16 +237,14 @@ export function shy(war: Battle, b: Body, say: Say): boolean {
   // Once it goes it puts some way behind it, or it would stop and start with every step they take.
   if (metres >= RULES.dread * (goes ? 2 : 1)) {
     lookAt(b, foe);
-    say("stand", "shies", close);
-    return true;
+    return say("stand", "shies", close);
   }
   const apart = length(b.x - foe.x, b.y - foe.y) || 1;
   const [nx, ny] = [(b.x - foe.x) / apart, (b.y - foe.y) / apart];
   if (!hasRoom(war, b, b.x + nx * 15, b.y + ny * 15)) return false;
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
   b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
-  say("fallBack", "shies", close);
-  return true;
+  return say("fallBack", "shies", close);
 }
 
 /** How near an enemy may come before missile troops step back. */
@@ -271,16 +267,14 @@ export function refill(war: Battle, i: number, b: Body, say: Say): boolean {
     b.wy = berth.fy;
     b.filled += TICK;
     if (b.filled >= b.kind.refill) [b.missiles, b.filled, war.berth[i]] = [b.kind.missile!.lasts, 0, null];
-    say("stand", "refills");
-    return true;
+    return say("stand", "refills");
   }
   b.filled = 0;
   if (evade(war, b, say)) return true;
   if (!berth || (berth.row >= RULES.perch.served && war.time >= berth.since + RULES.thinks) || !vacant(war, i, b, berth)) war.berth[i] = berthFor(war, i, b);
   const { x, y } = war.berth[i] ?? war.bodies[nearest];
   go(war, b, x, y, b.kind.speed);
-  say("march", "refills");
-  return true;
+  return say("march", "refills");
 }
 
 /** The nearest free place beside friends who carry missiles, or one behind it to wait in. */
