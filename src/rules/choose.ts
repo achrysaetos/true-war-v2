@@ -25,6 +25,7 @@ export function decide(war: Battle) {
     claim.face = b.face;
     claim.since = b.since;
     claim.foe = b.foe;
+    claim.turns = b.because === "faces";
     claim.spot = b.fled >= 0 ? null : (war.berth[i] ?? war.perch[i]);
     if (b.metres > 0) b.fought = war.time;
     claim.pinned = war.time - b.fought < 3;

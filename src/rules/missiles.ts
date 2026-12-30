@@ -69,7 +69,7 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
     }
     const perch = war.perch[i];
     const off = perch ? length(perch.x - b.x, perch.y - b.y) : 0;
-    if (perch && off > 4) {
+    if (perch && off > (b.doing === "march" ? 4 : 6)) {
       // The last steps it takes sideways, with its front to the enemy.
       const aside = off < RULES.perch.aside;
       go(war, b, perch.x, perch.y, aside ? b.kind.speed / 3 : b.kind.speed, !aside);
@@ -109,7 +109,8 @@ export function inSight(war: Battle, b: Body): number {
 /** Whether a rider can go back to its place without meeting the enemy it left it for. */
 export const cleared = (war: Battle, b: Body, before: Claim[]) => safe(war, b, { ...b.post, since: 0, row: 0 }, before, 1.5);
 
-const calm = ({ doing }: Claim) => doing === "stand" || doing === "shoot" || doing === "fight" || doing === "support";
+/** Whether an enemy keeps his place. Whoever only turns to face someone does too. */
+const calm = ({ doing, turns }: Claim) => turns || doing === "stand" || doing === "shoot" || doing === "fight" || doing === "support";
 
 /** Ways round a middle on which a unit looks for a free place. */
 const ROUND = Array.from({ length: 24 }, (_, k) => [cos((k * Math.PI) / 12), sin((k * Math.PI) / 12)]);
@@ -190,7 +191,7 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
     const from = (b.because === "evades" || b.cornered) && j === b.foe;
     if (foe.kind.shy || (before[j].pinned && b.striker !== j && !from)) return Infinity;
     // One who stands his ground may be shot at from nearer than one who comes.
-    const calm = before[j].doing === "stand" && !from;
+    const calm = (before[j].turns || before[j].doing === "stand") && !from;
     const room = calm ? RULES.evade.calm : keepsOff(war, foe) * (from ? 2 : 1);
     const g = groundTo(war, b, foe);
     return g >= room ? Infinity : from ? g * 0.6 - 5 : g;
