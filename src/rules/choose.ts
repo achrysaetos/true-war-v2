@@ -237,7 +237,8 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   const away = length(post.x - b.x, post.y - b.y);
   const list = war.foes[i];
   const [close, closest] = war.closest(b, list.subarray(1, list[0] + 1), (foe) => gap(b, foe, 80));
-  const chance = close >= 0 && closest <= b.kind.ring && before[close].pinned;
+  const strikes = b.because === "strikes" && b.prey >= 0 && war.bodies[b.prey].fled < 0;
+  const chance = strikes || (close >= 0 && closest <= b.kind.ring && before[close].pinned);
   if (shot >= 0 && !chance && !war.calls(b) && b.because !== "returns") {
     lookAt(war, b, war.bodies[shot]);
     return say("shoot", "hold", shot);
