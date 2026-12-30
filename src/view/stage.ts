@@ -148,12 +148,7 @@ export class BattleStage {
   }
   /** `project` as the view stands now, for whoever has thousands of places to ask about: the page's size and the camera are read once. */
   sight(): (x: number, y: number, up?: number) => [number, number] | null {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, e = this.camera.eye(w / h);
-    return (x, y, up = 0) => {
-      const d: V3 = [x - e.eye[0], y - e.eye[1], this.land.height(x, y) + up - e.eye[2]], z = dot(d, e.forward);
-      if (z < 1) return null;
-      return [w / 2 + (dot(d, e.right) / z) * e.focal * (h / 2), h / 2 - (dot(d, e.up) / z) * e.focal * (h / 2)];
-    };
+    return this.camera.sight(this.canvas.clientWidth, this.canvas.clientHeight);
   }
   /** Metres of field from the left of the view to the right, at its middle. */
   across(): number {

@@ -9,7 +9,7 @@ const SAYS: Record<Cause, (foe: string) => string> = {
   faces: (foe) => `Facing ${foe}, who struck it from the side or behind.`,
   strikes: (foe) => `Striking ${foe}, who came within reach of its place.`,
   returns: () => "Going back to its place.",
-  next: (foe) => `It broke its enemy, and now goes for the nearest one, ${foe}.`,
+  next: (foe) => `It has done what you ordered, so it goes for the nearest enemy, ${foe}.`,
   supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
   gives: (foe) => `Giving ground slowly before ${foe}, as you ordered.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,

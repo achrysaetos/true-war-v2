@@ -42,6 +42,8 @@ const OPENING = 9, OPENS = 600, HELD_BACK = 300;
 const LATEST = 10;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
+/** Battle seconds after which it is no longer news that the lines have met. */
+const BEGUN = 60;
 /** Guessed: battle seconds after which news is no longer news, and the seconds of film it has in any case. */
 const OLD = 45, AGED = 10;
 /** Guessed: how much a body of men who wait is worth beside them. */
@@ -406,6 +408,8 @@ export class Director {
     const m = this.great.find((o) => o.tick === tick) ?? this.names.find((o) => o.tick === tick);
     const over = this.great.find((o) => o.weight >= 1);
     if (over && over.tick !== tick && this.last > over.tick / this.tps) return true;
+    // once the fight has moved on to blows of its own, nobody needs to hear that it began
+    if (m?.whole && this.last > tick / this.tps + BEGUN && !this.holds(m)) return true;
     if (!m || m.whole || m.lasts || m.weight >= PRESSES) return false;
     const asked = this.asked.get(tick) ?? this.filmed;
     this.asked.set(tick, asked);
@@ -769,7 +773,7 @@ export class Director {
   }
   /** The body of an army that has come apart by which it stands or falls: the largest, but above all one that still fights. */
   private together(units: readonly UnitMoment[]): UnitMoment[] {
-    const weight = (g: readonly UnitMoment[]): number => g.reduce((n, u) => n + u.standing * (u.contact > 0 ? 6 : 1), 0);
+    const weight = (g: readonly UnitMoment[]): number => g.reduce((n, u) => n + u.standing * (u.contact > 0 ? 30 : 1), 0);
     let kept: UnitMoment[] = [];
     let left = [...units];
     while (left.length) {

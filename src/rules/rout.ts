@@ -111,6 +111,7 @@ export function settle(war: Battle) {
     const foes = war.sides[1 - of].filter((i) => war.bodies[i].fled < 0 && !war.bodies[i].hidden && war.bodies[i].kind.counts);
     war.fixed[of] = foes.length && foes.every((i) => war.before[i].pinned || war.before[i].doing === "support") ? war.fixed[of] + TICK : 0;
     if (war.fixed[of] >= RULES.helps && goal?.holds !== of) for (const i of side) war.bodies[i].hunts = true;
+    if (goal?.holds !== of) for (const i of side) if (watches(war, war.bodies[i])) war.bodies[i].hunts = true;
   });
   const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
   war.still = busy ? 0 : war.still + TICK;
@@ -118,6 +119,20 @@ export function settle(war: Battle) {
   // Whoever has to win and never came has let the day go by. No horn does his work for him.
   if (goal && !war.harmBy.some((harm) => harm > 0)) return finish(war, goal.holds, `${name(1 - goal.holds)} never attacked, and by evening ${name(goal.holds)} was still standing.`);
   war.horn = true;
+}
+
+/** Whether a unit at the end of its arrow has long enough watched a friend fight close by, with no other enemy near. */
+function watches(war: Battle, b: Body) {
+  if (b.fled >= 0 || !b.route.length || b.next < b.route.length || b.doing !== "stand" || b.because !== "hold") return (b.watches = 0) > 0;
+  let friend = false;
+  for (const j of war.sides[1 - b.unit.side]) {
+    const foe = war.bodies[j];
+    if (foe.fled >= 0 || foe.hidden || !foe.kind.counts || gapTo(foe, b.x, b.y) > RULES.near) continue;
+    if (!war.before[j].pinned && war.before[j].doing !== "support") return (b.watches = 0) > 0;
+    friend = true;
+  }
+  b.watches = friend ? b.watches + TICK : 0;
+  return b.watches >= RULES.helps;
 }
 
 export function rout(war: Battle, i: number, because: Cause) {
@@ -183,14 +198,24 @@ export function flee(war: Battle, b: Body) {
   if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20 || b.fled - b.got.time > RULES.caught.seconds) b.doing = "gone";
 }
 
-/** The place at the edge of the field a beaten unit makes for: homeward, and not far to walk. */
+/** The place at the edge of the field a beaten unit makes for: homeward, not far to walk, and not through the enemy. */
 function wayOut(war: Battle, b: Body): Vec {
   const { width, height } = war.scenario.ground;
   const [hx, hy] = war.homeOf(b);
   let best = { x: b.x + hx * (width + height), y: b.y + hy * (width + height) };
   let least = Infinity;
+  const barred = (p: Vec) => {
+    const [dx, dy] = [p.x - b.x, p.y - b.y];
+    const far = length(dx, dy) || 1;
+    return war.sides[1 - b.unit.side].filter((j) => {
+      const foe = war.bodies[j];
+      const [x, y] = [foe.x - b.x, foe.y - b.y];
+      const along = (x * dx + y * dy) / far;
+      return foe.fled < 0 && along > 0 && along < far && Math.abs(x * dy - y * dx) / far < foe.round + b.halfDepth;
+    }).length;
+  };
   for (const p of b.ways!.edge) {
-    const cost = b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
+    const cost = RULES.barred * barred(p) + b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
     if (cost < least - 1e-6) [best, least] = [p, cost];
   }
   return best;

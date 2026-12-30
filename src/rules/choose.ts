@@ -2,7 +2,7 @@ import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
 import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
-import { formUp } from "./column.ts";
+import { closedUp, formUp } from "./column.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
@@ -27,10 +27,13 @@ export function decide(war: Battle) {
     claim.since = b.since;
     claim.foe = b.foe;
     claim.turns = b.because === "faces";
+    claim.mate = b.because === "supports" ? b.mate : -1;
+    claim.halts = b.formed || b.because === "halts";
     claim.spot = b.fled >= 0 ? null : (war.berth[i] ?? war.perch[i]);
     if (b.metres > 0) b.fought = war.time;
     claim.pinned = war.time - b.fought < 3;
   });
+  for (const b of war.bodies) if (b.fled < 0) grip(war, b);
   war.bodies.forEach((b, i) => {
     if (b.doing === "gone") return;
     const was = b.because;
@@ -42,8 +45,29 @@ export function decide(war: Battle) {
     b.fighting = b.metres > 0;
     choose(war, i, b, before);
     if (b.doing !== "march" && b.doing !== "charge") b.run = 0;
+    if (was === "supports" && b.because !== was) b.alone = war.time + RULES.minds;
     if (b.because !== was) reflex(war, i, b);
   });
+}
+
+/** Whom a unit has before its front, before anybody decides, since friends go by it. */
+function grip(war: Battle, b: Body) {
+  if (b.frontFoe >= 0 && b.lastFoe >= 0 && b.frontFoe !== b.lastFoe) {
+    // Two before its front take turns to reach it as it moves. It keeps to the one it chose for a while.
+    const kept = war.bodies[b.lastFoe];
+    if (war.time - b.chose < RULES.minds && kept.fled < 0 && gap(b, kept, RULES.letGo) < Infinity) [b.frontFoe, b.frontFace] = [b.lastFoe, b.lastFace];
+    else b.chose = war.time;
+  }
+  b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
+  // Drawn out from behind a friend into a fight, it stays in it.
+  if (b.held && war.time < b.alone) b.alone = war.time + RULES.minds;
+  const lately = war.time - b.fought;
+  // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.
+  const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe && lately >= 3) ? null : war.bodies[b.lastFoe];
+  if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
+    // He is out of reach for a moment only: it turns to him and follows him up.
+    [b.frontFoe, b.held] = [b.lastFoe, true];
+  } else if (!b.held && lately > 0) b.lastFoe = -1; // It has let go of him, and does not go back when he rides by again.
 }
 
 function reflex(war: Battle, i: number, b: Body) {
@@ -78,7 +102,10 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   if (b.unit.column && !b.formed) {
     if (formUp(war, b, say)) return;
     // Nobody marches on through friends who had to halt and fight.
-    if (war.halted[b.unit.side] && !b.hunts && !war.calls(b)) return say("stand", "halts");
+    if (war.halted[b.unit.side] && !b.hunts && !war.calls(b) && (closedUp(war, i, b) || (b.because === "halts" && war.time < b.stays))) {
+      if (b.because !== "halts") b.stays = war.time + RULES.stays;
+      return say("stand", "halts");
+    }
   }
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
   if ((b.missiles > 0 || b.kind.carries) && (!war.calls(b) || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
@@ -91,15 +118,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     return;
   }
 
-  b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
-  const lately = war.time - b.fought;
-  // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.
-  const last = b.held || b.lastFoe < 0 || (b.striker >= 0 && b.striker !== b.lastFoe && lately >= 3) ? null : war.bodies[b.lastFoe];
-  if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
-    // He is out of reach for a moment only: it turns to him and follows him up.
-    [b.frontFoe, b.held] = [b.lastFoe, true];
-  }
-  const mate = b.mate >= 0 && war.time < b.stays ? war.bodies[b.mate] : null;
+  const mate = b.mate >= 0 && war.time < b.stays && war.time >= b.alone ? war.bodies[b.mate] : null;
   if (mate && mate.fled < 0 && (before[b.mate].pinned || before[b.mate].doing === "support") && (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return backUp(war, i, b, b.mate);
   if (b.held && !b.gives) {
     const ahead = friendAhead(war, i, b, before);
@@ -118,18 +137,28 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     const pace = b.metres > 0 || gap(b, foe, RULES.reach) < Infinity ? RULES.press : b.kind.speed;
     b.vx = b.fx * pace;
     b.vy = b.fy * pace;
+    if (b.because === "faces") b.prey = b.frontFoe;
     return say("fight", KEEPS.has(b.because) ? b.because : "meets", b.frontFoe);
   }
   const struckBy = b.striker >= 0 ? b.striker : b.touch;
   // Struck by two, it finishes turning to the first, or it would turn to and fro between them.
-  const turning = (metres: number) => b.because === "faces" && b.prey >= 0 && war.bodies[b.prey].fled < 0 && gap(b, war.bodies[b.prey], metres) < Infinity;
+  // From its middle, or its own turning would bring him into reach and out of it.
+  const turning = (metres: number) => b.because === "faces" && b.prey >= 0 && war.bodies[b.prey].fled < 0 && gapTo(war.bodies[b.prey], b.x, b.y) < b.halfWidth + metres;
   const facing = turning(struckBy >= 0 ? RULES.lap + RULES.reach : RULES.letGo) ? b.prey : struckBy;
-  if (facing >= 0) {
+  // Whoever gives ground goes on with it before all who come at its front.
+  const steps = b.gives && b.struck && b.next < b.route.length && facing >= 0 && inFront(b, war.bodies[facing]);
+  if (facing >= 0 && !steps) {
+    const foe = war.bodies[facing];
+    // One who fights somebody else will not turn to it, so it goes for his side as it would from afar.
+    if (!b.gives && b.kind.attack > 0 && before[facing].pinned && foe.frontFoe !== i && b.touch < 0 && freeFace(war, i, b, facing, before) >= 0) return attack(war, i, b, facing, "faces", before);
     b.prey = facing;
-    lookAt(war, b, war.bodies[facing]);
+    lookAt(war, b, foe);
     b.rate = RULES.wheel;
     // It closes with him as it turns, or he would slip out of reach and it would turn back.
-    if (!b.gives && !overlap(b, war.bodies[facing], RULES.reach - 1)) [b.vx, b.vy] = [b.wx * RULES.press, b.wy * RULES.press];
+    if (!b.gives && !overlap(b, foe, RULES.reach - 1)) {
+      const pace = b.fx * b.wx + b.fy * b.wy > 0.9 ? b.kind.speed : RULES.press;
+      [b.vx, b.vy] = [b.wx * pace, b.wy * pace];
+    }
     return say("fight", "faces", facing);
   }
   if (b.because === "faces") b.prey = b.quarry;
@@ -139,7 +168,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
 
   // Foot that fights in line goes where it was sent before it shoots.
   const shot = b.kind.mounted || b.kind.shy || b.gives || b.next >= b.route.length ? aim(war, i, b) : -1;
-  if (b.gives && b.next < b.route.length && pressed(war, i, b, before)) {
+  if (steps || (b.gives && b.next < b.route.length && pressed(war, i, b, before))) {
     b.struck = true;
     if (follow(war, b, RULES.give, false)) return say("fallBack", "gives", shot);
   }
@@ -186,12 +215,18 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   hold(war, i, b, shot, before, say);
 }
 
+/** Whether an enemy is before the front of a unit, and not at its side or back. */
+function inFront(b: Body, foe: Body) {
+  const [dx, dy] = [foe.x - b.x, foe.y - b.y];
+  return dx * b.fx + dy * b.fy > 0.7 * length(dx, dy);
+}
+
 /** Whether a friend before it is giving ground and comes too close. Those who are to give ground too then go before him. */
 function pressed(war: Battle, i: number, b: Body, before: Claim[]) {
   const list = war.beside[i];
   for (let at = 1; at <= list[0]; at++) {
     const f = war.bodies[list[at]];
-    if (f.unit.side === b.unit.side && before[list[at]].doing === "fallBack" && f.gives && (f.x - b.x) * b.fx + (f.y - b.y) * b.fy > 0 && overlap(f, b, -3)) return true;
+    if (f.unit.side === b.unit.side && before[list[at]].doing === "fallBack" && f.gives && (f.x - b.x) * b.fx + (f.y - b.y) * b.fy > 0 && overlap(f, b, b.doing === "fallBack" ? 0 : -3)) return true;
   }
   return false;
 }
@@ -202,7 +237,8 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   const away = length(post.x - b.x, post.y - b.y);
   const list = war.foes[i];
   const [close, closest] = war.closest(b, list.subarray(1, list[0] + 1), (foe) => gap(b, foe, 80));
-  const chance = close >= 0 && closest <= b.kind.ring && before[close].pinned;
+  const strikes = b.because === "strikes" && b.prey >= 0 && war.bodies[b.prey].fled < 0;
+  const chance = strikes || (close >= 0 && closest <= b.kind.ring && before[close].pinned);
   if (shot >= 0 && !chance && !war.calls(b) && b.because !== "returns") {
     lookAt(war, b, war.bodies[shot]);
     return say("shoot", "hold", shot);
@@ -212,7 +248,7 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
     if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return attack(war, i, b, b.prey, "strikes", before);
   }
   // Nobody leaves the shelter of a wall for an enemy beyond it.
-  if (close >= 0 && closest <= b.kind.ring && !war.ways?.walled(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && !screened(war, i, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
+  if (close >= 0 && closest <= b.kind.ring && !war.mans(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && !screened(war, i, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
     return attack(war, i, b, close, "strikes", before);
   }
   b.prey = -1;
@@ -228,10 +264,10 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   if (coming) {
     const foe = war.bodies[watched];
     const [dx, dy] = [foe.x - b.x, foe.y - b.y];
-    if (dx * b.fx + dy * b.fy < (b.because === "faces" ? 0.98 : 0.6) * length(dx, dy) && comesAt(war, b, watched, before)) {
-      lookAt(war, b, foe);
-      return say("march", "faces", watched);
-    }
+    const turning = b.because === "faces";
+    // It turns with him as he comes, and once it has begun to turn it finishes.
+    if (turning || comesAt(war, b, watched, before)) lookAt(war, b, foe);
+    if (dx * b.fx + dy * b.fy < (turning ? 0.98 : 0.6) * length(dx, dy) && (turning || comesAt(war, b, watched, before))) return say("march", "faces", watched);
     return say("stand", "hold", watched);
   }
   b.wx = post.fx;

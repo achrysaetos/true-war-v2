@@ -755,7 +755,7 @@ export class Drill {
     let by = look - this.yaw[i];
     if (by > Math.PI || by < -Math.PI) by = turn(this.yaw[i], look);
     this.yaw[i] += clamp(by, -m.turns * this.dt, m.turns * this.dt);
-    const seen = (act === Action.Stand || act === Action.Pinned) && v > 0.3 ? (v > m.walk * 1.7 ? Action.Run : Action.Walk) : act;
+    const seen = !rides && v > 0.1 && act !== Action.Guard && this.dry.climbs(this.x[i], this.y[i]) ? Action.Climb : (act === Action.Stand || act === Action.Pinned) && v > 0.3 ? (v > m.walk * 1.7 ? Action.Run : Action.Walk) : act;
     if (seen !== this.action[i]) (this.action[i] = seen), (this.since[i] = Math.round(t * RATE));
   }
 
