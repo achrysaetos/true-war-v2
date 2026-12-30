@@ -108,7 +108,7 @@ export function settle(war: Battle) {
   }
   // Once every enemy still standing has been fighting for a while, whoever has done what he was told goes and helps.
   war.sides.forEach((side, of) => {
-    const foes = war.sides[1 - of].filter((i) => war.bodies[i].fled < 0 && war.bodies[i].kind.counts);
+    const foes = war.sides[1 - of].filter((i) => war.bodies[i].fled < 0 && !war.bodies[i].hidden && war.bodies[i].kind.counts);
     war.fixed[of] = foes.length && foes.every((i) => war.before[i].pinned) ? war.fixed[of] + TICK : 0;
     if (war.fixed[of] >= RULES.helps && goal?.holds !== of) for (const i of side) war.bodies[i].hunts = true;
   });
@@ -138,10 +138,10 @@ function finish(war: Battle, winner: Side | null, why: string) {
 export function flee(war: Battle, b: Body) {
   const [hx, hy] = war.homeOf(b);
   let [x, y] = [hx, hy];
-  if (war.ways) {
+  if (b.ways) {
     b.exit ??= wayOut(war, b);
     if (war.time >= b.looks || (b.via && length(b.via.x - b.x, b.via.y - b.y) < REACHED)) {
-      b.via = war.ways.way(b, b.exit);
+      b.via = b.ways.way(b, b.exit);
       b.looks = war.time + 1;
     }
     const { width, height } = war.scenario.ground;
@@ -166,7 +166,7 @@ export function flee(war: Battle, b: Body) {
   const far = length(x, y);
   if (far < 0.1) [x, y] = [hx, hy];
   else [x, y] = [x / far, y / far];
-  if (war.ways) [x, y] = escape(war, b, x, y);
+  if (b.ways) [x, y] = escape(war, b, x, y);
   b.wx = x;
   b.wy = y;
   b.rate = 3;
@@ -186,8 +186,8 @@ function wayOut(war: Battle, b: Body): Vec {
   const [hx, hy] = war.homeOf(b);
   let best = { x: b.x + hx * (width + height), y: b.y + hy * (width + height) };
   let least = Infinity;
-  for (const p of war.ways!.edge) {
-    const cost = war.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
+  for (const p of b.ways!.edge) {
+    const cost = b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
     if (cost < least - 1e-6) [best, least] = [p, cost];
   }
   return best;
@@ -200,7 +200,7 @@ function escape(war: Battle, b: Body, x: number, y: number): [number, number] {
   for (const turn of ESCAPES) {
     const [c, s] = [cos(turn), sin(turn)];
     const [tx, ty] = [x * c - y * s, y * c + x * s];
-    const room = war.ways!.room(b, tx, ty, 30);
+    const room = b.ways!.room(b, tx, ty, 30);
     if (room >= 30) return [tx, ty];
     if (room > most) [best, most] = [[tx, ty], room];
   }

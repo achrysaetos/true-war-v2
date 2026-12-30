@@ -41,7 +41,7 @@ function shares(war: Battle, b: Body, range: number): [number, number][] | null 
   let all = 0;
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];
-    if (foe.fled >= 0 || gapTo(foe, b.x, b.y) >= range) continue;
+    if (foe.fled >= 0 || foe.hidden || gapTo(foe, b.x, b.y) >= range) continue;
     const [dx, dy] = [foe.x - b.x, foe.y - b.y];
     if (dx * b.fx + dy * b.fy < 0) continue;
     const aside = dy * b.fx - dx * b.fy;

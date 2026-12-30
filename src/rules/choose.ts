@@ -1,7 +1,7 @@
 import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
-import { type Body, gap, gapTo, normal, overlap } from "./body.ts";
+import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
@@ -17,7 +17,7 @@ const KEEPS = new Set<Cause>(["faces", "strikes", "next", "horn", "target"]);
 export function decide(war: Battle) {
   const { before } = war;
   // Whoever flees from a charge is never held, so without this it would land again at every tick.
-  for (const b of war.bodies) if (b.landed) [b.run, b.landed, b.done] = [0, false, b.kind.once ?? false];
+  for (const b of war.bodies) if (b.landed) [b.run, b.landed, b.surprise, b.done] = [0, false, 0, b.kind.once ?? false];
   war.bodies.forEach((b, i) => {
     const claim = before[i];
     claim.doing = b.doing;
@@ -73,6 +73,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     else say("fallBack", b.done ? "done" : "spent");
     return;
   }
+  if (b.hidden && b.unit.ambush && !war.loose[b.unit.side]) return say("stand", "lurks");
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
   if ((b.missiles > 0 || b.kind.carries) && (!war.calls(b) || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
     aim(war, i, b);
@@ -160,7 +161,8 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     }
     const near = nextEnemy(war, i, b, before);
     // Light horse looks for other horse or an enemy who is busy, and otherwise keeps to its missiles.
-    if (near >= 0 && (war.calls(b) || b.missiles <= 0 || (b.kind.mounted && war.bodies[near].kind.mounted) || before[near].pinned) && (war.calls(b) || !stops(war, b, near, before))) return attack(war, i, b, near, war.calls(b) ? "horn" : "next", before);
+    const keeps = near >= 0 && !b.route.length && !war.calls(b) && war.ways?.walled(b, war.bodies[near]);
+    if (near >= 0 && !keeps && (war.calls(b) || b.missiles <= 0 || (b.kind.mounted && war.bodies[near].kind.mounted) || before[near].pinned) && (war.calls(b) || !stops(war, b, near, before))) return attack(war, i, b, near, war.calls(b) ? "horn" : "next", before);
     b.prey = -1;
   }
   if (perches(b) && !b.hunts) {
@@ -226,9 +228,9 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   say("stand", "hold");
 }
 
-/** Whether an enemy is horse and free to ride off. Foot does not leave its place for him. */
+/** Whether an enemy is horse or a beast and free to run on. Foot does not leave its place for him. */
 function outruns(foe: Body, b: Body, { pinned }: Claim) {
-  return foe.kind.mounted && !b.kind.mounted && !pinned;
+  return (foe.kind.mounted || foe.kind.beast) && !b.kind.mounted && !pinned;
 }
 
 /** Whether an enemy walks straight at this unit with nobody else to fight. Then it is better met standing. */
@@ -238,5 +240,5 @@ function comesAt(war: Battle, b: Body, j: number, before: Claim[]) {
   if (pinned || doing === "stand" || doing === "shoot" || doing === "fallBack" || doing === "support") return false;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const ahead = dx * foe.fx + dy * foe.fy;
-  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + RULES.lap;
+  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + lapOf(b, foe);
 }

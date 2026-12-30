@@ -45,7 +45,7 @@ export function freeFace(war: Battle, i: number, b: Body, j: number, before: Cla
     const [nx, ny] = normal(foe, f);
     const out = (f === 0 || f === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
     const beyond = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
-    if (war.ways && !fits(war, b, foe, f, war.ways)) continue;
+    if (b.ways && !fits(war, b, foe, f, b.ways)) continue;
     if (crowded(war, i, b, foe, f, before)) continue;
     const way = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
     if (way < least) [best, least] = [f, way];

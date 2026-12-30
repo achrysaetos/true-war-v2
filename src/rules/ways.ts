@@ -1,4 +1,4 @@
-import type { Ground, Vec } from "../shared/types.ts";
+import type { Area, Ground, Vec } from "../shared/types.ts";
 import { footingOf } from "./footing.ts";
 import { PACE } from "./kinds.ts";
 import { length } from "./trig.ts";
@@ -25,11 +25,11 @@ export interface Ways {
   way(a: Vec, b: Vec): Vec | null;
   /** The length of the shortest way, or Infinity when there is none. */
   reach(a: Vec, b: Vec): number;
-  /** Whether a wall lies between. */
+  /** Whether a wall or a rampart lies between. */
   walled(a: Vec, b: Vec): boolean;
 }
 
-interface Edge { ax: number; ay: number; bx: number; by: number; wall: boolean }
+interface Edge { ax: number; ay: number; bx: number; by: number }
 
 /** Metres of a side of the squares that edges are sorted into. */
 const CELL = 32;
@@ -55,26 +55,31 @@ function sorted(edges: Edge[], { width, height }: Ground) {
   };
 }
 
-const known = new WeakMap<Ground, Ways | null>();
+const known = [new WeakMap<Ground, Ways | null>(), new WeakMap<Ground, Ways | null>()];
 
-/** Null on ground without anything to go round. Worked out once for each battlefield. */
-export function waysOf(ground: Ground): Ways | null {
-  let ways = known.get(ground);
-  if (ways === undefined) known.set(ground, (ways = survey(ground)));
+/** Null on ground without anything to go round. Worked out once for each battlefield, for foot and for horse, which cannot climb. */
+export function waysOf(ground: Ground, mounted: boolean): Ways | null {
+  const climbs = !mounted && ground.areas.some((a) => a.kind === "rampart");
+  const kept = known[climbs ? 1 : 0];
+  let ways = kept.get(ground);
+  if (ways === undefined) kept.set(ground, (ways = survey(ground, !climbs)));
   return ways;
 }
 
-function survey(ground: Ground): Ways | null {
-  const areas = ground.areas.filter((a) => PACE[a.kind].foot === 0);
-  if (!areas.length) return null;
-  const edges: Edge[] = areas.flatMap(({ kind, outline }) => outline.map((p, i) => {
-    const q = outline[(i + 1) % outline.length];
-    return { ax: p.x, ay: p.y, bx: q.x, by: q.y, wall: kind === "wall" };
-  }));
-  const footing = footingOf(ground);
-  const free = (p: Vec) => p.x > 0 && p.y > 0 && p.x < ground.width && p.y < ground.height && footing(p.x, p.y, false) > 0;
+const edgesOf = (areas: Area[]): Edge[] => areas.flatMap(({ outline }) => outline.map((p, i) => {
+  const q = outline[(i + 1) % outline.length];
+  return { ax: p.x, ay: p.y, bx: q.x, by: q.y };
+}));
 
-  const some = sorted(edges, ground);
+function survey(ground: Ground, mounted: boolean): Ways | null {
+  const areas = ground.areas.filter((a) => PACE[a.kind][mounted ? "horse" : "foot"] === 0);
+  const shelters = ground.areas.filter((a) => a.kind === "wall" || a.kind === "rampart");
+  if (!areas.length && !shelters.length) return null;
+  const footing = footingOf(ground);
+  const free = (p: Vec) => p.x > 0 && p.y > 0 && p.x < ground.width && p.y < ground.height && footing(p.x, p.y, mounted) > 0;
+
+  const some = sorted(edgesOf(areas), ground);
+  const behind = sorted(edgesOf(shelters), ground);
 
   /** Share of the way from a to b at which an edge cuts it, or Infinity. */
   const cut = (e: Edge, ax: number, ay: number, dx: number, dy: number) => {
@@ -86,11 +91,11 @@ function survey(ground: Ground): Ways | null {
     const on = (ox * dy - oy * dx) / across;
     return along >= 0 && along <= 1 && on >= 0 && on <= 1 ? along : Infinity;
   };
-  const crosses = (a: Vec, b: Vec, walls: boolean) => {
+  const crosses = (a: Vec, b: Vec, among: typeof some) => {
     const [dx, dy] = [b.x - a.x, b.y - a.y];
-    return some(Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y), (e) => (!walls || e.wall) && cut(e, a.x, a.y, dx, dy) < Infinity);
+    return among(Math.min(a.x, b.x), Math.max(a.x, b.x), Math.min(a.y, b.y), Math.max(a.y, b.y), (e) => cut(e, a.x, a.y, dx, dy) < Infinity);
   };
-  const open = (a: Vec, b: Vec) => !crosses(a, b, false);
+  const open = (a: Vec, b: Vec) => !crosses(a, b, some);
 
   // A way bends only at corners that stick out into the open.
   const nodes: Vec[] = [];
@@ -135,7 +140,7 @@ function survey(ground: Ground): Ways | null {
       for (let i = 0; i < n; i++) if (from[i] < Infinity) for (let j = 0; j < n; j++) least = Math.min(least, from[i] + far[i][j] + to[j]);
       return least;
     },
-    walled: (a, b) => crosses(a, b, true),
+    walled: (a, b) => crosses(a, b, behind),
     room(from, x, y, most) {
       let least = 1;
       const [dx, dy] = [x * most, y * most];
