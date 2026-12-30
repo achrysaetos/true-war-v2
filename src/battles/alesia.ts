@@ -1,4 +1,4 @@
-import type { Plan, Scenario, Side } from "../shared/types.ts";
+import type { Plan, Scenario, Side, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
 import { cut, deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
@@ -43,19 +43,23 @@ const { units, plan, men } = deploy(armies, SCALE, CORNER);
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** Where along the inner line the cohorts stand ready, two lengths behind the guards. */
-const GAPS: Record<string, number> = { "brutus-2": 560, "brutus-1": 523, "fabius-2": 659, "fabius-1": 713 };
+/** Where the cohorts go: Labienus's up to the outer line, the others to the inner one. */
+const HELP: Record<string, Vec> = {
+  "labienus-1": v(568, 478), "labienus-2": v(552, 498), "brutus-1": v(501, 312), "brutus-2": v(624, 309), "fabius-1": v(740, 301), "fabius-2": v(553, 282),
+};
 
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
-export const caesar: Plan = plan(0, (id, at) => {
-  if (id.startsWith("labienus")) return { path: [v(at.x, at.y + 20)] };
-  if (id in GAPS) return { path: [v(GAPS[id], 350), v(GAPS[id], 315)] };
-  if (id === "horse-1") return { path: [v(250, 860), v(500, 870)], target: "third-second-2" };
-  if (id === "horse-2") return { path: [v(250, 800), v(480, 850)], target: "third-front-4" };
+export const caesar: Plan = plan(0, (id) => {
+  if (id in HELP) return { path: [HELP[id]] };
+  if (id === "horse-1") return { path: [v(190, 790), v(540, 747)], target: "second-bows-3" };
+  if (id === "horse-2") return { path: [v(200, 743), v(481, 890)], target: "third-front-2" };
   return {};
 });
 
 const vercingetorix = plan(1, (id, at) => {
+  // Part of the men of Alesia and of the second wave climb beside the others.
+  if (/besieged-(front|second)-1/.test(id)) return { path: [v(at.x - 60, 330)] };
+  if (/second-(front-4|second-3)/.test(id)) return { path: [v(at.x - 60, 440), v(at.x - 60, 380)] };
   // Everyone's arrow ends behind the guards he goes for, or he would stop before the rampart.
   return { path: [v(at.x, id.startsWith("besieged") ? 320 : 440)] };
 });
