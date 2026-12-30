@@ -10,7 +10,7 @@ export const foresee = (recording: Recording, scenario: Scenario): Foresight => 
   const met = new Map<number, number>();
   const meetings: Meeting[] = [];
   for (const h of recording.happenings) {
-    if (h.kind !== "contact") continue;
+    if (h.kind !== "contact" && h.kind !== "flank" && h.kind !== "rear") continue;
     const fresh = [h.unit, h.foe].filter((u) => u >= 0 && !met.has(u));
     for (const unit of fresh) met.set(unit, h.time);
     if (fresh.length) meetings.push({ at: h.at, seconds: h.time });

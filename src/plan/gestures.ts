@@ -1,3 +1,4 @@
+import { KINDS } from "../rules/kinds.ts";
 import { ranks, widths } from "../shared/formation.ts";
 import type { Order, Scenario, Unit, Vec } from "../shared/types.ts";
 import {
@@ -41,6 +42,12 @@ export class Hand {
   block(order: Order): Block {
     const { kind, men } = this.units.get(order.unit)!;
     return { ...order.start, depth: ranks(kind, men, order.start.width).depth };
+  }
+
+  /** How far from its body a unit that holds its ground reaches out, by blade or by missile. */
+  ring(order: Order): number {
+    const { ring, missile } = KINDS[this.units.get(order.unit)!.kind];
+    return ring || (missile?.range ?? 0);
   }
 
   private limits(id: string) {

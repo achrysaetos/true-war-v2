@@ -41,8 +41,11 @@ export class Pencil {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, LOOK.sides[move.side]);
     }
-    for (const { at, seconds } of this.sparse(s.foresight.meetings)) this.clash(at, seconds, s.seconds >= seconds);
+    for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
 
+    const holding = new Set(s.sheet.picked);
+    if (grip.on === "body") holding.add(grip.unit);
+    for (const id of holding) if (!s.sheet.orders[id].path.length) this.ring(hand.block(s.sheet.orders[id]), hand.ring(s.sheet.orders[id]));
     if (grip.on === "body" && !s.sheet.picked.includes(grip.unit))
       this.outline(this.grown(hand.block(s.sheet.orders[grip.unit]), 4), LOOK.ink, 1.2, 0.5);
     for (const id of s.sheet.picked)
@@ -152,6 +155,19 @@ export class Pencil {
     this.arrow([add(b.at, heading(b.facing), b.depth / 2 + 5 * this.hand.metres), tip], LOOK.sides[0], strong ? 0.95 : 0.55, 6);
   }
 
+  /** Everything within `reach` metres of the body: four sides with round corners. */
+  private ring(b: Block, reach: number) {
+    const points = corners(b).flatMap((corner, i) => {
+      const from = b.facing + Math.PI / 2 - (i * Math.PI) / 2;
+      return [0, 1, 2, 3, 4, 5, 6].map((k) => add(corner, heading(from - (k * Math.PI) / 12), reach));
+    });
+    this.path(points, true);
+    Object.assign(this.on, { fillStyle: LOOK.sides[0], strokeStyle: LOOK.sides[0], lineWidth: 1.3, globalAlpha: 0.06 });
+    this.on.fill();
+    this.on.globalAlpha = 0.45;
+    this.on.stroke();
+  }
+
   private knob(at: Vec, hot: boolean) {
     const { on } = this;
     const { x, y } = this.field.toScreen(at);
@@ -162,10 +178,10 @@ export class Pencil {
     on.stroke();
   }
 
-  private clash(at: Vec, seconds: number, now: boolean) {
+  private clash(at: Vec, seconds: number) {
     const { on } = this;
     const { x, y } = this.field.toScreen(at);
-    const r = now ? 7 : 5;
+    const r = 6;
     Object.assign(on, { lineCap: "round", globalAlpha: 1 });
     for (const [ink, thick] of [[LOOK.paper, 6], [LOOK.ink, 2.2]] as const) {
       Object.assign(on, { strokeStyle: ink, lineWidth: thick });
