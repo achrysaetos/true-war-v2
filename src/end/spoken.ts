@@ -1,3 +1,4 @@
+import { element } from "../app/dom.ts";
 import { capital } from "../shared/called.ts";
 import type { Scenario } from "../shared/types.ts";
 import { nameOf, type Words } from "./moments.ts";
@@ -7,5 +8,5 @@ export const spoken = (scenario: Scenario, parts: Words): (string | HTMLElement)
   parts.map((part, i) => {
     if (typeof part === "string") return part;
     const name = nameOf(scenario, part);
-    return Object.assign(document.createElement("span"), { className: `side-${scenario.units[part].side}`, textContent: i ? name : capital(name) });
+    return element("span", { className: `side-${scenario.units[part].side}`, textContent: i ? name : capital(name) });
   });

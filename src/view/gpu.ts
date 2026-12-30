@@ -40,20 +40,8 @@ export class Gpu {
   compute(label: string, code: string, bindGroupLayouts: GPUBindGroupLayout[]): Program<GPUComputePipeline> {
     return this.soon(this.device.createComputePipelineAsync({ label, layout: this.device.createPipelineLayout({ bindGroupLayouts }), compute: { module: this.module(label, code), entryPoint: "main" } }));
   }
-  private made: { destroy(): void }[] | null = null;
-  /** Runs `f` and hands back everything it put on the graphics chip, to be freed when that is no longer shown. */
-  collect(f: () => void): { destroy(): void }[] {
-    const mine = (this.made = [] as { destroy(): void }[]);
-    f();
-    this.made = null;
-    return mine;
-  }
-  private own<T extends { destroy(): void }>(x: T): T {
-    this.made?.push(x);
-    return x;
-  }
   buffer(label: string, size: number, usage: number): GPUBuffer {
-    return this.own(this.device.createBuffer({ label, size: Math.max(16, Math.ceil(size / 4) * 4), usage: usage | GPUBufferUsage.COPY_DST }));
+    return this.device.createBuffer({ label, size: Math.max(16, Math.ceil(size / 4) * 4), usage: usage | GPUBufferUsage.COPY_DST });
   }
   filled(label: string, data: ArrayBufferView, usage: number): GPUBuffer {
     const b = this.buffer(label, data.byteLength, usage);
@@ -64,7 +52,7 @@ export class Gpu {
     return this.device.createShaderModule({ label, code: "diagnostic(off, derivative_uniformity);\n" + code });
   }
   texture(label: string, w: number, h: number, format: GPUTextureFormat, usage: number, extra: Partial<GPUTextureDescriptor> = {}): GPUTexture {
-    return this.own(this.device.createTexture({ label, size: [w, h], format, usage, ...extra }));
+    return this.device.createTexture({ label, size: [w, h], format, usage, ...extra });
   }
 }
 

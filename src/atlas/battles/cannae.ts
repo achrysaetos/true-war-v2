@@ -5,6 +5,7 @@ export default {
   ...spot(16.15332, 41.31562),
   id: "cannae",
   where: "Apulia, by the river Aufidus",
+  lure: "Surround an army half as large again as your own.",
   sheets: ["cannae", "cannae-near"],
   look: spot(4.6, 39.6),
   span: 26,

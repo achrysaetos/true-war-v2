@@ -5,6 +5,7 @@ export default {
   ...spot(43.35, 36.6),
   id: "gaugamela",
   where: "Assyria, on the plain below the hills",
+  lure: "A line far longer than yours, with chariots in front of it.",
   sheets: ["gaugamela", "gaugamela-near"],
   look: spot(40.6, 35.2),
   span: 13,

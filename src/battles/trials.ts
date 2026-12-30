@@ -1,5 +1,6 @@
 import { led } from "../shared/led.ts";
 import type { Order, Plan, Scenario, Vec } from "../shared/types.ts";
+import { v } from "./drawn-up.ts";
 
 /** A plan a player might draw, and what a sensible player expects of it. */
 export interface Trial {
@@ -18,29 +19,27 @@ export async function trialsOf(id: string, other = false): Promise<{ scenario: S
   return { scenario: led(scenario, 1), trials: others, groups: [["all", /./]] };
 }
 
-const v = (x: number, y: number): Vec => ({ x, y });
 export type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
 
-/** Draws plans for a battle: its starting plan, or another, with some units placed or sent elsewhere. */
-export const drawer = (scenario: Scenario, plan = scenario.armies[0].plan) => (changes: Record<string, Change>): Plan => {
-  for (const id in changes) if (!plan.some((o) => o.unit === id)) throw new Error(`No unit ${id}`);
-  return plan.map((o): Order => {
-    const { target: aim, ...rest } = o, { path, target = path ? undefined : aim, ...start } = changes[o.unit] ?? {}; // a new arrow replaces the old one, with whomever it was drawn onto
-    return { ...rest, start: { ...o.start, ...start }, path: path ?? o.path, ...(target && { target }) };
-  });
-};
+/** What becomes of a unit, or of every unit whose id begins so. The longest name that fits a unit counts. */
+type Changes = Record<string, Change | ((at: Vec, id: string) => Change)>;
 
-/** The other army's plan with new orders for whole groups, each unit named by the beginning of its id. The longest name that fits counts, and whoever is given a path or nothing drops the enemy he was sent at. */
-export const redrawn = (scenario: Scenario) => (changes: Record<string, (at: Vec, id: string) => Change>): Plan => {
-  const { plan } = scenario.armies[1];
-  for (const name in changes) if (!plan.some((o) => o.unit.startsWith(name))) throw new Error(`No unit ${name}`);
-  return plan.map((o): Order => {
-    const name = Object.keys(changes).filter((n) => o.unit.startsWith(n)).sort((a, b) => b.length - a.length)[0];
-    if (name === undefined) return o;
-    const { path = [], target, ...start } = changes[name](o.start.at, o.unit);
-    return { unit: o.unit, start: { ...o.start, ...start }, path, ...(target && { target }) };
+function changed(plan: Plan, changes: Changes, change: (order: Order, by: Change) => Order): Plan {
+  const names = Object.keys(changes).sort((a, b) => b.length - a.length);
+  for (const name of names) if (!plan.some((o) => o.unit.startsWith(name))) throw new Error(`No unit ${name}`);
+  return plan.map((o) => {
+    const name = names.find((n) => o.unit.startsWith(n)), by = name === undefined ? undefined : changes[name];
+    return by ? change(o, typeof by === "function" ? by(o.start.at, o.unit) : by) : o;
   });
-};
+}
+
+/** Draws plans for a battle: its starting plan, or another, with some units placed or sent elsewhere. A new arrow replaces the old one, with whomever it was drawn onto. */
+export const drawer = (scenario: Scenario, plan = scenario.armies[0].plan) => (changes: Changes): Plan =>
+  changed(plan, changes, ({ target: aim, ...o }, { path, target = path ? undefined : aim, ...start }) => ({ ...o, start: { ...o.start, ...start }, path: path ?? o.path, ...(target && { target }) }));
+
+/** The other army's plan with new orders. Whoever is given a path or nothing drops the enemy he was sent at. */
+export const redrawn = (scenario: Scenario) => (changes: Changes): Plan =>
+  changed(scenario.armies[1].plan, changes, ({ unit, start: from }, { path = [], target, ...start }) => ({ unit, start: { ...from, ...start }, path, ...(target && { target }) }));
 
 /** The same plan with one group of units shifted together, as an unsteady hand would draw it. */
 export function nudge(plan: Plan, ids: (id: string) => boolean, by: Vec): Plan {

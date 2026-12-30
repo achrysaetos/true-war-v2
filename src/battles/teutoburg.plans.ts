@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { arminius, drawnUp, teutoburg } from "./teutoburg.ts";
 import { redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 /** Arminius's plan, or everyone waiting, with new orders for the units whose names begin so. */
 const [plan, fresh] = [arminius, drawnUp].map((from) => redrawn({ ...teutoburg, armies: [teutoburg.armies[1], { ...teutoburg.armies[0], plan: from }] }));
 const stay = () => ({}), go = (target: string, ...path: Vec[]) => () => ({ path, target }), on = (by: number) => (at: Vec) => ({ path: [v(at.x, at.y + by)] });
