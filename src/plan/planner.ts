@@ -293,6 +293,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       foresight = foresee(next, scenario, midway?.time);
       tell();
     },
+    clearOf(words) {
+      field.clearOf(words);
+      pencil.words = words;
+    },
     dispose() {
       stop.abort();
       cancelAnimationFrame(frame);

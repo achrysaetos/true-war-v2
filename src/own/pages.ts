@@ -22,7 +22,7 @@ export async function battleOwn(): Promise<Page> {
       general.postMessage(kept());
     });
     const { scenario, send } = ownBattle(kept(), drawn);
-    return await openBattle({ scenario, keep: "own", onward: (plan, recording) => [...send(plan, recording), { label: "Change the armies", go: () => to("own") }] });
+    return await openBattle({ scenario, keep: "own", opening: "the plain advance", onward: (plan, recording) => [...send(plan, recording), { label: "Change the armies", go: () => to("own") }] });
   } finally {
     general.terminate();
   }
