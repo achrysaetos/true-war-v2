@@ -46,15 +46,15 @@ const pausanias = march(0, {
   tegeans: [],
   perioikoi: [],
   spartans: [],
-  amompharetus: [[837, -1138]],
+  amompharetus: [[873, -1221]],
   "helots-west": [],
   "helots-east": [],
-  "athenians-left": [[338, -1066]],
-  "athenians-right": [[418, -1066]],
-  archers: [[340, -1140]],
+  "athenians-left": [[33, -1179]],
+  "athenians-right": [[372, -1101]],
+  archers: [[362, -1205]],
   "corinthians-left": [[100, -1190], [360, -1000]],
   "corinthians-right": [[200, -1190], [450, -1000]],
-  megarians: [[-420, -760], [-300, -500]],
+  megarians: [[-537, -582], [-415, -293]],
 });
 /** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
 const gathered = march(0, {
@@ -73,18 +73,18 @@ const gathered = march(0, {
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = march(1, {
-  "persians-west": [[487, -1010]],
-  picked: [[628, -840]],
-  "persians-east": [[769, -1010]],
-  "persian-horse": [[850, -700], [960, -1000], [860, -1180]],
-  "saka-horse": [[790, -640], [900, -940], [800, -1120]],
-  "medes-left": [[373, -920]],
-  "medes-right": [[228, -920]],
-  artabazus: [[330, 120]],
+  "persians-west": [[670, -1325]],
+  picked: [[597, -1006]],
+  "persians-east": [[728, -1136]],
+  "persian-horse": [[616, -855], [726, -1155], [626, -1335]],
+  "saka-horse": [[897, -711], [1007, -1011], [913, -1087]],
+  "medes-left": [[449, -381]],
+  "medes-right": [[-130, -715]],
+  artabazus: [[399, 116]],
   "thebans-left": [[-250, -520], [100, -800], [330, -1040]],
-  "thebans-right": [[-340, -550], [10, -830], [240, -1070]],
-  northerners: [[-360, -230]],
-  "theban-horse": [[-560, -300], [-800, -700]],
+  "thebans-right": [[-364, -543], [-14, -823], [216, -1063]],
+  northerners: [[-326, -239]],
+  "theban-horse": [[-561, -284], [-800, -700]],
 });
 
 /** The Greeks are cut in two, Spartans here and Athenians there, and each half has half of the Persian army before it. */
