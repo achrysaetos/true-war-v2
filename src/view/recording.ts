@@ -35,7 +35,10 @@ export interface Roster {
 export interface UnitCard { side: number; kind: number; first: number; count: number }
 
 /** The kind of soldier as far as he can be seen or heard. */
-export interface Kind { id: string; people: string; mounted: boolean; missiles: number; walk: number; run: number; beast?: { team?: { blades?: number } | null } | null }
+export interface Kind { id: string; people: string; mounted: boolean; missiles: number; walk: number; run: number;
+  /** Fights scattered, with room to run back. */
+  loose: boolean;
+}
 
 /** Where the battle is fought, as the land painter wants it. */
 export interface Scenery {
@@ -90,8 +93,20 @@ export interface Blow {
   part: number;
 }
 
+/** From `tick` on a rider is on foot. */
+export interface HorseLost {
+  tick: number;
+  on: number;
+  x: number;
+  y: number;
+  /** Which way the horse faced, 256 to a turn. */
+  facing: number;
+  /** 1 if it went down, 0 if he left the saddle of a sound horse. */
+  fell: number;
+}
+
 /** A body of men at a second of the battle, for dust and worn ground. */
-export interface UnitMoment { unit: number; x: number; y: number; facing: number; width: number; depth: number; standing: number; running: number; fallen: number; contact: number }
+export interface UnitMoment { unit: number; x: number; y: number; facing: number; width: number; depth: number; standing: number; running: number; fallen: number; contact: number; broken: boolean }
 
 export interface Recording {
   readonly roster: Roster;
@@ -104,6 +119,10 @@ export interface Recording {
   blows(from: number, to: number): Blow[];
   /** Only what flies, for as long as it can be seen in the air or in the ground. */
   shots(from: number, to: number): Blow[];
+  /** Every wound so far, and the shots that struck a man's shield, in order. Four numbers each: tick, man, part, and 0 for a wound, 1 for a javelin in his shield, 2 for an arrow in it. A new list when the men are put in place anew. */
+  readonly harm: number[];
+  /** Every horse lost so far, in order. */
+  readonly horses: HorseLost[];
   /** Every unit at any whole second of the battle, or undefined outside it. */
   bodies(second: number): UnitMoment[] | undefined;
 }

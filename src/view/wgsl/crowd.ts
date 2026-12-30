@@ -433,7 +433,7 @@ fn frameOf(i: u32) -> mat3x3f { let P = placed[i]; let c = cos(P.yaw); let s = s
   let staff = ((M.place >> 16u) & 255u) >= 5u; if (staff) { grow = mix(vec2f(1.0), vec2f(1.9, 1.3) * clamp(9.0 / max(px * 2.4, 0.01), 1.0, 5.0), high); }
   let s0 = seed(M.look, 5u); var q = p.xyz; var m = n.xyz;
   let v = length(P.vel); let bob = sin((P.odo + s0) * 12.566) * min(v, 1.5) * 0.05;
-  if (P.fallen >= 0.0) { grow = vec2f(0.8); } q.x *= grow.x; q.y *= grow.y; if (P.act.w > 0.5) { q.z *= 1.04; }
+  q.x *= grow.x; q.y *= grow.y; if (P.act.w > 0.5) { q.z *= 1.04; }
   let own = mix(L.shield.rgb, L.people.rgb, smoothstep(40.0, 120.0, d)); var color = own;
   if (part == 1u) { color = mix(L.cloth.rgb, own, 0.30); } if (part == 2u) { color = mix(L.skin.rgb, L.hair.rgb, 0.45); if (L.plume.a > 0.0) { color = mix(vec3f(0.74, 0.57, 0.32), L.plume.rgb, 0.35); } }
   if (part == 3u) { color = mix(vec3f(0.36, 0.23, 0.15), vec3f(0.62, 0.55, 0.47), step(0.86, hash1(M.look ^ 99u))); }
@@ -456,8 +456,6 @@ fn frameOf(i: u32) -> mat3x3f { let P = placed[i]; let c = cos(P.yaw); let s = s
     let up = mix(vec3f(0, 0, 1), back, k); let out = mix(R[1], vec3f(0, 0, 1), k); let h = q.z - 0.9 * k;
     o.world = P.pos + up * h + out * (q.y * mix(1.0, 0.5, k) + 0.10 * k) + side * q.x * 0.9; m = normalize(side * n.x + out * n.y + up * n.z);
     let gone = smoothstep(4.0, 90.0, coldness(M, P, F.time)); let g = dot(color, vec3f(0.3, 0.55, 0.15)); color = mix(color, mix(vec3f(g), vec3f(0.60, 0.54, 0.46), 0.5), mix(0.25, 0.06, breath) + gone * 0.40);
-    // from above the dead go back into the paper, so that the living stand out against them
-    color = mix(color, toLinear(vec3f(0.86, 0.80, 0.73)), 0.72 * smoothstep(3.0, 18.0, coldness(M, P, F.time)) * smoothstep(50.0, 160.0, d));
   } else { q.z += abs(bob); q.y += 0.12 * v * 0.2 * q.z; o.world = P.pos + R * q; m = R * n.xyz; }
   o.far = far; o.color = color; o.n = m; o.at = F.viewProj * vec4f(o.world, 1.0);
   return o;
