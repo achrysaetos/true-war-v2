@@ -28,9 +28,9 @@ const armies: Division[] = [
   ...BLOCKS.map(([x, wide], i) => division(0, "legions", x, 130, { of: ["legionary-202"], abreast: wide * 2, files: 11, ranks: 27, gap: 0.9, lines: 2, back: 33, units: cut(`legions-${i + 1}`, "Legions", wide * 2) })),
   ...([["right", -56], ["left", 56]] as const).map(([where, x]) => division(0, "triarii", x, 215, { of: ["triarius"], abreast: 6, files: 11, ranks: 13, gap: 0.9, lines: 2, back: 12, units: cut(`triarii-${where}`, `Triarii on the ${where}`, 6) })),
   division(0, "laelius", 215, 135, { of: ["italian-horse-202"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("laelius", "Italian horse", 3) }),
-  division(0, "numidian-foot", -218, 130, { of: ["numidian-foot"], abreast: 4, files: 34, ranks: 22, gap: 4, lines: 2, back: 36, units: cut("numidian-foot", "Numidian foot", 2, 2) }),
-  division(0, "masinissa", -400, 135, { of: ["numidian-ally"], abreast: 5, files: 22, ranks: 13, gap: 5, units: cut("masinissa-1", "Masinissa's Numidians", 5) }),
-  division(0, "masinissa", -400, 180, { of: ["numidian-ally"], abreast: 4, files: 22, ranks: 13, gap: 5, lines: 2, back: 45, units: cut("masinissa-2", "Masinissa's second line", 4) }),
+  division(0, "numidian-foot", -240, 130, { of: ["numidian-foot"], abreast: 4, files: 34, ranks: 22, gap: 4, lines: 2, back: 36, units: cut("numidian-foot", "Numidian foot", 2, 2) }),
+  division(0, "masinissa", -406, 135, { of: ["numidian-ally"], abreast: 5, files: 22, ranks: 13, gap: 5, units: cut("masinissa-1", "Masinissa's Numidians", 5) }),
+  division(0, "masinissa", -406, 180, { of: ["numidian-ally"], abreast: 4, files: 22, ranks: 13, gap: 5, lines: 2, back: 45, units: cut("masinissa-2", "Masinissa's second line", 4) }),
   ...HERDS.map((x, i) => division(1, "elephants", x, -130, { of: ["war-elephant"], abreast: 1, files: 4, ranks: 5, gap: 0, units: cut(`elephants-${i + 1}`, "Elephants", 1) })),
   division(1, "light", 0, -165, { of: ["moor", "balearic", "moor"], abreast: 6, files: 29, ranks: 18, gap: 6, units: cut("light", "Moors and slingers", 2, 2, 2) }),
   division(1, "hirelings", 0, -200, { of: ["ligurian", "gaul"], abreast: 12, files: 34, ranks: 22, gap: 0.8, units: cut("hirelings", "Ligurians and Gauls", 3, 3, 3, 3) }),
@@ -52,11 +52,14 @@ export const drawnUp = plan(0, () => ({}));
 const scipio = plan(0, (id, here) => {
   if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(160, -330), at(85, 70)] };
   if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-80, 40)] };
-  if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-60, -330), at(0, 40)] };
+  if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-85, -330), at(-35, 50)] };
+  if (id === "velites-rear-1") return { path: [at(200, 60), at(200, -60)] };
+  if (id === "velites-rear-2") return { path: [at(-60, 200), at(-60, -160)] };
   if (id.startsWith("velites")) return { path: [v(here.x, at(0, -160).y)] };
-  if (id.startsWith("numidian-foot")) return { path: [v(here.x, at(0, 30).y), v(here.x + 60, at(0, 0).y)] };
+  if (id === "numidian-foot-1") return { path: [v(here.x, at(0, 90).y), at(-190, 30)] };
+  if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-170, -50)] };
   if (id === "legions-1") return { path: [at(-165, 30)] };
-  if (id === "legions-5") return { path: [at(175, 30)] };
+  if (id === "legions-5") return { path: [at(172, 30)] };
   if (id === "triarii-right") return { path: [at(-175, 200), at(-130, 118)] };
   if (id === "triarii-left") return { path: [at(175, 200), at(140, 118)] };
   return {};

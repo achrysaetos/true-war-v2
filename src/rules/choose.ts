@@ -1,7 +1,7 @@
 import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
-import { type Body, gap, gapTo, normal, overlap } from "./body.ts";
+import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { aim, evade, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
@@ -210,5 +210,5 @@ function comesAt(war: Battle, b: Body, j: number, before: Claim[]) {
   if (pinned || doing === "stand" || doing === "shoot" || doing === "fallBack" || doing === "support") return false;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const ahead = dx * foe.fx + dy * foe.fy;
-  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + RULES.lap;
+  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + lapOf(b, foe);
 }

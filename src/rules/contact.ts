@@ -1,5 +1,5 @@
 import { type Battle, clamp, TICK } from "./battle.ts";
-import { type Face, overlap, trim } from "./body.ts";
+import { type Face, lapOf, overlap, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 
 /** Who is near whom, who touches whom, and the harm done hand to hand. */
@@ -93,8 +93,7 @@ function strike(war: Battle, i: number, j: number) {
   const [u0, v0] = [x * b.fx + y * b.fy, y * b.fx - x * b.fy];
   const facing = a.fx * b.fx + a.fy * b.fy;
   const turned = a.fy * b.fx - a.fx * b.fy;
-  // Nobody laps round a beast, and it runs on past whoever stands beside its way.
-  const lap = a.kind.beast || b.kind.beast ? RULES.reach : RULES.lap;
+  const lap = lapOf(a, b);
   const on = war.on;
   on[0] = on[1] = on[2] = on[3] = 0;
   for (let k = 0; k < FILES; k++) {
