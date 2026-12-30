@@ -2,10 +2,12 @@
 .ending .side-0 { --ink-of: var(--ours); }
 .ending .side-1 { --ink-of: var(--theirs); }
 
-.ending .marks { position: absolute; inset: 0; width: 100%; height: 100%; animation: ending-in 0.8s 0.5s backwards; }
+/* The hems hide the edges of the field where it is moved to show what lies under the footer or the title. */
+.ending .marks { overflow: visible; background: linear-gradient(var(--paper), transparent 60px, transparent calc(100% - 100px), var(--paper)); position: absolute; inset: 0; width: 100%; height: 100%; animation: ending-in 0.8s 0.5s backwards; }
 .ending .clear { stop-color: var(--paper); stop-opacity: 0; }
 .ending .paper { stop-color: var(--paper); stop-opacity: 0.92; }
-.ending .route { fill: var(--ink-of); stroke: var(--paper); stroke-width: 1.5; paint-order: stroke; }
+.ending .route, .ending .shot { fill: var(--ink-of); stroke: var(--paper); stroke-width: 1.5; paint-order: stroke; }
+.ending .shot { opacity: 0.8; }
 .ending .outline { fill: none; stroke: var(--ink-of); stroke-width: 1.5; }
 .ending .ring { fill: none; stroke: var(--ink); stroke-width: 2.5; opacity: 0; }
 .ending .ring.outer { stroke-width: 1; }

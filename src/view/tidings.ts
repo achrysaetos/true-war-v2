@@ -1,3 +1,4 @@
+import { called, capital } from "../shared/called.ts";
 import type { Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
 import type { Turning } from "./director.ts";
@@ -72,13 +73,5 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
   }
 }
 
-const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
-/** A name as it stands inside a sentence: "Legions, left" becomes "the legions on the left". */
-export function called(name: string): string {
-  if (/^The /.test(name)) return name.replace(/^The /, "the ");
-  const [body, place] = name.split(", "), plain = body.replace(/^(Legions?|Horse|Centre|Front|Rear|Right|Left|Camels|Cataphracts|Velites|Triarii|Slingers|Archers|Light|Allied|Legionaries|Foot|Hoplites|Second|Men|(?:First|Third|Fourth|Fifth|Sixth)(?= ))\b/, (w) => w.toLowerCase());
-  const where = place?.endsWith(" wing") || place === "left" || place === "right" ? ` on the ${place}` : place === "centre" ? " in the centre" : place ? `, ${place}` : "";
-  return `${/^\w+'s /.test(plain) ? "" : "the "}${plain}${where}`;
-}

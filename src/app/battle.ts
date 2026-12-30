@@ -216,6 +216,7 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     const shown = createEnding(page, field, scenario, recording, {
       plan: () => back(attempt),
       watch: (time) => watching(attempt, time),
+      slide: (y) => (find("field").style.transform = y ? `translateY(${y}px)` : ""),
       // Rules of an older day may know nothing of new orders.
       ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),
       ...(last && { compare: () => comparing(attempt, last) }),
