@@ -2,6 +2,8 @@ import type { Ground, Vec } from "../shared/types.ts";
 import { PACE } from "./kinds.ts";
 import { length } from "./trig.ts";
 
+const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+
 /** Metres a way keeps from a corner, the most that fits first. */
 const CLEAR = [15, 8, 4, 2];
 
@@ -11,6 +13,8 @@ export interface Ways {
   open(a: Vec, b: Vec): boolean;
   /** How far one can go from here along a direction of length 1 before something bars the way, up to `most`. */
   room(from: Vec, x: number, y: number, most: number): number;
+  /** Open metres to the left and to the right of a strip of ground, from `behind` to `ahead` of a place, up to `most`. */
+  beside(at: Vec, fx: number, fy: number, behind: number, ahead: number, most: number): [number, number];
   /** The next place to walk to on the shortest way, or null when the straight line is open or there is no way. */
   way(a: Vec, b: Vec): Vec | null;
   /** Whether a wall lies between. */
@@ -96,6 +100,22 @@ function survey(ground: Ground): Ways | null {
         if (at < least) least = at;
       }
       return least * most;
+    },
+    beside(at, fx, fy, behind, ahead, most) {
+      let [left, right] = [most, most];
+      for (const e of edges) {
+        let [u, v] = [(e.ax - at.x) * fx + (e.ay - at.y) * fy, (e.ay - at.y) * fx - (e.ax - at.x) * fy];
+        let [s, t] = [(e.bx - at.x) * fx + (e.by - at.y) * fy, (e.by - at.y) * fx - (e.bx - at.x) * fy];
+        if ((u < -behind && s < -behind) || (u > ahead && s > ahead)) continue;
+        if ((v > left && t > left) || (v < -right && t < -right)) continue;
+        // Only the part of the edge that lies beside the strip.
+        const slope = (t - v) / (s - u || 1e-9);
+        const [from, to] = [clamp(u, -behind, ahead), clamp(s, -behind, ahead)];
+        [v, t] = [v + (from - u) * slope, t + (to - s) * slope];
+        if (v > 0 && t > 0) left = Math.min(left, v, t);
+        else if (v < 0 && t < 0) right = Math.min(right, -v, -t);
+      }
+      return [left, right];
     },
     way(a, b) {
       if (open(a, b)) return null;

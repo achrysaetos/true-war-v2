@@ -641,17 +641,9 @@ class Battle {
 
   /** Takes the front that the ground leaves room for, and its own again where it can. */
   fit(b: Body, ways: Ways) {
-    const left = ways.room(b, -b.fy, b.fx, b.full + 2);
-    const right = ways.room(b, b.fy, -b.fx, b.full + 2);
-    let across = left + right;
     // On the march it begins to narrow before the gap.
-    if (b.vx || b.vy) for (const on of AHEAD) {
-      const far = b.halfDepth + on;
-      if (ways.room(b, b.fx, b.fy, far) < far) break;
-      const there = { x: b.x + b.fx * far, y: b.y + b.fy * far };
-      across = Math.min(across, ways.room(there, -b.fy, b.fx, b.full + 2) + ways.room(there, b.fy, -b.fx, b.full + 2));
-    }
-    const width = Math.min(b.full, Math.max(RULES.narrow, across - 2));
+    const [left, right] = ways.beside(b, b.fx, b.fy, b.halfDepth, b.halfDepth + (b.vx || b.vy ? RULES.foresees : 0), b.full + 2);
+    const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
     const now = b.halfWidth * 2;
     if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
     // It keeps to the middle as far as its front needs.

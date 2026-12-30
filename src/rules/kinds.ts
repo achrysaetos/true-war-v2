@@ -60,6 +60,8 @@ export const RULES = {
   wall: 0.5,
   /** The narrowest front a unit takes up to pass between waters, cliffs or walls, in metres. */
   narrow: 4,
+  /** How many metres before a gap it begins to narrow. */
+  foresees: 15,
   /** Metres between two bodies that fight. */
   reach: 3,
   /** How far a wider front laps round the end of a narrower one, in metres. */
