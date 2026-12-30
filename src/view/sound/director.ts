@@ -21,7 +21,7 @@ export interface Heard {
 
 export const LANES = [-0.9, -0.45, 0, 0.45, 0.9] as const;
 /** How loud each bed may grow. */
-const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.13, rout: 0.16, hoovesNear: 0.32, hoovesFar: 0.3, murmur: 0.05 } as const satisfies Partial<Record<LoopName, number>>;
+const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.22, rout: 0.16, hoovesNear: 0.32, hoovesFar: 0.3, murmur: 0.08 } as const satisfies Partial<Record<LoopName, number>>;
 export type BedName = keyof typeof BEDS;
 export const BED_NAMES = Object.keys(BEDS) as BedName[];
 /** Loops with one place. They sound on when the battle is still. */
