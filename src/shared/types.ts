@@ -233,4 +233,6 @@ export type CreatePlanner = (
   plan: Plan,
   /** Called with a new plan at every step of a drag. The old one is left as it was. */
   change: (plan: Plan) => void,
+  /** In the middle of a battle: when, and how everyone stands. Both plans in the scenario then start from there. */
+  midway?: { time: number; states: UnitState[] },
 ) => Planner;
