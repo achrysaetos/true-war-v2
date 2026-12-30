@@ -1,5 +1,6 @@
 import { clamp, cloud, inside, lerp, smooth } from "../math.ts";
-import type { Footage, Scenery } from "../footage.ts";
+import type { Scenery } from "../footage.ts";
+import type { Site } from "./country.ts";
 import { MARGIN } from "./forest.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
@@ -16,6 +17,14 @@ function eased(from: ArrayLike<number>, cols: number, rows: number, reach: numbe
   if (reach < 1) return soft;
   for (let pass = 0; pass < 3; pass++) soft = spread(soft, cols, rows, reach);
   return soft.map((v, i) => lerp(v, from[i]!, smooth(0.1, 0.35, Math.abs(v - from[i]!))));
+}
+
+/** Metres from a place to the nearest side of an outline. */
+function toEdge(edge: At[], x: number, y: number): number {
+  return Math.min(...edge.map((b, k) => {
+    const a = edge.at(k - 1)!, dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1));
+    return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+  }));
 }
 
 /** The ground as it is drawn: the recording's heights made finer, with a real riverbed, and the country all around. */
@@ -49,8 +58,7 @@ export class Survey {
   private readonly rawCols: number;
   private readonly rawRows: number;
 
-  constructor(rec: Footage) {
-    const g = rec.roster.ground, s = rec.roster.scenario;
+  constructor({ ground: g, scenario: s }: Site) {
     this.place = placeOf(s.ground.land);
     const { wind } = s.ground;
     this.wind = wind ? [wind[0] * 0.4, wind[1] * 0.4] : this.place.wind;
@@ -137,22 +145,27 @@ export class Survey {
 
   /** Smooth heights through the recording's points, and small unevenness that no rule needs to know about. Beyond the last point the broad lie of the land runs on, and its hummocks are repeated as in a mirror and die away, so that no row of points is drawn out into stripes. */
   private raise(): void {
-    const C = this.rawCols, R = this.rawRows, broad = this.lie(150), vast = this.lie(800), small = broad.map((v, i) => this.raw[i]! - v), sea = this.sea === undefined ? undefined : this.sea / this.grown, rough = 0.09 * this.place.stony ** 2;
+    const C = this.rawCols, R = this.rawRows, sea = this.sea === undefined ? undefined : this.sea / this.grown, rough = 0.09 * this.place.stony ** 2;
     const curve = (a: number, b: number, c: number, d: number, t: number): number => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    const surface = (raw: ArrayLike<number>, u: number, v: number): number => {
-      const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, g = v - r, known = (c: number, r: number): number => raw[r * C + c]!;
-      // past the last point it runs on as it was going
-      const across = (c: number, r: number): number => (c < 0 ? 2 * known(0, r) - known(1, r) : c >= C ? 2 * known(C - 1, r) - known(C - 2, r) : known(c, r));
-      const at = (c: number, r: number): number => (r < 0 ? 2 * across(c, 0) - across(c, 1) : r >= R ? 2 * across(c, R - 1) - across(c, R - 2) : across(c, r));
-      const row = (k: number): number => curve(at(c - 1, k), at(c, k), at(c + 1, k), at(c + 2, k), f);
-      return curve(row(r - 1), row(r), row(r + 1), row(r + 2), g);
+    // millions of points are asked for, so each set of heights has one more point round it, where it runs on as it was going, and no neighbour needs a check
+    const W = C + 2, edged = (from: ArrayLike<number>): Float32Array => {
+      const out = new Float32Array(W * (R + 2)), past = (i: number, step: number): number => 2 * out[i + step]! - out[i + 2 * step]!;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) out[(r + 1) * W + c + 1] = from[r * C + c]!;
+      for (let r = 1; r <= R; r++) (out[r * W] = past(r * W, 1)), (out[r * W + W - 1] = past(r * W + W - 1, -1));
+      for (let c = 0; c < W; c++) (out[c] = past(c, W)), (out[(R + 1) * W + c] = past((R + 1) * W + c, -W));
+      return out;
+    };
+    const surface = (from: Float32Array, u: number, v: number): number => {
+      const c = Math.min(Math.floor(u), C - 2), r = Math.min(Math.floor(v), R - 2), f = u - c, i = r * W + c, j = i + W, k = j + W, l = k + W;
+      return curve(curve(from[i]!, from[i + 1]!, from[i + 2]!, from[i + 3]!, f), curve(from[j]!, from[j + 1]!, from[j + 2]!, from[j + 3]!, f), curve(from[k]!, from[k + 1]!, from[k + 2]!, from[k + 3]!, f), curve(from[l]!, from[l + 1]!, from[l + 2]!, from[l + 3]!, f), v - r);
     };
     // the same ground turned about the last point, so that a slope runs on over the edge without a fold; `near` bounds how far from the edge it is taken, in points
     const mirror = (a: number, most: number, near = Infinity): number => {
       const past = a < 0 ? -a : a > most ? a - most : 0, d = Math.min(most, near === Infinity ? past : near * (1 - Math.exp(-past / near)));
       return past > 0 ? (a < 0 ? d : most - d) : a;
     };
-    const over = (raw: ArrayLike<number>, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
+    const over = (raw: Float32Array, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
+    const lie = this.lie(150), whole = edged(this.raw), broad = edged(lie), vast = edged(this.lie(800)), small = edged(lie.map((v, i) => this.raw[i]! - v));
     const slack = 220 / this.rawCell, [wide, deep] = this.field.map((m) => m / this.grown) as At;
     for (let j = 0; j < this.rows; j++) {
       const y = (j * this.step - this.sheet[1] / 2) / this.grown;
@@ -161,10 +174,16 @@ export class Survey {
         // a coast or a stream that leaves the map goes on in bends, not dead straight
         const bend = past > 0 ? (160 / this.rawCell) * smooth(0, 400, past) : 0, u = (x / wide + 0.5) * (C - 1) + bend * (cloud(x / 230, y / 230) - 0.5) * 2, v = (y / deep + 0.5) * (R - 1) + bend * (cloud(x / 230 + 50, y / 230) - 0.5) * 2;
         const U = clamp(u, 0, C - 1), V = clamp(v, 0, R - 1), out = Math.max(Math.abs(u - U) / (C - 1), Math.abs(v - V) / (R - 1)) / MARGIN;
-        let h = out > 0 ? lerp(over(broad, u, v, U, V, slack), over(vast, u, v, U, V, slack), smooth(0.2, 1, out)) + lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, past)) * (1 - smooth(0.5, 0.95, out)) : surface(this.raw, U, V);
+        let h = 0;
+        if (out <= 0) h = surface(whole, U, V);
+        else {
+          const wider = smooth(0.2, 1, out), left = 1 - smooth(0.5, 0.95, out);
+          h = wider > 0 ? lerp(over(broad, u, v, U, V, slack), over(vast, u, v, U, V, slack), wider) : over(broad, u, v, U, V, slack);
+          if (left > 0) h += lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, past)) * left;
+        }
         // shallow pools end within the sheet; only a real sea goes on
         if (out > 0 && sea !== undefined && h < sea + 0.4) h = lerp(h, sea + 0.4, smooth(0.45, 0.9, out + (cloud(x / 130, y / 130 + 3) - 0.5) * 0.7 * smooth(0, 0.3, out)) * smooth(sea - 1.6, sea - 0.8, h));
-        this.heights[j * this.cols + i] = h + (cloud(x / 21, y / 21) - 0.5) * rough * 2 + (cloud(x / 7 + 40, y / 7) - 0.5) * rough;
+        this.heights[j * this.cols + i] = rough ? h + (cloud(x / 21, y / 21) - 0.5) * rough * 2 + (cloud(x / 7 + 40, y / 7) - 0.5) * rough : h;
       }
     }
   }
@@ -237,13 +256,16 @@ export class Survey {
     const { heights: h, shape: S, water: W, cols, step } = this;
     for (let i = 0; i < h.length; i++) {
       const x = (i % cols) * step - this.sheet[0] / 2, y = Math.floor(i / cols) * step - this.sheet[1] / 2;
-      if (!bogs.some((b) => inside(b.edge, x, y))) continue;
-      const b = (0.60 - cloud(x / 46 + 3, y / 27) * 0.75 - cloud(x / 13, y / 11 + 8) * 0.25) * 60;
-      if (b >= S[i * 4 + 2]!) continue;
-      const deep = 0.28 * smooth(0, 7, -b);
+      const bog = bogs.find((b) => inside(b.edge, x, y));
+      if (!bog) continue;
+      // it dries out toward its edges, sooner in one place than in another
+      const drier = 1 - smooth(0, 15 + 45 * cloud(x / 38 + 17, y / 38), toEdge(bog.edge, x, y));
+      const b = (0.60 - cloud(x / 46 + 3, y / 27) * 0.75 - cloud(x / 13, y / 11 + 8) * 0.25) * 60 + 110 * drier, room = S[i * 4 + 2]! - b;
+      if (room <= 0) continue;
+      const deep = 0.28 * smooth(0, 7, -b), level = b < 0 ? deep : -0.12 * smooth(0, 5, b) - 0.5 * smooth(5, 50, b) - 0.01;
       h[i]! -= deep + 0.12 * (1 - smooth(-1, 4, b));
       S[i * 4 + 2] = b;
-      W[i * 4] = b < 0 ? deep : -0.12 * smooth(0, 5, b) - 0.01;
+      W[i * 4] = lerp(W[i * 4]!, level, smooth(0, 12, room));
     }
   }
 
