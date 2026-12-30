@@ -1,9 +1,9 @@
-import type { Recording as Course, Scenario, UnitState } from "../shared/types.ts";
+import type { Recording, Scenario, UnitState } from "../shared/types.ts";
 import { clamp, turn } from "./math.ts";
 import { dressFor, mannerOf } from "./people.ts";
 import { leaderDress, northern } from "./looks.ts";
 import { DRESS } from "./dress.ts";
-import { Action, NOBODY, WORDS } from "./recording.ts";
+import { Action, NOBODY, WORDS } from "./footage.ts";
 
 /** Metres behind his men at which a leader rides, and seconds on each side over which his way is smoothed. */
 const BEHIND = 4, EASE = 2;
@@ -39,7 +39,7 @@ export class Staff {
   }
 
   /** The real second at which each leader falls, or Infinity. */
-  fates({ frames, step }: Course, { scale, units }: Scenario): number[] {
+  fates({ frames, step }: Recording, { scale, units }: Scenario): number[] {
     return this.leaders.map(({ unit }) => {
       const gone = frames.findIndex((f) => f[unit].doing === "gone"), last = frames[gone];
       return last && last[unit].because !== "spent" && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;

@@ -1,7 +1,7 @@
 import type { BattleEvent, Chronicle, Clash, What } from "./chronicle.ts";
 import { easyPitch, FASTEST, speedAt, type Camera, type Pose } from "./camera.ts";
 import { clamp, hash, lerp, smooth, turn } from "./math.ts";
-import { Action, isMissile, Result, NOBODY, WORDS, type Kind, type UnitMoment } from "./recording.ts";
+import { Action, isMissile, Result, NOBODY, WORDS, type SoldierKind, type UnitMoment } from "./footage.ts";
 import { Witness } from "./witness.ts";
 
 /** How much a watcher would mind missing it, 0 to 1. */
@@ -1336,7 +1336,7 @@ export class Director {
     ];
   }
 
-  private kind(man: number): Kind {
+  private kind(man: number): SoldierKind {
     const r = this.rec.roster;
     return r.kinds[r.units[r.men[man * 4 + 1]! & 65535]!.kind]!;
   }

@@ -2,7 +2,7 @@ import type { Gpu } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
 import { hash, lerp, smooth, type V3 } from "./math.ts";
-import { ALOFT, Means, Result, type Recording } from "./recording.ts";
+import { ALOFT, Means, Result, type Footage } from "./footage.ts";
 import { SHOT } from "./wgsl/shot.ts";
 
 const SHOTS = 12000;
@@ -19,10 +19,10 @@ export class Shots {
   private aloft = 0;
 
   private readonly gpu: Gpu;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
   private readonly land: Land;
 
-  constructor(gpu: Gpu, rec: Recording, land: Land) {
+  constructor(gpu: Gpu, rec: Footage, land: Land) {
     this.gpu = gpu;
     this.rec = rec;
     this.land = land;

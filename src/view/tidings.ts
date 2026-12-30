@@ -1,7 +1,7 @@
-import type { Recording as Course, Scenario } from "../shared/types.ts";
+import type { Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
 import type { Turning } from "./director.ts";
-import type { UnitMoment } from "./recording.ts";
+import type { UnitMoment } from "./footage.ts";
 
 /** A turning point, and the line in which the viewer is told of it. */
 export interface Tiding extends Turning { title: string }
@@ -18,7 +18,7 @@ const AGAIN = 90;
 const CAUGHT = 3;
 
 /** What a viewer is told of a battle, in order. */
-export function tidings({ armies, units }: Scenario, course: Course, rec: Chronicle): Tiding[] {
+export function tidings({ armies, units }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
   const { divisions, ticks_per_second: tps } = rec.roster, cards = rec.roster.units, K = rec.end / tps / ((course.frames.length - 1) * course.step), told = new Set<string>(), hit = new Map<number, number>(), found: Tiding[] = [];
   const once = (key: string): boolean => !told.has(key) && !!told.add(key);
   const spot = (second: number, of: (u: UnitMoment) => boolean): { x: number; y: number } => {

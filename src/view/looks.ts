@@ -1,4 +1,4 @@
-import type { Kind } from "./recording.ts";
+import type { SoldierKind } from "./footage.ts";
 import { DRESS, HORN, CARNYX, POLE, type Dress } from "./dress.ts";
 
 type Rgb = [number, number, number];
@@ -22,13 +22,13 @@ export function dressOf(kind: string): Dress {
 }
 
 /** What a man goes as, for `dressOf`: his kind, or his kind's officer, bearer or trumpeter. Riders all look alike. */
-export function guise(kind: Kind, role: string): string {
+export function guise(kind: SoldierKind, role: string): string {
   if (kind.mounted) return kind.id;
   if (role === "officer" || role === "general") return leaderDress(kind.id);
   return kind.id + (role === "standard" ? "+standard" : role === "trumpet" ? "+trumpet" : "");
 }
 /** The figure of the animal he rides. */
-export const mountOf = (kind: Kind): string | null => (kind.mounted ? "horse" : null);
+export const mountOf = (kind: SoldierKind): string | null => (kind.mounted ? "horse" : null);
 
 /** Nine vec4s a figure, matching `Look` in the shaders. */
 export const LOOK_BYTES = 144;

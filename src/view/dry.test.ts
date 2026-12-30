@@ -8,7 +8,7 @@ import { moment } from "../shared/moment.ts";
 import { Drill, musterRoll, STEP } from "./drill.ts";
 import { Dry } from "./dry.ts";
 import { inksOf } from "./inks.ts";
-import { WORDS } from "./recording.ts";
+import { WORDS } from "./footage.ts";
 
 test("men who flee keep out of the sea, whether watched all along or taken up in the middle", () => {
   const { scale, ground, armies, units } = thermopylae, course = simulate(thermopylae, [armies[0].plan, armies[1].plan]);

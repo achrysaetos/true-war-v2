@@ -1,6 +1,6 @@
-import type { Recording as Course, Scenario } from "../shared/types.ts";
+import type { Recording, Scenario } from "../shared/types.ts";
 import type { Muster } from "./muster.ts";
-import type { Blow, Frame, Kind, UnitCard, UnitMoment } from "./recording.ts";
+import type { Blow, Frame, SoldierKind, UnitCard, UnitMoment } from "./footage.ts";
 
 export type What = "contact" | "gives ground" | "wavers" | "broke" | "surrounded" | "charge" | "pursuit" | "turns to face" | "wing broke" | "army broke";
 /** Something that happens to a unit. The tick is one of the soldiers' own. */
@@ -33,7 +33,7 @@ export const BROKEN = 0.6;
 
 /** What the camera and the words know of a battle, all of it from the first second on, since it has been fought to its end already. */
 export class Chronicle {
-  readonly roster: { people: number; ticks_per_second: number; men: Uint32Array; kinds: Kind[]; units: (UnitCard & { division: number })[]; divisions: Division[] };
+  readonly roster: { people: number; ticks_per_second: number; men: Uint32Array; kinds: SoldierKind[]; units: (UnitCard & { division: number })[]; divisions: Division[] };
   /** Units once a battle second: `units[second][unit]`. */
   readonly units: UnitMoment[][];
   /** Where men strike and shoot at each other, once a battle second. */
@@ -45,10 +45,10 @@ export class Chronicle {
   /** Leaders struck down, and the second of it. */
   readonly falls: { name: string; unit: number; second: number }[];
   private readonly muster: Muster;
-  private readonly course: Course;
+  private readonly course: Recording;
   private readonly scale: number;
 
-  constructor(scenario: Scenario, course: Course, muster: Muster) {
+  constructor(scenario: Scenario, course: Recording, muster: Muster) {
     const { roster } = muster, tps = roster.ticks_per_second;
     this.muster = muster;
     this.course = course;
