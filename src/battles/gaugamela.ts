@@ -16,7 +16,7 @@ const division = (side: Side, group: string, x: number, y: number, heading: numb
 });
 const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
 
-const PIKES = { of: ["phalangite" as const], abreast: 4, files: 50, ranks: 24, gap: 0.5 };
+const PIKES = { of: ["phalangite" as const], abreast: 4, files: 46, ranks: 26, gap: 0.5 };
 const RIDERS = { files: 38, ranks: 16, gap: 5 };
 const armies: Division[] = [
   division(0, "companions", 133, -326, 0, { of: ["companion"], wedge: true, abreast: 8, files: 20, ranks: 14, gap: 6, units: cut("companions", "Companion cavalry", 4, 4) }),
@@ -58,13 +58,12 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he rides off to the right behind his guards, the Persian horse beside Darius rides after him, and he turns back through the hole it leaves. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(893, 23), v(1001, 60), v(767, 12), v(633, 160), v(691, 302), v(643, 580)], target: "darius" },
-  "companions-2": { path: [v(880, 95), v(930, 80), v(854, 54), v(760, 70), v(690, 185), v(616, 360), v(649, 582), v(732, 739)], target: "darius" },
-  hypaspists: { path: [v(534, 633)], target: "darius" },
-  "phalanx-right-1": { path: [v(651, 588)] },
-  "phalanx-right-2": { path: [v(701, 694)] },
+  "companions-1": { path: [v(895, 25), v(1000, 60), v(765, 25), v(635, 160), v(690, 300), v(643, 580)], target: "darius" },
+  "companions-2": { path: [v(880, 95), v(930, 80), v(855, 55), v(760, 70), v(690, 185), v(616, 360), v(650, 580), v(730, 740)], target: "darius" },
+  hypaspists: { path: [v(620, 600)], target: "darius" },
+  "phalanx-right-1": { path: [v(552, 600)] },
+  "phalanx-right-2": { path: [v(583, 600)] },
   "right-guard-horse": { path: [v(928, 147)] },
-  "right-guard-foot": { path: [v(924, 60)] },
   "second-line-1": { path: [v(241, 240)] },
   "second-line-2": { path: [v(758, 174)] },
   "second-line-3": { path: [v(909, 136)] },
@@ -106,6 +105,8 @@ export const gaugamela: Scenario = {
     { name: "Persia", general: "Darius", story: "You have levelled the plain for your chariots and called in horsemen from half of Asia, and your line reaches far beyond both ends of theirs. You are Darius. Alexander means to ride at you through any hole he finds beside you, so leave him none.", strength: men(1), zone: { min: v(180, 640), max: v(1020, 980) }, plan: darius },
   ],
   units,
+  // Whoever leads Darius has to break Alexander, not only outlast him.
+  other: { goal: { holds: 0, until: 420 } },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists" } },

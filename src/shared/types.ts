@@ -120,6 +120,8 @@ export interface Goal {
   holds: Side;
   until: number;
   past?: true;
+  /** Whoever holds out fights to the last, even once his general has fallen. */
+  last?: true;
 }
 
 export interface Group {

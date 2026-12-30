@@ -1,9 +1,10 @@
 import type { Vec } from "../shared/types.ts";
 import { alexander, drawnUp, gaugamela } from "./gaugamela.ts";
-import { type Change, drawer, type Trial } from "./trials.ts";
+import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(gaugamela, drawnUp);
+const ride = drawer(gaugamela);
 const each = (ids: string[], change: (i: number, id: string) => Change) => Object.fromEntries(ids.map((id, i) => [id, change(i, id)]));
 const companions = ["companions-1", "companions-2"];
 
@@ -19,12 +20,32 @@ export const trials: Trial[] = [
   { name: "Nobody moves", wins: false, plan: drawnUp },
   { name: "Everyone straight ahead", wins: false, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 600)] }]))) },
   { name: "Alexander straight at Darius", wins: false, plan: draw(each(companions, () => ({ path: [], target: "darius" }))) },
-  { name: "Alexander stays with the line", wins: false, plan: drawer(gaugamela)({ ...each(companions, () => ({ path: [] })) }) },
-  { name: "The foot goes for Darius and Alexander holds the horse", wins: true, plan: drawer(gaugamela)({ "companions-1": { path: [v(801, 81)], target: "darius" }, "companions-2": { path: [v(717, 47)], target: "darius" }, hypaspists: { path: [v(584, 523)], target: "darius" }, "phalanx-right-1": { path: [v(551, 482)] }, "phalanx-right-2": { path: [v(594, 599)] }, "right-guard-horse": { path: [v(940, 141)] }, "right-guard-foot": { path: [v(980, 135)] }, "second-line-1": { path: [v(199, 297)] }, "second-line-2": { path: [v(684, 226), v(655, 545)], target: "darius" }, "second-line-3": { path: [v(850, 154)] } }) },
-  { name: "Only half the Companions ride out", wins: true, plan: drawer(gaugamela)({ "companions-1": { path: [v(681, 206), v(607, 363), v(650, 557)], target: "darius" }, "companions-2": { path: [v(867, 64), v(943, 81), v(862, 40), v(812, 32), v(690, 185), v(643, 363), v(756, 609), v(723, 727)], target: "darius" }, hypaspists: { path: [v(624, 567)], target: "darius" }, "phalanx-right-1": { path: [v(604, 465)] }, "phalanx-right-2": { path: [v(672, 729)] }, "right-guard-horse": { path: [v(919, 164)] }, "right-guard-foot": { path: [v(974, 144)] }, "second-line-1": { path: [v(226, 268)] }, "second-line-2": { path: [v(864, 198)] }, "second-line-3": { path: [v(886, 141)] } }) },
-  { name: "The Thessalians take the king and the Companions the horse", wins: true, plan: drawer(gaugamela)({ "companions-1": { path: [v(813, 96), v(860, 215)], target: "darius" }, "companions-2": { path: [v(835, 99), v(808, 166)], target: "darius" }, hypaspists: { path: [v(611, 660)], target: "darius" }, "phalanx-right-1": { path: [v(489, 686)] }, "phalanx-right-2": { path: [v(677, 603)] }, "thessalians-2": { path: [v(560, 130), v(676, 343), v(700, 622)], target: "darius" }, "right-guard-horse": { path: [v(964, 149)] }, "right-guard-foot": { path: [v(976, 137)] }, "second-line-1": { path: [v(302, 226)] }, "second-line-2": { path: [v(858, 82)] }, "second-line-3": { path: [v(936, 190)] } }) },
+  { name: "Alexander stays with the line", wins: false, plan: ride({ ...each(companions, () => ({ path: [] })) }) },
+  { name: "Only Alexander moves, the foot stands", wins: true, plan: ride(each(["hypaspists", "phalanx-right-1", "phalanx-right-2"], () => ({ path: [] }))) },
+  { name: "The Thessalians follow Alexander to the king", wins: null, plan: ride({ "thessalians-2": { path: [v(560, 120), v(680, 130), v(680, 300), v(640, 580)], target: "darius" } }) },
+  { name: "The left pikes go forward too", wins: true, plan: ride(each(["phalanx-left-1", "phalanx-left-2"], (i) => ({ path: [v(490 + 33 * i, 300)] }))) },
+  { name: "Only half the Companions ride out", wins: true, plan: ride({ "companions-1": { path: [v(681, 206), v(607, 363), v(650, 557)], target: "darius" }, "companions-2": { path: [v(867, 64), v(943, 81), v(862, 40), v(812, 32), v(690, 185), v(643, 363), v(756, 609), v(723, 727)], target: "darius" }, hypaspists: { path: [v(624, 567)], target: "darius" }, "phalanx-right-1": { path: [v(604, 465)] }, "phalanx-right-2": { path: [v(672, 729)] }, "right-guard-horse": { path: [v(919, 164)] }, "right-guard-foot": { path: [v(974, 144)] }, "second-line-1": { path: [v(226, 268)] }, "second-line-2": { path: [v(864, 198)] }, "second-line-3": { path: [v(886, 141)] } }) },
+  { name: "The Thessalians take the king and the Companions the horse", wins: null, plan: ride({ "companions-1": { path: [v(813, 96), v(860, 215)], target: "darius" }, "companions-2": { path: [v(835, 99), v(808, 166)], target: "darius" }, hypaspists: { path: [v(611, 660)], target: "darius" }, "phalanx-right-1": { path: [v(489, 686)] }, "phalanx-right-2": { path: [v(677, 603)] }, "thessalians-2": { path: [v(560, 130), v(676, 343), v(700, 622)], target: "darius" }, "right-guard-horse": { path: [v(964, 149)] }, "right-guard-foot": { path: [v(976, 137)] }, "second-line-1": { path: [v(302, 226)] }, "second-line-2": { path: [v(858, 82)] }, "second-line-3": { path: [v(936, 190)] } }) },
   { name: "Wings bent back, wait for them", wins: null, plan: draw({ "second-line-1": { path: [v(330, 120)] }, "second-line-3": { path: [v(880, 130)] }, "second-line-2": { path: [v(760, 130)] } }) },
   { name: "Everyone rides far to the right", wins: false, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(Math.min(1150, at.x + 250), at.y + 60)] }]))) },
-  { name: "The second line stays in camp", wins: false, plan: drawer(gaugamela)(each(["second-line-1", "second-line-2", "second-line-3"], () => ({ path: [] }))) },
-  { name: "The guards of the right ride out alone", wins: false, plan: draw(each(["right-guard-horse", "right-guard-foot"], () => ({ path: [], target: "bessus-1" }))) },
+  { name: "Nobody helps the guards of the right", wins: false, plan: ride(each(["right-guard-horse", "second-line-1", "second-line-2", "second-line-3"], () => ({ path: [] }))) },
+  { name: "The guards of the right ride out alone", wins: false, plan: draw(each(["right-guard-horse", "right-guard-foot"], () => ({ path: [v(990, 420)] }))) },
+];
+
+const persia = redrawn(gaugamela);
+const stay = () => ({}), on = (metres: number) => (p: Vec) => ({ path: [v(p.x, p.y - metres)] }), to = (target: string, ...path: Vec[]) => () => ({ path, target });
+const wedge = { "left-foot-2": () => ({ path: [v(690, 760)] }), "left-foot-1": () => ({ path: [v(790, 760)] }) };
+
+/** For a player who leads Darius. */
+export const others: Trial[] = [
+  { name: "Darius's plan", wins: false, plan: persia({}) },
+  { name: "Nobody moves", wins: false, plan: persia({ "": stay }) },
+  { name: "The Persians on foot fill the hole beside the king", wins: true, plan: persia(wedge) },
+  { name: "The hole filled, the horse beside the king stays with him", wins: true, plan: persia({ ...wedge, "left-horse": stay, kinsmen: stay }) },
+  { name: "The horse beside the king stays with him", wins: null, plan: persia({ "left-horse": stay, kinsmen: stay }) },
+  { name: "Every man straight ahead", wins: null, plan: persia({ "": on(600) }) },
+  { name: "The king goes forward too", wins: true, plan: persia({ darius: on(450), mardians: on(450) }) },
+  { name: "Only the wings attack", wins: null, plan: persia({ "left-horse": stay, kinsmen: stay, "right-foot": stay, chariots: stay }) },
+  { name: "Mazaeus rides for Alexander", wins: null, plan: persia({ mazaeus: to("companions-1", v(420, 500), v(600, 420)) }) },
+  { name: "The chariots stay behind", wins: null, plan: persia({ chariots: stay }) },
 ];
