@@ -234,7 +234,7 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
 export function shy(war: Battle, b: Body, say: Say): boolean {
   const from = b.because === "shies";
   const goes = from && b.doing === "fallBack";
-  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe) => (foe.kind.beast ? groundTo(war, b, foe) : Infinity), RULES.dread * (from ? 2.5 : 1));
+  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => (foe.kind.beast ? groundTo(war, b, foe) - (from && j === b.foe ? 10 : 0) : Infinity), RULES.dread * (from ? 2.5 : 1));
   if (close < 0) return false;
   const foe = war.bodies[close];
   // Once it goes it puts some way behind it, or it would stop and start with every step they take.

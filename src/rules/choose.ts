@@ -139,11 +139,17 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   const turning = (metres: number) => b.because === "faces" && b.prey >= 0 && war.bodies[b.prey].fled < 0 && gap(b, war.bodies[b.prey], metres) < Infinity;
   const facing = turning(struckBy >= 0 ? RULES.lap + RULES.reach : RULES.letGo) ? b.prey : struckBy;
   if (facing >= 0) {
+    const foe = war.bodies[facing];
+    // One who fights somebody else will not turn to it, so it goes for his side as it would from afar.
+    if (!b.gives && b.kind.attack > 0 && before[facing].pinned && foe.frontFoe !== i && b.touch < 0 && freeFace(war, i, b, facing, before) >= 0) return attack(war, i, b, facing, "faces", before);
     b.prey = facing;
-    lookAt(war, b, war.bodies[facing]);
+    lookAt(war, b, foe);
     b.rate = RULES.wheel;
     // It closes with him as it turns, or he would slip out of reach and it would turn back.
-    if (!b.gives && !overlap(b, war.bodies[facing], RULES.reach - 1)) [b.vx, b.vy] = [b.wx * RULES.press, b.wy * RULES.press];
+    if (!b.gives && !overlap(b, foe, RULES.reach - 1)) {
+      const pace = b.fx * b.wx + b.fy * b.wy > 0.9 ? b.kind.speed : RULES.press;
+      [b.vx, b.vy] = [b.wx * pace, b.wy * pace];
+    }
     return say("fight", "faces", facing);
   }
   if (b.because === "faces") b.prey = b.quarry;
