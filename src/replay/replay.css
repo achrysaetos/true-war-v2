@@ -1,0 +1,50 @@
+.side-0 { --ink-of: var(--ours); }
+.side-1 { --ink-of: var(--theirs); }
+
+#page .clock { min-width: 4ch; font-variant-numeric: tabular-nums; color: var(--soft); }
+.tries { position: relative; pointer-events: auto; }
+.tries > button::after { content: ""; display: inline-block; margin-left: 8px; border: 4px solid transparent; border-bottom-color: currentColor; transform: translateY(-3px); }
+.tries .sheet { position: absolute; right: 0; bottom: 100%; width: min(720px, calc(100vw - 32px)); max-height: min(50vh, 420px); overflow: auto; background: var(--paper); border: 1px solid var(--line); padding: 8px; }
+.tries .lines { position: absolute; left: 8px; top: 8px; }
+.tries .lines polyline { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linejoin: round; }
+.tries .lines .own { stroke: var(--ink); stroke-width: 3; }
+.tries .lines circle { fill: var(--ink-of, var(--soft)); }
+.tries ol { list-style: none; margin: 0; padding: 0; }
+.tries li { display: flex; height: 40px; }
+.tries li button { min-height: 40px; line-height: 1.2; }
+.tries .try { flex: 1; display: flex; align-items: center; gap: 16px; padding-left: 256px; text-align: left; }
+.tries .try span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tries .try strong { color: var(--ink-of, inherit); font-weight: 500; }
+.tries .try[aria-current] span { font-weight: 700; }
+.tries .beside { color: var(--soft); }
+
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.overlay .ghost { fill: var(--paper); fill-opacity: 0.55; stroke: var(--ink-of); stroke-width: 2; stroke-dasharray: 5 4; }
+.overlay .real { fill: none; stroke: var(--ink-of); stroke-width: 2; }
+.overlay .tie { stroke: var(--ink-of); stroke-width: 1; opacity: 0.6; }
+.overlay .trail { fill: none; stroke: var(--ink-of); stroke-width: 2.5; opacity: 0.7; stroke-linejoin: round; }
+.overlay .trail.other { stroke-dasharray: 2 6; stroke-linecap: round; }
+
+.compare { position: absolute; inset: 0; padding: 20px 24px; display: flex; flex-direction: column; justify-content: space-between; }
+.compare header, .compare footer { position: relative; margin: -20px -24px; padding: 20px 24px; }
+.compare header { background: linear-gradient(var(--paper) 60%, transparent); padding-bottom: 28px; }
+.compare footer { background: linear-gradient(transparent, var(--paper) 36px); padding-top: 40px; }
+#page .compare header p { max-width: 70ch; }
+.compare .tabs { display: flex; gap: 28px; margin-bottom: 8px; }
+.compare .tab { flex: 1; display: grid; align-content: start; gap: 2px; padding: 10px 0 6px; text-align: left; border-top: 2px solid var(--line); line-height: 1.35; }
+.compare .tab:hover { color: var(--ink); border-color: var(--madder); }
+.compare .tab span { color: var(--soft); }
+.compare .tab strong { font: 400 20px/1.25 var(--caslon); }
+.compare .tab strong span { color: var(--ink-of); }
+.compare .tab[aria-pressed="true"] { border-color: var(--ink); }
+.compare .tab[aria-pressed="false"] { border-top-style: dashed; border-color: var(--soft); }
+.forked { position: absolute; bottom: 14px; width: 2px; height: 22px; background: var(--ink); pointer-events: none; }
+
+@media (max-width: 700px) {
+  .tries .sheet { position: fixed; right: 16px; bottom: 120px; }
+  .tries .lines { display: none; }
+  .tries .try { padding-left: 8px; gap: 8px; }
+  .tries .try span { white-space: normal; font-size: 15px; }
+  .compare .tabs { gap: 16px; }
+  .compare .tab strong { font-size: 16px; }
+}
