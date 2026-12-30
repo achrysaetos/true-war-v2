@@ -87,7 +87,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     }
     if (grip.on === "arrow") return met(grip.unit) ?? [grip.rest ? "Pull the arrow aside to bend their march." : "Pull the arrow to draw their march."];
     const alone = many && sheet.picked.includes(grip.unit) && hand.together(sheet.orders, grip.unit).length > 1;
-    const next = alone ? "Drag to move them together. Click to take out one unit."
+    const next = !hand.moves(grip.unit) ? (midway ? "They can't move." : "They can't march. Drag to place them, and they shoot from there.")
+      : alone ? "Drag to move them together. Click to take out one unit."
       : midway ? "Drag them to where they should go now."
       : order.path.length ? "Drag to place them. Pull their arrow to change the march." : "They hold here. Drag to place them, or pull their arrow.";
     return [who(grip.unit), ...(met(grip.unit) ?? [next])];

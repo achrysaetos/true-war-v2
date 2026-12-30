@@ -297,3 +297,18 @@ test("a line goes by its own name, and a unit taken out of it by his", () => {
   assert.equal(named.called(line), "The line");
   assert.equal(named.called(["front-0"]), "front-0");
 });
+
+test("engines are placed but never sent, alone or among others", () => {
+  const one = new Hand({ ...scenario, units: scenario.units.map((u) => (u.id === "a" ? { ...u, kind: "engines" as const } : u)) }, 1);
+  const pullOne = (sheet: Sheet, ...way: Vec[]) => {
+    const grip = one.feel(sheet, way[0]);
+    return one.drag(one.press(sheet, grip), grip, way);
+  };
+  const edge = pullOne(fresh, v(200, 200), v(200, 500)).orders.a;
+  assert.deepEqual(edge.path, []);
+  near(edge.start.at, v(200, 300), 1);
+  assert.notEqual(one.feel(fresh, tip(fresh, "a", one)).on, "arrow");
+  const both = { ...fresh, picked: ["a", "b"] };
+  const { a, b } = pullOne(both, v(300, 200), v(300, 500)).orders;
+  assert.deepEqual([a.path, b.path.length], [[], 1]);
+});
