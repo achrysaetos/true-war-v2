@@ -12,7 +12,8 @@ function rows(cuts: Cut[], row: (from: number, step: number, count: number) => v
     for (let k = 0; k < 2; k++) row(i + k, 2, ni);
   }
 }
-const lengthOf = (cuts: Cut[]): number => cuts.reduce((n, c) => Math.max(n, c.v + c.nv * CORNER, c.i + c.ni * 2), 0);
+/** Whole words, since figures are laid end to end and the graphics chip starts nowhere else. */
+const lengthOf = (cuts: Cut[]): number => Math.ceil(cuts.reduce((n, c) => Math.max(n, c.v + c.nv * CORNER, c.i + c.ni * 2), 0) / 4) * 4;
 
 /** Triangles name corners soon after these are first met, so each is written as how far it lies behind the newest. */
 function newest(view: DataView, cuts: Cut[], back: boolean): void {
