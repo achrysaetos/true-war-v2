@@ -5,6 +5,7 @@
  *   npm run hunt -- --from 300        the 300 after those
  *   npm run hunt -- --battle carrhae   only that battle, drawn anew each time
  *   npm run hunt -- --trials          the commanders' plans and the trial plans of every battle, worst units first
+ *   npm run hunt -- --trials --other   the same plans when the player leads the other side
  *   npm run hunt -- --case faults/stuck.json     one saved battle, told second by second
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -17,7 +18,7 @@ import type { Recording, Scenario, Simulate } from "../shared/types.ts";
 import { type Case, draw, WISER } from "./cases.ts";
 import { examine, type Fault, FAULTS, margin, shrink } from "./faults.ts";
 
-const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, battle: { type: "string" }, trials: { type: "boolean" }, case: { type: "string" } } });
+const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, battle: { type: "string" }, trials: { type: "boolean" }, other: { type: "boolean", default: false }, case: { type: "string" } } });
 const load = (file: string) => import(pathToFileURL(resolve(ask.rules, file)).href);
 const { simulate } = (await load("rules/simulate.ts")) as { simulate: Simulate };
 const { every } = (await load("battles/all.ts")) as { every: Scenario[] };
@@ -82,7 +83,7 @@ if (!isMainThread) {
 } else if (ask.trials) {
   const { trialsOf } = (await load("battles/trials.ts")) as typeof import("../battles/trials.ts");
   for (const { id, title } of reals) {
-    const { scenario, trials } = await trialsOf(id);
+    const { scenario, trials } = await trialsOf(id, ask.other);
     for (const { name, plan } of trials) {
       const c: Case = { name, scenario, plans: [plan, scenario.armies[1].plan] };
       const { faults, recording } = examine(simulate, c);
