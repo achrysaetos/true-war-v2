@@ -19,13 +19,13 @@ try {
     const moments = await page.evaluate(async () => {
       const [{ createEnding }, { inksOf }] = await Promise.all([import("/src/end/ending.ts"), import("/src/view/inks.ts")]);
       const host = document.body.appendChild(Object.assign(document.createElement("div"), { id: "page" }));
-      const still = Object.assign(new Image(), { style: "position:fixed;inset:0;width:100%;height:100%" });
+      const still = Object.assign(new Image(), { style: "position:absolute;inset:0;width:100%;height:100%" });
       document.getElementById("field").append(still);
       let time = 0;
       const { field, recording, scenario } = window;
       for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
       const stand = { ...field, look() {}, show: (_, t) => (time = t) };
-      const ending = createEnding(host, stand, scenario, recording, { plan() {}, watch() {}, slide: (y) => (still.style.transform = `translateY(${y}px)`), branch() {}, compare() {} });
+      const ending = createEnding(host, stand, scenario, recording, { plan() {}, watch() {}, slide: (y) => (document.getElementById("field").style.transform = `translateY(${y}px)`), branch() {}, compare() {} });
       const choices = [...host.querySelectorAll("li button")];
       window.stop = async (i) => {
         choices[i].click();
