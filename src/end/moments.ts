@@ -57,6 +57,8 @@ const SHAKEN = 0.5;
 const CAME = 30;
 /** A second moment has to explain at least this share of what the first one does. */
 const SECOND = 0.35;
+/** The share of an army's horse that foot must have broken for it to be told, and of what the first moment explains. */
+const STOPPED = { horse: 0.4, first: 0.2 };
 
 const add = (list: number[], n: number) => void (list.includes(n) || list.push(n));
 
@@ -130,7 +132,13 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   const freed = others.find((m) => m.ended < first.time && m.struck.some((u) => share(units[u]) === 1) && m.strikers.some((s) => first.strikers.includes(s)));
   // an ambush is the plan of whoever laid it, so its first blow is told although it fell on few
   const sprung = others.find((m) => m.out === "hiding" && m.ended < first.ended && m.struck.some((u) => share(units[u]) === 1));
-  const second = heart ?? freed ?? (first.out === "hiding" ? undefined : sprung) ?? others.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
+  // horse seldom loses to foot, so when most of a strong body of horse does, that is what the foot was put there for
+  const horse = (list: number[]) => men(list.map((u) => units[u]).filter(mounted));
+  const stopped = others.find((m) => {
+    const all = horse(units.flatMap((u, i) => (u.side === units[m.struck[0]].side ? [i] : [])));
+    return weight(m.broken) >= weight(first.broken) * STOPPED.first && all > 0 && horse(m.broken) >= all * STOPPED.horse && m.strikers.every((s) => !mounted(units[s]) && !KINDS[units[s].kind].beast);
+  });
+  const second = heart ?? freed ?? (first.out === "hiding" ? undefined : sprung) ?? stopped ?? others.find((m) => weight(m.broken) >= weight(first.broken) * SECOND);
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
 }
 

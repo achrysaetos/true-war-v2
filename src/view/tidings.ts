@@ -121,8 +121,10 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       // foot that comes up long after the rest have met changes the battle
       const late = [me, foe].find((c) => !engaged.has(c.division));
       if (late && s > began + LATE && once("late")) {
-        const mine = divisions[late.division], theirs = late === me ? other : own;
-        add(s, at, mine.side, SIDE, `${called(mine.name)} ${verb(mine.name, "reach")} ${called(theirs.name)}`, { about: late.division, fresh: late.division, tale: 0.9 });
+        // engines and men who stood where they were have reached nobody
+        const [i, k] = late === me ? [h.unit, h.foe] : [h.foe, h.unit], stood = !sought(i, h.time) && sought(k, h.time);
+        const [comes, stands] = (stood ? [cards[k], late] : [late, cards[k]]).map((c) => divisions[c.division]);
+        add(s, at, comes.side, SIDE, `${called(comes.name)} ${verb(comes.name, "reach")} ${called(stands.name)}`, { about: divisions.indexOf(comes), fresh: divisions.indexOf(comes), tale: 0.9 });
       }
       engaged.add(me.division).add(foe.division);
     }
@@ -188,7 +190,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     if (told.has("lines")) for (const side of [0, 1]) {
       const states = course.frames[Math.min(course.frames.length - 1, Math.round(s / K / course.step))], of = (hit: string) => states.filter((u, i) => cards[i].side === side && foot(i) && u.hit === hit).length;
       const before = states.filter((u, i) => cards[i].side === side && foot(i) && u.doing === "fight" && u.hit !== "rear").length;
-      if (of("rear") >= CAUGHT && before >= CAUGHT && once(`caught ${side}`)) add(s, spot(s, (u) => cards[u.unit].side === side && foot(u.unit) && !u.broken), side, TRAP, `The enemy is fighting ${armyOf(armies[side].name)} on every side`, { tale: 1 });
+      if (of("rear") >= CAUGHT && before >= CAUGHT && once(`caught ${side}`)) add(s, spot(s, (u) => cards[u.unit].side === side && foot(u.unit) && !u.broken), side, TRAP, `${armyOf(armies[side].name)} is attacked from every side`, { tale: 1 });
     }
   }
   for (const side of [0, 1]) {
@@ -215,5 +217,5 @@ const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^Th
 /** "strike" for the horse, and "strikes" for the left side of the square. */
 export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|legion|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
 }
