@@ -613,7 +613,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. */
   private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, out: number): void {
-    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * 1.5), cheers = b.cheers > t;
+    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     let astray = 0, worst = 0;
