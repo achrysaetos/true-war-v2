@@ -265,6 +265,7 @@ class Battle {
       const stopped = face === 0 && barred;
       if (!stopped) {
         done += harm * a.kind.charge;
+        a.landed = true;
         this.tell("charge", i, j);
       }
     }
@@ -281,6 +282,8 @@ class Battle {
 
   decide() {
     const { before } = this;
+    // Whoever flees from a charge is never held, so without this it would land again at every tick.
+    for (const b of this.bodies) if (b.landed) [b.run, b.landed] = [0, false];
     this.bodies.forEach((b, i) => {
       const claim = before[i];
       claim.doing = b.doing;
@@ -388,7 +391,7 @@ class Battle {
       return say("shoot", "path", shot);
     }
     if (b.next < b.route.length) {
-      const ahead = this.friendAhead(i, b, before);
+      const ahead = b.kind.shy ? -1 : this.friendAhead(i, b, before);
       if (ahead >= 0) return this.support(b, ahead);
       if (this.step(b, b.kind.speed, true)) return b.left ? undefined : say(this.pace(i, b), "path", shot);
     }
@@ -404,7 +407,7 @@ class Battle {
       const near = this.nearest(i, b, before);
       // Light horse looks for an enemy who is busy, and otherwise keeps to its missiles.
       if (near >= 0 && b.kind.shy && b.kind.counts) return this.stalk(b, near, shot, say);
-      if (near >= 0 && (this.horn || b.missiles <= 0 || before[near].pinned)) return this.attack(i, b, near, this.horn ? "horn" : "next", before);
+      if (near >= 0 && (this.horn || b.missiles <= 0 || before[near].pinned) && (this.horn || !this.stops(b, near, before))) return this.attack(i, b, near, this.horn ? "horn" : "next", before);
       b.prey = -1;
     }
     this.hold(i, b, shot, before, say);
@@ -434,16 +437,24 @@ class Battle {
     return true;
   }
 
+  /** Whether steady foot would only stop this horse. Of its own accord it rides at their front only when friends hold them or they are shaken. */
+  stops(b: Body, j: number, before: Claim[]) {
+    const foe = this.bodies[j];
+    const ahead = (b.x - foe.x) * foe.fx + (b.y - foe.y) * foe.fy;
+    return b.kind.mounted && !foe.kind.mounted && ahead > 0 && !before[j].pinned && foe.health >= foe.fresh * RULES.shaken;
+  }
+
   /** Goes near enough to an enemy to shoot well, and stays there. */
   stalk(b: Body, j: number, shot: number, say: (doing: Doing, because: Cause, foe?: number) => void) {
     const foe = this.bodies[j];
     const range = b.kind.missile!.range;
     const because = this.horn ? "horn" : b.quarry === j ? "target" : "next";
-    if (gapTo(foe, b.x, b.y) > range * (b.doing === "shoot" ? 1 : RULES.stalk)) {
+    // Whoever screens him comes first, from where he can be reached.
+    if (shot < 0 && gapTo(foe, b.x, b.y) > range * (b.doing === "shoot" ? 1 : RULES.stalk)) {
       this.go(b, foe.x, foe.y, b.kind.speed);
       return say("march", because, j);
     }
-    this.lookAt(b, foe);
+    this.lookAt(b, shot >= 0 ? this.bodies[shot] : foe);
     say("shoot", because, shot >= 0 ? shot : j);
   }
 
@@ -942,14 +953,15 @@ class Battle {
     pushY.fill(0);
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
-      if (a.fled >= 0 || a.kind.shy) continue;
+      if (a.fled >= 0 || loose(a)) continue;
       const list = this.beside[i];
       for (let at = 1; at <= list[0]; at++) {
         const j = list[at];
         if (j < i) continue;
         const b = bodies[j];
-        if (b.fled >= 0 || b.kind.shy || !near(a, b, 0)) continue;
+        if (b.fled >= 0 || loose(b) || !near(a, b, 0)) continue;
         const friends = a.unit.side === b.unit.side;
+        if (!friends && (a.kind.shy || b.kind.shy)) continue;
         // Friends may walk through each other, but not fight or stand on the same ground.
         if (friends && !(settled(a) && settled(b))) continue;
         const o = overlap(a, b, friends ? 0 : 1);
@@ -1059,6 +1071,8 @@ class Battle {
       for (const i of this.sides[loser]) if (this.bodies[i].fled < 0) this.break(i, "over");
       return;
     }
+    const { dusk } = this.scenario;
+    if (dusk && this.time >= dusk.at) return this.end(dusk.saves, `Night fell, and ${name(dusk.saves)} was still standing.`);
     if (this.time >= RULES.evening) {
       const left = this.sides.map((side) => {
         let [all, now] = [0, 0];
@@ -1102,7 +1116,9 @@ interface Claim {
   pinned: boolean;
 }
 
-const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.doing === "support");
+const settled = (b: Body) => (b.doing === "fight" || b.doing === "stand" || b.doing === "shoot" || b.doing === "support");
+/** Skirmishers on foot stand among their friends on purpose, and riders crowd round whoever brings them arrows. */
+const loose = (b: Body) => (b.kind.shy && !b.kind.mounted) || b.because === "refills";
 
 /** The way out from one side of a body. */
 function normal(b: Body, face: Face): [number, number] {

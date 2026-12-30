@@ -94,6 +94,8 @@ export interface Scenario {
   /** Real metres to a metre of the field, and real seconds to a second as watched from above. The rules never read it. */
   scale: number;
   ground: Ground;
+  /** Night falls at this second and ends the battle for the side that only had to last until then. Left out, whoever has more left at evening wins. */
+  dusk?: { at: number; saves: Side };
   armies: [Army, Army];
   units: Unit[];
   /** The wings and lines that units belong to, by `Unit.group`. */
