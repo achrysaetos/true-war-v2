@@ -11,12 +11,12 @@ const line = (side: Side, group: string, x: number, y: number, rest: Omit<Divisi
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
 const LEGIONS = { of: ["legionary" as const], files: 10, ranks: 29, gap: 4.75 };
 const armies: Division[] = [
-  line(0, "hasdrubal", -945, -300, { of: ["punic-horse"], quality: 1.2, abreast: 9, files: 20, ranks: 9, gap: 2, lines: 4, back: 40, units: [{ id: "hasdrubal-1", name: "Iberian cavalry", abreast: 5 }, { id: "hasdrubal-2", name: "Gallic cavalry", abreast: 4 }] }),
-  line(0, "libyans-left", -725, -390, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-1", "Left Libyans", 8) }),
-  line(0, "libyans-left", -725, -456, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-2", "Rear left Libyans", 8) }),
+  line(0, "hasdrubal", -945, -300, { of: ["punic-horse"], abreast: 9, files: 20, ranks: 9, gap: 2, lines: 4, back: 40, units: [{ id: "hasdrubal-1", name: "Iberian cavalry", abreast: 5 }, { id: "hasdrubal-2", name: "Gallic cavalry", abreast: 4 }] }),
+  line(0, "libyans-left", -725, -390, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-1", "Left Libyans", 8) }),
+  line(0, "libyans-left", -725, -456, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-2", "Rear left Libyans", 8) }),
   line(0, "centre", -60, -300, { of: ["gaul", "iberian", "gaul", "gaul"], abreast: 60, files: 20, ranks: 19, gap: 0.6, bow: 120, units: cut("centre", "Gauls and Iberians", ...Array<number>(10).fill(6)) }),
-  line(0, "libyans-right", 605, -390, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-3", "Right Libyans", 8) }),
-  line(0, "libyans-right", 605, -456, { of: ["libyan"], quality: 1.15, abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-4", "Rear right Libyans", 8) }),
+  line(0, "libyans-right", 605, -390, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 3, back: 22, units: cut("libyans-3", "Right Libyans", 8) }),
+  line(0, "libyans-right", 605, -456, { of: ["libyan"], abreast: 8, files: 10, ranks: 12, gap: 2, lines: 2, back: 22, units: cut("libyans-4", "Rear right Libyans", 8) }),
   line(0, "light", -60, -80, { of: ["spearman", "balearic", "spearman"], abreast: 20, files: 20, ranks: 10, gap: 4, lines: 2, back: 40, units: cut("light", "Slingers and spearmen", 5, 5, 5, 5) }),
   line(0, "numidians", 880, -300, { of: ["numidian"], abreast: 12, files: 10, ranks: 10, gap: 5, lines: 3, back: 65, units: cut("numidians", "Numidians", 6, 6) }),
   line(1, "roman-horse", -850, 300, { of: ["roman-horse"], abreast: 12, files: 20, ranks: 10, gap: 9, units: cut("roman-horse", "Roman cavalry", 6, 6) }),
