@@ -5,7 +5,9 @@ import { redrawn, type Trial } from "./trials.ts";
 const v = (x: number, y: number): Vec => ({ x, y });
 /** Caesar's plan, or everyone standing, with new orders for the units whose names begin so. */
 const [plan, fresh] = [caesar, drawnUp].map((from) => redrawn({ ...alesia, armies: [alesia.armies[1], { ...alesia.armies[0], plan: from }] }));
-const stay = () => ({}), to = (y: number, aside = 0) => (at: Vec) => ({ path: [v(at.x + aside, y)] });
+/** Side by side along one of the lines, the cohorts of a legate `apart` metres from each other. */
+const along = (y: number, from: number, apart: number) => (_: Vec, id: string) => ({ path: [v(from + (id.endsWith("1") ? apart : 0), y)] });
+const stay = () => ({}), to = (y: number) => (at: Vec) => ({ path: [v(at.x, y)] });
 
 export const groups: [string, RegExp][] = [
   ["all", /./],
@@ -15,10 +17,10 @@ export const groups: [string, RegExp][] = [
 
 export const trials: Trial[] = [
   { name: "Caesar's plan", wins: true, plan: caesar },
-  { name: "Brutus goes to the outer line too", wins: true, plan: plan({ brutus: to(460, 110) }) },
+  { name: "Brutus goes to the outer line too", wins: true, plan: plan({ brutus: along(460, 516, 47) }) },
   { name: "The horse stays where it is", wins: false, plan: plan({ horse: stay }) },
-  { name: "All the cohorts go to the outer line", wins: false, plan: fresh({ labienus: to(470), brutus: to(470, 110), fabius: to(470, -90) }) },
-  { name: "All the cohorts go to the inner line", wins: false, plan: fresh({ labienus: to(320), brutus: to(305, 90), fabius: to(305, -90) }) },
+  { name: "All the cohorts go to the outer line", wins: false, plan: fresh({ labienus: to(470), brutus: along(470, 500, 47), fabius: along(470, 650, 54) }) },
+  { name: "All the cohorts go to the inner line", wins: false, plan: fresh({ labienus: to(320), brutus: along(305, 480, 47), fabius: along(305, 650, 54) }) },
   { name: "Everyone goes out over the rampart", wins: null, plan: plan({ reginus: to(600), labienus: to(600) }) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
