@@ -10,27 +10,33 @@ const DEEP = 0.6;
 /** Smallest patch worth a mark, in square metres, how many metres wide it must be, and how far an outline may stray from the real edge. */
 const LEAST = 2500, WIDE = 24, STRAYS = 4;
 
-/** Works out from heights and water what the rules know of a land. */
-export function areasOf(land: Drawn, height: (x: number, y: number) => number): Areas {
-  const { size, sea, river, walls } = land, step = Math.max(8, Math.max(...size) / 300), e = 8;
+/** How thick a fence counts, and how high scrub must be to matter, in metres. */
+const FENCE = 1.5, HIDES = 1.2;
+
+/** Works out from heights and water what the rules know of a land in version 1's metres. `wades` and `shore` are how deep a river and the sea may be for men in ranks. */
+export function areasOf(land: Drawn, height: (x: number, y: number) => number, wades = DEEP, shore = DEEP): Areas {
+  const { size, sea, river, walls, works, cover } = land, step = Math.max(8, Math.max(...size) / 300), e = 8;
   const slope = (x: number, y: number): number => Math.hypot(height(x + e, y) - height(x - e, y), height(x, y + e) - height(x, y - e)) / (2 * e);
   const dry = (x: number, y: number): number => (sea === undefined ? Infinity : height(x, y) - sea);
   const patches = (kind: Areas[number]["kind"], over: (x: number, y: number) => number): Areas => regions(over, size, step).map((outline) => ({ kind, outline }));
   return [
-    ...patches("hill", (x, y) => Math.min(slope(x, y) - STEEP, dry(x, y) + DEEP)),
+    ...patches("hill", (x, y) => Math.min(slope(x, y) - STEEP, dry(x, y) + shore)),
     ...patches("cliff", (x, y) => slope(x, y) - SHEER),
-    ...(sea === undefined ? [] : patches("sea", (x, y) => -DEEP - dry(x, y))),
-    ...(river ? stretches(river) : []),
+    ...(sea === undefined ? [] : patches("sea", (x, y) => -shore - dry(x, y))),
+    ...(river ? stretches(river, wades) : []),
     ...walls.flatMap(({ line, thick }) => [{ kind: "wall" as const, outline: band(line, thick) }]),
+    // a bank or a fence bars the way like a wall; the ditch before it is only drawn
+    ...works.flatMap(({ line, bank, fence }) => (bank || fence ? [{ kind: "wall" as const, outline: band(line, FENCE) }] : [])),
+    ...cover.flatMap(({ kind, edge, height }) => (kind === "scrub" && height < HIDES ? [] : [{ kind: kind === "reeds" ? ("marsh" as const) : ("woods" as const), outline: edge }])),
   ];
 }
 
 /** A river cut where it turns from a ford to deep water. */
-function stretches({ course, width, depths }: NonNullable<Land["river"]>): Areas {
+function stretches({ course, width, depths }: NonNullable<Land["river"]>, wades: number): Areas {
   const out: Areas = [];
   for (let from = 0, k = 1; k <= course.length; k++) {
-    const deep = depths[from] > DEEP;
-    if (k < course.length && depths[k] > DEEP === deep) continue;
+    const deep = depths[from] > wades;
+    if (k < course.length && depths[k] > wades === deep) continue;
     const line = course.slice(from, k + 1);
     if (line.length > 1) out.push({ kind: deep ? "river" : "ford", outline: band(simple(line, STRAYS), width) });
     from = k;

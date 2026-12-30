@@ -2,7 +2,7 @@
 // Prints how long the film is, what is told and when, and where the camera is.
 import { battles } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
-import { Camera, DOWN, FASTEST, speedAt } from "../../src/view/camera.ts";
+import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Chronicle } from "../../src/view/chronicle.ts";
 import { Director } from "../../src/view/director.ts";
 import { Muster } from "../../src/view/muster.ts";
@@ -26,7 +26,7 @@ for (; second < end; film += 1 / FPS) {
   const began = performance.now();
   director.update(1 / FPS, second);
   most = Math.max(most, performance.now() - began);
-  const speed = Math.min(FASTEST, director.speed(speedAt(camera.now.distance))), then = second, { distance, x, y } = camera.now;
+  const speed = director.speed(speedAt(camera.now.distance)), then = second, { distance, x, y } = camera.now;
   close[distance < 40 ? 0 : distance < 200 ? 1 : distance < 900 ? 2 : 3]++;
   second = Math.min(end, second + speed / FPS);
   for (const n of news) if (n.tick > then * 10 && n.tick <= second * 10) console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  * ${n.weight} ${n.title}`);
