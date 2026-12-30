@@ -1,5 +1,5 @@
 import type { Cause, Doing } from "../shared/types.ts";
-import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
+import { attack, freeFace, nextEnemy, opens, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
 import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
 import { closedUp, formUp } from "./column.ts";
@@ -158,7 +158,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     lookAt(war, b, foe);
     b.rate = RULES.wheel;
     // It closes with him as it turns, or he would slip out of reach and it would turn back.
-    if (!b.gives && !overlap(b, foe, RULES.reach - 1) && !barred(b) && !screened(war, i, b, facing, before)) {
+    if (!b.gives && !overlap(b, foe, RULES.reach - 1) && !barred(b) && !screened(war, i, b, foe, before)) {
       const pace = b.fx * b.wx + b.fy * b.wy > 0.9 ? b.kind.speed : RULES.press;
       [b.vx, b.vy] = [b.wx * pace, b.wy * pace];
     }
@@ -253,7 +253,7 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
     if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return attack(war, i, b, b.prey, "strikes", before);
   }
   // Nobody leaves the shelter of a wall for an enemy beyond it.
-  if (close >= 0 && closest <= b.kind.ring && !war.mans(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && !screened(war, i, b, close, before) && freeFace(war, i, b, close, before) >= 0) {
+  if (close >= 0 && closest <= b.kind.ring && !war.mans(b, war.bodies[close]) && (b.missiles <= 0 || before[close].pinned) && !war.bodies[close].kind.shy && !(b.kind.mounted && war.bodies[close].kind.beast) && !outruns(war.bodies[close], b, before[close]) && !comesAt(war, b, close, before) && opens(war, i, b, close, before)) {
     return attack(war, i, b, close, "strikes", before);
   }
   b.prey = -1;

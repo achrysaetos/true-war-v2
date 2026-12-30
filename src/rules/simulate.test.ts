@@ -136,6 +136,16 @@ test("a waiting unit strikes an enemy who passes within its ring", () => {
   assert.ok(track("passes").some((s) => s.hit === "flank"));
 });
 
+test("horse that waits behind a friend rides round him to the open side of the enemy he fights", () => {
+  const { track } = field(
+    { id: "foot", side: 0, at: v(400, 300), men: 600, width: 40 },
+    { id: "horse", side: 0, at: v(425, 235), kind: "cavalry", width: 40 },
+    { id: "red", side: 1, at: v(400, 330), men: 600, width: 40, path: [v(400, 200)] },
+  );
+  assert.ok(track("horse").some((s) => s.doing === "fight" && s.because === "strikes"));
+  assert.ok(track("red").some((s) => s.hit === "flank" || s.hit === "rear"));
+});
+
 test("foot that holds its place does not leave it for horse riding past", () => {
   const { track } = field(
     { id: "spears", side: 0, kind: "spears", at: v(400, 250) },
