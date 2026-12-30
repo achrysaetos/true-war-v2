@@ -111,14 +111,15 @@ fn crag(w: vec3f, turned: f32, size: f32, px: f32) -> vec3f {
   let p = o.world.xy; let d = distance(o.world, F.eye); let px = max(length(dpdx(p)), length(dpdy(p)));
   let uv = uvOf(origin(p)); let S = textureSampleLevel(land, smoothly, uv, 0.0); let wat = textureSampleLevel(waters, smoothly, uv, 0.0); let ink = textureSampleLevel(painted, smoothly, uv, 0.0);
   let off = outside(p); let grad = S.xy * exp(-off / 120.0) + countryAt(p).yz * smoothstep(0.0, 1400.0, off); let slope = length(grad); let inField = 1.0 - smoothstep(-60.0, 700.0, off);
-  let g1 = textureSample(grainMap, tiled, p / 2.1).r - 0.5; let g2 = textureSample(grainMap, tiled, p / 23.0 + 0.37).r - 0.5; let g3 = textureSample(grainMap, tiled, p / 310.0 + 0.11).r - 0.5; let g0 = textureSample(grainMap, tiled, p / 0.7 + 0.61).r - 0.5;
+  // the second grain fades from high up, where its tile is only a few dots wide and would show as a weave
+  let g1 = textureSample(grainMap, tiled, p / 2.1).r - 0.5; let g2 = (textureSample(grainMap, tiled, p / 23.0 + 0.37).r - 0.5) * (1.0 - smoothstep(0.7, 2.4, px)); let g3 = textureSample(grainMap, tiled, p / 310.0 + 0.11).r - 0.5; let g0 = textureSample(grainMap, tiled, p / 0.7 + 0.61).r - 0.5;
   let nearK = 1.0 - smoothstep(0.004, 0.05, px); let closeK = 1.0 - smoothstep(0.0015, 0.012, px); let midK = 1.0 - smoothstep(0.25, 2.2, px); let bank = S.z; let depth = wat.x;
   let farm = L.mix_.x; let grassy = L.mix_.y; let stony = L.mix_.z; let sandy = L.mix_.w;
 
   // feet: straw broken first in patches, then all of it, down to the pale silt
   let W = wearAt(p); let tooth = 0.5 + g2 * 0.95 + g1 * 0.5 * nearK + g3 * 0.5; let trod = max(troddenAt(p, W.r), ink.z * 0.8 * (1.0 - L.green.w)); let bare = smoothstep(tooth - 0.30, tooth + 0.30, trod * 1.12) * smoothstep(0.0, 0.16, trod);
 
-  var c = L.paper.rgb; var bump = vec2f(0.0); let steep = smoothstep(0.34, 0.62, slope + g2 * 0.16 + g3 * 0.10) * (0.35 + 0.65 * max(stony, 0.4)) * (1.0 - ink.z);
+  var c = L.paper.rgb; var bump = vec2f(0.0); let steep = smoothstep(0.34, 0.62, slope + g2 * 0.16 + g3 * 0.10) * (0.35 + 0.65 * max(stony, 0.4)) * (1.0 - ink.z) * (1.0 - smoothstep(0.0, 900.0, off));
   let dry = smoothstep(4.0, 40.0, bank + g2 * 26.0); let level = 1.0 - smoothstep(0.07, 0.20, slope);
 
   // plots after the harvest: some stubble, some fallow, some ploughed again
@@ -199,7 +200,7 @@ fn crag(w: vec3f, turned: f32, size: f32, px: f32) -> vec3f {
   let n = normalize(vec3f(-grad * lift * 1.5 - teeth * 1.2 * nearK * (1.0 + bare) - bump, 1.0));
   // leaves let some light through, and from high up the ground between crowns stays pale
   let shade = mix(sunlight(o.world, vec3f(0, 0, 1)), 1.0, wood * mix(0.30, 0.85, smoothstep(120.0, 900.0, F.height))) * cloudShade(p);
-  let direct = clamp((dot(n, F.sun) / max(F.sun.z, 0.10) - 1.0) * 0.85 + 1.0, 0.10, 1.40) * (0.74 + 0.26 * smoothstep(0.05, 0.5, F.sun.z));
+  let direct = clamp((dot(n, F.sun) / max(F.sun.z, 0.10) - 1.0) * 0.85 + 1.0, mix(0.10, 0.60, smoothstep(0.0, 500.0, off)), mix(1.40, 1.06, smoothstep(0.0, 500.0, off))) * (0.74 + 0.26 * smoothstep(0.05, 0.5, F.sun.z));
   var lit = c * (F.sunColor * direct * shade * 0.72 + F.skyColor * 0.72 * (1.0 + 0.45 * (1.0 - n.z) + clamp(S.w * 0.35, -0.20, 0.08)));
   if (depth > 0.0) { lit = mix(lit, waterColor(o.world, depth, bank, wat.yz, shade, d), smoothstep(0.0, 0.05 + px * 0.03, depth)); }
   // beyond the surveyed field the print grows faint and the bare sheet goes on

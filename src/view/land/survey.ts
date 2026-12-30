@@ -11,12 +11,27 @@ const FAR = 4000;
 /** Points along a side of the far country. */
 export const COUNTRY = 256;
 
-/** Measured heights come in whole decimetres, which would draw contours on a flat plain as stairs. Small steps are smoothed over; anything taller is left alone. */
+/** Measured heights come in whole decimetres, which would draw contours on a flat plain as stairs. Small steps are smoothed over; anything taller is left alone, and beside it each point is smoothed only with those about as high, or the stairs would show again along every ravine. */
 function eased(from: ArrayLike<number>, cols: number, rows: number, reach: number): Float32Array {
   let soft = Float32Array.from(from);
   if (reach < 1) return soft;
   for (let pass = 0; pass < 3; pass++) soft = spread(soft, cols, rows, reach);
-  return soft.map((v, i) => lerp(v, from[i]!, smooth(0.1, 0.35, Math.abs(v - from[i]!))));
+  const alike = (i: number): number => {
+    const c = i % cols, r = (i - c) / cols, here = from[i]!;
+    let sum = 0, all = 0;
+    // as far one way as the other, or a slope would be drawn toward the middle of the field at its edge
+    const even = (n: number): number => n - (n % 2), across = even(Math.min(reach, c, cols - 1 - c)), down = even(Math.min(reach, r, rows - 1 - r));
+    for (let y = -down; y <= down; y += 2)
+      for (let x = -across; x <= across; x += 2) {
+        const off = from[i + y * cols + x]! - here, w = 1 - smooth(0.3, 0.6, Math.abs(off));
+        (sum += off * w), (all += w);
+      }
+    return here + sum / all;
+  };
+  return soft.map((v, i) => {
+    const tall = smooth(0.02, 0.1, Math.abs(v - from[i]!));
+    return tall ? lerp(v, alike(i), tall) : v;
+  });
 }
 
 /** Metres from a place to the nearest side of an outline. */
@@ -167,7 +182,8 @@ export class Survey {
       return past > 0 ? (a < 0 ? d : most - d) : a;
     };
     const over = (raw: Float32Array, u: number, v: number, U: number, V: number, near?: number): number => 2 * surface(raw, U, V) - surface(raw, mirror(u, C - 1, near), mirror(v, R - 1, near));
-    const lie = this.lie(150), whole = edged(this.raw), broad = edged(lie), vast = edged(this.lie(800)), small = edged(lie.map((v, i) => this.raw[i]! - v));
+    const lie = this.lie(150), whole = edged(this.raw), broad = edged(lie), vast = edged(this.lie(800)), narrow = lie.map((v, i) => this.raw[i]! - v), small = edged(narrow), across = Math.round(200 / this.rawCell);
+    const rugged = edged(spread(spread(narrow.map(Math.abs), C, R, across), C, R, across));
     const slack = 220 / this.rawCell, [wide, deep] = this.field.map((m) => m / this.grown) as At;
     // the broad lie of the land levels out toward the end of the sheet: the far country starts level there, and a hill cut off on its flank showed as a ruled line
     const level = (a: number, field: number): number => {
@@ -195,7 +211,8 @@ export class Survey {
             const [a, b] = on(level(x, wide), flat);
             h = lerp(h, over(vast, a, b, clamp(a, 0, C - 1), clamp(b, 0, R - 1), slack), wider);
           }
-          if (left > 0) h += lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, 140, past)) * left;
+          // where there are spurs they run on over the edge a good way before they turn back, but on gentle ground its least unevenness would become stripes
+          if (left > 0) h += lerp(over(small, u, v, U, V), surface(small, mirror(u, C - 1), mirror(v, R - 1)), smooth(0, lerp(40, 140, smooth(0.25, 1, surface(rugged, U, V))), past)) * left;
         }
         // shallow pools end within the sheet; only a real sea goes on
         if (out > 0 && sea !== undefined && h < sea + 0.4) h = lerp(h, sea + 0.4, smooth(0.45, 0.9, out + (cloud(x / 130, y / 130 + 3) - 0.5) * 0.7 * smooth(0, 0.3, out)) * smooth(sea - 1.6, sea - 0.8, h));
