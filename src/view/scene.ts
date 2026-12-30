@@ -6,7 +6,7 @@ import { bed, cloud, inside } from "./land/survey.ts";
 /** Metres between two heights. */
 const CELL = 36;
 /** Metres a hill rises, and how far in from its foot it goes on rising. */
-const HILL = 26, SLOPE = 400;
+const HILL = 14, SLOPE = 230;
 
 /** The battle's ground as the land painter wants it: in real metres, with its origin in the middle, and with heights. */
 export function scene({ id, ground, scale }: Scenario): Pick<Roster, "scenario" | "ground"> {
@@ -16,7 +16,7 @@ export function scene({ id, ground, scale }: Scenario): Pick<Roster, "scenario" 
   const hills = of("hill").map((h) => bed(h, size, 1400)), heights = new Float32Array(cols * rows);
   for (let i = 0; i < heights.length; i++) {
     const x = (i % cols) * CELL - width / 2, y = Math.floor(i / cols) * CELL - height / 2;
-    heights[i] = 40 + 9 * (cloud(x / 940 + 3, y / 830 + 8) - 0.5) + hills.reduce((sum, h) => sum + (inside(h, x, y) ? HILL * smooth(0, SLOPE, within(h, x, y)) * (0.75 + 0.5 * cloud(x / 470, y / 470)) : 0), 0);
+    heights[i] = 40 + 9 * (cloud(x / 940 + 3, y / 830 + 8) - 0.5) + hills.reduce((sum, h) => sum + (inside(h, x, y) ? HILL * smooth(0, SLOPE, within(h, x, y)) * (0.9 + 0.2 * cloud(x / 470, y / 470)) : 0), 0);
   }
   const woods = of("woods"), marshes = of("marsh"), trunks: number[] = [], gap = 9;
   woods.forEach((edge, n) => {

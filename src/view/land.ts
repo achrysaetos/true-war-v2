@@ -208,7 +208,7 @@ export class Land {
       const fell = p ? b.fallen - p.fallen : 0;
       for (let k = 0; k < Math.min(60, fell); k++) {
         const own = b.unit * 6101 + t * 97 + k * 3;
-        this.bleed(...place(own, (hash(own + 1) - 0.5) * b.width, b.depth / 2 - hash(own + 2) * 6), (fell / Math.min(60, fell)) * 0.5, t, longest);
+        this.bleed(...place(own, (hash(own + 1) - 0.5) * b.width, b.depth / 2 - hash(own + 2) ** 2 * 40), (fell / Math.min(60, fell)) * 0.3, t, longest);
       }
     }
     // many men cross the same few metres, so each place is worn once for all of them

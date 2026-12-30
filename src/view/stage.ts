@@ -31,7 +31,7 @@ export class BattleStage {
   readonly camera: Camera;
   /** Scales the picture's resolution; lowered automatically when a computer cannot keep up. */
   private scale = 1;
-  private readonly pace = new Pace();
+  readonly pace = new Pace();
   private readonly crowd: Crowd;
   private readonly land: Land;
   private readonly air: Air;
@@ -161,6 +161,7 @@ export class BattleStage {
     if (this.pace.frame(clock - this.last)) this.scale = QUALITY[this.pace.level]!.scale;
     this.resize();
     this.crowd.detail = QUALITY[this.pace.level]!.detail;
+    this.crowd.share = QUALITY[this.pace.level]!.men;
     this.last = clock;
     this.sway += dt;
     const tps = this.rec.roster.ticks_per_second, tick = t * tps, now = this.crowd.seek(t);

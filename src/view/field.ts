@@ -6,6 +6,7 @@ import { hands } from "./hands.ts";
 import { lerp, smooth } from "./math.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
+import { speedometer } from "./speedometer.ts";
 import { Signs } from "./signs.ts";
 import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
@@ -39,6 +40,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     const w = host.clientWidth, h = host.clientHeight, scale = Math.min((w - SIDE * 2) / width, (h - TITLE - BAR) / height), tall = h / scale;
     return { x: 0, y: (TITLE - BAR) / 2 / scale, distance: tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)), pitch: DOWN, heading: 0, lift: 0 };
   };
+  const speed = speedometer(host, () => stage.pace);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
 
   /** The marks over the picture, which know only the metres of the rules. */
@@ -99,6 +101,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     },
     dispose() {
       letGo();
+      speed();
       sound.dispose();
       stage.destroy();
       muster.dispose();

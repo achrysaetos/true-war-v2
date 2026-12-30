@@ -145,6 +145,8 @@ export class Crowd {
   interval = 0.5;
   /** Quality: 1 draws figures at their natural detail; lower favors speed. */
   detail = 1;
+  /** Share of the far men who are drawn. */
+  share = 1;
   private ringAt = [0, 1, 2, 3];
 
   private readonly gpu: Gpu;
@@ -480,6 +482,7 @@ export class Crowd {
     this.first[4] = F * LODS * 5;
     const reach = new Float32Array(this.first.buffer);
     reach[5] = this.tps;
+    reach[6] = this.share;
     reach.set([this.detail, dt / 0.45, clearing, 1 / this.interval], 8);
     q.writeBuffer(this.slots, 0, this.first as Uint32Array<ArrayBuffer>);
     this.worn.forEach((w, f) => (this.template[(f * LODS + 4) * 5] = this.marks[w.mount]!.n));
