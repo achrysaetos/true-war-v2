@@ -91,7 +91,7 @@ test("arrows are shown while most of the archers shoot, and foot who give ground
 
   const back = battle(0, [], [happen(60, "break", 2, 1)]);
   back.frames.slice(40, 61).forEach((f) => Object.assign(f[1], { doing: "fallBack", foe: 2 }));
-  assert.match(String(story(back)[0][1]), /^Gauls beat Legion 1 face to face/);
+  assert.match(String(story(back)[0][1]), /^the Gauls beat the legion 1 face to face/);
 });
 
 test("the same units are not told twice, and nothing after the end counts", () => {
