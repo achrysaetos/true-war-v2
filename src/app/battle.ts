@@ -52,6 +52,8 @@ const BLOCKS = {
   stopped: "The browser stopped while it drew the soldiers, so each unit is a block for now. Open the battle again to see them.",
 };
 
+const isPhone = () => handheld({ x: innerWidth, y: innerHeight });
+
 /** One battle from its plan to its ending and back, until it is disposed of. */
 export async function openBattle({ scenario: given, keep: name, opening, back: away, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
@@ -91,14 +93,27 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     /** The orders that the recording shows, which lag behind while a line is dragged, and those being worked out beside the page. */
     let fought = drawn;
     let asked: typeof drawn | null = null;
-    const read = () => texts.querySelectorAll("p").forEach((p) => p.classList.add("read"));
+    /** The place down to which these words fill the upper left corner of the page. */
+    const end = (words: string) => {
+      const rooms = [...texts.querySelectorAll(words)].map((word) => {
+        const letters = document.createRange();
+        letters.selectNodeContents(word);
+        return letters.getBoundingClientRect();
+      });
+      return { x: Math.max(...rooms.map((room) => room.right)), y: Math.max(...rooms.map((room) => room.bottom)) };
+    };
+    const read = () => {
+      if (texts.querySelector("p.read")) return;
+      texts.querySelectorAll("p").forEach((p) => p.classList.add("read"));
+      planner.uncover(end(isPhone() ? "h1, .back" : "h1, .stays, .back"));
+    };
     const planner: Planner = createPlanner(find("plan"), field, on, begin, (plan) => {
       drawn = orders(plan);
       read();
     }, midway);
     // On a phone the story lies over the map, and goes as soon as a finger comes down there.
     const touched = new AbortController();
-    find("plan").addEventListener("pointerdown", (e) => e.pointerType === "touch" && handheld({ x: innerWidth, y: innerHeight }) && read(), { signal: touched.signal });
+    find("plan").addEventListener("pointerdown", (e) => e.pointerType === "touch" && isPhone() && read(), { signal: touched.signal });
     let posted: ReturnType<typeof placed> | undefined;
     planner.preview(recording);
     foresight.onmessage = ({ data }: MessageEvent<{ asked: number; recording: Recording }>) => {
@@ -109,10 +124,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       recording = data.recording;
       planner.preview(recording);
     };
-    const words = new ResizeObserver(() => {
-      const story = [...texts.querySelectorAll("p")].map((p) => p.getBoundingClientRect());
-      planner.clearOf({ x: Math.max(...story.map((p) => p.right)), y: Math.max(...story.map((p) => p.bottom)) });
-    });
+    const words = new ResizeObserver(() => planner.clearOf(end("p, .back")));
     words.observe(texts);
     // The line of advice lies between the buttons at the left and these.
     const buttons = new ResizeObserver(([{ target }]) => find("plan").style.setProperty("--bar", `${innerWidth - Math.min(...[...target.querySelectorAll("button")].map((b) => b.getBoundingClientRect().left))}px`));

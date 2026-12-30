@@ -292,6 +292,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       field.clearOf(words, men);
       pencil.words = words;
     },
+    uncover(words) {
+      pencil.words = words;
+    },
     dispose() {
       stop.abort();
       cancelAnimationFrame(frame);

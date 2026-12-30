@@ -266,6 +266,8 @@ export interface Planner {
   preview(recording: Recording): void;
   /** Keeps both armies and their names clear of words that fill the page from its upper left corner to this place. */
   clearOf(words: Vec): void;
+  /** The words are gone but for those down to this place, so names may stand there. Nothing else moves. */
+  uncover(words: Vec): void;
   dispose(): void;
 }
 export type CreatePlanner = (

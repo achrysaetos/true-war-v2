@@ -106,7 +106,7 @@ export class Pencil {
     }
   }
 
-  /** Names every line beside it, behind if there is room and clear of the story, arrows and crosses if it can be. It leaves out a name that would lie on anybody or leave the page. */
+  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody or on the story, or leave the page. */
   private names(orders: Orders, crosses: Foresight["meetings"]) {
     const { on, hand } = this;
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
@@ -141,9 +141,9 @@ export class Pencil {
       const others = bodies.flat().filter((all) => all !== own).flat();
       const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
       const shown = ({ l, r, t, b }: Room) => l >= 4 && r <= wide - 4 && t >= 4 && b <= high - 4;
-      const free = spots.filter((p) => shown(lies(p)) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
+      const free = spots.filter((p) => shown(lies(p)) && !touches(lies(p), story) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
       const over = (p: Vec, all: Room[]) => all.filter((other) => touches(lies(p), other)).length;
-      const hidden = (p: Vec) => over(p, [story]) * 1000 + over(p, marks) * 100 + over(p, arrows);
+      const hidden = (p: Vec) => over(p, marks) * 100 + over(p, arrows);
       const [spot] = free.sort((a, b) => hidden(a) - hidden(b));
       if (!spot) continue;
       taken.push(lies(spot));
