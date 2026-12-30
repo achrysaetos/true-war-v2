@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { every } from "../battles/all.ts";
+import { battles } from "../battles/all.ts";
 import { Closer, beside, drawnUp, whole } from "./closer.ts";
 
 const page = { x: 1280, y: 800 };
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);
 
 test("the place under the pointer stays under it", () => {
-  const closer = new Closer(() => page, every[0]), at = { x: 900, y: 300 };
+  const closer = new Closer(() => page, battles[0]), at = { x: 900, y: 300 };
   closer.zoom({ x: 500, y: 400 }, 2);
   const before = closer.back(at);
   closer.zoom(at, 1.7);
@@ -17,7 +17,7 @@ test("the place under the pointer stays under it", () => {
 });
 
 test("it never shows past the whole field, and all the way out is exactly the whole field", () => {
-  const closer = new Closer(() => page, every[0]);
+  const closer = new Closer(() => page, battles[0]);
   closer.zoom({ x: 1200, y: 40 }, 4);
   closer.zoom({ x: 0, y: 800 }, 0.4);
   const [a, b] = [closer.back({ x: 0, y: 0 }), closer.back(page)];
@@ -36,7 +36,7 @@ test("the whole field lies between the title and the bar below, in a wide window
 });
 
 test("in every battle both armies stand clear of the story, on a map that still fits the page", () => {
-  for (const battle of every) for (const page of [{ x: 1280, y: 800 }, { x: 1440, y: 900 }, { x: 1920, y: 1080 }]) {
+  for (const battle of battles) for (const page of [{ x: 1280, y: 800 }, { x: 1440, y: 900 }, { x: 1920, y: 1080 }]) {
     const words = { x: 430, y: 270 }, field = { x: battle.ground.width, y: battle.ground.height }, places = drawnUp(battle);
     const { scale, middle } = beside(page, field, words, places);
     for (const p of places) assert.ok(middle.x + p.x * scale > words.x || middle.y - p.y * scale > words.y, `${battle.id} at ${page.x}`);
@@ -45,7 +45,7 @@ test("in every battle both armies stand clear of the story, on a map that still 
 });
 
 test("on a phone, upright or sideways, the armies are all on the page and stand clear of a short story", () => {
-  for (const battle of every) for (const [page, words] of [[{ x: 390, y: 664 }, { x: 366, y: 190 }], [{ x: 750, y: 342 }, { x: 250, y: 250 }]]) {
+  for (const battle of battles) for (const [page, words] of [[{ x: 390, y: 664 }, { x: 366, y: 190 }], [{ x: 750, y: 342 }, { x: 250, y: 250 }]]) {
     const closer = new Closer(() => page, battle), men = drawnUp(battle), { scale, middle } = whole(page, { x: battle.ground.width, y: battle.ground.height });
     closer.clearOf(words, men);
     const places = men.map((p) => closer.on({ x: middle.x + p.x * scale, y: middle.y - p.y * scale })), at = `${battle.id} at ${page.x}`;
@@ -57,14 +57,14 @@ test("on a phone, upright or sideways, the armies are all on the page and stand 
 
 test("a phone that is turned round shows both armies again", () => {
   let page = { x: 390, y: 664 };
-  const closer = new Closer(() => page, every[0]);
-  closer.clearOf({ x: 0, y: 0 }, drawnUp(every[0]));
+  const closer = new Closer(() => page, battles[0]);
+  closer.clearOf({ x: 0, y: 0 }, drawnUp(battles[0]));
   const { times } = closer;
   closer.zoom({ x: 10, y: 600 }, 5);
   page = { x: 664, y: 390 };
   assert.ok(closer.times < 5);
   page = { x: 390, y: 664 };
   closer.whole();
-  closer.clearOf({ x: 0, y: 0 }, drawnUp(every[0]));
+  closer.clearOf({ x: 0, y: 0 }, drawnUp(battles[0]));
   assert.equal(closer.times, times);
 });

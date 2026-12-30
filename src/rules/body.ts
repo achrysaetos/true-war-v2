@@ -253,3 +253,22 @@ export function normal(b: Body, face: Face): [number, number] {
 
 /** How far to the side of a front its enemy is still in reach. Nobody laps round a beast, and it runs on past whoever stands beside its way. */
 export const lapOf = (a: Body, b: Body) => (a.kind.beast || b.kind.beast ? RULES.reach : RULES.lap);
+
+/** Metres from the middle of a body to one side of it. */
+export const depthTo = (b: Body, face: Face) => (face === 0 || face === 3 ? b.halfDepth : b.halfWidth);
+
+/** Where the middle of a unit lies that has come up against one side of another. */
+export function placeAt(foe: Body, face: Face, b: Body) {
+  const [nx, ny] = normal(foe, face);
+  const out = depthTo(foe, face) + b.halfDepth;
+  return { x: foe.x + nx * out, y: foe.y + ny * out };
+}
+
+/** How far ahead of a body and how far to its left a place lies. */
+export function seenBy(b: Pick<Body, "x" | "y" | "fx" | "fy">, { x, y }: Vec): [ahead: number, left: number] {
+  const [dx, dy] = [x - b.x, y - b.y];
+  return [dx * b.fx + dy * b.fy, dy * b.fx - dx * b.fy];
+}
+
+/** Whether some of its drawn path is still before a unit. */
+export const underWay = (b: Body) => b.next < b.route.length;

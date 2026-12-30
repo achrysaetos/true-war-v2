@@ -15,14 +15,14 @@ const HARM = HIT.map((h) => RULES.hit[h]);
 
 /** Most units are far from each other, so every step looks only at those listed here. */
 export function measure(war: Battle) {
-  const { bodies, xs, ys, rounds, beside, foes } = war;
+  const { bodies, xs, ys, rounds, beside, friends, foes } = war;
   const n = bodies.length;
   for (let i = 0; i < n; i++) {
     const b = bodies[i];
     xs[i] = b.x;
     ys[i] = b.y;
     rounds[i] = b.fled < 0 ? b.round : -Infinity;
-    beside[i][0] = foes[i][0] = 0;
+    beside[i].length = friends[i].length = foes[i].length = 0;
   }
   for (let i = 0; i < n; i++) {
     if (rounds[i] < 0) continue;
@@ -36,14 +36,18 @@ export function measure(war: Battle) {
       const apart = dx * dx + dy * dy;
       const wide = round + rounds[j] + WATCH;
       if (wide < 0 || apart > wide * wide) continue;
-      if (side !== bodies[j].unit.side) {
-        foes[i][++foes[i][0]] = j;
-        foes[j][++foes[j][0]] = i;
+      const hostile = side !== bodies[j].unit.side;
+      if (hostile) {
+        foes[i].push(j);
+        foes[j].push(i);
       }
       const near = wide - WATCH + NEXT;
       if (apart > near * near) continue;
-      beside[i][++beside[i][0]] = j;
-      beside[j][++beside[j][0]] = i;
+      beside[i].push(j);
+      beside[j].push(i);
+      if (hostile) continue;
+      friends[i].push(j);
+      friends[j].push(i);
     }
   }
 }
@@ -68,9 +72,7 @@ export function touch(war: Battle) {
   for (const i of war.sides[0]) {
     const a = war.bodies[i];
     if (a.fled >= 0) continue;
-    const list = war.beside[i];
-    for (let at = 1; at <= list[0]; at++) {
-      const j = list[at];
+    for (const j of war.beside[i]) {
       const b = war.bodies[j];
       if (b.unit.side === 0) continue;
       const o = overlap(a, b, RULES.lap * 1.5);
