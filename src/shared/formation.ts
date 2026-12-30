@@ -11,10 +11,9 @@ export const SPACING: Record<Kind, { file: number; rank: number }> = {
   horseArcher: { file: 2.4, rank: 3.6 },
   lancer: { file: 1.6, rank: 3 },
   camels: { file: 3, rank: 4 },
-  elephants: { file: 6, rank: 4 },
 };
 
-export const mounted = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry" || kind === "horseArcher" || kind === "lancer" || kind === "camels" || kind === "elephants";
+export const mounted = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry" || kind === "horseArcher" || kind === "lancer" || kind === "camels";
 
 type Ranked = Pick<Unit, "kind" | "men" | "companies">;
 
