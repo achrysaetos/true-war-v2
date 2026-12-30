@@ -109,6 +109,11 @@ export class Battle {
     return much > most + 1e-6 || (k >= 0 && much > most - 1e-6 && this.nearer(b, j, k));
   }
 
+  /** Whether the horn has sent a unit forward. It does not call those who only have to hold. */
+  calls(b: Body) {
+    return this.horn && b.unit.side !== this.scenario.goal?.holds;
+  }
+
   homeOf(b: Body): [number, number] {
     return b.unit.side === 0 ? [this.home.x, this.home.y] : [-this.home.x, -this.home.y];
   }

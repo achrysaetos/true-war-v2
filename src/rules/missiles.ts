@@ -59,7 +59,7 @@ function shares(war: Battle, b: Body, range: number): [number, number][] | null 
 export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, before: Claim[], say: Say) {
   const foe = war.bodies[j];
   const range = b.kind.missile!.range;
-  const because = war.horn ? "horn" : b.quarry === j ? "target" : "next";
+  const because = war.calls(b) ? "horn" : b.quarry === j ? "target" : "next";
   if (perches(b) && calm(before[j])) {
     if (war.time >= war.sure[i] || war.judged[i] !== j) {
       // Whoever screens him is shot at first, from beyond his own reach.
