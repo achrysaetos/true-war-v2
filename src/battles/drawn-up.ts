@@ -35,7 +35,7 @@ const MEN = {
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
   companion: { kind: "cavalry", spacing: [1.7, 3.2], quality: 1.6 },
   hypaspist: { kind: "heavy", spacing: [0.92, 1.2], quality: 1.3 },
-  phalangite: { kind: "pikes", spacing: [0.92, 0.95] },
+  phalangite: { kind: "pikes", spacing: [1, 1] },
   thessalian: { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.4 },
   "greek-horse": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.1 },
   lancer: { kind: "cavalry", spacing: [1.8, 3.4], quality: 1.2 },
