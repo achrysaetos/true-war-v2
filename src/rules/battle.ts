@@ -1,5 +1,5 @@
 import type { Cause, Doing, Happening, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
-import { type Body, type Face, muster } from "./body.ts";
+import { type Body, type Face, muster, type Spot } from "./body.ts";
 import { type Footing, footingOf } from "./footing.ts";
 import { length } from "./trig.ts";
 import { type Ways, waysOf } from "./ways.ts";
@@ -38,6 +38,12 @@ export class Battle {
   foes: Int32Array[];
   pushX: Float64Array;
   pushY: Float64Array;
+  /** The place each unit shoots from, and on its way to new arrows the one it takes beside whoever carries them. Friends leave both to it. */
+  perch: (Spot | null)[];
+  berth: (Spot | null)[];
+  /** Until when a unit need not look again whether its perch still serves, and the enemy that was judged for. */
+  sure: Float64Array;
+  judged: Int32Array;
   /** When each unit last did each reflex, so that one going on is told once. */
   told = new Map<string, number>();
 
@@ -49,15 +55,20 @@ export class Battle {
       return muster(unit, order);
     });
     this.bodies.forEach((b) => (b.prey = b.quarry = b.order.target ? scenario.units.findIndex((u) => u.id === b.order.target) : -1));
+    
     const n = this.bodies.length;
     this.lastHit = new Float64Array(n * n * 3).fill(-Infinity);
     this.harmBy = new Float64Array(n * n);
     this.frights = this.bodies.map(() => 0);
-    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false }));
+    this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false, spot: null }));
     [this.xs, this.ys, this.rounds] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
     // Each list begins with how long it is.
     this.beside = this.bodies.map(() => new Int32Array(n + 1));
     this.foes = this.bodies.map(() => new Int32Array(n + 1));
+    this.perch = this.bodies.map(() => null);
+    this.berth = this.bodies.map(() => null);
+    this.sure = new Float64Array(n);
+    this.judged = new Int32Array(n).fill(-1);
     this.pushX = new Float64Array(n);
     this.pushY = new Float64Array(n);
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
@@ -116,6 +127,7 @@ export interface Claim {
   since: number;
   foe: number;
   pinned: boolean;
+  spot: Spot | null;
 }
 
 export type Say = (doing: Doing, because: Cause, foe?: number) => void;

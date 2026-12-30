@@ -6,6 +6,9 @@ import { cos, length, sin } from "./trig.ts";
 /** Front, left, right, rear. */
 export type Face = 0 | 1 | 2 | 3;
 
+/** A place a unit has picked for itself, and since when. */
+export interface Spot { x: number; y: number; fx: number; fy: number; since: number; row: number }
+
 /** Everything the rules keep about one unit while the battle runs. */
 export interface Body {
   unit: Unit;
@@ -102,6 +105,12 @@ export interface Body {
   rate: number;
 }
 
+/** The ground a body covers. */
+export type Box = Pick<Body, "x" | "y" | "fx" | "fy" | "halfWidth" | "halfDepth" | "round">;
+
+/** The ground it would cover somewhere else. */
+export const boxAt = ({ halfWidth, halfDepth, round }: Body, { x, y, fx, fy }: Spot): Box => ({ x, y, fx, fy, halfWidth, halfDepth, round });
+
 /** Rounds alike above and below zero, so that a mirrored battle stays mirrored to the last digit. */
 const even = (n: number, parts: number) => (n < 0 ? -Math.round(-n * parts) : Math.round(n * parts)) / parts;
 /** For metres and men. */
@@ -140,7 +149,7 @@ export function muster(unit: Unit, order: Order): Body {
 }
 
 /** How far a point is from a body: 0 inside it. */
-export function gapTo(b: Body, x: number, y: number): number {
+export function gapTo(b: Box, x: number, y: number): number {
   const dx = x - b.x;
   const dy = y - b.y;
   const ahead = Math.abs(dx * b.fx + dy * b.fy) - b.halfDepth;
@@ -149,7 +158,7 @@ export function gapTo(b: Body, x: number, y: number): number {
   return aside <= 0 ? ahead : length(ahead, aside);
 }
 
-function cornerGap(a: Body, b: Body): number {
+function cornerGap(a: Box, b: Box): number {
   const ux = a.fx * a.halfDepth;
   const uy = a.fy * a.halfDepth;
   const vx = -a.fy * a.halfWidth;
@@ -158,7 +167,7 @@ function cornerGap(a: Body, b: Body): number {
 }
 
 /** Whether the circles round two bodies come within `room` of each other. Everything finer asks this first. */
-export function near(a: Body, b: Body, room: number): boolean {
+export function near(a: Box, b: Box, room: number): boolean {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   const far = a.round + b.round + room;
@@ -166,14 +175,14 @@ export function near(a: Body, b: Body, room: number): boolean {
 }
 
 /** How far apart two bodies are, or Infinity once that is more than `within`. */
-export function gap(a: Body, b: Body, within: number): number {
+export function gap(a: Box, b: Box, within: number): number {
   if (!near(a, b, within)) return Infinity;
   const g = Math.min(cornerGap(a, b), cornerGap(b, a));
   return g > within ? Infinity : g;
 }
 
 /** The shortest push that parts two bodies, pointing from `b` to `a`, or null when they are apart. */
-export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; deep: number } | null {
+export function overlap(a: Box, b: Box, room = 0): { x: number; y: number; deep: number } | null {
   if (!near(a, b, room)) return null;
   const dx = a.x - b.x;
   const dy = a.y - b.y;
