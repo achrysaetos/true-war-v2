@@ -1,7 +1,8 @@
 import { add, cross, mul, norm, sub, type V3 } from "../math.ts";
 
 /** What a face is made of. The numbers are read by wgsl/prop.ts. */
-export enum Stuff { Leaf, Bark, Plaster, Tile, Hide, Straw, Rock, Dark, Stake, Earth, Ashlar, Birch, Sod, Bulk }
+export const Stuff = { Leaf: 0, Bark: 1, Plaster: 2, Tile: 3, Hide: 4, Straw: 5, Rock: 6, Dark: 7, Stake: 8, Earth: 9, Ashlar: 10, Birch: 11, Sod: 12, Bulk: 13 } as const;
+export type Stuff = (typeof Stuff)[keyof typeof Stuff];
 
 /** 24 bytes a corner: place in metres, normal, then stuff, brightness, how far wind moves it, and a hue of its own. */
 export const CORNER = 24;

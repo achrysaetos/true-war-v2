@@ -16,10 +16,9 @@ const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
 
 /** The last country surveyed. A branch of the same battle stands on the same ground, and need not wait for it again. */
 const groundOf = (rec: Recording): string => JSON.stringify([rec.roster.scenario.id.split("~")[0], rec.roster.scenario.ground]);
-const postsOf = (rec: Recording): At[] => rec.roster.scenario.posts;
 let kept: { key: string; survey: Survey; stands: ReturnType<typeof furnish> } | undefined;
 function country(rec: Recording): NonNullable<typeof kept> {
-  const key = groundOf(rec) + JSON.stringify(postsOf(rec));
+  const key = groundOf(rec);
   if (kept?.key === key) return kept;
   const survey = new Survey(rec);
   return (kept = { key, survey, stands: furnish(survey, rec) });
@@ -69,13 +68,10 @@ export class Land {
   private seenTo = -1;
   /** The moment whose men are being walked over the ground, a few thousand a frame. */
   private walking?: { frame: Frame; next: number };
-  private readonly ground: string;
-  /** Where divisions stood when the field was furnished, which things keep clear of already. */
-  private readonly posts: At[];
   private dirty = true;
 
   private readonly gpu: Gpu;
-  private rec: Recording;
+  private readonly rec: Recording;
 
   constructor(gpu: Gpu, rec: Recording) {
     this.gpu = gpu;
@@ -83,8 +79,6 @@ export class Land {
     const d = gpu.device, known = country(rec), s = (this.survey = known.survey), P = s.place;
     this.fires = known.stands.fires;
     this.springs = known.stands.springs;
-    this.ground = groundOf(rec);
-    this.posts = postsOf(rec);
     this.field = s.field;
     this.sheet = s.sheet;
     this.contour = [0.25, 0.5, 1, 2, 5, 10, 20, 50].find((c) => s.relief / c < 26) ?? 100;
@@ -159,10 +153,8 @@ export class Land {
     return this.survey.height(x, y);
   }
 
-  /** Turns to another battle fought on this same ground, with nothing trodden yet. Answers false, and does nothing, when the ground is another. */
-  follow(rec: Recording): boolean {
-    if (groundOf(rec) !== this.ground) return false;
-    this.rec = rec;
+  /** Nothing trodden yet, for another course of the same battle. */
+  forget(): void {
     this.wear.fill(0);
     this.tread.fill(0);
     this.blood.fill(0);
@@ -170,8 +162,6 @@ export class Land {
     this.walking = undefined;
     this.seenTo = -1;
     this.dirty = true;
-    this.props.clear(postsOf(rec).filter(([x, y]) => !this.posts.some(([a, b]) => a === x && b === y)));
-    return true;
   }
 
   /** Reads as much of the record as has arrived, for at most `budget` milliseconds at a time, and wears the paper where men have been. */

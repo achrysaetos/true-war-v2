@@ -7,7 +7,7 @@ import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes.ts";
 import { cloud, inside, type Survey } from "./survey.ts";
 
-const NUMBERS = 8, MOST = 36000, HIDES = 90;
+const NUMBERS = 8, MOST = 36000;
 /** Metres along the side of a square in the map of where men stand among trees. */
 const GLADE = 8;
 
@@ -19,8 +19,8 @@ export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
 export function furnish(s: Survey, rec: Recording): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
-  const { posts } = rec.roster.scenario;
-  const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(posts.length && Math.abs(x) < 230 && Math.abs(y) < 260);
+  /** Anything tall on the field itself would look like an obstacle, and only the battle's own ground may be one. */
+  const clear = (x: number, y: number, room: number): boolean => room < 100 || Math.abs(x) > s.field[0] / 2 + 4 || Math.abs(y) > s.field[1] / 2 + 4;
   const fires: At[] = [], trunks = rec.roster.ground.trunks ?? [];
   let k = 1;
   const r = (a = 0, b = 1): number => a + (b - a) * hash(k++);
@@ -225,7 +225,7 @@ export class Props {
   /** The battle or the eye has jumped elsewhere, so crowns take their new state at once. */
   private leapt = false;
   private stood: V3 = [0, 0, 1e9];
-  private readonly first: Map<Model, number>;
+
   private readonly ahead: { start: Uint32Array; count: Uint32Array };
 
   private readonly gpu: Gpu;
@@ -260,7 +260,7 @@ export class Props {
     this.data = new Float32Array(Math.max(1, things.length) * NUMBERS);
     this.bin = new Uint32Array(things.length);
     this.hidden = Uint8Array.from(things, (t) => (t.gone ? 1 : 0));
-    this.first = first;
+
     this.woods = things.flatMap((t, i) => (t.fixed === "tree" ? [i] : []));
     this.open = new Float32Array(this.woods.length);
     this.over = new Uint8Array(this.woods.length);
@@ -276,10 +276,6 @@ export class Props {
     this.cast = caster(gpu, "prop shadows", module, [gpu.frameLayout, layout, cascade], buffers);
   }
 
-  /** Takes away whatever stands near these posts, and puts back what an earlier call took. Walls and the trees of a wood stay, because the rules know them. */
-  clear(posts: At[]): void {
-    this.things.forEach((t, i) => (this.hidden[i] = t.gone || (!t.fixed && posts.some(([x, y]) => Math.hypot(t.x - x, t.y - y) < HIDES)) ? 1 : 0));
-  }
   /** Marks where men stand, so that the forest can open above them. */
   reveal(frame: Frame, field: At): void {
     if (!this.woods.length || Math.abs(frame.tick - this.seen) < 5) return;

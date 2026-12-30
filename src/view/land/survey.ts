@@ -70,7 +70,7 @@ export class Survey {
     this.rawRows = g.rows;
     this.field = [(g.cols - 1) * g.cell, (g.rows - 1) * g.cell];
     let lo = Infinity, hi = -Infinity;
-    for (const v of g.height) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
+    for (const v of Array.from(g.height)) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
     this.relief = hi - lo;
     const long = Math.max(...this.field) * (1 + 2 * MARGIN);
     this.step = Math.max(2, long / 1600);
@@ -244,12 +244,12 @@ export function cloud(x: number, y: number): number {
 }
 
 /** A river's outline with its corners rounded, reaching out of the field: far on where the river crosses the edge, a little way where it runs along it. */
-function bed(outline: At[], field: At): At[] {
+export function bed(outline: At[], field: At, beside = 34): At[] {
   const at = (k: 0 | 1, s: number, p: At): boolean => Math.abs(p[k] - (s * field[k]) / 2) < 1, out = outline.map((p) => [...p] as At);
   for (const k of [0, 1] as const)
     for (const s of [-1, 1]) {
       const along = outline.reduce((n, p, i) => { const q = outline[(i + 1) % outline.length]!; return at(k, s, p) && at(k, s, q) ? n + Math.abs(q[1 - k]! - p[1 - k]!) : n; }, 0);
-      outline.forEach((p, i) => at(k, s, p) && (out[i]![k] += s * (along > field[1 - k]! / 2 ? 34 : 3000)));
+      outline.forEach((p, i) => at(k, s, p) && (out[i]![k] += s * (along > field[1 - k]! / 2 ? beside : 3000)));
     }
   let line = out;
   for (let round = 0; round < 2; round++)

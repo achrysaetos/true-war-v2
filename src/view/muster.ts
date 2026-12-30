@@ -8,8 +8,6 @@ import { Action, Means, NOBODY, Result, WORDS, type Blow, type Call, type Clash,
 /** Ticks a second, ticks between two frames, and steps the men take from one frame to the next. */
 const RATE = 10, STEP = 5, PACES = 2;
 const DT = STEP / RATE / PACES;
-/** Seconds worked out ahead of the picture before the machine is given a rest. */
-const AHEAD = 12;
 /** Frames kept unpacked. The crowd asks for four at a time. */
 const KEPT = 12;
 /** Metres along the side of a square in the map of who stands where. */
@@ -78,22 +76,21 @@ export class Muster implements Recording {
   private tick = 0;
 
   private readonly scenario: Scenario;
-  private course: Course;
+  private course: Course = { step: 1, frames: [[]], happenings: [], outcome: { winner: null, time: 0, why: "", lost: [0, 0] } };
 
-  constructor(scenario: Scenario, course: Course, scenery: Roster["scenario"], ground: Roster["ground"]) {
+  constructor(scenario: Scenario, scenery: Roster["scenario"], ground: Roster["ground"]) {
     this.scenario = scenario;
-    this.course = course;
     const kinds: Kind[] = [], of: number[] = [], men: number[] = [];
     scenario.units.forEach((u, unit) => {
       const dress = dressFor(u), manner = mannerOf(u);
       let kind = kinds.findIndex((k) => k.id === dress);
       if (kind < 0) kind = kinds.push({ id: dress, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run }) - 1;
-      const count = Math.round(u.men), files = ranks(u.kind, count, course.frames[0][unit].width).files;
-      this.bodies.push({ side: u.side, first: of.length, count, strength: u.men, manner, mounted: manner.mounted, files, living: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0 });
+      const count = Math.round(u.men);
+      this.bodies.push({ side: u.side, first: of.length, count, strength: u.men, manner, mounted: manner.mounted, files: 1, living: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0 });
       for (let k = 0; k < count; k++) {
-        const i = of.push(unit) - 1, middle = files >> 1;
-        // a leader and the standard beside him in the front rank, a trumpet behind them
-        const role = manner.mounted || count < 60 ? 0 : k === middle ? 1 : k === middle + 1 ? 2 : k === files + middle ? 3 : 0;
+        const i = of.push(unit) - 1;
+        // the leader, the standard and the trumpet, for whom `follow` finds the middle of the front
+        const role = manner.mounted || count < 60 || k > 2 ? 0 : k + 1;
         men.push(Math.floor(hash(i * 7 + 3) * 2 ** 31), unit | (kind << 16), 0, u.side | (role << 8));
       }
     });
@@ -109,7 +106,6 @@ export class Muster implements Recording {
       people: n, ticks_per_second: RATE, scenario: scenery, kinds, men: Uint32Array.from(men), names: { role: ROLES }, ground,
       units: this.bodies.map((b, unit) => ({ side: b.side, kind: men[b.first * 4 + 1] >>> 16, first: b.first, count: b.count })),
     };
-    this.follow(course);
   }
 
   /** Takes up another course of the same battle, from its beginning. */
@@ -120,6 +116,8 @@ export class Muster implements Recording {
     this.calls = [];
     this.units = [];
     this.fights = [];
+    this.cheer = [];
+    this.thrown.clear();
     this.tick = 0;
     this.finished = false;
     for (const f of this.frames) f.of = -1;
@@ -131,8 +129,10 @@ export class Muster implements Recording {
       b.broke = b.left = Infinity;
       b.cheers = -1;
       b.slotted = 0;
+      const middle = b.files >> 1, leads = !b.mounted && b.count >= 60, named = [middle, middle + 1, b.files + middle];
+      const place = (k: number): number => { const at = named.indexOf(k); return !leads ? k : k < 3 ? named[k] : at >= 0 ? at : k; };
       for (const i of b.living) {
-        const k = i - b.first, rank = Math.floor(k / b.files), inRank = Math.min(b.files, b.count - rank * b.files);
+        const k = place(i - b.first), rank = Math.floor(k / b.files), inRank = Math.min(b.files, b.count - rank * b.files);
         this.along[i] = ((k % b.files) + 0.5 + (b.files - inRank) / 2) / b.files - 0.5;
         this.deep[i] = rank;
         this.alive[i] = 1;
@@ -183,10 +183,10 @@ export class Muster implements Recording {
   }
   private cheer: [number, number][] = [];
 
-  /** Works on for some milliseconds, until the men are far enough ahead of `tick`. */
-  work(tick: number, budget: number): void {
-    const last = Math.ceil((duration(this.course) + 6) * RATE / STEP) * STEP, until = performance.now() + budget;
-    while (!this.finished && this.end < tick + AHEAD * RATE) {
+  /** Works on for a few milliseconds of every picture, so that the end is soon known, and for longer when `tick` is waited for. */
+  work(tick: number): void {
+    const last = Math.ceil((duration(this.course) + 6) * RATE / STEP) * STEP, spare = (this.end - tick) / RATE, until = performance.now() + (spare < 1 ? 60 : spare < 5 ? 8 : 3);
+    while (!this.finished) {
       for (let p = 0; p < PACES; p++) this.pace((this.tick + ((p + 1) * STEP) / PACES) / RATE);
       this.tick += STEP;
       this.save();

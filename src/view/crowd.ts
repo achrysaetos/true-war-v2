@@ -77,8 +77,6 @@ function markMesh(mount: Mount): { v: Float32Array; i: Uint16Array } {
 
 /** `Blow.part` when it struck his horse. */
 const HORSE = 4;
-/** A place on the field in 16 bits each way, to a tenth of a metre. */
-const packed = (x: number, y: number): number => ((Math.round((x + 3276.8) * 10) & 65535) | ((Math.round((y + 3276.8) * 10) & 65535) << 16)) >>> 0;
 
 /** Speed to cycles: one cycle is a left and a right step, or a horse's full stride. */
 const strideOf = (v: number, mount: Mount): number => (mount === 2 ? 1.5 + 0.3 * v : mount ? 1.3 + 0.42 * v : 0.62 + 0.62 * v);
@@ -141,8 +139,6 @@ export class Crowd {
   private readonly gaveF: Float32Array;
   private readonly tookF: Float32Array;
   private touched: number[] = [];
-  /** How far the wounds and lost horses have been told, in entries of the recording's lists. */
-  private known = { tick: 0, harm: 0, horse: 0 };
   private held = [-1, -1, -1, -1];
   private pair = -1;
   private readonly tps: number;
@@ -153,12 +149,10 @@ export class Crowd {
 
   private readonly gpu: Gpu;
   private readonly rec: Recording;
-  private readonly height: (x: number, y: number) => number;
 
-  constructor(gpu: Gpu, rec: Recording, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView, height: (x: number, y: number) => number) {
+  constructor(gpu: Gpu, rec: Recording, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView) {
     this.gpu = gpu;
     this.rec = rec;
-    this.height = height;
     const r = rec.roster, n = (this.count = r.people), d = gpu.device;
     this.tps = r.ticks_per_second;
     this.figures = file;
@@ -187,12 +181,12 @@ export class Crowd {
     for (let i = 0; i < n; i++) {
       const look = r.men[i * 4]!, uk = r.men[i * 4 + 1]!, fr = r.men[i * 4 + 2]!, sr = r.men[i * 4 + 3]!;
       const side = sr & 255, role = (sr >>> 8) & 255, kind = r.kinds[uk >>> 16]!;
-      const id = guise(kind, r.names.role[role] ?? "", side), dress = dressOf(id, side), pool = dress.figures.flatMap((f) => byName.get(f) ?? []);
+      const id = guise(kind, r.names.role[role] ?? ""), dress = dressOf(id, side), pool = dress.figures.flatMap((f) => byName.get(f) ?? []);
       const e = entry(pool[(look >>> 7) % pool.length]!, id, side, 0);
       worn[e]!.count++;
       this.figureOf[i] = e;
       if (kind.mounted) {
-        const mount = kind.beast?.team ? 3 : kind.beast ? 2 : 1, h = entry(byName.get(mountOf(kind)!)![mount === 3 ? (kind.beast!.team!.blades ? 0 : 1) : mount === 2 ? 0 : (dress.horse ?? 0)]!, id, side, mount);
+        const mount = 1, h = entry(byName.get(mountOf(kind)!)![dress.horse ?? 0]!, id, side, mount);
         if (worn[e]!.horseEntry !== h) worn[e]!.horseEntry = h;
         worn[h]!.count++;
         this.mountOf[i] = mount;
@@ -301,7 +295,6 @@ export class Crowd {
       this.exchange(a.tick, b.tick);
       this.pair = a.tick;
     }
-    this.suffered(seconds);
     this.blend = mix;
     return { blend: mix };
   }
@@ -375,38 +368,21 @@ export class Crowd {
     this.gpu.device.queue.writeBuffer(this.menBuffer, i * MAN_BYTES + 16, this.men, i * MAN_BYTES + 16, 32);
   }
 
-  /** What the day has done to men by now: their wounds, the shafts in their shields, the horses they have lost. Going back in time counts afresh. */
-  private suffered(seconds: number): void {
-    const tick = seconds * this.tps, harm = this.rec.harm ?? [], horses = this.rec.horses ?? [], again = tick < this.known.tick, changed = new Set<number>();
-    if (again) {
-      for (let i = 0; i < this.count; i++) (this.menF[i * MAN + 8] = NEVER), (this.menU[i * MAN + 11] = 0);
-      this.known = { tick: 0, harm: 0, horse: 0 };
+  /** Starts afresh, for another course of the same battle. */
+  forget(): void {
+    this.held = [-1, -1, -1, -1];
+    this.pair = -1;
+    this.odo.fill(0);
+    for (let i = 0; i < this.count; i++) {
+      this.menF[i * MAN + 4] = this.menF[i * MAN + 6] = NEVER;
+      this.menU[i * MAN + 5] = 0;
     }
-    const K = this.known;
-    for (; K.harm < harm.length && harm[K.harm]! <= tick; K.harm += 4) {
-      const i = harm[K.harm + 1]!, shield = harm[K.harm + 3]! > 0, at = shield ? 15 : harm[K.harm + 2]! * 3, most = shield ? 15 : 7;
-      if (i >= this.count || ((this.menU[i * MAN + 11]! >>> at) & most) === most) continue;
-      this.menU[i * MAN + 11]! += 1 << at;
-      if (shield) this.menU[i * MAN + 11] = (this.menU[i * MAN + 11]! & ~(1 << 19)) | (harm[K.harm + 3] === 2 ? 1 << 19 : 0);
-      changed.add(i);
-    }
-    for (; K.horse < horses.length && horses[K.horse]!.tick <= tick; K.horse++) {
-      const h = horses[K.horse]!;
-      if (!h.fell) continue;
-      this.menF[h.on * MAN + 8] = h.tick / this.tps;
-      this.menU[h.on * MAN + 9] = packed(h.x, h.y);
-      this.menF[h.on * MAN + 10] = (h.facing / 128) * Math.PI;
-      changed.add(h.on);
-    }
-    K.tick = tick;
-    if (again || changed.size > 2000) this.gpu.device.queue.writeBuffer(this.menBuffer, 0, this.men);
-    else for (const i of changed) this.saveMan(i);
+    this.gpu.device.queue.writeBuffer(this.menBuffer, 0, this.men);
   }
 
   private fallen(frames: Frame[]): void {
     for (const f of frames)
       for (let i = 0; i < this.count; i++) {
-        if (this.mountOf[i] === 2 && f.words[i * WORDS + 3]! >>> 30 !== 0) this.unseat(f, i);
         const w = f.words[i * WORDS + 2]!, life = (w >>> 24) & 15, known = this.menF[i * MAN + 4]!;
         if (life === 1 || life === 2) {
           const died = this.menU[i * MAN + 5]! >>> 8, tenth = Math.round((f.tick / this.tps) * 10);
@@ -427,18 +403,6 @@ export class Crowd {
           this.saveMan(i);
         }
       }
-  }
-
-  /** An elephant's driver has fallen: he stays where that was first seen, while the elephant goes on. */
-  private unseat(f: Frame, i: number): void {
-    const t = f.tick / this.tps;
-    if (this.menF[i * MAN + 6]! <= t) return;
-    const at = new Float32Array(f.words.buffer, f.words.byteOffset + i * WORDS * 4, 2), way = ((f.words[i * WORDS + 2]! & 255) / 128) * Math.PI, out = hash1(this.menU[i * MAN + 1]!) > 0.5 ? 1.3 : -1.3;
-    const x = at[0]! + Math.sin(way) * 0.9 + Math.cos(way) * out, y = at[1]! + Math.cos(way) * 0.9 - Math.sin(way) * out;
-    this.menF[i * MAN + 6] = t;
-    this.menF[i * MAN + 3] = this.height(x, y);
-    this.menU[i * MAN + 7] = packed(x, y);
-    this.gpu.device.queue.writeBuffer(this.menBuffer, i * MAN_BYTES, this.men, i * MAN_BYTES, MAN_BYTES);
   }
 
   /** Lays the blows around this moment on the men who give and receive them. */
@@ -472,7 +436,7 @@ export class Crowd {
       const shot = isMissile(b.means), t = b.tick / f, way = Math.atan2(b.x1 - b.x0, b.y1 - b.y0), info = b.means | (b.result << 8) | ((Math.round((way / (2 * Math.PI)) * 256) & 255) << 16) | (((b.part ?? 1) & 7) << 24), windup = shot ? 0 : b.flight / f;
       if (b.means !== Means.Trample && b.from !== NOBODY) {
         lay(this.gave, this.gaveF, b.from, shot ? t - b.flight / f : t, b.on, info, windup);
-        if (!shot && this.mountOf[b.from] !== 2 && this.menF[b.from * MAN + 6]! > t - 1.5) {
+        if (!shot && this.menF[b.from * MAN + 6]! > t - 1.5) {
           this.menF[b.from * MAN + 6] = t - 1.5;
           this.saveMan(b.from);
         }

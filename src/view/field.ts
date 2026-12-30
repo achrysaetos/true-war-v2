@@ -1,41 +1,75 @@
-import { corners } from "../shared/formation.ts";
-import { moment } from "../shared/moment.ts";
-import type { CreateField, Vec } from "../shared/types.ts";
+import type { CreateField, FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
+import { createBlocks } from "./blocks.ts";
+import { DOWN, FOV } from "./camera.ts";
+import { Film } from "./film.ts";
+import { hands } from "./hands.ts";
+import { Muster } from "./muster.ts";
+import { scene } from "./scene.ts";
+import { BattleStage } from "./stage.ts";
 
-/** A placeholder: the field from straight above, with a block for each unit. */
-export const createField: CreateField = async (host, scenario) => {
-  const canvas = host.appendChild(document.createElement("canvas"));
-  const ink = canvas.getContext("2d")!;
-  const { width, height, areas } = scenario.ground;
-  const scale = () => Math.min(host.clientWidth / width, host.clientHeight / height);
-  const left = () => (host.clientWidth - width * scale()) / 2;
-  const top = () => (host.clientHeight - height * scale()) / 2;
-  const toScreen = (p: Vec) => ({ x: left() + p.x * scale(), y: top() + (height - p.y) * scale() });
-  const toGround = (p: Vec) => ({ x: (p.x - left()) / scale(), y: height - (p.y - top()) / scale() });
-  const fill = (points: Vec[], color: string) => {
-    ink.beginPath();
-    for (const p of points.map(toScreen)) ink.lineTo(p.x, p.y);
-    ink.fillStyle = color;
-    ink.fill();
+/** Pixels kept free for the title and the buttons, above and below the map. */
+const TITLE = 76, BAR = 84, SIDE = 16;
+/** Seconds after the last drag before the camera goes back to filming by itself. */
+const RETURNS = 14;
+
+/** The battle as living figures on a paper atlas. */
+export const createField: CreateField = paint;
+
+/** The same, with its workings within reach of `dev/view`. */
+export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage }> {
+  const { width, height } = scenario.ground, { scenario: scenery, ground } = scene(scenario);
+  const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
+  const stage = await BattleStage.create(canvas, muster);
+  if (!stage) return createBlocks(host, scenario);
+  host.append(canvas);
+
+  const { camera } = stage;
+  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, film: Film | null = null, last = performance.now(), touched = -Infinity;
+  /** Straight down and still, the whole field between the title and the buttons. */
+  const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
+    const w = host.clientWidth, h = host.clientHeight, scale = Math.min((w - SIDE * 2) / width, (h - TITLE - BAR) / height), tall = h / scale;
+    return { x: 0, y: (TITLE - BAR) / 2 / scale, distance: tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)), pitch: DOWN, heading: 0, lift: 0 };
   };
+  const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
+
   return {
-    toScreen,
-    toGround,
-    look() {},
-    sound() {},
-    dispose: () => canvas.remove(),
+    muster,
+    stage,
     show(recording, time) {
-      const sharp = devicePixelRatio;
-      canvas.width = host.clientWidth * sharp;
-      canvas.height = host.clientHeight * sharp;
-      ink.scale(sharp, sharp);
-      for (const area of areas) fill(area.outline, area.kind === "river" ? "#c3d3d6" : "#e4dcc8");
-      moment(recording, time).forEach((u, i) => {
-        if (u.doing === "gone") return;
-        ink.globalAlpha = u.doing === "rout" ? 0.35 : 1;
-        fill(corners(u, u.depth), scenario.units[i].side === 0 ? "#2c4f93" : "#b23a2e");
-        ink.globalAlpha = 1;
-      });
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (recording !== shown) {
+        shown = recording;
+        film = null;
+        muster.follow(recording);
+        stage.forget();
+      }
+      if (mode === "plan") camera.jump(map());
+      else {
+        muster.work(time * muster.roster.ticks_per_second);
+        film ??= new Film(scenario, recording);
+        if (now - touched > RETURNS * 1000) film.guide(camera, time, dt, host.clientWidth / host.clientHeight);
+        camera.update(dt);
+      }
+      stage.draw(time, now);
+    },
+    look(how) {
+      mode = how;
+      touched = -Infinity;
+    },
+    sound() {},
+    toScreen(p: Vec) {
+      const at = stage.project(p.x - width / 2, p.y - height / 2);
+      return at ? { x: at[0], y: at[1] } : { x: -1e4, y: -1e4 };
+    },
+    toGround(p: Vec) {
+      const at = stage.ground(p.x, p.y);
+      return at ? { x: at[0] + width / 2, y: at[1] + height / 2 } : { x: -1e4, y: -1e4 };
+    },
+    dispose() {
+      letGo();
+      stage.destroy();
+      canvas.remove();
     },
   };
-};
+}

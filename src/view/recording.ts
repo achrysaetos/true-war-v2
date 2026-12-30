@@ -44,8 +44,6 @@ export interface Scenery {
   starts: number;
   /** Minutes the battle may last. */
   longest: number;
-  /** Where bodies start, which trees and farms keep clear of. */
-  posts: Point[];
   ground: {
     size: Point;
     /** Outlines of the water. */

@@ -21,6 +21,8 @@ export interface Eye {
   focal: number;
 }
 export const FOV = 0.52;
+/** Straight down, but for a hair that keeps the top of the picture the top. */
+export const DOWN = Math.PI / 2 - 0.0005;
 
 /** The pitch a height asks for: level with faces when close, looking down on the page when far. */
 export const easyPitch = (d: number): number => {
@@ -29,16 +31,13 @@ export const easyPitch = (d: number): number => {
   for (let i = 1; i < k.length; i++) if (d < k[i]![0]) return lerp(k[i - 1]![1], k[i]![1], (x - Math.log(k[i - 1]![0])) / (Math.log(k[i]![0]) - Math.log(k[i - 1]![0])));
   return k[k.length - 1]![1];
 };
-/** Time runs at 1x beside a man and up to 30x from above the field. */
-export const speedAt = (d: number): number => Math.exp(lerp(0, Math.log(30), clamp((Math.log(d) - Math.log(14)) / (Math.log(1500) - Math.log(14))) ** 1.15));
-
 export class Camera {
   now: Pose;
   want: Pose;
-  /** Seconds to close most of the gap to `want`. */
+  /** About half the seconds it takes to reach `want`. */
   ease = 0.35;
   private readonly height: (x: number, y: number) => number;
-  public limits: { x: number; y: number; far: number };
+  limits: { x: number; y: number; far: number };
 
   constructor(start: Pose, height: (x: number, y: number) => number, limits: { x: number; y: number; far: number }) {
     this.height = height;
@@ -50,22 +49,28 @@ export class Camera {
     p.x = clamp(p.x, -this.limits.x, this.limits.x);
     p.y = clamp(p.y, -this.limits.y, this.limits.y);
     p.distance = clamp(p.distance, 2.2, this.limits.far);
-    p.pitch = clamp(p.pitch, -0.12, 1.5);
+    p.pitch = clamp(p.pitch, -0.12, DOWN);
   }
   jump(p: Partial<Pose>): void {
     Object.assign(this.want, p);
     this.keep(this.want);
     this.now = { ...this.want };
+    this.pull = { x: 0, y: 0, lift: 0, distance: 0, heading: 0, pitch: 0 };
   }
+  /** Metres or radians a second, the distance as a logarithm. */
+  private pull: Record<keyof Pose, number> = { x: 0, y: 0, lift: 0, distance: 0, heading: 0, pitch: 0 };
+  /** Sets out gently and arrives gently, whatever `want` does on the way. */
   update(dt: number): void {
     this.keep(this.want);
-    const k = 1 - Math.exp(-dt / this.ease), n = this.now, w = this.want;
-    n.x += (w.x - n.x) * k;
-    n.y += (w.y - n.y) * k;
-    n.lift += (w.lift - n.lift) * k;
-    n.distance = Math.exp(lerp(Math.log(n.distance), Math.log(w.distance), k));
-    n.heading += turn(n.heading, w.heading) * k;
-    n.pitch += (w.pitch - n.pitch) * k;
+    const w = 1 / this.ease, x = w * dt, fade = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), n = this.now, to = this.want;
+    const go = (k: keyof Pose, off: number): number => {
+      const v = (this.pull[k] + w * off) * dt;
+      this.pull[k] = (this.pull[k] - w * v) * fade;
+      return (off + v) * fade;
+    };
+    for (const k of ["x", "y", "lift", "pitch"] as const) n[k] = to[k] + go(k, n[k] - to[k]);
+    n.distance = to.distance * Math.exp(go("distance", Math.log(n.distance / to.distance)));
+    n.heading = to.heading + go("heading", turn(to.heading, n.heading));
   }
   eye(aspect: number): Eye {
     const p = this.now, cp = Math.cos(p.pitch), target: V3 = [p.x, p.y, this.height(p.x, p.y) + p.lift];
