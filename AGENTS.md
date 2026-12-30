@@ -1,0 +1,25 @@
+# True War, version 2
+
+A game, not a simulation. The player draws a plan by clicking and dragging, then watches it. Units do exactly what was
+drawn, apart from a few fixed reflexes. There is no luck anywhere.
+
+`simulate(scenario, plans)` returns a recording. Every screen reads the recording, and the planning preview is the real
+battle run again at each step of a drag. So `simulate` must be pure and take a few milliseconds.
+
+| Folder | Holds | Owner thread |
+|---|---|---|
+| `src/shared` | What the parts say to each other: `types.ts`, body shapes, reading a recording between frames | Build the first playable battle |
+| `src/app` | The page, the loop from plan to battle and back, the common style | Build the first playable battle |
+| `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
+| `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
+| `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
+| `src/battles` | One file per battle: ground, armies, both plans | Make Cannae a battle worth winning |
+
+- Change files in your own folder. If `src/shared` lacks something, ask its owner or send a small change with the merge.
+- Code under `src/rules`, `src/shared` and `src/battles` runs without a browser and imports with the `.ts` ending.
+- No `Math.random`, no clocks and no iteration order that depends on anything but the scenario in `src/rules`.
+- The same rules hold for both sides. A battle never gets a rule of its own.
+- `Math.sin`, `cos`, `atan2`, `exp` and `pow` may differ between browsers, so `src/rules` brings its own.
+- Tests sit beside the code as `NAME.test.ts`.
+
+`npm install`, then `npm run dev`, `npm run check`, `npm test`, `npm run build`.

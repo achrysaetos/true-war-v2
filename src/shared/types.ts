@@ -1,0 +1,160 @@
+/**
+ * What the parts of the game say to each other. Positions are metres on the field, x to the right and y up the map,
+ * from its lower left corner. Angles are radians, 0 to the right and growing anticlockwise. Time is seconds as watched.
+ */
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+/** 0 is the player. */
+export type Side = 0 | 1;
+
+/** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
+export type Kind = "heavy" | "light" | "skirmisher" | "cavalry" | "lightCavalry";
+
+export interface Unit {
+  id: string;
+  side: Side;
+  name: string;
+  kind: Kind;
+  people: string;
+  /** Men standing on the field, one figure each. */
+  men: number;
+  /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
+  quality?: number;
+}
+
+/** A formation: the middle of its body, the way it faces, and how wide its front is. Its depth follows from its men. */
+export interface Formation {
+  at: Vec;
+  facing: number;
+  width: number;
+}
+
+export interface Order {
+  unit: string;
+  start: Formation;
+  /** Points to pass after the start, already smoothed. Empty means it holds its ground. */
+  path: Vec[];
+  /** The formation taken up where the path ends. Left out, it keeps its width and faces the way it arrived. */
+  end?: { facing: number; width: number };
+  /** The enemy unit the path was drawn onto. It goes for that unit wherever it has got to. */
+  target?: string;
+}
+
+/** One order for every unit of a side, in the order the player drew them. */
+export type Plan = Order[];
+
+export interface Area {
+  kind: "river" | "hill" | "woods" | "marsh";
+  outline: Vec[];
+}
+
+export interface Ground {
+  width: number;
+  height: number;
+  areas: Area[];
+}
+
+export interface Scenario {
+  id: string;
+  title: string;
+  date: string;
+  /** What the player reads before planning, in a sentence or two. */
+  story: string;
+  /** How many real men one man on the field stands for. */
+  stands: number;
+  ground: Ground;
+  armies: [Army, Army];
+  units: Unit[];
+}
+
+export interface Army {
+  name: string;
+  general: string;
+  /** Where this side may set up. */
+  zone: { min: Vec; max: Vec };
+  /** What history did. The enemy fights by it, and the player starts from it. */
+  plan: Plan;
+}
+
+/** "support" stands close behind a friend's fight, "fallBack" gives ground in order, "pursue" goes after a beaten enemy. */
+export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot" | "fallBack" | "pursue" | "rout" | "gone";
+
+/** A unit at one moment. */
+export interface UnitState extends Formation {
+  depth: number;
+  men: number;
+  /** 1 is fresh, and at 0 the unit breaks. */
+  morale: number;
+  doing: Doing;
+  /** Index in `scenario.units` of the enemy it is dealing with, or -1. */
+  foe: number;
+  /** The worst side it is being hit on right now. */
+  hit: "front" | "flank" | "rear" | null;
+}
+
+/** Something worth showing or explaining. `unit` and `foe` are indexes in `scenario.units`. */
+export interface Happening {
+  time: number;
+  kind: "contact" | "charge" | "flank" | "rear" | "volley" | "reflex" | "waver" | "break" | "destroyed" | "general" | "arrive";
+  unit: number;
+  /** The other unit in it, or -1. */
+  foe: number;
+  at: Vec;
+  /** For a reflex, which one, in words a player reads: "turns to face". */
+  what?: string;
+}
+
+export interface Outcome {
+  winner: Side | null;
+  time: number;
+  /** Why it ended, in a sentence a player reads. */
+  why: string;
+  /** Men lost by each side. */
+  lost: [number, number];
+}
+
+/** Everything that happened. The screens read it and never ask the rules anything else. */
+export interface Recording {
+  /** Seconds between two frames. */
+  step: number;
+  /** One state per unit, in the order of `scenario.units`. */
+  frames: UnitState[][];
+  happenings: Happening[];
+  outcome: Outcome;
+}
+
+/** The seam between the rules and everything else. It is pure: the same plans always give the same recording. */
+export type Simulate = (scenario: Scenario, plans: [Plan, Plan]) => Recording;
+
+/** The picture of the battlefield. The planning screen draws over it, so both always agree on where things are. */
+export interface FieldView {
+  /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. */
+  show(recording: Recording, time: number): void;
+  /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
+  look(how: "plan" | "watch"): void;
+  /** Between the ground and pixels from the upper left corner of the element. */
+  toScreen(p: Vec): Vec;
+  toGround(p: Vec): Vec;
+  /** Sound may start only after a click. */
+  sound(on: boolean): void;
+  dispose(): void;
+}
+export type CreateField = (host: HTMLElement, scenario: Scenario) => Promise<FieldView>;
+
+/** The planning screen: marks and drags over the field. */
+export interface Planner {
+  /** What would happen under the plan as it is now. */
+  preview(recording: Recording): void;
+  dispose(): void;
+}
+export type CreatePlanner = (
+  host: HTMLElement,
+  field: FieldView,
+  scenario: Scenario,
+  plan: Plan,
+  /** Called with a new plan at every step of a drag. The old one is left as it was. */
+  change: (plan: Plan) => void,
+) => Planner;
