@@ -69,9 +69,8 @@ export function settle(war: Battle) {
   }
   const { goal } = war.scenario;
   // Marching off the way it came is no way past the enemy.
-  const past = ({ x, y, left, unit, order }: Body) => {
-    const { at } = order.start;
-    return left && unit.side !== goal?.holds && ((x - at.x) * war.home.x + (y - at.y) * war.home.y) * (unit.side === 0 ? 1 : -1) < 0;
+  const past = ({ x, y, left, unit, came }: Body) => {
+    return left && unit.side !== goal?.holds && ((x - came.x) * war.home.x + (y - came.y) * war.home.y) * (unit.side === 0 ? 1 : -1) < 0;
   };
   if (goal && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(goal.holds)} was still standing.`);

@@ -71,6 +71,13 @@ export interface Order {
 /** One order for every unit of a side, in the order the player drew them. */
 export type Plan = Order[];
 
+/** New orders in the middle of a battle that was fought before, for the units named. They are carried out at once, and everyone else goes on as he was. */
+export interface Turn {
+  time: number;
+  /** Each starts from where its unit stands at that time, and how wide. */
+  orders: Order[];
+}
+
 export interface Area {
   /** Nobody crosses a river, the sea, a cliff or a wall. A ford slows. A wall shelters those who hold it, and is at most 3 m thick. */
   kind: "river" | "hill" | "woods" | "marsh" | "cliff" | "sea" | "wall" | "ford";
@@ -145,6 +152,8 @@ export interface UnitState extends Formation {
   foe: number;
   /** The worst side it is being hit on right now. */
   hit: "front" | "flank" | "rear" | null;
+  /** How many points of its path lie behind it. */
+  passed: number;
 }
 
 /** Something worth showing or explaining. `unit` and `foe` are indexes in `scenario.units`. */
@@ -178,8 +187,8 @@ export interface Recording {
   outcome: Outcome;
 }
 
-/** The seam between the rules and everything else. It is pure: the same plans always give the same recording. */
-export type Simulate = (scenario: Scenario, plans: [Plan, Plan]) => Recording;
+/** The seam between the rules and everything else. It is pure: the same plans and turns always give the same recording, and up to a turn it is the one without it. */
+export type Simulate = (scenario: Scenario, plans: [Plan, Plan], turns?: Turn[]) => Recording;
 
 /** The picture of the battlefield. The planning screen draws over it, so both always agree on where things are. */
 export interface FieldView {
