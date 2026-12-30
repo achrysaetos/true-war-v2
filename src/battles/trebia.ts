@@ -45,7 +45,7 @@ const armies: Division[] = [
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
 /** The Romans came through an icy river before breakfast, after a night of snow. Their lines of maniples take turns, which lets the foot last longer than one body would, and the Gauls have only just joined Hannibal. Mago waits for the fight to begin. */
-const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9, ...(unit.group === "velites" ? {} : { quality: unit.kind === "cavalry" ? 1.2 : 1.45 }) } : unit.group === "celts" ? { ...unit, quality: 0.9 } : unit.group === "mago" ? { ...unit, ambush: true } : unit));
+const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9, ...(unit.group === "velites" ? {} : { quality: unit.kind === "cavalry" ? 1.2 : 1.55 }) } : unit.group === "celts" ? { ...unit, quality: 0.9 } : unit.group === "mago" ? { ...unit, ambush: true } : unit));
 
 const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
@@ -59,7 +59,7 @@ const hannibal = plan(0, (id, here) => {
   if (id === "numidians-left") return { path: [at(180, 265), at(300, 200), at(330, 60)] };
   if (id === "numidians-right") return { path: [at(180, -280), at(300, -200), at(330, -60)] };
   if (id === "mago-foot") return { path: [at(130, -230), at(-10, -60)] };
-  if (id === "mago-horse") return { path: [at(300, -120), at(230, 0), at(80, 0)] };
+  if (id === "mago-horse") return { path: [at(400, -250), at(380, -80), at(250, 0), at(80, 0)] };
   if (id === "light-1") return { path: [at(-20, 165)] };
   if (id === "light-3") return { path: [at(-20, -185)] };
   if (id === "light-2") return {};

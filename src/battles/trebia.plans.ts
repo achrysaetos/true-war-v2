@@ -29,6 +29,8 @@ export const trials: Trial[] = [
 ];
 
 const rome = redrawn(trebia);
+/** An arrow into the place where a hidden unit may lie. The plan names the place and not the unit, which nobody has seen yet. */
+const search = (id: string) => (): Change => ({ path: [drawnUp.find((o) => o.unit === id)!.start.at] });
 const west = (metres: number) => (p: Vec) => ({ path: [v(p.x - metres, p.y)] });
 /** The triarii turn about and watch the thorns. */
 const watch = { "triarii-1": () => ({ path: [place(230, -150)] }), "triarii-2": () => ({ path: [place(290, -80)] }) };
@@ -43,7 +45,7 @@ export const others: Trial[] = [
   { name: "The horse stands back, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
   { name: "All the horse on the right wing, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ at: place(290, 262) }), ...watch }) },
   { name: "The army waits by the river, its horse behind it", wins: null, plan: rome({ "": stay, "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
-  { name: "The left horse searches the thorns, the triarii watch them", wins: true, plan: rome({ "horse-left": () => ({ target: "mago-horse" }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
-  { name: "The horse goes for Mago together", wins: null, plan: rome({ "horse-left": () => ({ target: "mago-horse" }), "horse-right": () => ({ target: "mago-horse" }) }) },
+  { name: "The left horse searches the thorns, the triarii watch them", wins: true, plan: rome({ "horse-left": search("mago-horse"), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
+  { name: "The horse goes for Mago together", wins: null, plan: rome({ "horse-left": search("mago-horse"), "horse-right": search("mago-horse") }) },
   { name: "The legions go for the Gauls, the allies hang back", wins: null, plan: rome({ allies: west(200) }) },
 ];
