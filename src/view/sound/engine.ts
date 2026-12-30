@@ -1,4 +1,4 @@
-import { BED_NAMES, type BedName, LAND, LANES, type Score, type Shot } from "./director.ts";
+import { BED_NAMES, type BedName, DUCK, LAND, LANES, type Score, type Shot } from "./director.ts";
 import type { LoopName, SoundName } from "./synth/bank.ts";
 import { RATE } from "./synth/dsp.ts";
 
@@ -7,6 +7,8 @@ export type Buffers = Map<SoundName, AudioBuffer[]>;
 const MOST_VOICES = 40;
 /** The compressors give back more than they take, and the limiter lets the first milliseconds through. */
 const HEADROOM = 0.8;
+/** The unbroken roar carries the battle, against which single sounds stand out. */
+const SURF = 1.6;
 
 export function toBuffers(variants: readonly Float32Array[]) {
   return variants.map((data) => {
@@ -28,7 +30,7 @@ export function createPlayer(context: BaseAudioContext, buffers: Buffers): Playe
   const output = new GainNode(context, { gain: 0 });
   const limiter = new DynamicsCompressorNode(context, { threshold: -3, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
   const glue = new DynamicsCompressorNode(context, { threshold: -14, knee: 12, ratio: 1.8, attack: 0.02, release: 0.35 });
-  const surf = new GainNode(context), air = new ConvolverNode(context, { disableNormalization: true });
+  const surf = new GainNode(context, { gain: SURF }), air = new ConvolverNode(context, { disableNormalization: true });
   surf.connect(glue);
   air.connect(glue);
   glue.connect(limiter).connect(output).connect(context.destination);
@@ -84,7 +86,7 @@ export function createPlayer(context: BaseAudioContext, buffers: Buffers): Playe
     const node = new AudioBufferSourceNode(context, { buffer: variants[shot.variant % variants.length], playbackRate: shot.rate });
     const filter = new BiquadFilterNode(context, { type: "lowpass", frequency: shot.cutoff, Q: 0.3 }), out = new GainNode(context, { gain: shot.gain });
     const pan = new StereoPannerNode(context, { pan: shot.pan }), send = new GainNode(context, { gain: shot.wet });
-    node.connect(filter).connect(out).connect(pan).connect(glue);
+    node.connect(filter).connect(out).connect(pan).connect(shot.key ? limiter : glue);
     pan.connect(send).connect(air);
     const playing: Playing = { node, out, gain: shot.gain, slot: shot.slot };
     live.add(playing);
@@ -107,7 +109,8 @@ export function createPlayer(context: BaseAudioContext, buffers: Buffers): Playe
       if (score.cut) for (const p of live) hush(p, 0.04);
       for (const name of BED_NAMES) score.beds[name].forEach(({ gain, cutoff }, i) => beds[name][i].set(gain, cutoff, LANES[i], score.cut ? 0.05 : 0.16));
       for (const [name, l] of land) l.set(score.land[name].gain, 16000, score.land[name].pan, name === "pencil" ? 0.05 : 0.5);
-      surf.gain.setTargetAtTime(score.duck, now, score.duck < 1 ? 0.1 : 0.4);
+      surf.gain.setTargetAtTime(SURF * score.duck, now, score.duck < 1 ? 0.04 : 0.4);
+      if (score.shots.some((shot) => shot.turns)) for (const p of live) p.out.gain.setTargetAtTime(p.gain * DUCK.turn, now, 0.05);
       for (const shot of score.shots) strike(shot);
     },
     volume: (to) => output.gain.setTargetAtTime(to * HEADROOM, context.currentTime, 0.08),
