@@ -4,7 +4,8 @@ import { corners, layout, widths } from "../shared/formation.ts";
 import { simulate } from "../rules/simulate.ts";
 import type { Plan, Side } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
-import { hannibal, redraw, trials } from "./cannae.plans.ts";
+import { hannibal, trials } from "./cannae.plans.ts";
+import { redraw } from "./trials.ts";
 
 const unit = (id: string) => cannae.units.find((u) => u.id === id)!;
 
