@@ -46,8 +46,8 @@ const LATEST = 10;
 const STRIKES = 15;
 /** Metres from the end of a row to the man whom the camera goes along with. */
 const INWARD = 10;
-/** Battle seconds kept at the very end for going down to those who won, how fast they run, the share of a short end that is watched from above all the same, and metres from the winners within which the beaten run. */
-const TRIUMPH = 24, UNHURRIED = 1.1, SHARED = 0.25, WATCHED = 120;
+/** Battle seconds kept at the very end for going down to those who won, how fast they run and how many seconds it takes to slow down to that, the share of a short end that is watched from above all the same, and metres from the winners within which the beaten run. */
+const TRIUMPH = 24, UNHURRIED = 1.1, SLOWING = 3, SHARED = 0.25, WATCHED = 120;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Battle seconds after which it is no longer news that the lines have met. */
@@ -392,7 +392,7 @@ export class Director {
     // counted at the film's own pace, whatever pace the viewer has chosen
     this.late = clamp(this.late + (seconds - before) * (1 / this.speed(speedAt(this.camera.now.distance)) - this.length / (this.rec.end / this.tps)), -IN_HAND, ARREARS);
     this.fastest = lerp(this.fastest, this.spot.rushes && (this.spot.until ?? 0) - seconds > 25 ? Math.min(this.haste(seconds), this.telling) : this.spot.dwells && this.flown > 0.8 ? lerp(SOLEMN, 6, this.hurry) + (this.once(this.turnings.find((m) => m.tick === this.spot.of)) ? 0 : 6 * this.sated) : this.quick, ease(dt, 1.2));
-    if (this.spot.slows) this.fastest = Math.min(this.fastest, lerp(this.fastest, UNHURRIED, ease(dt, 3)));
+    if (this.spot.slows) this.fastest = Math.min(this.fastest, lerp(this.fastest, UNHURRIED, ease(dt, SLOWING)));
     // and it does not race past a moment that comes only once before the camera can be there
     const once = this.turnings.find((m) => this.once(m) && m.tick > this.kept && m.tick !== this.spot.of && m.tick / this.tps > seconds - 10 && m.tick / this.tps < seconds + 120);
     if (once) this.fastest = Math.min(this.fastest, Math.max(SOLEMN, (once.tick / this.tps - seconds) / NOTICE));
@@ -647,7 +647,10 @@ export class Director {
     // riders keep to the saddle and show less of their joy
     const score = (u: UnitMoment): number => ((kinds[units[u.unit]!.kind]!.mounted ? 0.4 : 1) * Math.min(u.standing, 400) * Math.min(near(u), 800)) / (200 + Math.hypot(u.x - this.camera.now.x, u.y - this.camera.now.y)), won = row.filter((u) => units[u.unit]!.side !== m.side && !u.broken && u.standing >= 40 && !kinds[units[u.unit]!.kind]!.drives);
     const u = won.length ? won.reduce((a, b) => (score(b) > score(a) ? b : a)) : undefined;
-    if (!u || !score(u) || this.rec.end / this.tps - this.last < this.cost(this.camera.now, { ...this.camera.now, x: u.x, y: u.y, distance: 9 }) / 2) return undefined;
+    if (!u || !score(u)) return undefined;
+    // the battle slows as the camera sets out, and the film must not end before it is there and has looked
+    const flight = Math.max(path(this.camera.now, { ...this.camera.now, x: u.x, y: u.y, distance: 9 }).length * PACE, 2.4);
+    if (this.rec.end / this.tps - this.last < flight * UNHURRIED + SLOWING * (this.speed(speedAt(this.camera.now.distance)) - UNHURRIED) + 2) return undefined;
     // most have turned to watch the beaten, wherever those run, so the camera goes to where they look from
     const men = this.men(u.unit).flatMap((i) => this.witness.sight(i, this.last) ?? []).filter((he) => he.up), looks = Math.atan2(men.reduce((n, he) => n + Math.sin(he.facing), 0), men.reduce((n, he) => n + Math.cos(he.facing), 0));
     // one of the foremost near the middle: where a body has come apart, nobody stands in the middle of it
