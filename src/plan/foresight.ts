@@ -6,17 +6,14 @@ type Meeting = { at: Vec; seconds: number };
 /** What the player is shown before the battle: every opening move, but not how the fights end. */
 export type Foresight = { moves: Move[]; meetings: Meeting[]; until: number };
 
-const APART = 25;
-
 export const foresee = (recording: Recording, scenario: Scenario): Foresight => {
   const met = new Map<number, number>();
   const meetings: Meeting[] = [];
   for (const h of recording.happenings) {
-    if (h.kind !== "contact") continue;
+    if (h.kind !== "contact" && h.kind !== "flank" && h.kind !== "rear") continue;
     const fresh = [h.unit, h.foe].filter((u) => u >= 0 && !met.has(u));
     for (const unit of fresh) met.set(unit, h.time);
-    if (fresh.length && !meetings.some((m) => Math.hypot(m.at.x - h.at.x, m.at.y - h.at.y) < APART))
-      meetings.push({ at: h.at, seconds: h.time });
+    if (fresh.length) meetings.push({ at: h.at, seconds: h.time });
   }
   const end = (recording.frames.length - 1) * recording.step;
   const last = met.size ? Math.max(...met.values()) : end;
