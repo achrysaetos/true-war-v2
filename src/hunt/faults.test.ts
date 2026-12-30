@@ -40,6 +40,7 @@ const odd: [FaultKind, number, (t: number, s: UnitState) => Partial<UnitState>, 
   ["lull", 70, march],
   ["lull", 70, (t) => (t < 40 ? march(t) : { at: { x: 300, y: 300 }, doing: "fallBack" })],
   ["wanders", 90, (t) => ({ at: { x: 300 + 25 * Math.sin(t / 4), y: 150 }, doing: "march" })],
+  ["foresees", 30, (t) => ({ ...march(t), foe: 1 }), () => ({ hidden: true })],
   ["slides", 30, (t) => ({ at: { x: 300 + 5 * t, y: 100 }, doing: "march" })],
 ];
 odd.forEach(([kind, seconds, blue, red], n) => {
