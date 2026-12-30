@@ -45,7 +45,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       return order.path.length ? "They march where you draw. Go back over the line to rub it out." : "They hold their ground.";
     }
     if (grip.on === "arrow") return "Pull the arrow to draw their march.";
-    return many && sheet.picked.includes(grip.unit) ? "Drag to move them together." : "Drag to place them. Pull their arrow to send them off.";
+    return many && sheet.picked.includes(grip.unit) ? "Drag to move them together."
+      : !order.path.length ? "They hold here and strike whoever enters the ring. Drag to place them." : "Drag to place them. Pull their arrow to send them off.";
   };
   /** While an arrow is drawn, the map shows where everyone will be by the time that unit gets there. */
   const arrival = () => {
