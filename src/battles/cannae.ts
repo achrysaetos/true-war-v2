@@ -37,8 +37,24 @@ const units = placed.map((p) => p.unit);
 /** Everyone where he stands, sent along the path his unit's id picks. */
 const plan = (side: Side, path: (id: string, at: Vec) => Vec[]): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: path(unit.id, at) }] : []));
 
-/** A plain attack, everyone straight ahead. It loses: finding something better is the game. */
-const straightAhead = plan(0, (id, at) => [v(at.x, id.startsWith("light") ? at.y + 30 : 500)]);
+/**
+ * Hannibal's own plan. The bowed centre gives ground when it is struck, the Libyans close in to the way the legions will come,
+ * Hasdrubal rides through the Roman horse by the river and then behind the legions, and the Numidians stay beside the foot,
+ * so that the horse on the far side must come to them.
+ */
+const trap: Record<string, Vec[]> = {
+  "hasdrubal-1": [v(223, 500), v(360, 545), v(410, 540)],
+  "hasdrubal-2": [v(280, 510), v(340, 560), v(478, 491)],
+  "libyans-1": [v(305, 249)],
+  "libyans-2": [v(390, 210)],
+  "libyans-3": [v(610, 250)],
+  "libyans-4": [v(663, 197)],
+};
+const hannibal = plan(0, (id, at) => {
+  if (id.startsWith("centre")) return [v(at.x, at.y - 80 - Math.abs(at.x - 480) / 5)];
+  if (id.startsWith("numidians")) return [v(at.x + 30, 260)];
+  return trap[id] ?? [];
+});
 
 /** Deep and straight at the enemy's centre, as Varro did. The Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
 const varro = plan(1, (id, at) => [v(at.x, id.startsWith("velites") || id.startsWith("allied-horse") ? at.y - 25 : id.startsWith("roman-horse") ? 330 : at.y - 330)]);
@@ -52,7 +68,7 @@ export const cannae: Scenario = {
   scale: SCALE,
   ground: groundOf("cannae", SCALE, 1000, 700),
   armies: [
-    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: straightAhead },
+    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: hannibal },
     { name: "Rome", general: "Varro", strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro },
   ],
   units,
