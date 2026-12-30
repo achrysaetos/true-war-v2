@@ -2,9 +2,10 @@ import { layout } from "../shared/formation.ts";
 import type { Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
 import { leads, roomOf, type Body, type Company } from "./bodies.ts";
 import { cornerOf } from "./corner.ts";
-import { clamp, turn } from "./math.ts";
+import { clamp } from "./math.ts";
 import { CLOSE, fights } from "./meeting.ts";
 import type { Men } from "./men.ts";
+import { Steady } from "./steady.ts";
 import type { Trunks } from "./trunks.ts";
 
 /** Metres between two fronts that fight. */
@@ -33,6 +34,7 @@ export class Ranks {
   /** Which of two bodies of one army on the same ground stands back, for as long as they share it: the one that comes second in the battle's list, or not. */
   private readonly yields = new Map<number, boolean>();
   private course!: Recording;
+  private steady!: Steady;
 
   constructor(scenario: Scenario, bodies: Body[], men: Men, trunks: Trunks) {
     this.bodies = bodies;
@@ -44,6 +46,7 @@ export class Ranks {
 
   take(course: Recording): void {
     this.course = course;
+    this.steady = new Steady(course);
     // Two stand in one line only if each is the other's neighbour: whoever stands behind a line has none in it.
     const beside = this.bodies.map((_, u) => this.neighbours(u, course.frames[0]));
     this.bodies.forEach((b, u) => (b.beside = beside[u].map((v) => (v >= 0 && beside[v].includes(u) ? v : -1)) as [number, number]));
@@ -56,7 +59,7 @@ export class Ranks {
   /** The unit at a real second, between the frames of the rules, in real metres from the middle of the field. */
   at(unit: number, time: number): UnitState {
     const { frames, step } = this.course, K = this.scale, f = clamp(time / K / step, 0, frames.length - 1), i = Math.floor(f), a = frames[i][unit], b = frames[Math.min(i + 1, frames.length - 1)][unit], k = f - i, mix = (p: number, q: number): number => p + (q - p) * k;
-    return { ...a, at: { x: mix(a.at.x, b.at.x) * K + this.corner.x, y: mix(a.at.y, b.at.y) * K + this.corner.y }, facing: a.facing + turn(a.facing, b.facing) * k, width: mix(a.width, b.width) * K, depth: mix(a.depth, b.depth) * K, men: mix(a.men, b.men), morale: mix(a.morale, b.morale) };
+    return { ...a, at: { x: mix(a.at.x, b.at.x) * K + this.corner.x, y: mix(a.at.y, b.at.y) * K + this.corner.y }, facing: this.steady.at(unit, time / K), width: mix(a.width, b.width) * K, depth: mix(a.depth, b.depth) * K, men: mix(a.men, b.men), morale: mix(a.morale, b.morale) };
   }
 
   /** The unit where its men are drawn: its companies go out to meet the enemy. */
