@@ -23,7 +23,7 @@ const ROUND = -0.6;
 /** Metres and seconds within which one blow to a side or a back is told, and not the answer to it. */
 const NEAR = 300, SOON = 40;
 /** Guessed: the share of an army's foot without which a place is not the heart of the battle. */
-const PART = 0.75;
+const PART = 0.25;
 /** Seconds after the first foot have met within which the lines must follow, to be told as one meeting. */
 const TOGETHER = 45;
 /** Seconds before the first foot meet by which arrows must fly to have opened the battle. */
@@ -62,11 +62,11 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     const among = near(units.filter((a) => men(a) >= share * most).reduce((a, b) => (away(b) < away(a) ? b : a)));
     return spot(second, (u) => among.some((o) => o.unit === u.unit));
   };
-  /** Whether the first foot to meet are at the heart of the battle, where a good part of one army's foot is, and not at some ford apart from it. */
+  /** Whether the first foot to meet are at the heart of the battle, with a good part of both armies' foot around them, and not at some ford apart from it. */
   const leads = (second: number): boolean => {
     const heart = thickest(second), here = spot(second, (u) => u.unit === first!.unit), row = rec.units[second].filter((u) => foot(u.unit));
     const men = (side: number, reach: number): number => row.reduce((n, u) => n + (cards[u.unit].side === side && Math.hypot(u.x - here.x, u.y - here.y) < reach ? u.standing : 0), 0);
-    return Math.hypot(heart.x - here.x, heart.y - here.y) < 2 * NEAR && [0, 1].some((side) => men(side, 2 * NEAR) > men(side, Infinity) * PART);
+    return Math.hypot(heart.x - here.x, heart.y - here.y) < 2 * NEAR && [0, 1].every((side) => men(side, 4 * NEAR) > men(side, Infinity) * PART);
   };
   const add = (second: number, at: { x: number; y: number }, side: number, weight: number, title: string, more: Partial<Turning> = {}): void => void found.push({ tick: Math.round(second * tps), x: at.x, y: at.y, side, weight, title: capital(title), ...more });
   const foot = (unit: number): boolean => !rec.roster.kinds[cards[unit].kind].mounted && !rec.roster.kinds[cards[unit].kind].loose;
