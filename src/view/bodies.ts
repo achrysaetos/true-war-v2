@@ -16,6 +16,15 @@ export interface Company {
   line: number;
   /** Metres its front stands before where the unit's outline has it: it keeps level with its neighbours, or closes with the enemy. */
   ahead: number;
+  /** Where its middle is drawn, in real metres, which way it faces, and how fast it goes and turns. It moves as one block, and may be behind the rules, since men can only run so fast. */
+  x: number;
+  y: number;
+  way: number;
+  vx: number;
+  vy: number;
+  spin: number;
+  /** Second at which its men last got other places in it. */
+  filled: number;
 }
 export interface Body {
   side: number;
@@ -43,6 +52,7 @@ export interface Body {
   left: number;
   /** Second until which it cheers. */
   cheers: number;
+  /** Second at which its companies last looked for nearer places. */
   slotted: number;
   /** Second at which it began to form a line out of its column. */
   formed: number;
@@ -71,7 +81,7 @@ export function bodiesOf(scenario: Scenario): Body[] {
   const k = scenario.scale, roll = musterRoll(scenario);
   return scenario.units.map((u, unit) => {
     const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
-    const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
+    const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0, x: 0, y: 0, way: 0, vx: 0, vy: 0, spin: 0, filled: 0 }));
     return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, formed: -Infinity, settled: false, low: false, beside: [-1, -1] };
   });
 }

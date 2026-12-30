@@ -2,7 +2,7 @@ import { layout } from "../shared/formation.ts";
 import type { Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
 import { leads, roomOf, type Body, type Company } from "./bodies.ts";
 import { cornerOf } from "./corner.ts";
-import { clamp } from "./math.ts";
+import { clamp, turn } from "./math.ts";
 import { CLOSE, fights } from "./meeting.ts";
 import type { Men } from "./men.ts";
 import { Steady } from "./steady.ts";
@@ -20,6 +20,13 @@ const INTO = 5, FRONT = 2.5;
 const SWEPT = 0.5;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
 const STRAY = [0.1, 0.12];
+
+/** Metres that the companies of a unit are away from their places, one with another, before they look for nearer ones, and the share of the way that is left with those at the most. */
+const PARTED = 10, WORTH = 0.9;
+/** A turn, in radians, beyond which men turn about instead of wheeling. */
+const ABOUT = 1.9;
+/** Seconds of the rules in which a unit has finished most turns, so that its men see at once how far they must go round. */
+const SOON = 4;
 
 /** A company as another unit sees it. `fights` is set when it fights and faces that unit. */
 interface Seen { right: number; ahead: number; thick: number; reach: number; drives: boolean; pike: boolean; fights: boolean }
@@ -106,21 +113,72 @@ export class Ranks {
     this.close(b);
   }
 
+  /** Draws every company up anew where it stands, once the unit has another order. */
   reform(b: Body, s: UnitState, t: number): void {
+    this.assign(b, s);
     b.slotted = t;
     b.settled = false;
-    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y, { abreast } = b.plan;
-    const ahead = (i: number): number => (this.men.x[i] - ax) * c + (this.men.y[i] - ay) * n, side = (i: number): number => (this.men.x[i] - ax) * n - (this.men.y[i] - ay) * c;
-    const men = b.companies.map((): number[] => []), mean = (of: number[], where: (i: number) => number): number => of.reduce((sum, i) => sum + where(i), 0) / of.length;
-    for (const i of b.living) men[this.men.in[i]].push(i);
-    // whole companies take the nearest places first, and then the men in each
-    const order = b.companies.flatMap((m, k) => (men[k].length ? [{ m, of: men[k], ahead: mean(men[k], ahead), side: mean(men[k], side) }] : [])).sort((p, q) => q.ahead - p.ahead);
+    for (const m of b.companies) if (m.living) this.refill(b, m, t);
+  }
+  /** Gives each company the nearest place in the unit. */
+  private assign(b: Body, s: UnitState): void {
+    const c = Math.cos(s.facing), n = Math.sin(s.facing), { abreast } = b.plan;
+    const order = b.companies.flatMap((m) => (m.living ? [{ m, ahead: (m.x - s.at.x) * c + (m.y - s.at.y) * n, side: (m.x - s.at.x) * n - (m.y - s.at.y) * c }] : [])).sort((p, q) => q.ahead - p.ahead);
     for (let line = 0; line * abreast < order.length; line++) order.slice(line * abreast, (line + 1) * abreast).sort((p, q) => p.side - q.side).forEach(({ m }, column) => ((m.line = line), (m.column = column)));
-    for (const { m, of } of order) {
-      of.sort((p, q) => ahead(q) - ahead(p));
-      let from = 0;
-      this.fill(b, m, this.places(b, of.length).flatMap((row) => of.slice(from, (from += row.length)).sort((p, q) => side(p) - side(q))));
+  }
+  /** Gives every man of a company the place nearest to him, so that those who turn about or have strayed do not march through each other. */
+  refill(b: Body, m: Company, t: number): void {
+    const c = Math.cos(m.way), n = Math.sin(m.way), of: number[] = [];
+    const ahead = (i: number): number => (this.men.x[i] - m.x) * c + (this.men.y[i] - m.y) * n, side = (i: number): number => (this.men.x[i] - m.x) * n - (this.men.y[i] - m.y) * c;
+    for (let i = m.first; i < m.first + b.each; i++) if (this.men.alive[i]) of.push(i);
+    of.sort((p, q) => ahead(q) - ahead(p));
+    let from = 0;
+    this.fill(b, m, this.places(b, of.length).flatMap((row) => of.slice(from, (from += row.length)).sort((p, q) => side(p) - side(q))));
+    m.filled = t;
+  }
+
+  /** Where the middle of a company belongs. */
+  private seat(b: Body, s: UnitState, m: Company): [number, number] {
+    const side = this.aside(b, m), ahead = m.ahead + s.depth / 2 - m.line * b.plan.back - thickOf(b) / 2, c = Math.cos(s.facing), n = Math.sin(s.facing);
+    return [s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side];
+  }
+  /** Puts every company where it belongs. */
+  seatAll(b: Body, s: UnitState): void {
+    for (const m of b.companies) ([m.x, m.y] = this.seat(b, s, m)), (m.way = s.facing), (m.vx = m.vy = m.spin = 0);
+  }
+  /**
+   * Moves the companies of a unit that goes at (ux, uy) toward their places for so many seconds, each as one block, as fast as `most` says for it.
+   * A block never turns faster than the men at its ends can run, so it keeps its shape. True once all are there.
+   */
+  march(b: Body, s: UnitState, ux: number, uy: number, most: (company: number) => number, t: number, dt: number): boolean {
+    const pull = Math.min(1.7, 1 / dt), gathers = 1 - Math.exp(-dt * b.manner.quick), seats = b.companies.map((m) => this.seat(b, s, m)), away = (): number => b.companies.reduce((sum, m, k) => sum + (m.living ? Math.hypot(seats[k][0] - m.x, seats[k][1] - m.y) : 0), 0);
+    const far = away();
+    if (far > PARTED * b.companies.length && t - b.slotted > 2) {
+      const were = b.companies.map(({ line, column }) => ({ line, column }));
+      b.slotted = t;
+      this.assign(b, s);
+      b.companies.forEach((m, k) => (seats[k] = this.seat(b, s, m)));
+      if (away() > far * WORTH) b.companies.forEach((m, k) => (Object.assign(m, were[k]), (seats[k] = this.seat(b, s, m))));
     }
+    const reach = Math.hypot(b.plan.files * b.file, thickOf(b)) / 2;
+    const soon = this.steady.at(this.bodies.indexOf(b), t / this.scale + SOON);
+    let there = true;
+    b.companies.forEach((m, k) => {
+      if (!m.living) return;
+      const [x, y] = seats[k], dx = x - m.x, dy = y - m.y, run = most(k), wx = ux + dx * pull, wy = uy + dy * pull, cap = Math.min(1, run / (Math.hypot(wx, wy) || 1));
+      m.vx += (wx * cap - m.vx) * gathers;
+      m.vy += (wy * cap - m.vy) * gathers;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      // rather than wheel all the way round, every man turns about where he stands, and waits there for the unit to come round
+      if (Math.abs(turn(m.way, s.facing)) > 0.1 && Math.abs(turn(m.way, soon)) > ABOUT) (m.way += Math.PI), this.refill(b, m, t);
+      const now = turn(m.way, s.facing), later = turn(m.way, soon), by = Math.abs(later) < Math.abs(now) ? later : now;
+      const swing = (Math.max(run / 2, run - Math.hypot(m.vx, m.vy)) / reach) * dt;
+      m.spin = clamp(by, -swing, swing) / dt;
+      m.way += m.spin * dt;
+      if (Math.hypot(dx, dy) > 0.2 || Math.abs(by) > 0.01) there = false;
+    });
+    return there;
   }
 
   /** Fills a company's files from the front with these men, rank by rank. */
@@ -234,8 +292,10 @@ export class Ranks {
     // ranks waver and open as the heart goes out of them, from the back first
     const m = b.companies[this.men.in[i]], deep = this.men.deep[i], fray = 1 + 4 * clamp((0.45 - s.morale) / 0.45) * clamp(deep / 12, 0.15, 1);
     const goes = m.line === 0 && deep < 2 ? out * (0.9 + 0.1 * this.men.strayX[i]) : 0;
-    const side = this.aside(b, m) + this.men.along[i] + this.men.strayX[i] * STRAY[0] * fray * b.file, ahead = m.ahead + goes + s.depth / 2 - m.line * b.plan.back - deep * b.rank - Math.min(b.rank / 2, FRONT) + this.men.strayY[i] * STRAY[1] * fray * b.rank;
-    const c = Math.cos(s.facing), n = Math.sin(s.facing);
-    return this.trunks.beside(s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side, roomOf(b.manner));
+    const side = this.men.along[i] + this.men.strayX[i] * STRAY[0] * fray * b.file, ahead = goes + thickOf(b) / 2 - deep * b.rank - Math.min(b.rank / 2, FRONT) + this.men.strayY[i] * STRAY[1] * fray * b.rank;
+    const c = Math.cos(m.way), n = Math.sin(m.way);
+    return this.trunks.beside(m.x + c * ahead + n * side, m.y + n * ahead - c * side, roomOf(b.manner));
   }
 }
+/** Metres from the front of a company to its rear. */
+const thickOf = (b: Body): number => b.plan.ranks * b.rank;
