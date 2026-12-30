@@ -7,7 +7,7 @@ const METRE = 2;
 const RADIAN = 360 / Math.PI;
 const FRONT = 128;
 /** Metres that a place may lie outside the ground it belongs to, as it does beside water at the edge. */
-const EDGE = 40;
+const EDGE = 80;
 /** More bends than a hand draws in one arrow. */
 const BENDS = 200;
 
