@@ -53,7 +53,7 @@ export const KINDS: Record<Kind, Strength> = {
   pikes: { mounted: false, speed: 2.4, turn: 0.3, attack: 0.055, stay: 1.2, mass: 1.6, charge: 0.1, ring: 30, shy: false, missile: null, guard: 0.35, cover: 0.7, refill: 0, carries: false, counts: true, sides: 1.5 },
   chariots: { mounted: true, speed: 11, turn: 0.5, attack: 0.02, stay: 4, mass: 1, charge: 1.6, ring: 0, shy: false, missile: null, guard: 1, cover: 3, refill: 0, carries: false, counts: false, once: true },
   elephants: { mounted: false, speed: 4.5, turn: 0.4, attack: 0.09, stay: 8, mass: 4, charge: 0.8, ring: 0, shy: false, missile: null, guard: 0.7, cover: 2, refill: 0, carries: false, counts: false, beast: true },
-  engines: { mounted: false, speed: 0, turn: 0.3, attack: 0, stay: 0.8, mass: 0.5, charge: 0, ring: 0, shy: false, missile: { range: 220, attack: 0.02, lasts: 600 }, guard: 1, cover: 0.5, refill: 0, carries: false, counts: false },
+  engines: { mounted: false, speed: 0, turn: 0, attack: 0, stay: 0.8, mass: 0.5, charge: 0, ring: 0, shy: false, missile: { range: 220, attack: 0.02, lasts: 600 }, guard: 1, cover: 0.5, refill: 0, carries: false, counts: false },
   baggage: { mounted: false, speed: 1.6, turn: 0.5, attack: 0, stay: 0.6, mass: 0.5, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
 };
 
@@ -154,6 +154,8 @@ export const RULES = {
   rough: 0.7,
   /** Once all enemies have fought for this many seconds, whoever is free goes for them. */
   helps: 10,
+  /** Metres that a beaten unit walks farther for every enemy in its way. */
+  barred: 100,
   /** How near a halted column closes up to the friends before it, in metres. */
   closeUp: 5,
   /** Seconds a unit keeps to a choice in a fight: the enemy before its front, or no longer to stand behind a friend. */

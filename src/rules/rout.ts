@@ -198,14 +198,24 @@ export function flee(war: Battle, b: Body) {
   if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20 || b.fled - b.got.time > RULES.caught.seconds) b.doing = "gone";
 }
 
-/** The place at the edge of the field a beaten unit makes for: homeward, and not far to walk. */
+/** The place at the edge of the field a beaten unit makes for: homeward, not far to walk, and not through the enemy. */
 function wayOut(war: Battle, b: Body): Vec {
   const { width, height } = war.scenario.ground;
   const [hx, hy] = war.homeOf(b);
   let best = { x: b.x + hx * (width + height), y: b.y + hy * (width + height) };
   let least = Infinity;
+  const barred = (p: Vec) => {
+    const [dx, dy] = [p.x - b.x, p.y - b.y];
+    const far = length(dx, dy) || 1;
+    return war.sides[1 - b.unit.side].filter((j) => {
+      const foe = war.bodies[j];
+      const [x, y] = [foe.x - b.x, foe.y - b.y];
+      const along = (x * dx + y * dy) / far;
+      return foe.fled < 0 && along > 0 && along < far && Math.abs(x * dy - y * dx) / far < foe.round + b.halfDepth;
+    }).length;
+  };
   for (const p of b.ways!.edge) {
-    const cost = b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
+    const cost = RULES.barred * barred(p) + b.ways!.reach(b, p) - 1.5 * ((p.x - b.x) * hx + (p.y - b.y) * hy);
     if (cost < least - 1e-6) [best, least] = [p, cost];
   }
   return best;
