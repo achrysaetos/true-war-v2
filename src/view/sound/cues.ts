@@ -1,0 +1,169 @@
+import type { Happening, Kind, Recording, Scenario, Side, Unit, UnitState, Vec } from "../../shared/types.ts";
+import { peopleOf } from "./peoples.ts";
+import type { Armies, LoopName, SoundName, Wanted } from "./synth/bank.ts";
+import type { Call } from "./synth/brass.ts";
+
+/** Horns, cries and crashes carry over the surf from anywhere on the field, and few of them sound at once. A small sound stays where it is. */
+export type Voice = "horn" | "cry" | "crash" | "small";
+
+export interface Cue {
+  sound: SoundName;
+  voice: Voice;
+  /** Whose sound it is. */
+  side: Side;
+  at: Vec;
+  /** 1 is the loudest thing on the field. */
+  loud: number;
+  /** When there is no room for all, the higher one is heard. */
+  rank: number;
+  /** Seconds after its happening. */
+  delay?: number;
+  rate?: number;
+}
+
+export interface Scene {
+  units: readonly Unit[];
+  states: readonly UnitState[];
+}
+
+const RANK = { small: 0, faint: 1, contact: 2, charge: 3, turned: 4, waver: 4, theirBreak: 5, myBreak: 6, general: 7, start: 8, end: 9 } as const;
+/** Seconds between loosing a volley and its landing. */
+const FLIGHT = 0.7;
+
+const other = (side: Side): Side => (side === 0 ? 1 : 0);
+const ridden = (kind: Kind) => kind === "cavalry" || kind === "lightCavalry";
+const standing = (s: UnitState) => s.doing !== "rout" && s.doing !== "gone";
+
+/** The player's men sound a little higher than the enemy's, whoever they are. */
+const pitch = (side: Side) => (side === 0 ? 1.05 : 0.9);
+
+function horn({ units, states }: Scene, unit: number, call: Call, loud: number, rank: number, delay = 0): Cue {
+  const { people, side } = units[unit];
+  return { sound: `horn.${peopleOf(people).horn(call)}.${call}`, voice: "horn", side, at: states[unit].at, loud, rank, delay };
+}
+
+function shouting(what: "cry" | "cheer", { units, states }: Scene, unit: number, loud: number, rank: number, delay = 0): Cue {
+  const { people, side } = units[unit];
+  return { sound: `${what}.${peopleOf(people).cry}`, voice: "cry", side, at: states[unit].at, loud, rank, delay, rate: pitch(side) };
+}
+
+const dismay = (side: Side, at: Vec, loud: number, rank: number, delay = 0): Cue => ({ sound: "dismay", voice: "cry", side, at, loud, rank, delay, rate: pitch(side) });
+
+function crash({ units }: Scene, h: Happening, loud: number, rank: number, rate: number): Cue {
+  const horses = ridden(units[h.unit].kind) || (h.foe >= 0 && ridden(units[h.foe].kind));
+  return { sound: horses ? "crash.horse" : "crash.foot", voice: "crash", side: units[h.unit].side, at: h.at, loud, rank, rate };
+}
+
+/** A side's units, those still standing first and then the nearest to a place. */
+function nearest({ units, states }: Scene, side: Side, at: Vec): number[] {
+  const far = (i: number) => (standing(states[i]) ? 0 : 1e6) + Math.hypot(states[i].at.x - at.x, states[i].at.y - at.y);
+  return units.flatMap((u, i) => (u.side === side ? [i] : [])).sort((a, b) => far(a) - far(b));
+}
+/** Those who gain by it: the foe named in the happening, or else the nearest enemy. */
+const gainer = (scene: Scene, h: Happening) => (h.foe >= 0 ? h.foe : nearest(scene, other(scene.units[h.unit].side), h.at)[0]);
+
+/** A blow in the flank or rear. The rules name the striker first. */
+function turned(scene: Scene, h: Happening, loud: number): Cue[] {
+  const [striker, struck] = h.foe < 0 ? [gainer(scene, h), h.unit] : [h.unit, h.foe];
+  const mine = scene.units[struck].side === 0;
+  return [
+    crash(scene, h, loud, RANK.turned, 0.84),
+    shouting("cry", scene, striker, mine ? 0.6 : 0.8, mine ? RANK.contact : RANK.turned, 0.25),
+    ...(mine ? [dismay(0, scene.states[struck].at, 0.75, RANK.turned, 0.35)] : []),
+  ];
+}
+
+/** A unit is lost. The player hears his own groan, or his own men cheering. */
+function lost(scene: Scene, h: Happening): Cue[] {
+  const won = gainer(scene, h);
+  return scene.units[h.unit].side === 0
+    ? [dismay(0, h.at, 1, RANK.myBreak), shouting("cheer", scene, won, 0.5, RANK.theirBreak, 0.9)]
+    : [shouting("cheer", scene, won, 1, RANK.theirBreak), dismay(1, h.at, 0.2, RANK.faint)];
+}
+
+/** The unit that blows for a whole army: the biggest of the people it has most of. */
+function trumpeter(units: readonly Unit[], side: Side): number {
+  const own = units.flatMap((u, i) => (u.side === side ? [i] : []));
+  const men = (i: number) => own.reduce((n, k) => n + (units[k].people === units[i].people ? units[k].men : 0), 0);
+  return own.reduce((a, b) => (men(b) - men(a) || units[b].men - units[a].men) > 0 ? b : a);
+}
+
+const shuffle = (scene: Scene, h: Happening, loud: number, delay = 0): Cue => ({ sound: ridden(scene.units[h.unit].kind) ? "settle.horse" : "settle.foot", voice: "small", side: scene.units[h.unit].side, at: h.at, loud, rank: RANK.small, delay });
+
+export const CUES: Record<Happening["kind"], (h: Happening, scene: Scene) => Cue[]> = {
+  charge: (h, scene) => [horn(scene, h.unit, "charge", 0.75, RANK.charge), shouting("cry", scene, h.unit, 0.75, RANK.charge, 0.7)],
+  contact: (h, scene) => [crash(scene, h, 0.7, RANK.contact, 1)],
+  flank: (h, scene) => turned(scene, h, 0.9),
+  rear: (h, scene) => turned(scene, h, 1),
+  volley: (h, scene) => {
+    const { people, side } = scene.units[h.unit], weapon = people === "balearic" ? "sling" : "javelin";
+    const small = { voice: "small", side, rank: RANK.small } as const;
+    return [
+      { ...small, sound: `volley.${weapon}`, at: h.at, loud: 0.45 },
+      ...(h.foe < 0 ? [] : [{ ...small, sound: `patter.${weapon}` as const, at: scene.states[h.foe].at, loud: 0.5, delay: FLIGHT }]),
+    ];
+  },
+  reflex: (h, scene) => [{ sound: "shout", voice: "small", side: scene.units[h.unit].side, at: h.at, loud: 0.5, rank: RANK.small, rate: 0.95 }, shuffle(scene, h, 0.5, 0.35)],
+  arrive: (h, scene) => [ridden(scene.units[h.unit].kind) ? shuffle(scene, h, 0.5) : { ...shuffle(scene, h, 0.55), sound: "grounded" }],
+  waver: (h, scene) => {
+    const { side } = scene.units[h.unit];
+    return [side === 0 ? dismay(0, h.at, 0.7, RANK.waver) : dismay(1, h.at, 0.18, RANK.faint)];
+  },
+  break: (h, scene) => [...lost(scene, h), ...(scene.units[h.unit].side === 0 ? [horn(scene, h.unit, "withdraw", 0.9, RANK.myBreak, 0.4)] : [])],
+  destroyed: (h, scene) => lost(scene, h),
+  general: (h, scene) => {
+    const mine = scene.units[h.unit].side === 0, at = gainer(scene, h);
+    return [
+      mine ? horn(scene, h.unit, "withdraw", 1, RANK.general) : horn(scene, trumpeter(scene.units, 0), "rally", 1, RANK.general),
+      mine ? dismay(0, h.at, 1, RANK.general, 0.3) : shouting("cheer", scene, at, 1, RANK.general, 0.3),
+    ];
+  },
+};
+
+export const startCues = (scene: Scene): Cue[] => [horn(scene, trumpeter(scene.units, 0), "advance", 0.9, RANK.start), horn(scene, trumpeter(scene.units, 1), "advance", 0.65, RANK.start, 1.5)];
+
+export function endCues(scene: Scene, winner: Side | null): Cue[] {
+  const call = (side: Side, what: Call, loud: number, delay = 0) => horn(scene, trumpeter(scene.units, side), what, loud, RANK.end, delay);
+  if (winner === null) return [call(0, "halt", 0.9), call(1, "halt", 0.65, 1.2)];
+  const glad = nearest(scene, winner, scene.states[trumpeter(scene.units, winner)].at).filter((i, n) => n === 0 || standing(scene.states[i])).slice(0, 3);
+  const loud = winner === 0 ? 1 : 0.5;
+  return [
+    call(winner, "rally", loud),
+    ...(winner === 0 ? [] : [call(0, "withdraw", 1, 0.8)]),
+    ...glad.map((i, n) => shouting("cheer", scene, i, loud * 0.9 ** n, RANK.end, 0.3 + 1.4 * n)),
+  ];
+}
+
+/** What is heard when this unit is set down on the plan. */
+export const setDown = ({ units, states }: Scene, unit: number): Cue => ({ sound: ridden(units[unit].kind) ? "settle.horse" : "settle.foot", voice: "small", side: units[unit].side, at: states[unit].at, loud: 0.3, rank: RANK.small });
+export const pencilTick = (at: Vec): Cue => ({ sound: "pencilTick", voice: "small", side: 0, at, loud: 0.12, rank: RANK.small });
+
+/** Two units that meet both report it. The second report within a moment is the same meeting. */
+export function heardOnce({ happenings }: Recording): Happening[] {
+  const met = new Map<string, number>();
+  return [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
+    if (h.kind !== "contact" || h.foe < 0) return true;
+    const pair = `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`, last = met.get(pair) ?? -Infinity;
+    met.set(pair, h.time);
+    return h.time - last > 2;
+  });
+}
+
+const LOOPS: readonly LoopName[] = ["march", "hoovesFar", "roarMine", "roarTheirs", "clashFar", "clashNear", "hoovesNear", "alarm", "rout", "murmur"];
+
+/** Every sound this battle can call for, those needed first at the front. */
+export function soundsFor({ units }: Scenario): Wanted {
+  const people = (side?: Side) => [...new Set(units.filter((u) => side === undefined || u.side === side).map((u) => u.people))].map(peopleOf);
+  const cries = [...new Set(people().map((p) => p.cry))];
+  const horns = (call: Call, of = people()) => of.map((p) => `horn.${p.horn(call)}.${call}` as const);
+  const chiefs = ([0, 1] as const).map((side) => peopleOf(units[trumpeter(units, side)].people));
+  const armies: Armies = [[...new Set(people(0).map((p) => p.cry))], [...new Set(people(1).map((p) => p.cry))]];
+  const slings = units.some((u) => u.people === "balearic"), darts = units.some((u) => u.people !== "balearic");
+  const names: SoundName[] = [
+    "openAir", "wind", "river", "pencil", "pencilTick", "settle.foot", "settle.horse", ...horns("advance", chiefs), "march", "tramp.tight", "tramp.loose", "hoovesFar",
+    ...horns("charge"), ...cries.map((c) => `cry.${c}` as const), "crash.foot", "crash.horse", ...LOOPS, "dismay", ...cries.map((c) => `cheer.${c}` as const),
+    ...horns("withdraw"), ...horns("rally", chiefs), ...horns("halt", chiefs), "shout", "grounded", ...(darts ? (["volley.javelin", "patter.javelin"] as const) : []), ...(slings ? (["volley.sling", "patter.sling"] as const) : []),
+    "shieldWood", "shieldBoss", "blades", "helmet", "mail", "flesh", "hoof", "grunt", "hurt",
+  ];
+  return { names: [...new Set(names)], armies };
+}
