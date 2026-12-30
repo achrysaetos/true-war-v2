@@ -72,15 +72,25 @@ export const cannae: Scenario = {
   id: "cannae",
   title: "Cannae",
   date: "2 August 216 BC",
-  story:
-    "Rome has brought the largest army it ever raised, and it will come straight at your centre. You are Hannibal. You have fewer foot, better horse, and Libyan veterans to place where they hurt most.",
   scale: SCALE,
   ground: groundOf("cannae", SCALE, 1000, 700),
   armies: [
-    { name: "Carthage", general: "Hannibal", strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: hannibal },
-    { name: "Rome", general: "Varro", strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro },
+    {
+      name: "Carthage", general: "Hannibal",
+      story:
+        "Rome has brought the largest army it ever raised, and it will come straight at your centre. You are Hannibal. You have fewer foot, better horse, and Libyan veterans to place where they hurt most.",
+      strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: hannibal,
+    },
+    {
+      name: "Rome", general: "Varro",
+      story:
+        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 5:00 from now, and before his riders come round behind you.",
+      strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro,
+    },
   ],
   units,
+  // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
+  other: { goal: { holds: 0, until: 300 } },
   groups: {
     hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },

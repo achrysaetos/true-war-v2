@@ -36,6 +36,7 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
       return true;
     }
     const { end } = b.order;
+    b.forms = !!end;
     b.post = { x: b.x, y: b.y, fx: end ? cos(end.facing) : b.post.fx, fy: end ? sin(end.facing) : b.post.fy };
     war.tell("arrive", war.bodies.indexOf(b), -1);
   }
@@ -49,11 +50,12 @@ function beyond(war: Battle, b: Body, to: Vec) {
   return dx * (to.x - from.x) + dy * (to.y - from.y) > 0 && dx * (on.x - to.x) + dy * (on.y - to.y) > 0 && (!war.ways || war.ways.open(b, on) || war.ways.reach(b, on) < war.ways.reach(to, on));
 }
 
-/** Takes up the width drawn for the end of the path. */
+/** Takes up the front drawn for the end of the path. */
 export function reshape(war: Battle, b: Body): boolean {
-  const width = b.order.end?.width;
-  if (width === undefined || !b.route.length) return false;
-  if (Math.abs(width - b.full) < 0.01) return false;
+  if (!b.forms) return false;
+  const { width } = b.order.end!;
+  b.forms = Math.abs(width - b.full) > 0.01 || b.fx * b.post.fx + b.fy * b.post.fy < 0.9999;
+  if (!b.forms) return false;
   b.full += clamp(width - b.full, -8 * TICK, 8 * TICK);
   if (!war.ways) resize(b, b.full);
   b.wx = b.post.fx;
