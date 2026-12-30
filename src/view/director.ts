@@ -1046,7 +1046,7 @@ export class Director {
         // time enough to see from above where he stands
         const over = this.above(turning!);
         this.queue.push({ ...over, of: undefined, dwells: false, stay: 2.5, until: at - lead - this.cost(over.pose(at, 0, 0), arrive) });
-      } else if (faces) faces.stay += clamp(spare, 0, 7);
+      } else if (faces) faces.stay += clamp(spare, 0, 2);
       // rather than look down on one place until something happens there, it goes to those who fight in the meantime
       if (turning && his === undefined && spare > WAITING) {
         const close = this.down(now + 8, best.x, best.y, true).map((s) => ({ ...s, until: undefined, stay: Math.min(s.stay, spare / 2) }));

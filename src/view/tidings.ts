@@ -130,8 +130,8 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     const units = Array.from({ length: d.units }, (_, k) => d.first + k), going = units.filter((u) => course.frames.at(-1)![u].because === "path" && wentHome(course.frames.at(-1)![u]));
     // an arrow that leads through the enemy and out behind him is no retreat
     if (going.length * 2 <= d.units || course.frames.some((f) => going.some((u) => f[u].doing === "charge" || f[u].doing === "fight"))) return;
-    // they may set out at once, and then the generals are named first
-    const s = Math.max(PRESENTED[1] + SOON / 2, course.frames.findIndex((f) => going.some((u) => f[u].doing === "march")) * course.step * K);
+    // they may set out at once, and then the generals are named first; nor does it cut into the meeting of the lines
+    const sets = Math.max(PRESENTED[1] + SOON / 2, course.frames.findIndex((f) => going.some((u) => f[u].doing === "march")) * course.step * K), s = Math.abs(sets - began) < SOON ? began + SOON : sets;
     add(s, spot(s, (u) => going.includes(u.unit)), d.side, SIDE, `${called(d.name)} ${verb(d.name, "march")} off the field, as ordered`, { about: i, tale: 0.7 });
   });
   for (const { name, unit, second } of rec.falls) {
