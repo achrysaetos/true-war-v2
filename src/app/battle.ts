@@ -1,6 +1,7 @@
 import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { measure } from "../end/measure.ts";
+import { nameOf } from "../end/moments.ts";
 import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
 import { clock, duration } from "../shared/moment.ts";
@@ -120,7 +121,7 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     };
     const texts = heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story);
     if (!note && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. Fight it, or draw a better one.` }));
-    if (flat) texts.append(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
+    if (flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
     drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), texts, [unfold(null, 0)]);
   }
 
@@ -176,8 +177,8 @@ export async function openBattle({ scenario: given, keep: name, onward, note, ru
     });
     line.setAttribute("aria-label", "Time");
     const marks = recording.happenings.filter((h) => h.kind === "break").map((h) => {
-      const { name, side } = scenario.units[h.unit];
-      const mark = element("button", { className: `mark side-${side}`, title: `${name} broke`, onclick: () => (time = Math.max(0, h.time - 4)) });
+      const { side } = scenario.units[h.unit], name = nameOf(scenario, h.unit);
+      const mark = element("button", { className: `mark side-${side}`, title: `Some of ${name} broke`, onclick: () => (time = Math.max(0, h.time - 4)) });
       mark.setAttribute("aria-label", `See ${name} break`);
       mark.style.left = `${(h.time / end) * 100}%`;
       return mark;

@@ -2,7 +2,8 @@ import "./ending.css";
 import { corners } from "../shared/formation.ts";
 import type { FieldView, Recording, Scenario, Side, Vec } from "../shared/types.ts";
 import { lostBy } from "./measure.ts";
-import { type Moment, moments, nameOf, tell, type Words } from "./moments.ts";
+import { type Moment, moments, tell } from "./moments.ts";
+import { spoken } from "./spoken.ts";
 
 export interface Ending {
   /** Draws the next picture. */
@@ -48,7 +49,7 @@ const line = (points: Vec[]) => points.map((p) => `${p.x.toFixed(1)},${p.y.toFix
 
 /** After the battle: who won, and the one or two moments that decided it, drawn on the field itself. */
 export function createEnding(host: HTMLElement, field: FieldView, scenario: Scenario, recording: Recording, ways: Ways): Ending {
-  const { units, armies } = scenario;
+  const { armies } = scenario;
   const { winner, why } = recording.outcome;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const told = moments(scenario, recording);
@@ -56,7 +57,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const box = document.createElement("section");
   box.className = "ending";
   const count = (side: Side) => lostBy(scenario, recording, side).toLocaleString("en");
-  box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="ways"><button class="again">Watch this moment</button><button class="branch">New orders from here</button><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer>`;
+  box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="here"><button class="again">Watch this moment</button><button class="branch">New orders from here</button></div><div class="ways"><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
   find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
@@ -68,31 +69,22 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
     button.onclick = go;
     find(".main").before(button);
   }
-  const again = find<HTMLButtonElement>(".again");
-  again.hidden = !told.length;
-  again.onclick = () => ways.watch(from(told[shown]));
+  /** What can be done with the moment on show stands under its own words. */
+  const here = find<HTMLElement>(".here");
+  here.hidden = !told.length;
+  find<HTMLButtonElement>(".again").onclick = () => ways.watch(from(told[shown]));
   const branch = find<HTMLButtonElement>(".branch");
-  branch.hidden = !told.length || !ways.branch;
   branch.onclick = () => ways.branch?.(from(told[shown]));
   const beside = find<HTMLButtonElement>(".beside");
   beside.hidden = !ways.compare;
   beside.onclick = () => ways.compare?.();
 
-  const words = (parts: Words) =>
-    parts.map((part, i) => {
-      if (typeof part === "string") return part;
-      const name = document.createElement("span");
-      name.className = `side-${units[part].side}`;
-      const called = nameOf(scenario, part);
-      name.textContent = i ? called : called[0].toUpperCase() + called.slice(1);
-      return name;
-    });
   const choices = told.map((moment, i) => {
     const { what, then } = tell(scenario, moment);
     const choice = document.createElement("button");
     const [title, rest] = [document.createElement("strong"), document.createElement("span")];
-    title.append(...words(what));
-    rest.append(...words(then));
+    title.append(...spoken(scenario, what));
+    rest.append(...spoken(scenario, then));
     choice.append(title, rest);
     choice.onclick = () => ((alone = true), show(i));
     const item = document.createElement("li");
@@ -114,6 +106,9 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
     stood = 0;
     time = still ? told[i].time : from(told[i]);
     choices.forEach((c, n) => c.setAttribute("aria-pressed", String(n === i)));
+    choices[i].after(here);
+    // From the very start it would be the plan itself.
+    branch.hidden = !ways.branch || !from(told[i]);
     draw = marks(find<SVGSVGElement>("svg"), field, scenario, recording, told[i]);
   }
 
