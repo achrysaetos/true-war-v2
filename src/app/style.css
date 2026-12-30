@@ -29,9 +29,12 @@ button.main:hover { background: var(--madder); }
 #field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #page { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 20px 24px; }
 #page button, #page input { pointer-events: auto; }
+#page header, #page .bar button:not(.main), .corner { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 10px var(--paper), 0 0 18px var(--paper); }
 #page .bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 #page .line { flex: 1; position: relative; display: flex; }
 #page .line input { flex: 1; margin: 0; accent-color: var(--ink); }
+/* Over a crowd of men the time line and its buttons need paper of their own. */
+#page .bar:has(.line) { margin: 0 -24px -20px; padding: 28px 24px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 88%, transparent) 60%); }
 @media (max-width: 700px) {
   #page .bar:has(.line) { flex-wrap: wrap; gap: 0 8px; }
   #page .bar .line { order: -1; flex: 1 0 100%; }
@@ -42,6 +45,6 @@ button.main:hover { background: var(--madder); }
 #page .mark.side-1::after { background: var(--theirs); }
 #page header p { margin-top: 6px; color: var(--soft); max-width: 44ch; transition: opacity 0.6s; }
 #page header .back { padding: 0; }
-#page header p.read { opacity: 0; }
+#page header p.read:not(.stays) { opacity: 0; }
 .corner { position: fixed; top: 12px; right: 12px; color: var(--soft); }
 #page header h1 { padding-right: 160px; }

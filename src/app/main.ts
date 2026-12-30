@@ -39,7 +39,8 @@ async function show() {
 }
 
 addEventListener("keydown", (e) => {
-  if (e.code !== "Space" || e.target instanceof HTMLButtonElement) return;
+  // A button pressed with the mouse keeps the focus, but whoever then presses Space means the battle.
+  if (e.code !== "Space" || (e.target instanceof HTMLButtonElement && e.target.matches(":focus-visible"))) return;
   const pause = find("page").querySelector<HTMLButtonElement>(".pause");
   if (pause) (e.preventDefault(), pause.click());
 });
