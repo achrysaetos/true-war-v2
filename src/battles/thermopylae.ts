@@ -77,6 +77,9 @@ const xerxes = march(1, (id, group) => {
   return group === "immortals" ? round(north) : lanes(north ? 18 : -18);
 });
 
+/** The road from the west, and the path over the mountain that comes down behind the pass. */
+const APPROACH = { min: at(-790, -430), max: at(-230, 0) }, PATH = { min: at(500, -430), max: at(860, 0) };
+
 export const thermopylae: Scenario = {
   id: "thermopylae",
   title: "Thermopylae",
@@ -107,10 +110,10 @@ export const thermopylae: Scenario = {
     thebans: { name: "Thebans", leader: { name: "Leontiades", with: "thebans" } },
     helots: { name: "Helots" },
     allies: { name: "Allies of the Peloponnese and Locris" },
-    medes: { name: "Medes", leader: { name: "Tigranes", with: "medes-1" } },
-    cissians: { name: "Cissians", leader: { name: "Anaphes", with: "cissians-1" } },
-    persians: { name: "Persians", leader: { name: "Abrocomes", with: "persians-1" } },
-    sacae: { name: "Sacae", leader: { name: "Hystaspes", with: "sacae-1" } },
-    immortals: { name: "Immortals", leader: { name: "Hydarnes", with: "immortals-1" } },
+    medes: { name: "Medes", leader: { name: "Tigranes", with: "medes-1" }, zone: APPROACH },
+    cissians: { name: "Cissians", leader: { name: "Anaphes", with: "cissians-1" }, zone: APPROACH },
+    persians: { name: "Persians", leader: { name: "Abrocomes", with: "persians-1" }, zone: APPROACH },
+    sacae: { name: "Sacae", leader: { name: "Hystaspes", with: "sacae-1" }, zone: APPROACH },
+    immortals: { name: "Immortals", leader: { name: "Hydarnes", with: "immortals-1" }, zone: PATH },
   },
 };

@@ -238,13 +238,16 @@ test("a small unit can be grabbed from 14 pixels off, or 22 by touch, and the ne
   assert.deepEqual([grab(v(245, 200)), grab(v(255, 200))].map((g) => "unit" in g && g.unit), ["a", "b"]);
 });
 
-test("a thin wall stops an arrow, and its gate lets one through", () => {
+test("an arrow pulled straight through a wall goes by its gate, and stops where there is no way", () => {
   const wall = (from: number, to: number) => ({ kind: "river" as const, outline: [v(800, from), v(802, from), v(802, to), v(800, to)] });
   const gated = new Hand({ ...scenario, ground: { ...scenario.ground, areas: [wall(0, 200), wall(210, 700)] } }, 1);
-  const end = (...way: Vec[]) => gated.drag({ ...fresh, picked: ["c"] }, { on: "arrow", unit: "c", kept: [v(700, 100)] }, way).orders.c.path.at(-1)!;
-  assert.ok(end(v(700, 120), v(900, 120)).x < 800);
-  assert.ok(end(v(700, 120), v(900, 500)).x < 800);
-  near(end(v(700, 120), v(760, 205), v(900, 205)), v(900, 205));
+  const closed = new Hand({ ...scenario, ground: { ...scenario.ground, areas: [wall(-10, 1000)] } }, 1);
+  const pull = (hand: Hand, ...way: Vec[]) => hand.drag({ ...fresh, picked: ["c"] }, { on: "arrow", unit: "c", kept: [v(700, 100)] }, way).orders.c.path;
+  const round = pull(gated, v(700, 120), v(900, 120));
+  near(round.at(-1)!, v(900, 120));
+  assert.ok(round.slice(1).every((p, i) => (round[i].x < 801) === (p.x < 801) || Math.abs((round[i].y + p.y) / 2 - 205) < 5), "through the gate");
+  near(pull(gated, v(700, 120), v(760, 205), v(900, 205)).at(-1)!, v(900, 205));
+  assert.ok(pull(closed, v(700, 120), v(900, 120)).at(-1)!.x < 800);
 });
 
 test("an arrow counts as walked only up to whoever meets them first, unless they were sent against him", () => {
@@ -326,4 +329,41 @@ test("a group with ground of its own stays on it, and is sent to the ground of i
   assert.ok(moved.start.at.x > at.x + 50 && !moved.path.length);
   const sent = pull(line[0], v(at.x, 200));
   assert.ok(sent.path.length > 0 && sent.start.at.y >= own.min.y);
+});
+
+test("men who turn round to attack somebody behind them give no ground", () => {
+  const behind = new Hand({ ...scenario, armies: [scenario.armies[0], { ...scenario.armies[1], plan: [order("foe", 200, 40, -UP)] }] }, 1);
+  const { orders } = behind.drag({ ...fresh, picked: ["a"] }, { on: "arrow", unit: "a", kept: [v(200, 200)] }, [v(200, 190), v(200, 40)]);
+  assert.equal(orders.a.target, "foe");
+  assert.ok(!behind.givesGround(behind.pieces(orders).find(({ units }) => units.includes("a"))!));
+});
+
+test("where arrows end together, the hand takes that of whoever is picked", () => {
+  const end = v(500, 600), both = { ...fresh.orders, a: { ...fresh.orders.a, path: [end] }, c: { ...fresh.orders.c, path: [end] } };
+  for (const unit of ["a", "c"]) {
+    const grip = hand.feel({ orders: both, picked: [unit] }, end);
+    assert.ok(grip.on === "arrow" && grip.unit === unit);
+  }
+});
+
+test("a march bent onto an enemy ends there and attacks him", () => {
+  const sent = { orders: { ...fresh.orders, c: { ...fresh.orders.c, path: [v(700, 600)] } }, picked: ["c"] };
+  const { c } = drag(sent, v(700, 350), v(200, 500)).orders;
+  assert.equal(c.target, "foe");
+  near(c.path.at(-1)!, v(200, 500));
+});
+
+test("the gap between two units of an enemy line belongs to that line", () => {
+  const pair = new Hand({
+    ...scenario, units: [...scenario.units.map((u) => (u.id === "foe" ? { ...u, group: "wing" } : u)), { ...unit("foe-2", 1), group: "wing" }],
+    armies: [scenario.armies[0], { ...scenario.armies[1], plan: [order("foe", 200, 500, -UP), order("foe-2", 280, 500, -UP)] }],
+  }, 1);
+  const at = (x: number) => pair.drag({ ...fresh, picked: ["c"] }, { on: "arrow", unit: "c", kept: [v(700, 100)] }, [v(700, 130), v(x, 500)]).orders.c.target;
+  assert.ok(at(240));
+  assert.equal(at(330), undefined);
+});
+
+test("the end of a stepped line is taken beside whoever stands there", () => {
+  const { left, right } = hand.handles({ orders: fresh.orders, picked: ["b", "c"] })!;
+  assert.deepEqual([left.y, right.y].map(Math.round), [200, 100]);
 });
