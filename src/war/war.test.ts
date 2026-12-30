@@ -12,7 +12,7 @@ const unitsOf = (id: string) => chapter.units[id].map((u) => (typeof u === "stri
 const own = (s: Scenario, id: string) => s.units.filter((u) => unitsOf(id).includes(u.id));
 const standing = (strength: number, marks = 0) => ({ strength, marks, deeds: [] });
 
-for (const { battle, units } of hannibal.chapters)
+for (const { battle, units, next } of hannibal.chapters)
   test(`the lasting bodies at ${battle.title} are its units, each whole`, () => {
     const side = battle.armies.findIndex((a) => a.name === hannibal.army);
     const held = new Map<string, number>();
@@ -21,6 +21,7 @@ for (const { battle, units } of hannibal.chapters)
       assert.equal(battle.units.find((u) => u.id === unit)?.side, side, unit);
       assert.equal(share, 1, unit);
     }
+    assert.deepEqual(Object.keys(next).sort(), Object.keys(units).sort(), "each has something to do");
     for (const id in units) assert.ok(hannibal.bodies[id], `${id} has no name`);
   });
 
@@ -41,15 +42,15 @@ test("a worn body stands as wide and thinner, and its marks make it stronger", (
   assert.ok(field(hannibal, chapter, rows).armies[0].strength < chapter.battle.armies[0].strength);
 });
 
-test("new men go to the bodies in the order they were chosen, until there are none, and cost a mark", () => {
+test("new men go to the bodies in the order they were chosen, until there are none", () => {
   const roll: Roll = { boii: standing(0.5, 2), horse: standing(0.5, 1), "libyans-1": standing(0.5) };
-  const { rows, left } = muster(hannibal, { ...chapter, joined: { men: 5000, who: "" } }, roll, ["horse", "boii", "libyans-1"]);
+  const { rows, left } = muster(hannibal, { ...chapter, joined: 5000 }, roll, ["horse", "boii", "libyans-1"]);
   const [horse, boii, libyans] = ["horse", "boii", "libyans-1"].map((id) => rows.find((r) => r.id === id)!);
   assert.equal(left, 0);
   assert.equal(horse.old + horse.fresh, horse.places);
   assert.equal(boii.fresh, 5000 - horse.fresh);
   assert.equal(libyans.fresh, 0);
-  assert.deepEqual([horse.marks, boii.marks, libyans.marks], [0, 1, 0]);
+  assert.deepEqual([horse.marks, boii.marks, libyans.marks], [1, 2, 0]);
 });
 
 test("after a battle a body has the men it was seen to have left, and a mark unless it broke or stood by", () => {

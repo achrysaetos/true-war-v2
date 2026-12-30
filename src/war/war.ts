@@ -19,10 +19,12 @@ export interface Chapter {
   battle: Scenario;
   /** What has happened since the battle before. */
   story: string;
+  /** What each body has to do in the commander's own plan, in a few words. */
+  next: Record<string, string>;
   /** Which units of the battle each body fights as, or its share of a unit in which bodies stand mixed. Units that no body fights as are there for this battle only. */
   units: Record<string, (string | [unit: string, share: number])[]>;
-  /** The men who have joined since the battle before, and who they are. */
-  joined?: { men: number; who: string };
+  /** How many men have joined since the battle before: too few for every empty place, or there is nothing to choose. */
+  joined?: number;
 }
 
 /** All that a body keeps from one battle to the next. */
@@ -64,7 +66,7 @@ const side = (war: War, battle: Scenario) => {
 
 /** The army before a battle, and the new men still without a place. The bodies in `filled` take new men, the first of them first. */
 export function muster(war: War, chapter: Chapter, roll: Roll, filled: string[]): { rows: Row[]; left: number } {
-  let left = chapter.joined?.men ?? 0;
+  let left = chapter.joined ?? 0;
   const rows = Object.keys(chapter.units).map((id): Row => {
     const { strength, marks, deeds } = roll[id] ?? FRESH;
     const places = Math.round(parts(chapter.units, id).reduce((n, [u, share]) => n + share * heads(chapter.battle, unitOf(chapter.battle, u)), 0));
@@ -75,7 +77,6 @@ export function muster(war: War, chapter: Chapter, roll: Roll, filled: string[])
     if (!row) continue;
     row.fresh = Math.min(left, row.places - row.old);
     left -= row.fresh;
-    if (row.fresh) row.marks = Math.max(0, row.marks - 1);
   }
   return { rows, left };
 }
@@ -108,7 +109,7 @@ export function field(war: War, { battle, units }: Chapter, rows: Row[]): Scenar
       quality: (u.quality ?? 1) * (1 + mean((row) => row.marks) * MARK),
       ...(group && { group }),
       ...(u.companies && { companies: { ...u.companies, ranks: Math.max(1, Math.round(u.companies.ranks * share)) } }),
-      worth: one ? [spelled(one.marks)] : mixed.map(({ row }) => `${row.name} with ${spelled(row.marks)}`),
+      worth: one ? (one.marks ? [spelled(one.marks)] : []) : mixed.filter(({ row }) => row.marks).map(({ row }) => `${row.name} with ${spelled(row.marks)}`),
     };
   });
   const [ours, theirs] = scenario.armies;

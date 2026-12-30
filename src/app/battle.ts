@@ -26,6 +26,8 @@ export interface Match {
   onward?: (plan: Plan, recording: Recording) => Onward[];
   /** Said at the ending about this plan. */
   note?: (plan: Plan, recording: Recording) => string;
+  /** What an ending means beyond this battle, said after how it is measured. `turned` when new orders were given in the middle of it. */
+  stake?: (recording: Recording, turned: boolean) => string;
   /** Other rules than those of this page, and the file they come from. */
   rules?: { simulate: Simulate; plain: typeof plain; file?: string };
   /** Shows the battle of the starting plan at once. */
@@ -42,7 +44,7 @@ export interface Page {
 }
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario: given, keep: name, opening, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, opening, onward, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
   const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const field = await createField(find("field"), scenario);
@@ -232,7 +234,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       ...(last && { compare: () => comparing(attempt, last) }),
       // They speak of a plan alone, and with new orders in the middle it was another battle.
       ...(!attempt.turns.length && { onward: onward?.(attempt.plan, recording) }),
-      note: note ? (attempt.turns.length ? undefined : note(attempt.plan, recording)) : measured(attempt, recording),
+      note: note ? (attempt.turns.length ? undefined : note(attempt.plan, recording)) : [measured(attempt, recording), stake?.(recording, !!attempt.turns.length)].filter(Boolean).join(" "),
     });
     clear = () => shown.dispose();
     tick = shown.tick;
