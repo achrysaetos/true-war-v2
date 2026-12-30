@@ -232,7 +232,7 @@ export class Director {
     this.volleys(scene(time), before, near, score);
     if (this.rate < 2.5) this.feet(scene(time), before, near, score);
     this.herds(scene(time), before, near, score);
-    this.chases(scene(time), scene(last), time > decided, before, near, score);
+    this.chases(scene(time), scene(last), before, near, score);
     if (near.near > 0.01) this.blows(scene(time), before, near, score);
   }
 
@@ -371,10 +371,10 @@ export class Director {
   }
 
   /** A pursuit is heard from its first yell for as long as it lasts. */
-  private chases(scene: Scene, was: Scene, decided: boolean, last: number, near: Hearing, score: Score) {
+  private chases(scene: Scene, was: Scene, last: number, near: Hearing, score: Score) {
     scene.states.forEach((s, unit) => {
       const turn = (t: number) => Math.floor(t / HUNT + chance(unit, 0, 13)), first = was.states[unit].doing !== "pursue";
-      if (s.doing === "pursue" && (first || turn(this.heard) !== turn(last))) this.sound(chasing(scene, unit, first, decided), near, turn(this.heard), score);
+      if (s.doing === "pursue" && (first || turn(this.heard) !== turn(last))) this.sound(chasing(scene, unit, first), near, turn(this.heard), score);
     });
   }
 

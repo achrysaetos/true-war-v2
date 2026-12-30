@@ -14,7 +14,7 @@ export type LoopName =
 export type ShotName =
   | "blades" | "shieldWood" | "shieldBoss" | "helmet" | "mail" | "flesh" | "javelinShield" | "passJavelin" | "passSling" | "passArrow" | "arrowShield" | "body" | "hoof" | "footGeared" | "footLight"
   | "grunt" | "shout" | "hurt" | "pant" | "wail" | "mutter" | "whinny" | "snort"
-  | "tramp.tight" | "tramp.loose" | "crash.foot" | "crash.horse" | "strike.foot" | "strike.horse" | "giveWay" | `volley.${"javelin" | "sling" | "arrow"}` | `patter.${"javelin" | "sling" | "arrow"}`
+  | "tramp.tight" | "tramp.loose" | "crash.foot" | "crash.horse" | "strike.foot" | "strike.horse" | "giveWay" | "gallop" | `volley.${"javelin" | "sling" | "arrow"}` | `patter.${"javelin" | "sling" | "arrow"}`
   | "drum" | "bells" | "tread" | "trumpeting" | "rumble" | "settle.elephant" | "engineShot" | "winding"
   | "settle.foot" | "settle.horse" | "grounded" | "dismay" | "pencilTick"
   | `voice.${v.CryStyle}` | `cry.${v.CryStyle}` | `joy.${v.CryStyle}` | `cheer.${v.CryStyle}` | `horn.${HornName | "drums"}.${Call}`;
@@ -211,6 +211,7 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     "crash.horse": shot(3, 0.95, (r, hoof, wood, body, grunt, shout, whinny) => crash(r, 0.25, [burst(r, 1.5, 70, 0.3, [[hoof, 30], [wood, 16], [body, 10]], 0.75, 1), burst(r, 1.6, 26, 0.4, [[grunt, 9], [shout, 8], [whinny, 4]])]), ["hoof", "shieldWood", "body", "grunt", "shout", "whinny"]),
     "strike.foot": shot(2, 0.95, (r, wood, body, shout, hurt) => strike(r, 0.45, wood, body, [...shout, ...hurt]), ["shieldWood", "body", "shout", "hurt"]),
     "strike.horse": shot(2, 0.95, (r, hoof, wood, body, hurt, whinny) => strike(r, 0.7, [...hoof, ...wood], body, [...hurt, ...hurt, ...whinny]), ["hoof", "shieldWood", "body", "hurt", "whinny"]),
+    gallop: shot(1, 0.9, (r, hoof) => fadeEnds(soften(scaleTo(gallop(r, hoof, 3.2, 3), peak, 3), 1), 0.25, 0.8), ["hoof"]),
     // Shields thrown down, men crying out one after another, and feet that run and are gone.
     giveWay: shot(2, 0.95, (r, wood, boss, hurt, shout, foot) => {
       const out = seconds(3.6);
@@ -247,7 +248,7 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
       return out;
     }, ["shieldWood", "footGeared"]),
     // Forty throats, each a little late. More of them, or all at once, blur into wind.
-    dismay: shot(3, 0.9, (r, wail, hurt, shout) => fadeEnds(burst(r, 3.6, 38, 0.7, [[wail, 15], [hurt, 25], [shout, 60]], 0.75, 1), 0, 0.5), ["wail", "hurt", "shout"]),
+    dismay: shot(2, 0.9, (r, wail, hurt, shout) => fadeEnds(burst(r, 3.6, 38, 0.7, [[wail, 15], [hurt, 25], [shout, 60]], 0.75, 1), 0, 0.5), ["wail", "hurt", "shout"]),
   };
   for (const style of Object.keys(CROWD) as v.CryStyle[]) {
     const { men, ragged, length } = CROWD[style];

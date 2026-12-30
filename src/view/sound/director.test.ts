@@ -104,11 +104,15 @@ test("the last break does not cover how the battle ended", () => {
   assert.ok(named(shots, "horn.carnyx.rally")[0].gain > 0.7 && named(shots, "giveWay").length);
 });
 
-test("riders who catch the beaten make them cry out, but not once the battle is decided", () => {
-  const caught = (decided: number) => ({ ...staged({ seconds: 20, changes: [undefined, (t) => ({ doing: t < 4 ? "stand" : "pursue", foe: 3 }), undefined, { doing: "rout" }], happenings: [{ time: 8, kind: "charge", unit: 1, foe: 3, at: { x: 640, y: 350 } }] }), outcome: { winner: 0 as const, time: decided, why: "", lost: [0, 0] as [number, number] } });
-  const during = watch(caught(20), { from: 3, to: 12 }).shots, after = watch(caught(3.5), { from: 3, to: 12 }).shots;
-  assert.ok(named(during, "hurt").length && named(during, "strike").length === 1);
-  assert.ok(!named(after, "hurt").length && !named(after, "strike").length && named(after, "cry").length);
+test("riders who catch the beaten make them cry out", () => {
+  const { shots } = watch(staged({ seconds: 12, changes: [undefined, (t) => ({ doing: t < 4 ? "stand" : "pursue", foe: 3 }), undefined, { doing: "rout" }] }), { from: 3, to: 11 });
+  assert.ok(named(shots, "hurt").length);
+});
+
+test("nothing strikes once the battle is decided", () => {
+  const hit = (["contact", "charge", "rear"] as const).map((kind, i): Happening => ({ time: 6 + i, kind, unit: 1, foe: 3, at: { x: 640, y: 350 } }));
+  const heard = (decided: number) => watch({ ...staged({ seconds: 12, happenings: hit }), outcome: { winner: 0, time: decided, why: "", lost: [0, 0] } }, { from: 3, to: 10 }).shots.filter((s) => /^(crash|strike)/.test(s.sound));
+  assert.ok(heard(11).length === 3 && heard(5).length === 0);
 });
 
 test("everyday noise steps back while a unit breaks", () => {
@@ -117,12 +121,12 @@ test("everyday noise steps back while a unit breaks", () => {
   assert.ok(crash([falls, meets(6)]) < 0.4 * crash([meets(6)]));
 });
 
-test("a pursuit is heard from its first yell until it ends", () => {
+test("a pursuit is heard from its first yell until it ends, from high up too", () => {
   const hunt = staged({ seconds: 20, changes: [undefined, (t) => ({ doing: t < 4 ? "stand" : t < 14 ? "pursue" : "stand", foe: 2, at: { x: 640, y: 330 + 10 * Math.min(10, Math.max(0, t - 4)) } }), (t) => ({ doing: t < 3 ? "stand" : "rout" })] });
   const yells = (from: number, to: number) => named(watch(hunt, { from, to }).shots, "cry.numidian");
   assert.equal(yells(2, 3.8).length, 0);
   assert.equal(yells(2, 4.5).length, 1);
-  assert.ok(yells(2, 13.9).length >= 3 && yells(2, 13.9).slice(1).every((s) => s.gain < yells(2, 4.5)[0].gain));
+  assert.ok(yells(2, 13.9).length >= 3 && named(watch(hunt, { from: 2, to: 13.9, height: 900 }).shots, "gallop").every((s) => s.key && s.gain > 0.5));
   assert.equal(yells(14.5, 19).length, 0);
   assert.ok(named(watch(hunt, { from: 6, to: 8, height: 60 }).shots, "hurt").length === 0, "nobody cries out who is not caught");
   assert.ok(loud(watch(hunt, { from: 6, to: 8 }).scores.at(-1)!, "hoovesFar") > 0.05);

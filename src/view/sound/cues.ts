@@ -167,13 +167,14 @@ export function endCues(scene: Scene, winner: Side | null): Cue[] {
 
 /** Metres between the middles of two units, beyond their own depth, within which one catches men of the other. */
 const CATCHES = 30;
-/** Men set off after a beaten enemy with a yell. Riders keep it up, and those they catch cry out as long as the battle is not decided. `first` is when they set off. */
-export const chasing = (scene: Scene, unit: number, first: boolean, decided: boolean): Cue[] => {
-  const { at, depth, foe } = scene.states[unit], him = scene.states[foe], rides = bodyOf(scene.units[unit]) !== "foot";
-  const near = rides && !decided && him && Math.hypot(him.at.x - at.x, him.at.y - at.y) < CATCHES + (depth + him.depth) / 2;
+/** Riders go after a unit they have broken. They gallop and yell until they turn back, and those they catch cry out. `first` is when they set off, under the noise of the break. */
+export const chasing = (scene: Scene, unit: number, first: boolean): Cue[] => {
+  const { at, depth, foe } = scene.states[unit], him = scene.states[foe], wait = first ? 0.8 : 0;
+  const near = him && Math.hypot(him.at.x - at.x, him.at.y - at.y) < CATCHES + (depth + him.depth) / 2;
   return [
-    ...(first || rides ? [shouting("cry", scene, unit, first ? 0.75 : 0.6, first ? RANK.run : RANK.faint)] : []),
-    ...(!near ? [] : [0.4, 0.9, 1.7].map((delay): Cue => ({ sound: "hurt", voice: "small", side: scene.units[foe].side, at: scene.states[foe].at, loud: 0.7, rank: RANK.small, delay }))),
+    ...(hoofed(bodyOf(scene.units[unit])) ? [{ sound: "gallop", voice: "beast", side: scene.units[unit].side, at, loud: 0.8, rank: RANK.turned, delay: wait } as const] : []),
+    shouting("cry", scene, unit, 0.75, RANK.turned, wait + 0.6),
+    ...(near ? [0.4, 0.9, 1.7].map((delay): Cue => ({ sound: "hurt", voice: "small", side: scene.units[foe].side, at: him.at, loud: 0.7, rank: RANK.small, delay: wait + delay })) : []),
   ];
 };
 
@@ -229,7 +230,7 @@ export function soundsFor({ units, ground }: Scenario, country: Country): Wanted
   const names: SoundName[] = [
     "openAir", "wind", ...only(country.rain > 0, "rain"), ...only(lies.has("river") || lies.has("ford"), "river"), ...only(lies.has("sea"), "waves"), ...only(lies.has("woods") && country.leaf > 0, "leaves"),
     ...only(country.cicadas > 0.1, "cicadas"), "pencil", "pencilTick", "settle.foot", ...only(hooves, "settle.horse"), ...only(beasts, "settle.elephant"), ...only(people().some((p) => p.drums), "drums"), ...horns("advance", chiefs), "march", "tramp.tight", "tramp.loose", ...only(hooves, "hoovesFar"), ...only(beasts, "treads", "tread", "trumpeting", "rumble"), ...only(bodies.has("chariot") || bodies.has("cart"), "wheels"),
-    ...horns("charge"), ...cries.map((c) => `cry.${c}` as const), "crash.foot", "strike.foot", ...only(hooves, "crash.horse", "strike.horse"), "giveWay", ...LOOPS, ...only(hooves, "hoovesNear"), "dismay", ...cries.map((c) => `cheer.${c}` as const),
+    ...horns("charge"), ...cries.map((c) => `cry.${c}` as const), "crash.foot", "strike.foot", ...only(hooves, "crash.horse", "strike.horse", "gallop"), "giveWay", ...LOOPS, ...only(hooves, "hoovesNear"), "dismay", ...cries.map((c) => `cheer.${c}` as const),
     ...horns("withdraw"), ...horns("rally", chiefs), ...horns("halt", chiefs), "shout", "grounded", ...only(weapons.has("arrow"), "arrows", "volley.arrow", "patter.arrow"), ...only(weapons.has("bolt"), "engineShot", "winding"),
     ...only(weapons.has("javelin"), "volley.javelin", "patter.javelin"), ...only(weapons.has("sling"), "volley.sling", "patter.sling"),
     "shieldWood", "shieldBoss", "blades", "helmet", "mail", "flesh", ...only(hooves, "hoof"), "grunt", "hurt",
