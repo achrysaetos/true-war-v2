@@ -18,9 +18,8 @@ export async function trialsOf(id: string): Promise<{ scenario: Scenario; trials
 const v = (x: number, y: number): Vec => ({ x, y });
 export type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
 
-/** Draws plans for a battle: its starting plan with some units placed or sent elsewhere. */
-export const drawer = (scenario: Scenario) => (changes: Record<string, Change>): Plan => {
-  const { plan } = scenario.armies[0];
+/** Draws plans for a battle: its starting plan, or another, with some units placed or sent elsewhere. */
+export const drawer = (scenario: Scenario, plan = scenario.armies[0].plan) => (changes: Record<string, Change>): Plan => {
   for (const id in changes) if (!plan.some((o) => o.unit === id)) throw new Error(`No unit ${id}`);
   return plan.map((o): Order => {
     const { path = o.path, target, ...start } = changes[o.unit] ?? {};

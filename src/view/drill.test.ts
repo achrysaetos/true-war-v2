@@ -4,7 +4,7 @@ import { cannae } from "../battles/cannae.ts";
 import { simulate } from "../rules/simulate.ts";
 import { moment } from "../shared/moment.ts";
 import { Drill, musterRoll, STEP } from "./drill.ts";
-import { WORDS } from "./recording.ts";
+import { WORDS } from "./footage.ts";
 
 const recording = simulate(cannae, [cannae.armies[0].plan, cannae.armies[1].plan]);
 const roll = musterRoll(cannae), drill = new Drill(cannae), words = new Uint32Array(drill.people * WORDS), places = new Float32Array(words.buffer);

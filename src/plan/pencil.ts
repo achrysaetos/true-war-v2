@@ -5,7 +5,7 @@ import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
 import { givesGround, type Grip, type Hand, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
 
-const LOOK = { ink: "#2e2622", paper: "#f7f3ea", sides: ["#2c4f93", "#a5352b"], figures: '"Alegreya Sans", sans-serif' } as const;
+const LOOK = { ink: "#2e2622", paper: "#f7f3ea", figures: '"Alegreya Sans", sans-serif' } as const;
 const corners = (b: Block) => around(b, b.depth);
 
 type Scene = {
@@ -17,7 +17,10 @@ export class Pencil {
   private readonly on: CanvasRenderingContext2D;
   private readonly field: FieldView;
   private readonly hand: Hand;
-  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand) {
+  /** The ink of each army. */
+  private readonly inks: [string, string];
+  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string]) {
+    this.inks = inks;
     this.on = on;
     this.field = field;
     this.hand = hand;
@@ -32,21 +35,21 @@ export class Pencil {
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
     // One dotted way for each line, that of the unit nearest its middle.
     const guides = new Set([...pieces, ...hand.enemies].map((piece) => hand.guide(piece)));
-    for (const move of s.foresight.moves) if (guides.has(move.id)) this.track(move.track, LOOK.sides[move.side], move.side ? 0.45 : 0.5);
+    for (const move of s.foresight.moves) if (guides.has(move.id)) this.track(move.track, this.inks[move.side], move.side ? 0.45 : 0.5);
     const foes = new Map<string, boolean>();
     for (const piece of pieces) {
       const strong = piece.units.some((id) => picked.includes(id) || own.includes(id));
-      if (piece.path.length) this.arrow(leaving(piece.frame, piece.path), LOOK.sides[0], strong ? 0.92 : 0.6, strong ? 10 : 7, givesGround(piece.frame, piece.path));
+      if (piece.path.length) this.arrow(leaving(piece.frame, piece.path), this.inks[0], strong ? 0.92 : 0.6, strong ? 10 : 7, givesGround(piece.frame, piece.path));
       else this.stub(piece.frame, hand.tip(piece), strong);
       for (const id of piece.units) {
         const { target } = orders[id];
         if (target) foes.set(target, foes.get(target) || strong);
       }
     }
-    for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), LOOK.sides[1], 2.5, strong ? 1 : 0.55);
+    for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), this.inks[1], 2.5, strong ? 1 : 0.55);
     if (s.seconds > 0) for (const move of s.foresight.moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
-      if (move.until && now.doing !== "gone") this.ghost(now, LOOK.sides[move.side]);
+      if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
     }
     for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
 
@@ -156,7 +159,7 @@ export class Pencil {
   }
 
   private stub(b: Block, tip: Vec, strong: boolean) {
-    this.arrow([add(b.at, heading(b.facing), b.depth / 2 + 5 * this.hand.metres), tip], LOOK.sides[0], strong ? 0.95 : 0.55, 6);
+    this.arrow([add(b.at, heading(b.facing), b.depth / 2 + 5 * this.hand.metres), tip], this.inks[0], strong ? 0.95 : 0.55, 6);
   }
 
   /** Everything within reach of those who hold: one stain, so that units side by side do not darken each other. */
@@ -171,7 +174,7 @@ export class Pencil {
       points.map((p) => this.field.toScreen(p)).forEach(({ x, y }, i) => (i ? this.on.lineTo(x, y) : this.on.moveTo(x, y)));
       this.on.closePath();
     }
-    Object.assign(this.on, { fillStyle: LOOK.sides[0], globalAlpha: 0.09 });
+    Object.assign(this.on, { fillStyle: this.inks[0], globalAlpha: 0.09 });
     this.on.fill();
   }
 

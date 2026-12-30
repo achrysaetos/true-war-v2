@@ -1,18 +1,20 @@
 import type { Chronicle } from "./chronicle.ts";
 import type { Director } from "./director.ts";
 import { clamp } from "./math.ts";
-import type { UnitMoment } from "./recording.ts";
+import type { UnitMoment } from "./footage.ts";
 import type { BattleStage } from "./stage.ts";
 import type { Tiding } from "./tidings.ts";
 
 /** Names show when at least this many metres of field are in view, and fully at the second; and metres of field that half a name covers. */
 const FROM = 260, FULL = 420, NAME = 30;
+/** Metres from the middle of a wing to its nearest men from which it counts as parted. */
+const GAP = 60;
 /** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
 const SPOKEN = 0.8, STANDS = 5.5, NEXT = 3.5, WAITING = 2;
 /** News of this weight does not wait until lesser words have had their time. */
 const URGENT = 0.93;
 
-const PAPER = "#f7f3ea", INK = "#2e2622", SIDES = ["#2c4f93", "#a5352b"];
+const PAPER = "#f7f3ea", INK = "#2e2622";
 const SERIF = `"Libre Caslon Text", Georgia, serif`;
 
 /** The line of news at the top, and the names of the wings lettered on the field as on a map. */
@@ -22,6 +24,8 @@ export class Captions {
   private names: HTMLElement[] = [];
   /** Wings whose name stands before them, because others stand close behind. */
   private readonly ahead = new Set<number>();
+  /** The unit beside which the name of a parted wing stands. */
+  private readonly beside = new Map<number, number>();
   private rec?: Chronicle;
   private news: readonly Tiding[] = [];
   private waiting: Tiding[] = [];
@@ -30,7 +34,10 @@ export class Captions {
   private clock = 0;
   private heard = -Infinity;
 
-  constructor(host: HTMLElement) {
+  private readonly inks: [string, string];
+
+  constructor(host: HTMLElement, inks: [string, string]) {
+    this.inks = inks;
     const halo = `0 0 3px ${PAPER}, 0 0 3px ${PAPER}, 0 0 8px ${PAPER}`;
     this.line.setAttribute("role", "status");
     this.line.style.cssText = `position:absolute;left:0;right:0;top:9%;margin:0;padding:0 20px;text-align:center;font:italic 400 clamp(20px,2.4vw,28px)/1.2 ${SERIF};color:${INK};text-shadow:${halo};opacity:0;transition:opacity .9s;pointer-events:none`;
@@ -45,8 +52,9 @@ export class Captions {
     this.waiting = [];
     this.was = 0;
     this.ahead.clear();
+    this.beside.clear();
     this.names = rec.roster.divisions.map((d) => Object.assign(document.createElement("span"), { textContent: d.name }));
-    this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${SIDES[rec.roster.divisions[i].side]}`));
+    this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${this.inks[rec.roster.divisions[i].side]}`));
     this.labels.replaceChildren(...this.names);
     this.quiet();
   }
@@ -95,8 +103,12 @@ export class Captions {
       const away = d.side === 0 ? -1 : 1, mine = now.slice(d.first, d.first + d.units).filter((u) => !u.broken && u.standing), men = mine.reduce((n, u) => n + u.standing, 0);
       // a name belongs to a body of men, and goes when there no longer is one
       if (men < 0.3 * units.slice(d.first, d.first + d.units).reduce((n, u) => n + u.count, 0)) return [];
-      const mean = (of: "x" | "y"): number => mine.reduce((n, u) => n + (u[of] + (next[u.unit][of] - u[of]) * mix) * u.standing, 0) / men, x = mean("x");
-      const near = mine.filter((u) => Math.abs(u.x - x) < u.width / 2 + NAME), around = near.length ? near : mine;
+      const mean = (of: "x" | "y"): number => mine.reduce((n, u) => n + (u[of] + (next[u.unit][of] - u[of]) * mix) * u.standing, 0) / men;
+      // a wing that has parted is named beside one of its bodies, not over whoever stands in the gap
+      const [mx, my] = [mean("x"), mean("y")], gap = (u: UnitMoment): number => Math.hypot(u.x - mx, u.y - my) - Math.max(u.width, u.depth) / 2, nearest = mine.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      const parted = gap(nearest) > GAP ? mine.find((u) => u.unit === this.beside.get(i)) ?? nearest : undefined, x = parted ? parted.x + (next[parted.unit].x - parted.x) * mix : mx;
+      parted ? this.beside.set(i, parted.unit) : this.beside.delete(i);
+      const near = mine.filter((u) => Math.abs(u.x - x) < u.width / 2 + NAME), around = parted ? [parted] : near.length ? near : mine;
       const back = Math.max(...around.map((u) => away * u.y + tall(u))), front = Math.min(...around.map((u) => away * u.y - tall(u))), behind = away * (back + 14), before = away * (front - 14);
       const others = (at: number): boolean => now.some((u) => (u.unit < d.first || u.unit >= d.first + d.units) && u.standing && Math.abs(u.x - x) < u.width / 2 + 30 && Math.abs(u.y - at) < tall(u) + 11);
       // it stays on its side until that is covered and the other is clear, so that it never flickers between the two

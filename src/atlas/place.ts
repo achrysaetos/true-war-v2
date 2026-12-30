@@ -35,6 +35,8 @@ export interface BattlePlace extends Spot {
   span: number;
   /** Compass direction at the top of the battlefield, degrees. */
   top: number;
+  /** The battlefield has another river or other hills than the map of today, so the map fades to bare paper before the field shows. */
+  strays?: true;
   /** Names on the map that only matter near this battle. */
   names?: Name[];
   /** Its map draws rivers from OpenStreetMap, whose licence asks that people see where they are from. */

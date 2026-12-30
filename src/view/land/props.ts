@@ -1,31 +1,29 @@
 import type { Gpu } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
 import { hash, smooth, type V3 } from "../math.ts";
-import { WORDS, type Frame, type Recording } from "../recording.ts";
+import type { Footage } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
 import type { At, Plant } from "./place.ts";
-import { CORNER, FORMS, HIGH, MODELS, type Cut, type Model } from "./shapes.ts";
-import { cloud, inside, type Survey } from "./survey.ts";
+import { CORNER, FORMS, MODELS, type Cut, type Model } from "./shapes.ts";
+import { cloud, type Survey } from "./survey.ts";
 
 const NUMBERS = 8, MOST = 36000, HIDES = 90;
-/** Metres along the side of a square in the map of where men stand among trees. */
-const GLADE = 8;
 
 /** One thing standing on the field, before it is sorted by shape and distance. */
-export interface Thing { model: Model; shape: number; x: number; y: number; z: number; size: number; turn: number; along: number; up: number; own: number; /** The rules know it stands there, so it must be drawn there. */ fixed?: "tree" | "built" }
+export interface Thing { model: Model; shape: number; x: number; y: number; z: number; size: number; turn: number; along: number; up: number; own: number; /** The rules know it stands there, so it must be drawn there. */ fixed?: boolean }
 /** Roads, shade under trees, trodden yards and scrub, painted on the ground: four bytes a point over the whole sheet. */
 export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
-export function furnish(s: Survey, rec: Recording): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
+export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
   const { posts } = rec.roster.scenario;
   const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(posts.length && Math.abs(x) < 230 && Math.abs(y) < 260);
-  const fires: At[] = [], trunks = rec.roster.ground.trunks ?? [];
+  const fires: At[] = [];
   let k = 1;
   const r = (a = 0, b = 1): number => a + (b - a) * hash(k++);
   const put = (model: Model, x: number, y: number, o: Partial<Thing> = {}): void => {
-    if ((!o.fixed && things.length >= most) || Math.abs(x) > s.sheet[0] / 2 || Math.abs(y) > s.sheet[1] / 2) return;
+    if ((!o.fixed && things.length >= MOST) || Math.abs(x) > s.sheet[0] / 2 || Math.abs(y) > s.sheet[1] / 2) return;
     things.push({ model, shape: Math.floor(r() * FORMS[model].shapes), x, y, z: s.height(x, y), size: 1, turn: r(0, 6.283), along: 1, up: 1, own: r(), ...o });
   };
   const blot = (x: number, y: number, radius: number, channel: number, strength: number): void => {
@@ -47,56 +45,12 @@ export function furnish(s: Survey, rec: Recording): { things: Thing[]; paint: Pa
   };
   const built: [number, number, number][] = [], free = (x: number, y: number, room: number): boolean => built.every(([a, b, c]) => Math.hypot(x - a, y - b) > c + room);
 
-  // the forest first, trunk by trunk as the rules have it: a stouter tree is a taller one
-  const covers = (rec.roster.scenario.ground.cover ?? []).map((c) => ({ ...c, box: [0, 1].flatMap((q) => [Math.min(...c.edge.map((p) => p[q]!)), Math.max(...c.edge.map((p) => p[q]!))]) }));
-  const coverAt = (x: number, y: number): number => { for (let n = covers.length - 1; n >= 0; n--) { const { box: b, edge } = covers[n]!; if (x >= b[0]! && x <= b[1]! && y >= b[2]! && y <= b[3]! && inside(edge, x, y)) return n; } return -1; };
-  // which cover grows here, counting the ragged stretch where each runs on past the field
-  const verge = Math.min(420, 0.44 * (s.sheet[0] - s.field[0]), 0.44 * (s.sheet[1] - s.field[1]));
-  const runsOn = (x: number, y: number): number => {
-    const X = clampTo(x, 1 - s.field[0] / 2, s.field[0] / 2 - 1), Y = clampTo(y, 1 - s.field[1] / 2, s.field[1] / 2 - 1), out = Math.hypot(x - X, y - Y);
-    return out > 1 && out > verge * (1.25 * cloud(x / 120 + 5, y / 120) - 0.15) ? -1 : coverAt(X, Y);
-  };
-  const plant = (x: number, y: number, radius: number): void => {
-    const size = radius / HIGH, model = pickFrom(P.woods(x, y), r());
-    things.push({ model, shape: Math.floor(r() * FORMS[model].shapes), x, y, z: s.height(x, y), size, turn: r(0, 6.283), along: 1, up: size ** -0.55 * r(0.92, 1.08), own: r(), fixed: "tree" });
-  };
-  for (let i = 0; i < trunks.length; i += 4) plant(trunks[i]!, trunks[i + 1]!, trunks[i + 2]!);
-  // woods run on past the field with a ragged edge; nobody fights there, so the rules place no trunks
-  for (const c of covers) {
-    if (!c.trees) continue;
-    const { spacing, trunk } = c.trees, [fx, fy] = [s.field[0] / 2, s.field[1] / 2];
-    for (let y = -s.sheet[1] / 2; y < s.sheet[1] / 2; y += spacing)
-      for (let x = -s.sheet[0] / 2; x < s.sheet[0] / 2; x += spacing) {
-        if (Math.abs(x) < fx && Math.abs(y) < fy) { x = Math.max(x, fx - spacing); continue; }
-        const px = x + r(0.15, 0.85) * spacing, py = y + r(0.15, 0.85) * spacing, n = runsOn(px, py);
-        if (n < 0 || covers[n] !== c || (Math.abs(px) <= fx && Math.abs(py) <= fy)) continue;
-        plant(px, py, trunk * r(0.6, 1.4));
-      }
-  }
-  const most = things.length + MOST;
   // walls, which the rules also know
   for (const wall of rec.roster.scenario.ground.walls ?? [])
     for (let i = 1; i < wall.line.length; i++) {
       const [a, b] = [wall.line[i - 1]!, wall.line[i]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4));
-      for (let q = 0; q < n; q++) put("masonry", a[0] + ((b[0] - a[0]) * (q + 0.5)) / n, a[1] + ((b[1] - a[1]) * (q + 0.5)) / n, { turn: Math.atan2(b[1] - a[1], b[0] - a[0]), along: L / n / 4, up: wall.height, own: 0.3, fixed: "built" });
+      for (let q = 0; q < n; q++) put("masonry", a[0] + ((b[0] - a[0]) * (q + 0.5)) / n, a[1] + ((b[1] - a[1]) * (q + 0.5)) / n, { turn: Math.atan2(b[1] - a[1], b[0] - a[0]), along: L / n / 4, up: wall.height, own: 0.3, fixed: true });
     }
-  // what grows under and between, thick enough to see where a man could hide and nowhere solid
-  if (covers.length)
-    for (let j = 0; j < h; j++)
-      for (let i = 0; i < w; i++) {
-        const n = runsOn(((i + 0.5) / w - 0.5) * s.sheet[0], ((j + 0.5) / h - 0.5) * s.sheet[1]), at = (j * w + i) * 4;
-        if (n >= 0) (paint.data[at + 1] = covers[n]!.trees ? 150 : 0), (paint.data[at + 3] = covers[n]!.kind === "wood" ? 60 : 170);
-      }
-  for (const [n, c] of covers.entries()) {
-    const [cell, low] = ({ wood: [6.8, "fern"], scrub: [4.5, "scrub"], reeds: [4.5, "reed"], crop: [3.5, "reed"] } as const)[c.kind], full = FORMS[low].tall;
-    for (let y = c.box[2]!; y < c.box[3]!; y += cell)
-      for (let x = c.box[0]!; x < c.box[1]!; x += cell) {
-        const px = x + r() * cell, py = y + r() * cell, thick = smooth(0.32, 0.58, cloud(px / 34, py / 34));
-        if (r() > (c.kind === "crop" ? 1 : 0.15 + 0.85 * thick) || coverAt(px, py) !== n) continue;
-        put(c.kind === "wood" && r() < 0.25 ? "scrub" : low, px, py, { size: r(0.75, 1.2) * (c.kind === "wood" ? 1 : clampTo(c.height / full, 0.4, 1.6)) });
-      }
-  }
-
   for (const road of P.roads) trace(road.map((p) => s.at(p)), 4.6, 0, 1);
 
   for (const c of P.camps) {
@@ -167,7 +121,7 @@ export function furnish(s: Survey, rec: Recording): { things: Thing[]; paint: Pa
     for (let y = -s.sheet[1] / 2; y < s.sheet[1] / 2; y += cell)
       for (let x = -s.sheet[0] / 2; x < s.sheet[0] / 2; x += cell) {
         const px = x + r() * cell, py = y + r() * cell, p = chance(px, py) * total * ((cell * cell) / 10000);
-        if (p <= 0 || r() > p || coverAt(px, py) >= 0) continue;
+        if (p <= 0 || r() > p) continue;
         let pick = r() * total, kind = list[0]![0];
         for (const [name, n] of list) if ((pick -= n) <= 0) { kind = name; break; }
         const bank = s.read(s.shape, 2, px, py), low = kind === "reed" || kind === "scrub" || kind === "thorn";
@@ -197,14 +151,9 @@ export function furnish(s: Survey, rec: Recording): { things: Thing[]; paint: Pa
   return { things, paint, fires, springs };
 }
 
-/** Where the picture is taken from. `half` is the angle from its middle to its corner, `height` the eye's above the ground. */
-export interface View { eye: V3; target: V3; forward: V3; pixel: number; half: number; height: number }
+/** Where the picture is taken from. `half` is the angle from its middle to its corner. */
+export interface View { eye: V3; forward: V3; pixel: number; half: number }
 
-const clampTo = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x));
-function pickFrom(list: [Plant, number][], chance: number): Plant {
-  let left = chance * list.reduce((a, [, n]) => a + n, 0);
-  return (list.find(([, n]) => (left -= n) <= 0) ?? list[0]!)[0];
-}
 
 /** Draws every standing thing, in the simplest cut that will do for its size on the screen. */
 export class Props {
@@ -223,14 +172,6 @@ export class Props {
   private readonly data: Float32Array<ArrayBuffer>;
   private readonly bin: Uint32Array;
   private readonly hidden: Uint8Array;
-  /** The trees of the forest, how far each crown is thinned, and whether men stand under it. */
-  private readonly woods: number[];
-  private readonly open: Float32Array;
-  private readonly over: Uint8Array;
-  private seen = -1e9;
-  /** The battle or the eye has jumped elsewhere, so crowns take their new state at once. */
-  private leapt = false;
-  private stood: V3 = [0, 0, 1e9];
   private readonly ahead: { start: Uint32Array; count: Uint32Array };
 
   private readonly gpu: Gpu;
@@ -265,9 +206,6 @@ export class Props {
     this.data = new Float32Array(Math.max(1, things.length) * NUMBERS);
     this.bin = new Uint32Array(things.length);
     this.hidden = new Uint8Array(things.length);
-    this.woods = things.flatMap((t, i) => (t.fixed === "tree" ? [i] : []));
-    this.open = new Float32Array(this.woods.length);
-    this.over = new Uint8Array(this.woods.length);
     this.ahead = { start: new Uint32Array(this.parts.length), count: new Uint32Array(this.parts.length) };
     this.instances = gpu.buffer("paper models placed", this.data.byteLength, GPUBufferUsage.VERTEX);
     const d = gpu.device, cascade = d.createBindGroupLayout({ label: "prop cascade", entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform" } }] });
@@ -280,46 +218,13 @@ export class Props {
     this.cast = caster(gpu, "prop shadows", module, [gpu.frameLayout, layout, cascade], buffers);
   }
 
-  /** Takes away whatever stands near these posts, and puts back what an earlier call took. Walls and the trees of a wood stay, because the rules know them. */
+  /** Takes away whatever stands near these posts, and puts back what an earlier call took. Walls stay, because the rules know them. */
   clear(posts: At[]): void {
     this.things.forEach((t, i) => (this.hidden[i] = !t.fixed && posts.some(([x, y]) => Math.hypot(t.x - x, t.y - y) < HIDES) ? 1 : 0));
   }
-  /** Marks where men stand, so that the forest can open above them. */
-  reveal(frame: Frame, field: At): void {
-    if (!this.woods.length || Math.abs(frame.tick - this.seen) < 5) return;
-    this.leapt = Math.abs(frame.tick - this.seen) > 300;
-    this.seen = frame.tick;
-    const cols = Math.ceil(field[0] / GLADE) + 1, rows = Math.ceil(field[1] / GLADE) + 1, words = frame.words, F = new Float32Array(words.buffer, words.byteOffset, words.length), men = new Uint8Array(cols * rows);
-    for (let at = 0; at < words.length; at += WORDS) {
-      const c = Math.floor((F[at]! + field[0] / 2) / GLADE), r = Math.floor((F[at + 1]! + field[1] / 2) / GLADE);
-      if (((words[at + 2]! >>> 24) & 15) <= 1 && c >= 0 && r >= 0 && c < cols && r < rows) men[r * cols + c] = 1;
-    }
-    this.woods.forEach((i, k) => {
-      const c = Math.floor((this.rows[i * NUMBERS]! + field[0] / 2) / GLADE), r = Math.floor((this.rows[i * NUMBERS + 1]! + field[1] / 2) / GLADE);
-      let near = 0;
-      for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) near |= men[clampTo(r + q, 0, rows - 1) * cols + clampTo(c + p, 0, cols - 1)]!;
-      this.over[k] = near;
-    });
-  }
-  /** Thins the crowns that stand between the eye and what it looks at, and from above those that hide men. Under men's own crowns the sun comes in too. */
-  private thin(v: View): void {
-    if ((v.eye[0] - this.stood[0]) ** 2 + (v.eye[1] - this.stood[1]) ** 2 + (v.eye[2] - this.stood[2]) ** 2 > 1600) this.leapt = true;
-    this.stood = v.eye;
-    const { rows, open, over } = this, [fx, fy] = v.forward, flat = Math.sqrt(fx * fx + fy * fy) || 1, far = Math.sqrt((v.target[0] - v.eye[0]) ** 2 + (v.target[1] - v.eye[1]) ** 2);
-    const above = smooth(16, 45, v.height), among = smooth(5, 11, v.height) * (1 - smooth(60, 140, v.height));
-    for (let k = 0; k < this.woods.length; k++) {
-      const i = this.woods[k]!, j = i * NUMBERS, ahead = ((rows[j]! - v.eye[0]) * fx + (rows[j + 1]! - v.eye[1]) * fy) / flat;
-      const want = Math.max(over[k]! * above, ahead > -8 ? among * (1 - smooth(far * 0.8 + 2, far + 6, ahead)) : 0), now = open[k]!;
-      open[k] = this.leapt || Math.abs(want - now) < 0.02 ? want : now + (want - now) * 0.12;
-      rows[j + 7] = this.things[i]!.own * 0.99 + Math.round(open[k]! * 15) + (over[k] && open[k]! > 0.5 ? 16 : 0);
-    }
-    this.leapt = false;
-  }
-
   /** Picks a cut for everything in the picture that is near enough or large enough to matter. */
   sort(v: View): void {
     const { eye, pixel, forward: [fx, fy, fz] } = v, cos = Math.cos(v.half), sin = Math.sin(v.half);
-    this.thin(v);
     const { rows, slot, tall, near, bin, data } = this, { start, count } = this.ahead, n = this.things.length;
     count.fill(0);
     for (let i = 0; i < n; i++) {

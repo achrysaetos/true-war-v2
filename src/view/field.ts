@@ -1,11 +1,12 @@
 import type { CreateField, FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
 import { createBlocks } from "./blocks.ts";
-import { DOWN, FOV, speedAt } from "./camera.ts";
+import { DOWN, FASTEST, FOV, speedAt } from "./camera.ts";
 import { Captions } from "./captions.ts";
 import { Chronicle } from "./chronicle.ts";
-import { Closer } from "./closer.ts";
+import { Closer, whole } from "./closer.ts";
 import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
+import { inksOf } from "./inks.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
@@ -13,12 +14,8 @@ import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
 import { tidings } from "./tidings.ts";
 
-/** Pixels kept free for the title and the buttons, above and below the map. */
-const TITLE = 76, BAR = 84, SIDE = 16;
 /** Seconds after the last drag before the camera goes back to filming by itself. */
 const RETURNS = 14;
-/** Battle seconds in a second at most: soldiers further ahead cannot be worked out in time. */
-const FASTEST = 9;
 
 /** The battle as living figures on a paper atlas. */
 export const createField: CreateField = paint;
@@ -31,7 +28,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
   host.append(canvas);
-  const captions = new Captions(host), sound = createSound(scenario);
+  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario);
 
   const { camera } = stage;
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = performance.now(), touched = -Infinity;
@@ -40,9 +37,11 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
   /** Straight down and still, the whole field between the title and the buttons, or closer when the player looks closer. */
   const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
-    const w = host.clientWidth, h = host.clientHeight, scale = Math.min((w - SIDE * 2) / width, (h - TITLE - BAR) / height), tall = h / scale;
+    const w = host.clientWidth, h = host.clientHeight, { scale, middle: at } = whole({ x: w, y: h }, { x: width, y: height }), tall = h / scale;
     const middle = closer.back({ x: w / 2, y: h / 2 }), distance = tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)) / closer.times;
-    return { x: (middle.x - w / 2) / scale, y: (TITLE - BAR) / 2 / scale - (middle.y - h / 2) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
+    // looking back while a battle is watched may end nearer than this
+    camera.limits.far = Math.max(camera.limits.far, distance);
+    return { x: (middle.x - w / 2) / scale, y: (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
   };
   const speed = speedometer(host, () => stage.pace);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));

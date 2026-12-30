@@ -1,7 +1,7 @@
 import type { V3 } from "../math.ts";
 
 /** What grows, by the name of its paper model. */
-export type Plant = "willow" | "poplar" | "olive" | "oak" | "pine" | "cypress" | "scrub" | "thorn" | "reed" | "fern" | "highOak" | "beech" | "alder" | "birch";
+export type Plant = "willow" | "poplar" | "olive" | "oak" | "pine" | "cypress" | "scrub" | "thorn" | "reed";
 export type At = [number, number];
 
 /**
@@ -32,8 +32,6 @@ export interface Place {
   banks: [Plant, number][];
   slopes: [Plant, number][];
   level: [Plant, number][];
-  /** Which trees make up a wood at a place in metres, with their shares. Where each stands is for the rules to say. */
-  woods: (x: number, y: number) => [Plant, number][];
   farms: At[];
   /** A small town: its middle, its houses, and whether it lies in ruins. */
   town?: { at: At; houses: number; ruined: boolean };
@@ -42,8 +40,6 @@ export interface Place {
   /** Hot springs, which steam. */
   springs: At[];
   wind: At;
-  /** How hard it rains, 0 to 1. The rules know only how wet the ground is. */
-  rain: number;
 }
 
 export const ridge = (x: number, y: number, long: number, seed: number): number =>
@@ -70,11 +66,9 @@ export const PLAIN: Place = {
   banks: [["willow", 14], ["reed", 90]],
   slopes: [["scrub", 14]],
   level: [["oak", 0.05], ["scrub", 0.2]],
-  woods: () => [["highOak", 1]],
   farms: [],
   camps: [],
   roads: [],
-  rain: 0,
   springs: [],
   wind: [1.4, 0.6],
 };

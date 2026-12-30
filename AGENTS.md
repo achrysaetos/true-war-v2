@@ -28,6 +28,8 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 - No `Math.random`, no clocks and no iteration order that depends on anything but the scenario in `src/rules`.
 - The same rules hold for both sides. A battle never gets a rule of its own.
 - `Math.sin`, `cos`, `atan2`, `exp` and `pow` may differ between browsers, so `src/rules` brings its own.
+- `src/rules/simulate.ts` runs the steps of a tick. Each step has a file of its own, and `battle.ts` holds what they share.
+- `dev` holds tools run by hand, each explained at its top: stills of the field and the ending, and a camera's whole film in words.
 - Tests sit beside the code as `NAME.test.ts`.
 
 ## What comes over from version 1

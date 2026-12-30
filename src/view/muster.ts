@@ -1,5 +1,5 @@
 import { moment } from "../shared/moment.ts";
-import type { Recording as Course, Scenario, Unit, UnitState } from "../shared/types.ts";
+import type { Recording, Scenario, Unit, UnitState } from "../shared/types.ts";
 import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { clamp, hash } from "./math.ts";
@@ -7,7 +7,7 @@ import { closing } from "./meeting.ts";
 import { dressFor, mannerOf } from "./people.ts";
 import { STUCK } from "./shots.ts";
 import { marked } from "./witness.ts";
-import { WORDS, type Blow, type Frame, type HorseLost, type Kind, type Recording, type Roster, type UnitMoment } from "./recording.ts";
+import { WORDS, type Blow, type Frame, type HorseLost, type SoldierKind, type Footage, type Roster, type UnitMoment } from "./footage.ts";
 
 /** Frames kept ready ahead of the picture and behind it, and by how many the men may lag behind the picture before they are put in place anew. */
 const AHEAD = 16, BEHIND = 2, LATE = 40;
@@ -23,7 +23,7 @@ const ROLES = ["man", "officer", "standard", "trumpet", "general"];
  * The soldiers of a battle, ready to be drawn: a few seconds around the picture at a time, worked out beside the page by a
  * `Drill`. All of a great battle would fill gigabytes. While planning nobody moves, and the page places the men itself.
  */
-export class Muster implements Recording {
+export class Muster implements Footage {
   readonly roster: Roster;
   end = 0;
   finished = false;
@@ -36,9 +36,9 @@ export class Muster implements Recording {
   /** When the worker was first asked for something it has not answered, or 0. */
   private waits = 0;
   private answered = false;
-  private course?: Course;
+  private course?: Recording;
   /** The course the worker has, the number of its present run, and the first tick of that run. */
-  private sent?: Course;
+  private sent?: Recording;
   private run = 0;
   private from = 0;
   private stride = STEP;
@@ -64,7 +64,7 @@ export class Muster implements Recording {
     } catch (e) {
       this.alone(String(e));
     }
-    const { drill } = this, kinds: Kind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
+    const { drill } = this, kinds: SoldierKind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
     const kindOf = (u: Unit): number => {
       const id = dressFor(u), manner = mannerOf(u), known = kinds.findIndex((k) => k.id === id);
       return known >= 0 ? known : kinds.push({ id, people: u.people, mounted: manner.mounted, missiles: manner.throws ? 3 : 0, walk: manner.walk, run: manner.run, loose: manner.loose > 0.8 }) - 1;
@@ -100,7 +100,7 @@ export class Muster implements Recording {
   }
 
   /** Lines the men up for the start of a battle. Says which units had to be placed again, or null when all of them were. */
-  lineUp(course: Course): number[] | null {
+  lineUp(course: Recording): number[] | null {
     const units = course.frames[0], was = this.planning ? this.lined : undefined;
     this.drill.take(course);
     this.lined = units;
@@ -123,7 +123,7 @@ export class Muster implements Recording {
   }
 
   /** Follows a battle at a tick of it, or races through it with longer paces. True when the men were put in place anew, so nothing drawn before holds any more. */
-  watch(course: Course, at: number, races: boolean): boolean {
+  watch(course: Recording, at: number, races: boolean): boolean {
     if (!this.answered && performance.now() - (this.waits ||= performance.now()) > SILENT) this.alone("it does not answer");
     const tick = clamp(at, 0, this.last(course)), stride = races ? RACING : STEP;
     if (this.course !== course) (this.course = course), (this.passed = []);
@@ -147,7 +147,7 @@ export class Muster implements Recording {
     for (const [heap, long] of [[this.struck, 3 * RATE], [this.flown, SHOWN]] as const) for (const k of heap.keys()) if (k < tick - long) heap.delete(k);
     return lost;
   }
-  private last(course: Course): number {
+  private last(course: Recording): number {
     return Math.ceil((((course.frames.length - 1) * course.step * this.scenario.scale + 6) * RATE) / STEP) * STEP;
   }
   private stop(): void {
@@ -211,7 +211,7 @@ export class Muster implements Recording {
   }
 
   /** The leaders who are struck down, and the real second of it. */
-  falls(course: Course): { name: string; unit: number; second: number }[] {
+  falls(course: Recording): { name: string; unit: number; second: number }[] {
     const { leaders } = this.drill.staff;
     return this.drill.staff.fates(course, this.scenario).flatMap((second, k) => (second < Infinity ? [{ name: leaders[k].name, unit: leaders[k].unit, second }] : []));
   }

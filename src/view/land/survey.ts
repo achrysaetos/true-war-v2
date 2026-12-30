@@ -1,5 +1,5 @@
 import { clamp, hash, lerp, smooth } from "../math.ts";
-import type { Recording, Scenery } from "../recording.ts";
+import type { Footage, Scenery } from "../footage.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
 
@@ -7,16 +7,6 @@ const FAR = 4000;
 /** How far the finely drawn sheet reaches past the field on each side, as a share of the field. */
 const MARGIN = 0.28;
 export const COUNTRY = 256, COUNTRY_CELL = 72;
-
-/** Whether a point lies inside a closed outline, by the same test as the rules. */
-export function inside(edge: At[], x: number, y: number): boolean {
-  let within = false;
-  edge.forEach((a, k) => {
-    const b = edge[(k + 1) % edge.length]!;
-    if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) within = !within;
-  });
-  return within;
-}
 
 /** Measured heights come in whole decimetres, which would draw contours on a flat plain as stairs. Small steps are smoothed over; anything taller is left alone. */
 function eased(from: ArrayLike<number>, cols: number, rows: number, reach: number): Float32Array {
@@ -61,7 +51,7 @@ export class Survey {
   private readonly rawCols: number;
   private readonly rawRows: number;
 
-  constructor(rec: Recording) {
+  constructor(rec: Footage) {
     const g = rec.roster.ground, s = rec.roster.scenario;
     this.place = placeOf(s.ground.land);
     const { wind } = s.ground;
@@ -90,7 +80,6 @@ export class Survey {
     this.weather();
     if (s.ground.river) this.dig(s.ground.river);
     if (this.sea !== undefined) this.flood(this.sea);
-    this.soak(s.ground.cover ?? []);
     this.measure();
   }
 
@@ -230,25 +219,6 @@ export class Survey {
         this.water[i * 4] = -up;
         this.water[i * 4 + 3] = Math.max(this.water[i * 4 + 3]!, (1 - smooth(3, 22, b)) * smooth(-8, 0, b));
       }
-    }
-  }
-
-  /** Black pools among the reeds: a hand deep, so that men wade there, and wet ground all round them. */
-  private soak(covers: { kind: string; edge: At[] }[]): void {
-    // where the rules know a water level, the pools lie where they say
-    if (this.sea !== undefined) return;
-    const bogs = covers.filter((c) => c.kind === "reeds");
-    if (!bogs.length) return;
-    const { heights: h, shape: S, water: W, cols, step } = this;
-    for (let i = 0; i < h.length; i++) {
-      const x = (i % cols) * step - this.sheet[0] / 2, y = Math.floor(i / cols) * step - this.sheet[1] / 2;
-      if (!bogs.some((b) => inside(b.edge, x, y))) continue;
-      const b = (0.60 - cloud(x / 46 + 3, y / 27) * 0.75 - cloud(x / 13, y / 11 + 8) * 0.25) * 60;
-      if (b >= S[i * 4 + 2]!) continue;
-      const deep = 0.28 * smooth(0, 7, -b);
-      h[i]! -= deep + 0.12 * (1 - smooth(-1, 4, b));
-      S[i * 4 + 2] = b;
-      W[i * 4] = b < 0 ? deep : -0.12 * smooth(0, 5, b) - 0.01;
     }
   }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { corners, layout, widths } from "../shared/formation.ts";
+import { parting } from "../plan/geometry.ts";
 import { simulate } from "../rules/simulate.ts";
 import type { Plan, Scenario, Side } from "../shared/types.ts";
 import { redraw, type Trial } from "./trials.ts";
@@ -14,16 +15,16 @@ export function check(scenario: Scenario, trials: Trial[], steady: Record<string
     const bodies = plan.map(({ unit: id, start }) => {
       const limit = widths(unit(id));
       assert.ok(start.width >= limit.min - 1e-6 && start.width <= limit.max + 1e-6, `${id} is ${start.width} m wide, allowed ${limit.min} to ${limit.max}`);
-      const body = corners(start, layout(unit(id), start.width).depth);
-      for (const p of body) assert.ok(p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y, `${id} stands outside its zone`);
-      const [xs, ys] = [body.map((p) => p.x), body.map((p) => p.y)];
-      return { id, left: Math.min(...xs), right: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) };
+      const { depth } = layout(unit(id), start.width);
+      for (const p of corners(start, depth)) assert.ok(p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y, `${id} stands outside its zone`);
+      return { ...start, id, depth };
     });
-    // Every trial faces along the map's axes, so boxes are exact.
     for (const a of bodies)
       for (const b of bodies)
-        if (a.id < b.id)
-          assert.ok(a.right <= b.left + 0.1 || b.right <= a.left + 0.1 || a.high <= b.low + 0.1 || b.high <= a.low + 0.1, `${a.id} and ${b.id} stand on each other`);
+        if (a.id < b.id) {
+          const apart = parting(a, b);
+          assert.ok(!apart || Math.hypot(apart.x, apart.y) <= 0.1, `${a.id} and ${b.id} stand on each other`);
+        }
   }
 
   test("every unit has one order", () => {

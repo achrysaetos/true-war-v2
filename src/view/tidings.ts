@@ -1,7 +1,7 @@
-import type { Recording as Course, Scenario } from "../shared/types.ts";
+import type { Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
 import type { Turning } from "./director.ts";
-import type { UnitMoment } from "./recording.ts";
+import type { UnitMoment } from "./footage.ts";
 
 /** A turning point, and the line in which the viewer is told of it. */
 export interface Tiding extends Turning { title: string }
@@ -18,7 +18,7 @@ const AGAIN = 90;
 const CAUGHT = 3;
 
 /** What a viewer is told of a battle, in order. */
-export function tidings({ armies, units }: Scenario, course: Course, rec: Chronicle): Tiding[] {
+export function tidings({ armies, units }: Scenario, course: Recording, rec: Chronicle): Tiding[] {
   const { divisions, ticks_per_second: tps } = rec.roster, cards = rec.roster.units, K = rec.end / tps / ((course.frames.length - 1) * course.step), told = new Set<string>(), hit = new Map<number, number>(), found: Tiding[] = [];
   const once = (key: string): boolean => !told.has(key) && !!told.add(key);
   const spot = (second: number, of: (u: UnitMoment) => boolean): { x: number; y: number } => {
@@ -64,7 +64,7 @@ export function tidings({ armies, units }: Scenario, course: Course, rec: Chroni
     }
   }
   const { winner, time } = course.outcome;
-  if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} has broken`);
+  if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
   return found.sort((a, b) => a.tick - b.tick);
 
   function loose(unit: number): boolean {
@@ -78,7 +78,7 @@ const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^Th
 /** A name as it stands inside a sentence: "Legions, left" becomes "the legions on the left". */
 export function called(name: string): string {
   if (/^The /.test(name)) return name.replace(/^The /, "the ");
-  const [body, place] = name.split(", "), plain = body.replace(/^(Legions?|Horse|Front|Rear|Right|Left|Camels|Cataphracts|Velites|Triarii|Slingers|Archers|Light|Allied|Legionaries|Foot|Hoplites|Second|Men|(?:First|Third|Fourth)(?= ))\b/, (w) => w.toLowerCase());
+  const [body, place] = name.split(", "), plain = body.replace(/^(Legions?|Horse|Centre|Front|Rear|Right|Left|Camels|Cataphracts|Velites|Triarii|Slingers|Archers|Light|Allied|Legionaries|Foot|Hoplites|Second|Men|(?:First|Third|Fourth|Fifth|Sixth)(?= ))\b/, (w) => w.toLowerCase());
   const where = place?.endsWith(" wing") || place === "left" || place === "right" ? ` on the ${place}` : place === "centre" ? " in the centre" : place ? `, ${place}` : "";
   return `${/^\w+'s /.test(plain) ? "" : "the "}${plain}${where}`;
 }

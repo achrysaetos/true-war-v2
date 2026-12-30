@@ -63,7 +63,20 @@ test("the winner's own broken units decided nothing", () => {
   assert.deepEqual(story(r), [[50, "Legion 2 charged Gauls head on. Gauls broke at once."]]);
 });
 
-test("a battle nobody won points at the enemy who nearly broke", () => {
-  assert.deepEqual(story(battle(null, [[3, 0, "front", 0, 200]], [], [0.1, 1, 0.6, 0.3, 1, 1])), [[0, "Horse came close to breaking Legion 2."]]);
+test("a battle in which nobody broke points at the enemy who nearly did, and at whoever hurt him", () => {
+  const shaken = [0.1, 1, 0.6, 0.3, 1, 1];
+  assert.deepEqual(story(battle(null, [[0, 3, "front", 0, 200]], [], shaken)), [[0, "Horse came close to breaking Legion 2."]]);
+  assert.deepEqual(story(battle(null, [], [], shaken)), [[0, "Legion 2 came close to breaking."]]);
   assert.deepEqual(story(battle(null, [], [])), []);
+});
+
+test("a charge that breaks a unit between two frames is known from the news, and one nobody saw from the rules", () => {
+  assert.deepEqual(story(battle(0, [], [happen(48, "charge", 0, 2), happen(50, "break", 2, 0)])), [[48, "Horse charged Legion 1 head on. Legion 1 broke after 2 seconds."]]);
+  assert.deepEqual(story(battle(0, [], [happen(50, "break", 2, 0)])), [[50, "Horse broke Legion 1."]]);
+});
+
+test("units of one name are named once", () => {
+  const r = battle(0, [[0, 2, "rear", 60, 70], [1, 3, "rear", 60, 70]], [happen(70, "break", 2), happen(70, "break", 3)]);
+  const same = { ...scenario, units: units.map((u, i) => (i === 3 ? { ...u, name: "Legion 1" } : u)) };
+  assert.equal(tell(same, moments(same, r)[0]).what.length, 6);
 });

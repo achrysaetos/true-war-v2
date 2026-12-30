@@ -2,7 +2,7 @@ import type { Gpu } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
 import { hash, lerp, smooth, type V3 } from "./math.ts";
-import { Means, Result, type Recording } from "./recording.ts";
+import { ALOFT, Means, Result, type Footage } from "./footage.ts";
 import { SHOT } from "./wgsl/shot.ts";
 
 const SHOTS = 12000;
@@ -19,10 +19,10 @@ export class Shots {
   private aloft = 0;
 
   private readonly gpu: Gpu;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
   private readonly land: Land;
 
-  constructor(gpu: Gpu, rec: Recording, land: Land) {
+  constructor(gpu: Gpu, rec: Footage, land: Land) {
     this.gpu = gpu;
     this.rec = rec;
     this.land = land;
@@ -37,14 +37,15 @@ export class Shots {
     // from high up a share of them tells as much, and leaves the men to be seen
     const share = lerp(1, 0.4, smooth(200, 700, eye[2]));
     let n = 0, aloft = 0;
-    for (const b of this.rec.shots(Math.floor(tick - STUCK * tps), Math.floor(tick + 5 * tps))) {
+    // the latest first, so that those in the air are never left out for the many in the ground
+    for (const b of this.rec.shots(Math.floor(tick - STUCK * tps), Math.floor(tick + ALOFT * tps)).reverse()) {
       if (b.flight === 0 || n >= SHOTS || hash(b.from + b.tick) > share) continue;
       const land = b.tick / tps, air = b.flight / tps, gone = land - air, s = (t - gone) / air;
       if (s < 0) continue;
       const stone = b.means === Means.Stone, stuck = s >= 1;
       if (stuck && (stone || t - land > STUCK || (b.result !== Result.Missed && t - land > 0.15))) continue;
-      const len = stone ? 0.28 : b.means === Means.Arrow ? 0.8 : b.means === Means.Bolt ? 0.7 : 1.35, q = Math.min(s, 1), dist = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
-      const z0 = this.land.height(b.x0, b.y0) + (b.means === Means.Bolt ? 1.3 : 1.85), z1 = this.land.height(b.x1, b.y1) + (b.result === 0 ? 0.0 : 1.15), rise = 1.226 * air * air * 4;
+      const len = stone ? 0.28 : b.means === Means.Arrow ? 0.8 : 1.35, q = Math.min(s, 1), dist = Math.hypot(b.x1 - b.x0, b.y1 - b.y0);
+      const z0 = this.land.height(b.x0, b.y0) + 1.85, z1 = this.land.height(b.x1, b.y1) + (b.result === 0 ? 0.0 : 1.15), rise = 1.226 * air * air * 4;
       const x = b.x0 + (b.x1 - b.x0) * q, y = b.y0 + (b.y1 - b.y0) * q, z = z0 + (z1 - z0) * q + rise * q * (1 - q);
       if (Math.hypot(x - eye[0], y - eye[1]) > 900) continue;
       if (!stuck) aloft++;

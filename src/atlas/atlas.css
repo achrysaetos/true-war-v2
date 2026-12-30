@@ -7,7 +7,7 @@
 .relief, .atlas-ink { position: absolute; inset: 0; width: 100%; height: 100%; }
 .relief { opacity: 0; transition: opacity 1.6s; }
 .ready .relief { opacity: 1; }
-.falling .relief { transition: none; }
+.falling .relief, .falling .atlas-ink { transition: none; }
 .atlas-ink { pointer-events: none; transition: opacity 1s 0.4s; }
 .atlas:not(.ready) .atlas-ink, .atlas:not(.ready) .marks-on-map { opacity: 0; }
 .atlas-ink text { font-family: var(--caslon); fill: var(--ink); paint-order: stroke; stroke: #f7f3eab8; stroke-width: 3.5; stroke-linejoin: round; }

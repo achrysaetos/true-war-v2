@@ -3,7 +3,7 @@ import type { At } from "./land/place.ts";
 import { OVER, opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
 import { clamp, hash, smooth, type V3 } from "./math.ts";
-import type { Recording } from "./recording.ts";
+import type { Footage } from "./footage.ts";
 import { DUST } from "./wgsl/air.ts";
 
 const PUFFS = 5000, LIFE = 26, FARTHEST = 1e5, MANY = 2 ** 20;
@@ -18,7 +18,7 @@ class Puffs {
   clear(): void {
     this.count = 0;
   }
-  /** `distance` is from the eye; `kind` is 0 for dust, 1 for smoke, 2 for steam, 3 for flame (its seed is its age, 0 to 1) or 4 for the dark smoke of a blaze. */
+  /** `distance` is from the eye; `kind` is 0 for dust, 1 for smoke or 2 for steam. */
   add(distance: number, x: number, y: number, z: number, size: number, strength: number, spin: number, seed: number, kind: number): void {
     const i = this.count++, at = i * 8;
     if (i === this.order.length) {
@@ -60,10 +60,10 @@ export class Air {
   private group?: GPUBindGroup;
 
   private readonly gpu: Gpu;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
   private readonly land: Land;
 
-  constructor(gpu: Gpu, rec: Recording, land: Land) {
+  constructor(gpu: Gpu, rec: Footage, land: Land) {
     this.gpu = gpu;
     this.rec = rec;
     this.land = land;

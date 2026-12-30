@@ -21,9 +21,9 @@ const ARCHERS = { of: ["horse-archer" as const], files: 22, ranks: 11, gap: 8, a
 const side = (id: string, name: string, x: number, y: number, heading: number) => division(1, id, x, y, heading, { ...COHORTS, abreast: 12, gap: 3.4, units: cut(id, name, 4, 4, 4) });
 
 const armies: Division[] = [
-  ...([["west", "left wing", -330, -470], ["centre", "centre", 0, -520], ["east", "right wing", 330, -470]] as const).flatMap(([where, name, x, y]) => [
-    division(0, `archers-${where}`, x, y, 0, { ...ARCHERS, units: cut(`${where}-front`, `Horse archers, ${name}`, 3, 3) }),
-    division(0, `archers-${where}`, x, y - 45, 0, { ...ARCHERS, units: cut(`${where}-rear`, `Horse archers, ${name}, rear`, 3, 3) }),
+  ...([["west", "Left", -330, -470], ["centre", "Centre", 0, -520], ["east", "Right", 330, -470]] as const).flatMap(([where, name, x, y]) => [
+    division(0, `archers-${where}`, x, y, 0, { ...ARCHERS, units: cut(`${where}-front`, `${name} horse archers`, 3, 3) }),
+    division(0, `archers-${where}`, x, y - 45, 0, { ...ARCHERS, units: cut(`${where}-rear`, `Rear ${name.toLowerCase()} horse archers`, 3, 3) }),
   ]),
   division(0, "lancers", 0, -440, 0, { of: ["cataphract"], abreast: 4, files: 22, ranks: 11, gap: 4, units: cut("lancers", "Lancers in mail", 2, 2) }),
   division(0, "camels", 0, -720, 0, { of: ["arrow-camel"], abreast: 3, files: 18, ranks: 4, gap: 60, lines: 2, back: 60, units: cut("camels", "Camels with arrows", 1, 1, 1) }),
@@ -44,8 +44,34 @@ const units = placed.map((p) => p.unit);
 
 const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
-/** Everyone straight at the square, lancers first, as Surena first meant to. It loses: finding something better is the game. */
-const straightAhead = plan(0, (id, at) => (id.startsWith("camels") ? {} : { path: [v(at.x, at.y + 300)] }));
+/** The bodies as version 1 drew them up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Surena's plan, with which the player starts: every body of archers shoots at its own part of the square, and the camels come up behind them. */
+const orders: Record<string, Partial<Order["start"]> & Partial<Order>> = {
+  "west-front-1": { path: [v(330, 640), v(400, 940), v(500, 1030)], target: "square-rear-1" },
+  "west-front-2": { path: [v(400, 560), v(430, 740)], target: "square-right-1" },
+  "west-rear-1": { path: [v(320, 640), v(400, 900)], target: "square-right-3" },
+  "west-rear-2": { path: [v(360, 600), v(420, 820)], target: "square-right-2" },
+  "centre-front-1": { path: [v(560, 560)], target: "square-front-3" },
+  "centre-front-2": { path: [v(740, 560)], target: "square-front-1" },
+  "centre-rear-1": { path: [v(600, 510)], target: "square-front-2" },
+  "centre-rear-2": { path: [v(700, 510)], target: "square-front-2" },
+  "east-front-2": { path: [v(950, 700)], target: "square-left-2" },
+  "east-rear-1": { path: [v(860, 600)], target: "square-left-3" },
+  "east-rear-2": { path: [v(1000, 800)], target: "square-left-1" },
+  "camels-1": { path: [v(430, 400)] },
+  "camels-2": { path: [v(650, 400)] },
+  "camels-3": { path: [v(870, 400)] },
+  // The archers whom Publius goes for lead him away past the lancers, who wait beside his way. The other lancers stand before the camels in the west.
+  "east-front-1": { path: [v(921, 560), v(1050, 480), v(1100, 200)] },
+  "lancers-1": { at: v(990, 380), facing: 0 },
+  "lancers-2": { at: v(540, 440) },
+};
+export const surena: Plan = drawnUp.map((o) => {
+  const { at = o.start.at, facing = o.start.facing, ...rest } = orders[o.unit];
+  return { ...o, start: { ...o.start, at, facing }, ...rest };
+});
 
 /** The hollow square stands. All the horse rides out: Publius at the archers on his side with his cohorts behind him, the allied horse for the camels. */
 const publius = { target: "east-front-1" };
@@ -70,14 +96,14 @@ export const carrhae: Scenario = {
   goal: { holds: 1, until: 300 },
   ground: groundOf("carrhae", SCALE, 1300, 1300),
   armies: [
-    { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: straightAhead },
+    { name: "Parthia", general: "Surena", strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: surena },
     { name: "Rome", general: "Crassus", strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus },
   ],
   units,
   groups: {
-    "archers-west": { name: "Horse archers, left wing" },
-    "archers-centre": { name: "Horse archers, centre", leader: { name: "Sillaces", with: "centre-front-1" } },
-    "archers-east": { name: "Horse archers, right wing" },
+    "archers-west": { name: "Left horse archers" },
+    "archers-centre": { name: "Centre horse archers", leader: { name: "Sillaces", with: "centre-front-1" } },
+    "archers-east": { name: "Right horse archers" },
     lancers: { name: "Lancers in mail", leader: { name: "Surena", with: "lancers-1" } },
     camels: { name: "Camels with arrows" },
     "square-front": { name: "Front of the square", leader: { name: "Octavius", with: "square-front-2" } },
