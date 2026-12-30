@@ -1,12 +1,13 @@
 import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
+import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
 import { clock, duration } from "../shared/moment.ts";
 import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
 import { compare } from "../replay/compare.ts";
 import { newOrders, placed, standing, under } from "../replay/standing.ts";
 import { called, tries } from "../replay/tries.ts";
-import type { Plan, Planner, Recording, Scenario, Turn, UnitState } from "../shared/types.ts";
+import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
@@ -17,8 +18,16 @@ export interface Match {
   scenario: Scenario;
   /** The name its drawn plan is kept under. */
   keep: string;
-  /** Further ways on from the ending, each a button beside "Change the plan". */
-  onward?: (plan: Plan, recording: Recording, turns: Turn[]) => Onward[];
+  /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
+  onward?: (plan: Plan, recording: Recording) => Onward[];
+  /** Said at the ending about this plan. */
+  note?: (plan: Plan, recording: Recording) => string;
+  /** Other rules than those of this page, and the file they come from. */
+  rules?: { simulate: Simulate; plain: typeof plain; file?: string };
+  /** Shows the battle of the starting plan at once. */
+  begin?: "watch";
+  /** What the plan is for, when it is not to be fought here. The battle is then only a trial. */
+  seal?: { label: string; go(plan: Plan): void };
 }
 
 export interface Page {
@@ -29,7 +38,9 @@ export interface Page {
 }
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario, keep: name, onward }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+  const [ours, theirs] = given.armies;
+  const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const field = await createField(find("field"), scenario);
   const page = find("page");
   for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
@@ -41,9 +52,9 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
     if (!known.has(attempt)) known.set(attempt, fight(attempt));
     return known.get(attempt)!;
   };
-  const fight = ({ plan, turns }: Pick<Attempt, "plan" | "turns">) => simulate(scenario, [plan, scenario.armies[1].plan], turns);
+  const fight = ({ plan, turns }: Pick<Attempt, "plan" | "turns">) => rules.simulate(scenario, [plan, scenario.armies[1].plan], turns);
   const foresight = new Worker(new URL("./foresight.worker.ts", import.meta.url), { type: "module" });
-  foresight.postMessage({ scenario });
+  foresight.postMessage({ scenario, file: rules.file });
   /** How often it has been asked. */
   let questions = 0;
   /** Takes the present screen's own marks away. */
@@ -80,7 +91,9 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
       if (fought === drawn && !asked) known.set(attempt, recording);
       watching(attempt, midway?.time);
     };
-    page.replaceChildren(texts, bar(...others, element("button", { className: "main", textContent: "Fight", onclick: start })));
+    page.replaceChildren(texts, bar(...others, ...(seal && !midway
+      ? [element("button", { textContent: "Try it first", onclick: start }), element("button", { className: "main", textContent: seal.label, onclick: () => seal.go(drawn.plan) })]
+      : [element("button", { className: "main", textContent: "Fight", onclick: start })])));
     tick = () => {
       if (fought !== drawn && !asked) foresight.postMessage({ asked: ++questions, ...(asked = drawn) });
       // From a moment on the men stay as they stood: only the marks over them change.
@@ -90,7 +103,8 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
   }
 
   function planning() {
-    const orders = (plan: Plan) => {
+    const orders = (drawn: Plan) => {
+      const plan = drawn === attempts.draft ? drawn : rules.plain(drawn, scenario);
       if (plan !== attempts.draft) {
         attempts.draft = plan;
         attempts.keep();
@@ -166,7 +180,7 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
     };
     stop(still);
     const ways: HTMLElement[] = [element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
-    if (attempt.seen) ways.unshift(unfold(attempt, () => time), element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) }));
+    if (attempt.seen) ways.unshift(unfold(attempt, () => time), ...(rules.file ? [] : [element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) })]));
     page.replaceChildren(heading(scenario.title, ""), bar(pause, shows, element("div", { className: "line" }, ...marks, line), ...ways));
     tick = (seconds) => {
       if (!paused && !dragged) time = Math.min(end, time + seconds * field.pace());
@@ -191,9 +205,11 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
     const shown = createEnding(page, field, scenario, recording, {
       plan: () => back(attempt),
       watch: (time) => watching(attempt, time),
-      branch: (time) => branching(attempt, time),
+      // Rules of an older day may know nothing of new orders.
+      ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),
       ...(last && { compare: () => comparing(attempt, last) }),
-      onward: onward?.(attempt.plan, recording, attempt.turns),
+      // They speak of a plan alone, and with new orders in the middle it was another battle.
+      ...(!attempt.turns.length && { onward: onward?.(attempt.plan, recording), note: note?.(attempt.plan, recording) }),
     });
     clear = () => shown.dispose();
     tick = shown.tick;
@@ -208,7 +224,10 @@ export async function openBattle({ scenario, keep: name, onward }: Match): Promi
     tick = shown.tick;
   }
 
-  planning();
+  if (begin) {
+    attempts.draft = scenario.armies[0].plan;
+    watching(attempts.fight(attempts.draft, []));
+  } else planning();
   return {
     tick: (seconds) => tick(seconds),
     sound: (on) => field.sound(on),
