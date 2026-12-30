@@ -6,7 +6,7 @@ import { moments, nameOf, tell, type Words } from "./moments.ts";
 /** Two horse and two foot against three foot and a horse, 80 metres apart in a row. */
 const names: [Side, string][] = [[0, "Horse"], [0, "Gauls"], [1, "Legion 1"], [1, "Legion 2"], [1, "Legion 3"], [1, "Roman horse"]];
 const units = names.map(([side, name]) => ({ id: name, side, name, kind: name.endsWith("orse") ? ("cavalry" as const) : ("heavy" as const), people: "", men: name.endsWith("orse") ? 200 : 600 }));
-const scenario = { units, armies: [{ name: "Carthage", strength: 8000 }, { name: "Rome", strength: 20000 }] } as unknown as Scenario;
+const scenario = { units, ground: { areas: [] }, armies: [{ name: "Carthage", strength: 8000 }, { name: "Rome", strength: 20000 }] } as unknown as Scenario;
 const at = (unit: number) => ({ x: unit * 80, y: 0 });
 const happen = (time: number, kind: Happening["kind"], unit: number, foe = -1): Happening => ({ time, kind, unit, foe, at: at(unit) });
 
@@ -133,4 +133,54 @@ test("those who marched off as ordered are not counted among the men who broke o
   r.frames.forEach((f, i) => i > 40 && Object.assign(f[4], { doing: "gone", because: "path" }));
   const men = (m: typeof before) => Number(/of Rome's ([\d,]+) men/.exec(String(tell(scenario, m).then))![1].replace(",", ""));
   assert.ok(men(moments(scenario, r)[0]) < men(before));
+});
+
+/** The same battle with something changed in its frames, which stand a second apart. */
+const altered = (r: Recording, change: (frame: UnitState[], time: number) => void) => (r.frames.forEach(change), r);
+
+test("a general who fell is told of although his side had only to hold out, unless it fights to the last", () => {
+  const groups = { gone: { name: "Legion 3", leader: { name: "Varro", with: "Legion 3" } } };
+  const guarded = (last?: true) => ({ ...scenario, groups, goal: { holds: 1, until: 300, ...(last && { last }) }, armies: [scenario.armies[0], { ...scenario.armies[1], general: "Varro" }], units: units.map((u) => (u.name === "Legion 3" ? { ...u, men: 60, group: "gone" } : u)) }) as unknown as Scenario;
+  const r = battle(0, [[0, 2, "rear", 60, 70], [1, 4, "front", 100, 130]], [happen(70, "break", 2), happen(130, "break", 4)]);
+  const fell = (s: Scenario) => moments(s, r).some((m) => /Varro fell/.test(String(tell(s, m).then)));
+  assert.deepEqual([fell(guarded()), fell(guarded(true))], [true, false]);
+});
+
+test("whoever a unit fought is named although he looked to another enemy as it broke", () => {
+  const r = altered(battle(0, [[1, 3, "front", 20, 100]], [happen(100, "break", 2)]), (f, t) => {
+    if (t < 20 || t > 100) return;
+    f[1].at = { x: f[2].at.x + 10, y: 0 };
+    Object.assign(f[2], { doing: "fight", foe: 1, hit: "front" });
+  });
+  assert.deepEqual(story(r), [[100, "the Gauls beat the legion 1 face to face. the legion 1 broke after 80 seconds."]]);
+});
+
+test("men straight out of hiding are told apart from the same men in a later fight", () => {
+  const hidden = (r: Recording) => altered(r, (f, t) => void (t < 40 && (f[1].hidden = true)));
+  const [ambush, later] = [[], [[1, 3, "front", 45, 60]] as Fight[]].map((before) => hidden(battle(0, [...before, [1, 2, "flank", 70, 90]], [happen(90, "break", 2)])));
+  assert.match(String(story(ambush)), /the Gauls came out of hiding and struck the legion 1 in the flank/);
+  assert.match(String(story(later)), /the Gauls struck the legion 1 in the flank/);
+});
+
+test("climbing a rampart is told, but not of the men who were posted on it", () => {
+  const edge = [[-300, 50], [600, 50], [600, 70], [-300, 70]].map(([x, y]) => ({ x, y }));
+  const walled = { ...scenario, ground: { areas: [{ kind: "rampart", outline: edge }] } } as unknown as Scenario;
+  const says = (r: Recording) => String(tell(walled, moments(walled, r)[0]).what);
+  const r = () => battle(0, [[1, 2, "flank", 70, 90]], [happen(90, "break", 2)]);
+  assert.match(says(r()), /climbed the rampart and struck/);
+  assert.doesNotMatch(says(altered(r(), (f, t) => void (t < 70 && (f[1].at = { x: 2 * 80, y: 60 })))), /climbed/);
+});
+
+test("elephants that ran wild through their own side are blamed for it", () => {
+  const herd = { ...scenario, units: units.map((u, i) => (i === 5 ? { ...u, name: "Elephants", kind: "elephants" as const, men: 20 } : u)) } as unknown as Scenario;
+  const r = altered(battle(0, [[1, 2, "front", 60, 90]], [happen(80, "break", 5), happen(90, "break", 2)]), (f, t) => void (t >= 80 && Object.assign(f[5], { doing: "rout", at: { ...f[2].at } })));
+  const [m] = moments(herd, r);
+  assert.equal(m.blow, "trampled");
+  assert.equal(tell(herd, m).what.map((w) => (typeof w === "number" ? nameOf(herd, w) : w)).join(""), "the elephants ran wild and trampled the legion 1.");
+});
+
+test("the end of a long line before a unit is not said to strike its flank when the rules say it is hit in front", () => {
+  const said = (hit: UnitState["hit"]) => String(story(altered(battle(0, [[1, 2, "flank", 60, 90]], [happen(90, "break", 2)]), (f) => void (f[2].hit = hit))));
+  assert.match(said("flank"), /in the flank/);
+  assert.match(said("front"), /face to face/);
 });

@@ -101,7 +101,7 @@ export const hydaspes: Scenario = {
     "shield-bearers": { name: "Shield-bearers", zone: BANK, leader: { name: "Seleucus", with: "shield-bearers-1" } },
     phalanx: { name: "Pikes of Clitus and Coenus", zone: BANK },
     light: { name: "Archers and javelin-men", zone: BANK },
-    craterus: { name: "Craterus beyond the river", zone: FAR, leader: { name: "Craterus", with: "craterus-horse" } },
+    craterus: { name: "Craterus's men beyond the river", zone: FAR, leader: { name: "Craterus", with: "craterus-horse" } },
     elephants: { name: "Elephants", leader: { name: "Porus", with: "elephants-centre" } },
     "foot-left": { name: "Foot of the left" },
     "foot-centre": { name: "Foot of the centre" },
