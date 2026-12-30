@@ -126,7 +126,8 @@ export class Pencil {
     Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
     for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
       const name = hand.called(units);
-      const room = onPage(frame);
+      const own = bodies[side][i], most = together(own);
+      const room = most.length < own.length ? roomOf(most.flatMap(({ l, r, t, b }) => [{ x: l, y: t }, { x: r, y: b }])) : onPage(frame);
       const [x, y] = [(room.l + room.r) / 2, (room.t + room.b) / 2];
       const half = on.measureText(name).width / 2 + 4;
       const [near, far] = [half + 14, Math.max(half + 14, (room.r - room.l) / 4)];
@@ -136,7 +137,6 @@ export class Pencil {
       const [below, above] = [row(room.b + 13), row(room.t - 13)];
       const spots = [...(Math.sin(frame.facing) > 0 ? [...below, ...above] : [...above, ...below]), { x: room.l - half - 6, y }, { x: room.r + half + 6, y }];
       const lies = (p: Vec): Room => ({ l: p.x - half, r: p.x + half, t: p.y - 9, b: p.y + 9 });
-      const own = bodies[side][i];
       const others = bodies.flat().filter((all) => all !== own).flat();
       const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
       const shown = ({ l, r, t, b }: Room) => l >= 4 && r <= wide - 4 && t >= 4 && b <= high - 4;
@@ -358,3 +358,13 @@ const rounded = (line: Vec[]): Vec[] => {
   }
   return fine;
 };
+
+/** The most bodies of a line that still stand together. In the middle of a battle a line may have parted, and its name belongs beside men. */
+function together(all: Room[]): Room[] {
+  const parts: Room[][] = [];
+  for (const room of all) {
+    const near = parts.filter((part) => part.some((other) => between(room, other) < 40));
+    parts.splice(0, parts.length, ...parts.filter((part) => !near.includes(part)), [...near.flat(), room]);
+  }
+  return parts.reduce((a, b) => (b.length > a.length ? b : a));
+}
