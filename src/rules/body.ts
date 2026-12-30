@@ -3,7 +3,7 @@ import type { Cause, Doing, Order, Unit, Vec } from "../shared/types.ts";
 import { KINDS, type Strength } from "./kinds.ts";
 import { cos, length, sin } from "./trig.ts";
 
-export const FACES = ["front", "left", "right", "rear"] as const;
+/** Front, left, right, rear. */
 export type Face = 0 | 1 | 2 | 3;
 
 /** Everything the rules keep about one unit while the battle runs. */
