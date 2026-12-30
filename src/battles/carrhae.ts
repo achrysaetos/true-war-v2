@@ -21,9 +21,9 @@ const ARCHERS = { of: ["horse-archer" as const], files: 22, ranks: 11, gap: 8, a
 const side = (id: string, name: string, x: number, y: number, heading: number) => division(1, id, x, y, heading, { ...COHORTS, abreast: 12, gap: 3.4, units: cut(id, name, 4, 4, 4) });
 
 const armies: Division[] = [
-  ...([["west", "left wing", -330, -470], ["centre", "centre", 0, -520], ["east", "right wing", 330, -470]] as const).flatMap(([where, name, x, y]) => [
-    division(0, `archers-${where}`, x, y, 0, { ...ARCHERS, units: cut(`${where}-front`, `Horse archers, ${name}`, 3, 3) }),
-    division(0, `archers-${where}`, x, y - 45, 0, { ...ARCHERS, units: cut(`${where}-rear`, `Horse archers, ${name}, rear`, 3, 3) }),
+  ...([["west", "Left", -330, -470], ["centre", "Centre", 0, -520], ["east", "Right", 330, -470]] as const).flatMap(([where, name, x, y]) => [
+    division(0, `archers-${where}`, x, y, 0, { ...ARCHERS, units: cut(`${where}-front`, `${name} horse archers`, 3, 3) }),
+    division(0, `archers-${where}`, x, y - 45, 0, { ...ARCHERS, units: cut(`${where}-rear`, `Rear ${name.toLowerCase()} horse archers`, 3, 3) }),
   ]),
   division(0, "lancers", 0, -440, 0, { of: ["cataphract"], abreast: 4, files: 22, ranks: 11, gap: 4, units: cut("lancers", "Lancers in mail", 2, 2) }),
   division(0, "camels", 0, -720, 0, { of: ["arrow-camel"], abreast: 3, files: 18, ranks: 4, gap: 60, lines: 2, back: 60, units: cut("camels", "Camels with arrows", 1, 1, 1) }),
@@ -75,9 +75,9 @@ export const carrhae: Scenario = {
   ],
   units,
   groups: {
-    "archers-west": { name: "Horse archers, left wing" },
-    "archers-centre": { name: "Horse archers, centre", leader: { name: "Sillaces", with: "centre-front-1" } },
-    "archers-east": { name: "Horse archers, right wing" },
+    "archers-west": { name: "Left horse archers" },
+    "archers-centre": { name: "Centre horse archers", leader: { name: "Sillaces", with: "centre-front-1" } },
+    "archers-east": { name: "Right horse archers" },
     lancers: { name: "Lancers in mail", leader: { name: "Surena", with: "lancers-1" } },
     camels: { name: "Camels with arrows" },
     "square-front": { name: "Front of the square", leader: { name: "Octavius", with: "square-front-2" } },
