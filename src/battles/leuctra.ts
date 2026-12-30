@@ -34,12 +34,12 @@ const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, 
 
 /** All the weight on the left, against the king himself, with the Sacred Band beside it. The horse opens the battle and comes back to the column's open flank. The right hangs back in steps, each part farther than the last. */
 const epaminondas = march(0, {
-  horse: [[250, -20], [430, 60]],
-  thebans: [[228, -190]],
-  band: [[300, -190]],
+  horse: [[315, 8], [495, 88]],
+  thebans: [[249, -191]],
+  band: [[307, -169]],
   near: [],
   far: [],
-}, { band: [338, 134], near: [188, 230], far: [18, 368] });
+}, { band: [339, 121], near: [188, 230], far: [18, 368] });
 /** For a player who leads Sparta: the horse first beats the king's horse, which stands in front of his line, and then waits beside the column. Left alone, that horse stood in the column's way or rode out as a metre more or less decided, and an army that only stood often won. The Sacred Band and the nearer Boeotians guard the two sides of the column. */
 const together = march(0, {
   horse: [[291, -135], [435, 35]],
@@ -52,16 +52,16 @@ const together = march(0, {
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = march(1, {
   "laconian-horse": [],
-  "first-mora": [[355, 69], [379, 58], [366, 156]],
-  king: [[290, 132]],
-  morai: [[239, 177]],
-  "allies-right-1": [[-9, 90]],
+  "first-mora": [[300, 139], [324, 128], [311, 226]],
+  king: [[204, 163]],
+  morai: [[160, 223]],
+  "allies-right-1": [[-10, 76]],
   "allies-right-2": [[14, 170]],
-  "allies-left-1": [[-233, 76]],
+  "allies-left-1": [[-195, 118]],
   "allies-left-2": [[-141, 88]],
   "allied-horse": [[-397, 165], [-200, 294], [-61, 321]],
-  hired: [[-465, 144]],
-  phocians: [[-540, 113]],
+  hired: [[-479, 93]],
+  phocians: [[-549, 147]],
 });
 
 export const leuctra: Scenario = {
