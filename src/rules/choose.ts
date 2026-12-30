@@ -65,7 +65,7 @@ function grip(war: Battle, b: Body) {
   if (last && last.fled < 0 && lately < 6 && gap(b, last, lately < 3 ? RULES.letGo : RULES.reach) < Infinity) {
     // He is out of reach for a moment only: it turns to him and follows him up.
     [b.frontFoe, b.held] = [b.lastFoe, true];
-  }
+  } else if (!b.held && lately > 0) b.lastFoe = -1; // It has let go of him, and does not go back when he rides by again.
 }
 
 function reflex(war: Battle, i: number, b: Body) {
@@ -205,7 +205,7 @@ function pressed(war: Battle, i: number, b: Body, before: Claim[]) {
   const list = war.beside[i];
   for (let at = 1; at <= list[0]; at++) {
     const f = war.bodies[list[at]];
-    if (f.unit.side === b.unit.side && before[list[at]].doing === "fallBack" && f.gives && (f.x - b.x) * b.fx + (f.y - b.y) * b.fy > 0 && overlap(f, b, -3)) return true;
+    if (f.unit.side === b.unit.side && before[list[at]].doing === "fallBack" && f.gives && (f.x - b.x) * b.fx + (f.y - b.y) * b.fy > 0 && overlap(f, b, b.doing === "fallBack" ? 0 : -3)) return true;
   }
   return false;
 }
@@ -242,10 +242,10 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   if (coming) {
     const foe = war.bodies[watched];
     const [dx, dy] = [foe.x - b.x, foe.y - b.y];
-    if (dx * b.fx + dy * b.fy < (b.because === "faces" ? 0.98 : 0.6) * length(dx, dy) && comesAt(war, b, watched, before)) {
-      lookAt(war, b, foe);
-      return say("march", "faces", watched);
-    }
+    const turning = b.because === "faces";
+    // It turns with him as he comes, and once it has begun to turn it finishes.
+    if (turning || comesAt(war, b, watched, before)) lookAt(war, b, foe);
+    if (dx * b.fx + dy * b.fy < (turning ? 0.98 : 0.6) * length(dx, dy) && (turning || comesAt(war, b, watched, before))) return say("march", "faces", watched);
     return say("stand", "hold", watched);
   }
   b.wx = post.fx;
