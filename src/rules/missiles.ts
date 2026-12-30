@@ -69,7 +69,7 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
     }
     const perch = war.perch[i];
     const off = perch ? length(perch.x - b.x, perch.y - b.y) : 0;
-    if (perch && off > (b.doing === "march" ? 4 : 6)) {
+    if (perch && off > (b.doing === "march" ? 4 : shot < 0 ? 6 : 10)) {
       // The last steps it takes sideways, with its front to the enemy.
       const aside = off < RULES.perch.aside;
       go(war, b, perch.x, perch.y, aside ? b.kind.speed / 3 : b.kind.speed, !aside);
