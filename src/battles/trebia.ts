@@ -85,6 +85,7 @@ export const trebia: Scenario = {
   date: "December, 218 BC",
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
+  other: { goal: { holds: 0, until: 330 } },
   armies: [
     {
       name: "Carthage", general: "Hannibal",

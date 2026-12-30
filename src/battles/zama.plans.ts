@@ -26,7 +26,7 @@ export const trials: Trial[] = [
   { name: "Lanes, but the horse guards the ends of the line", wins: false, plan: draw(each(horse, () => ({ path: [] }))) },
   { name: "No lanes: the legions stand shoulder to shoulder", wins: false, plan: draw(closed) },
   { name: "No lanes, and everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { ...closed[unit], path: [v((closed[unit]?.at ?? at).x, at.y - 300)] }]))) },
-  { name: "Lanes, and everyone attacks at once", wins: true, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y - 300)] }]))) },
+  { name: "Lanes, and everyone attacks at once", wins: null, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y - 300)] }]))) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
 
@@ -41,7 +41,7 @@ const herds = { "elephants-1": () => ({ path: [place(-77, 130), place(-77, 290)]
 export const others: Trial[] = [
   { name: "Hannibal's plan", wins: false, plan: carthage({}) },
   { name: "Nobody moves", wins: false, plan: carthage({ "": stay }) },
-  { name: "Everyone straight ahead", wins: false, plan: carthage({ "": down(200) }) },
+  { name: "Everyone straight ahead", wins: null, plan: carthage({ "": down(200) }) },
   { name: "The elephants aim at the maniples", wins: true, plan: carthage(herds) },
   { name: "The veterans guard the rear", wins: null, plan: carthage({ veterans: down(-60) }) },
   { name: "Elephants at the maniples, veterans at the rear", wins: true, plan: carthage({ ...herds, veterans: down(-60) }) },

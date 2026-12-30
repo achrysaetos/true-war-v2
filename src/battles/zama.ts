@@ -85,6 +85,7 @@ export const zama: Scenario = {
   date: "October, 202 BC",
   scale: SCALE,
   ground: groundOf("zama", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
+  other: { goal: { holds: 0, until: 420 } },
   armies: [
     {
       name: "Rome", general: "Scipio",
@@ -95,7 +96,7 @@ export const zama: Scenario = {
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings.",
+        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings. Drive him out of Africa before evening, 7:00 from now.",
       strength: men(1), zone: { min: at(-540, -490), max: at(440, -90) }, plan: hannibal,
     },
   ],
