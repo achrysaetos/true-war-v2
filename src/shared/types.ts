@@ -13,7 +13,8 @@ export interface Vec {
 export type Side = 0 | 1;
 
 /** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
-export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels" | "bowmen";
+export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels"
+  | "bowmen" | "pikes" | "chariots" | "elephants" | "engines" | "baggage";
 
 export interface Unit {
   id: string;
@@ -25,6 +26,10 @@ export interface Unit {
   men: number;
   /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
   quality?: number;
+  /** The share of its staying power it starts with, as when its men are hungry or frozen. 1 when left out. */
+  fresh?: number;
+  /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */
+  wedge?: boolean;
   /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
   group?: string;
   /** How its men are ranked. Left out, they stand in one solid block. */
@@ -87,10 +92,8 @@ export interface Area {
 export interface Ground {
   width: number;
   height: number;
-  /** The country the field is part of, one of `src/ground/lands`. Its heights are there too. */
+  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
-  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
-  middle?: Vec;
   areas: Area[];
 }
 
@@ -148,7 +151,7 @@ export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot"
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
   | "hold" | "path" | "target"
-  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "refills" | "horn" | "broken" | "over";
+  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "done" | "shies" | "refills" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */
 export interface UnitState extends Formation {
@@ -160,6 +163,8 @@ export interface UnitState extends Formation {
   because: Cause;
   /** Index in `scenario.units` of the enemy it is dealing with, or -1. */
   foe: number;
+  /** Its close order is lost on rough ground, so its front protects it no better than anyone's. */
+  ragged?: boolean;
   /** The worst side it is being hit on right now. */
   hit: "front" | "flank" | "rear" | null;
   /** How many points of its path lie behind it. */
@@ -209,8 +214,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
-  /** While planning, draws the map this many times larger or smaller round a place on the page, never smaller than the whole field. `look` starts from the whole field again. */
-  zoom(at: Vec, factor: number): void;
+  /** While planning, draws the map this many times larger or smaller, never smaller than the whole field, and moves what was at one place of the page to another, or keeps it there. `look` starts from the whole field again. */
+  zoom(at: Vec, factor: number, to?: Vec): void;
   /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */
   pace(): number;
   /** Sound may start only after a click. */
