@@ -1,0 +1,82 @@
+import type { Area, Kind } from "../shared/types.ts";
+
+/** What a unit can do. Every number that sets one kind apart from another is here. */
+export interface Strength {
+  mounted: boolean;
+  /** Metres a second on the march. */
+  speed: number;
+  /** Radians a second when it turns freely. */
+  turn: number;
+  /** Harm done each second by every metre of its front that reaches an enemy. */
+  attack: number;
+  /** Harm each man can take before the unit breaks. */
+  stay: number;
+  /** What a man adds to the push. */
+  mass: number;
+  /** Harm done at once by every metre of front that lands a charge. */
+  charge: number;
+  /** A standing unit strikes enemies who come this close to its body. Drawn as a ring on the plan. */
+  ring: number;
+  /** Harm done each second by every man throwing or shooting, how far, and for how many seconds. */
+  missile: { range: number; attack: number; lasts: number } | null;
+}
+
+export const KINDS: Record<Kind, Strength> = {
+  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.12, stay: 1.1, mass: 1, charge: 0.4, ring: 35, missile: null },
+  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.11, stay: 0.9, mass: 0.8, charge: 0.8, ring: 35, missile: null },
+  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.05, stay: 0.6, mass: 0.4, charge: 0, ring: 0, missile: { range: 90, attack: 0.012, lasts: 60 } },
+  cavalry: { mounted: true, speed: 8, turn: 0.9, attack: 0.14, stay: 1.1, mass: 1.5, charge: 1.5, ring: 60, missile: null },
+  lightCavalry: { mounted: true, speed: 10, turn: 1.2, attack: 0.09, stay: 0.9, mass: 1, charge: 0.6, ring: 0, missile: { range: 45, attack: 0.012, lasts: 40 } },
+};
+
+/** The rules that hold for everybody. */
+export const RULES = {
+  /** Harm counts this many times when it lands here. */
+  hit: { front: 1, flank: 2, rear: 3 },
+  /** Horse against the front of foot does this share of its harm, and its charge does none. */
+  horseOnFront: 0.35,
+  /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
+  givingGround: 0.6,
+  /** Metres between two bodies that fight. */
+  reach: 3,
+  /** How far a wider front laps round the end of a narrower one, in metres. */
+  lap: 8,
+  /** A unit is held in front once this many metres of its front fight. Then it cannot turn. */
+  pinned: 5,
+  /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
+  press: 1.4,
+  /** Speed while giving ground along an arrow drawn backwards. */
+  give: 0.6,
+  /** Radians a second a fighting unit can turn to square up to the enemy before it. */
+  square: 0.12,
+  /** A friend close behind adds this share of his weight. */
+  support: 0.5,
+  /** Metres a unit must run for its charge to count. */
+  run: 25,
+  /** A break takes this share of the morale of every friend this near, in metres. */
+  fright: { share: 0.08, within: 40 },
+  /** Share of a unit's men down when its morale is gone. */
+  fallen: 0.35,
+  /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */
+  cutDown: { share: 0.05, within: 15 },
+  /** A unit that struck from its place goes back once its enemy is this many rings away. */
+  leash: 2,
+  /** Missile troops step back when an enemy comes this near, in metres. */
+  evade: 35,
+  /** An army gives up once units with this share of its men have broken. */
+  armyBreaks: 0.5,
+  /** After this many seconds without a fight or a march, the horn sends everyone forward. */
+  quiet: 5,
+  /** Evening, in seconds. */
+  evening: 420,
+  /** Seconds shown after an army breaks. */
+  after: 12,
+};
+
+/** Share of its speed a unit keeps on this ground. Nobody crosses a river. */
+export const PACE: Record<Area["kind"], { foot: number; horse: number }> = {
+  river: { foot: 0, horse: 0 },
+  hill: { foot: 0.75, horse: 0.6 },
+  woods: { foot: 0.7, horse: 0.4 },
+  marsh: { foot: 0.5, horse: 0.35 },
+};

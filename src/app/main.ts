@@ -1,5 +1,6 @@
 import "./style.css";
 import { cannae } from "../battles/cannae.ts";
+import { createEnding } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { simulate } from "../rules/simulate.ts";
 import { duration } from "../shared/moment.ts";
@@ -50,6 +51,7 @@ function planning() {
   field.look("plan");
   const planner: Planner = createPlanner(find("plan"), field, scenario, plan, (drawn) => {
     plan = drawn;
+    page.querySelector("header p")?.classList.add("read");
     keep();
     recording = fight();
     planner.preview(recording);
@@ -60,13 +62,12 @@ function planning() {
   tick = () => field.show(recording, 0);
 }
 
-function watching() {
+function watching(from = 0) {
   field.look("watch");
   field.sound(true);
   const end = duration(recording);
-  let time = 0;
+  let time = from;
   let paused = false;
-  let over = false;
   const line = element("input", { type: "range", min: "0", max: String(end), step: "0.1", value: "0", oninput: () => (time = Number(line.value)) });
   line.setAttribute("aria-label", "Time");
   const marks = recording.happenings.filter((h) => h.kind === "break").map((h) => {
@@ -79,32 +80,26 @@ function watching() {
   const pause = element("button", {
     className: "pause",
     onclick() {
-      if (over) time = 0;
-      else paused = !paused;
+      paused = !paused;
       pause.textContent = paused ? "Play" : "Pause";
     },
     textContent: "Pause",
   });
-  const top = heading(scenario.title, "");
   const back = element("button", { textContent: "Change the plan", onclick: planning });
-  page.replaceChildren(top, bar(pause, element("div", { className: "line" }, ...marks, line), back));
+  page.replaceChildren(heading(scenario.title, ""), bar(pause, element("div", { className: "line" }, ...marks, line), back));
   tick = (seconds) => {
     if (!paused) time = Math.min(end, time + seconds);
     line.value = String(time);
     field.show(recording, time);
-    if (over === time >= end) return;
-    over = time >= end;
-    paused = false;
-    pause.textContent = over ? "Watch again" : "Pause";
-    back.classList.toggle("main", over);
-    top.replaceChildren(...(over ? heading(...ending()) : heading(scenario.title, "")).childNodes);
+    if (time >= end) ending();
   };
 }
 
-function ending(): [string, string] {
-  const { winner, why, lost } = recording.outcome;
-  const [mine, theirs] = scenario.armies.map((army, side) => `${army.name} lost ${(lost[side] * scenario.stands).toLocaleString("en")} men`);
-  return [winner === null ? "Nobody won" : winner === 0 ? "Victory" : "Defeat", `${why} ${mine}, and ${theirs}.`];
+function ending() {
+  page.replaceChildren();
+  const leave = (next: () => void) => (shown.dispose(), next());
+  const shown = createEnding(page, field, scenario, recording, { plan: () => leave(planning), watch: (time) => leave(() => watching(time)) });
+  tick = shown.tick;
 }
 
 addEventListener("keydown", (e) => {
