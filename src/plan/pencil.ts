@@ -1,18 +1,19 @@
 import { corners as around } from "../shared/formation.ts";
-import { moment } from "../shared/moment.ts";
+import { clock, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec } from "../shared/types.ts";
 import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
-import { givesGround, type Grip, type Hand, type Sheet } from "./gestures.ts";
+import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
 
 const LOOK = { ink: "#2e2622", paper: "#f7f3ea", figures: '"Alegreya Sans", sans-serif' } as const;
 const corners = (b: Block) => around(b, b.depth);
 
-export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 type Scene = {
   sheet: Sheet; hover: Grip; held?: Grip; box?: [Vec, Vec];
   recording: Recording; foresight: Foresight; seconds: number;
+  /** The orders as they were, when drawing in the middle of a battle. */
+  first?: Orders;
 };
 
 export class Pencil {
@@ -31,7 +32,7 @@ export class Pencil {
   draw(s: Scene) {
     const { on, hand } = this;
     const grip = s.held ?? s.hover;
-    if (s.held?.on === "body") this.edge();
+    if (s.held?.on === "body" && !s.first) this.edge();
     const { orders, picked } = s.sheet;
     const pieces = hand.pieces(orders);
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
@@ -46,7 +47,7 @@ export class Pencil {
         const [line, alpha, thick] = [leaving(piece.frame, piece.path), strong ? 0.92 : 0.6, strong ? 10 : 7];
         const guide = hand.guide(piece);
         const walked = hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!);
-        const hollow = givesGround(piece.frame, piece.path);
+        const hollow = hand.givesGround(piece);
         if (walked === undefined) this.arrow(line, this.inks[0], alpha, thick, hollow);
         else {
           // What they will not get to walk is only a shadow of their arrow.
@@ -61,12 +62,14 @@ export class Pencil {
       }
     }
     for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), this.inks[1], 2.5, strong ? 1 : 0.55);
-    if (s.seconds > 0) for (const move of s.foresight.moves) {
+    if (s.seconds > s.foresight.from) for (const move of s.foresight.moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
     }
     for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
 
+    // The men stand where they are, so a new front is drawn beside them.
+    if (s.first) for (const [id, o] of Object.entries(orders)) if (o.start !== s.first[id].start) this.ghost(hand.block(o), this.inks[0]);
     for (const id of foe) this.outline(this.grown(hand.foe(id), 3), this.inks[1], 1.5, 0.9);
     const near = grip.on === "body" && !picked.includes(grip.unit) ? own : [];
     const held = [...picked, ...near].map((id) => orders[id]);
