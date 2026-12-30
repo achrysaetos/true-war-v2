@@ -3,7 +3,7 @@ import { test as record } from "node:test";
 import { corners, layout, widths } from "../shared/formation.ts";
 import { parting } from "../plan/geometry.ts";
 import { simulate } from "../rules/simulate.ts";
-import type { Plan, Scenario, Side } from "../shared/types.ts";
+import { type Plan, type Scenario, zoneOf } from "../shared/types.ts";
 import { redraw, type Trial } from "./trials.ts";
 
 /** What must hold of every battle: both armies can stand as drawn, each trial ends as expected, and copies of the best plans by hand win too. */
@@ -11,12 +11,11 @@ export function check(scenario: Scenario, trials: Trial[], steady: Record<string
   const { name: own } = scenario.armies[0], test = (what: string, run: () => void) => record(`${own}: ${what}`, run);
   const unit = (id: string) => scenario.units.find((u) => u.id === id)!;
 
-  function fits(plan: Plan, side: Side) {
-    const { min, max } = scenario.armies[side].zone;
+  function fits(plan: Plan) {
     const bodies = plan.map(({ unit: id, start }) => {
       const limit = widths(unit(id));
       assert.ok(start.width >= limit.min - 1e-6 && start.width <= limit.max + 1e-6, `${id} is ${start.width} m wide, allowed ${limit.min} to ${limit.max}`);
-      const { depth } = layout(unit(id), start.width);
+      const { depth } = layout(unit(id), start.width), { min, max } = zoneOf(scenario, unit(id));
       for (const p of corners(start, depth)) assert.ok(p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y, `${id} stands outside its zone`);
       return { ...start, id, depth };
     });
@@ -32,8 +31,8 @@ export function check(scenario: Scenario, trials: Trial[], steady: Record<string
     for (const side of [0, 1] as const)
       assert.deepEqual(scenario.armies[side].plan.map((o) => o.unit).sort(), scenario.units.filter((u) => u.side === side).map((u) => u.id).sort());
   });
-  test("the enemy can stand where he starts", () => fits(scenario.armies[1].plan, 1));
-  for (const { name, plan } of trials) test(`the player can draw: ${name}`, () => fits(plan, 0));
+  test("the enemy can stand where he starts", () => fits(scenario.armies[1].plan));
+  for (const { name, plan } of trials) test(`the player can draw: ${name}`, () => fits(plan));
   for (const { name, wins, plan } of trials.filter((t) => t.wins !== null))
     test(`${name}: ${wins ? "wins" : "loses"}`, () => {
       const { outcome } = simulate(scenario, [plan, scenario.armies[1].plan]);

@@ -1,6 +1,6 @@
 import { corners as around } from "../shared/formation.ts";
 import { clock, moment } from "../shared/moment.ts";
-import type { FieldView, Recording, Vec } from "../shared/types.ts";
+import type { FieldView, Recording, Vec, Zone } from "../shared/types.ts";
 import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
 import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
@@ -34,7 +34,7 @@ export class Pencil {
   draw(s: Scene) {
     const { on, hand } = this;
     const grip = s.held ?? s.hover;
-    if (s.held?.on === "body" && !s.first) this.edge();
+    if (s.held?.on === "body" && !s.first) for (const zone of new Set(s.sheet.picked.map((id) => hand.home(id)))) this.edge(zone);
     const { orders, picked } = s.sheet;
     const pieces = hand.pieces(orders);
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
@@ -159,9 +159,8 @@ export class Pencil {
     return kept;
   }
 
-  /** How far forward we may set up. Past it, a drag becomes a march. */
-  private edge() {
-    const { min, max } = this.hand.ours;
+  /** Where those in hand may set up. Past it, a drag becomes a march. */
+  private edge({ min, max }: Zone) {
     this.path([{ x: min.x, y: min.y }, { x: min.x, y: max.y }, { x: max.x, y: max.y }, { x: max.x, y: min.y }], true);
     Object.assign(this.on, { strokeStyle: LOOK.ink, fillStyle: LOOK.ink, lineWidth: 1, globalAlpha: 0.05 });
     this.on.fill();
