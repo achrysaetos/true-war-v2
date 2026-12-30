@@ -64,7 +64,7 @@ export const others: Trial[] = [
   { name: "The second line and the triarii stay behind", wins: null, plan: rome({ second: stay, triarii: stay }) },
   { name: "The second lines turn on the Libyans", wins: true, plan: rome({ second: stay, triarii: stay, "second-right": () => ({ path: [v(330, 300)] }), "second-left": () => ({ path: [v(640, 300)] }) }) },
   { name: "The centre halts early, the wings go on", wins: null, plan: rome({ "legions-centre": on(60), "second-centre": on(60), triarii: stay }) },
-  { name: "The Roman horse waits for Hasdrubal", wins: null, plan: rome({ "roman-horse": stay, "allied-horse": stay }) },
+  { name: "The Roman horse waits for Hasdrubal", wins: true, plan: rome({ "roman-horse": stay, "allied-horse": stay }) },
   { name: "The allied horse rides at the Numidians", wins: null, plan: rome({ "allied-horse": () => ({ target: "numidians-1" }) }) },
   { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
   { name: "Everyone halts before the Gauls", wins: null, plan: rome({ legions: on(90), second: on(90), triarii: on(60) }) },
