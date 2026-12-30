@@ -74,7 +74,7 @@ const hannibal = plan(1, (id, here) => {
 export const zama: Scenario = {
   id: "zama",
   title: "Zama",
-  date: "October, 202 BC",
+  date: "October 202 BC",
   scale: SCALE,
   ground: groundOf("zama", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   other: { goal: { holds: 0, until: 420 } },

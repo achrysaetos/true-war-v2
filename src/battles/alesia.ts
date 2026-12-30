@@ -63,7 +63,7 @@ const vercingetorix = plan(1, (id, at) => {
 export const alesia: Scenario = {
   id: "alesia",
   title: "Alesia",
-  date: "September, 52 BC",
+  date: "September 52 BC",
   scale: SCALE,
   ground: groundOf("alesia", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 0, until: 420 },

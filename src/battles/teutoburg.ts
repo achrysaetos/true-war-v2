@@ -61,7 +61,7 @@ const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
 export const teutoburg: Scenario = {
   id: "teutoburg",
   title: "The Teutoburg Forest",
-  date: "September, AD 9",
+  date: "September AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 300 },

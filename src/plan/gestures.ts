@@ -67,10 +67,10 @@ export class Hand {
     return this.block(this.enemy[id]);
   }
 
-  /** What units that act together are called. */
+  /** What units that act together are called: by their wing, as the film and the ending do, unless one was taken out of it. */
   called(units: string[]): string {
-    const { name, group } = this.units.get(units[0])!;
-    return units.length > 1 && group ? this.groups?.[group]?.name ?? name : name;
+    const { name, group } = this.units.get(units[0])!, one = units.length === 1 && [...this.units.values()].filter((u) => u.group === group).length > 1;
+    return group && !one ? this.groups?.[group]?.name ?? name : name;
   }
 
   home(id: string): Zone {

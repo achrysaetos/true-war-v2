@@ -83,7 +83,7 @@ const BANK = { min: v(180, 40), max: v(1780, 550) }, FAR = { min: v(1590, 800), 
 export const hydaspes: Scenario = {
   id: "hydaspes",
   title: "The Hydaspes",
-  date: "May, 326 BC",
+  date: "May 326 BC",
   scale: SCALE,
   ground: groundOf("hydaspes", SCALE, WIDTH, HEIGHT),
   armies: [
