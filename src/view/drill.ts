@@ -29,6 +29,8 @@ const AFOOT = 5;
 const BULK = 1.6;
 /** Seconds in which a body that has broken becomes a loose crowd. */
 const SCATTER = 12;
+/** Times as far as a round crowd that men who flee are strung out along their way, and to each side of it. */
+const STREAMS = [2, 0.75];
 /** Metres ahead that a fleeing man looks for water and walls, and how far he turns from his way to keep clear of them. */
 const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 /** Metres across which arrows that miss come down around their mark. */
@@ -281,8 +283,9 @@ export class Drill {
       const flies = b.broke < Infinity, since = flies ? t - b.broke : 0, spread = Math.max(s.width, s.depth) / 2 + 6 + since * 1.6;
       for (const i of b.living) {
         const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / SCATTER) : 0;
-        this.x[i] = x + (s.at.x + Math.cos(a) * r - x) * loose;
-        this.y[i] = y + (s.at.y + Math.sin(a) * r - y) * loose;
+        const on = Math.cos(a) * r * STREAMS[0], by = Math.sin(a) * r * STREAMS[1], c = Math.cos(s.facing), n = Math.sin(s.facing);
+        this.x[i] = x + (s.at.x + c * on - n * by - x) * loose;
+        this.y[i] = y + (s.at.y + n * on + c * by - y) * loose;
         if (flies) this.land(i, s.at.x, s.at.y);
         this.yaw[i] = Math.PI / 2 - s.facing;
       }
@@ -699,8 +702,9 @@ export class Drill {
       if (!gone) {
         // each drifts to a place of his own in the crowd, or they would all end up along its edge
         const a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = clamp(since / SCATTER), pull = Math.min(0.25, (m.run * 0.4) / (far + r + 1));
-        wx += (ux + (dx + Math.cos(a) * r) * pull - wx) * loose * 0.8;
-        wy += (uy + (dy + Math.sin(a) * r) * pull - wy) * loose * 0.8;
+        const on = Math.cos(a) * r * STREAMS[0], by = Math.sin(a) * r * STREAMS[1];
+        wx += (ux + (dx + c * on - n * by) * pull - wx) * loose * 0.8;
+        wy += (uy + (dy + n * on + c * by) * pull - wy) * loose * 0.8;
       }
       if (this.hot[i]) {
         const foe = this.look(i, b.side, m.room);

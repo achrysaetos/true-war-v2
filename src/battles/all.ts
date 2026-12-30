@@ -9,7 +9,7 @@ import { pydna } from "./pydna.ts";
 import { thermopylae } from "./thermopylae.ts";
 
 /** The battles a player is offered, in this order: on the atlas, against a friend, and for the armies of battles of one's own. */
-export const battles: Scenario[] = [cannae, thermopylae, carrhae];
+export const battles: Scenario[] = [cannae, thermopylae, carrhae, pydna];
 /** Those that are joined but still have something a player would call odd. They open only by their address, such as #pharsalus. */
-const coming: Scenario[] = [pharsalus, marathon, leuctra, plataea, pydna];
+const coming: Scenario[] = [pharsalus, marathon, leuctra, plataea];
 export const every: Scenario[] = [...battles, ...coming];

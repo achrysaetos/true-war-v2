@@ -102,14 +102,24 @@ function crumbs(out: Float32Array, r: Rng, count: number, tau: number, gain: num
   }
 }
 
-/** Something thrown passing overhead: a javelin is closer to a breath than a whistle, a sling bullet hums. */
-export function pass(r: Rng, kind: "javelin" | "sling") {
-  const sling = kind === "sling", d = sling ? 0.5 : 0.75, out = seconds(d);
-  const from = (sling ? 1500 : 850) * between(r, 0.85, 1.15), a = new Biquad("band", from, 1.8), hum = sling ? 0.5 : 0.05, tone = sling ? between(r, 380, 560) : from * 0.5;
+/** A light shaft stopping dead in wood and hide: a hard tick, a small knock and a short shiver. */
+export function arrowShield(r: Rng) {
+  const out = thud(r, 0.3, [[330, 1.6, 0.016, 0.8], [760, 1.5, 0.011, 1], [2100, 1, 0.006, 0.8], [5200, 0.8, 0.003, 0.5]]);
+  const f = between(r, 75, 120), shiver = filter(noise(r, 0.16), "band", between(r, 900, 1500), 3);
+  for (let i = 0; i < shiver.length; i++) { const t = i / RATE; shiver[i] *= Math.exp(-t / 0.035) * (0.5 + 0.5 * Math.sin(2 * Math.PI * f * t)); }
+  mix(out, scaleTo(shiver, peak, 0.22), 0.002);
+  return out;
+}
+
+/** Something thrown passing overhead: closer in pitch to a breath than a whistle, except the sling bullet, which hums. */
+export function pass(r: Rng, kind: "javelin" | "sling" | "arrow") {
+  const d = kind === "javelin" ? 0.75 : 0.5, out = seconds(d);
+  const from = { javelin: 850, sling: 1500, arrow: 2600 }[kind] * between(r, 0.85, 1.15);
+  const a = new Biquad("band", from, 2), hum = kind === "sling" ? 0.5 : 0.05, tone = kind === "sling" ? between(r, 380, 560) : from * 0.5;
   let ph = 0;
   for (let i = 0; i < out.length; i++) {
     const p = i / out.length, close = Math.exp(-(((p - 0.5) / 0.17) ** 2)), bend = 1.12 - 0.24 / (1 + Math.exp(-(p - 0.5) * 22));
-    if (i % 32 === 0) a.set("band", from * bend, 1.8);
+    if (i % 32 === 0) a.set("band", from * bend, kind === "arrow" ? 3.5 : 1.8);
     ph += (tone * bend) / RATE;
     out[i] = close * (a.run(r() * 2 - 1) + hum * Math.sin(2 * Math.PI * ph) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 47 * p * d)));
   }
