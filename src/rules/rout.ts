@@ -111,6 +111,7 @@ export function settle(war: Battle) {
     const foes = war.sides[1 - of].filter((i) => war.bodies[i].fled < 0 && !war.bodies[i].hidden && war.bodies[i].kind.counts);
     war.fixed[of] = foes.length && foes.every((i) => war.before[i].pinned || war.before[i].doing === "support") ? war.fixed[of] + TICK : 0;
     if (war.fixed[of] >= RULES.helps && goal?.holds !== of) for (const i of side) war.bodies[i].hunts = true;
+    if (goal?.holds !== of) for (const i of side) if (watches(war, war.bodies[i])) war.bodies[i].hunts = true;
   });
   const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
   war.still = busy ? 0 : war.still + TICK;
@@ -118,6 +119,20 @@ export function settle(war: Battle) {
   // Whoever has to win and never came has let the day go by. No horn does his work for him.
   if (goal && !war.harmBy.some((harm) => harm > 0)) return finish(war, goal.holds, `${name(1 - goal.holds)} never attacked, and by evening ${name(goal.holds)} was still standing.`);
   war.horn = true;
+}
+
+/** Whether a unit at the end of its arrow has long enough watched a friend fight close by, with no other enemy near. */
+function watches(war: Battle, b: Body) {
+  if (b.fled >= 0 || !b.route.length || b.next < b.route.length || b.doing !== "stand" || b.because !== "hold") return (b.watches = 0) > 0;
+  let friend = false;
+  for (const j of war.sides[1 - b.unit.side]) {
+    const foe = war.bodies[j];
+    if (foe.fled >= 0 || foe.hidden || !foe.kind.counts || gapTo(foe, b.x, b.y) > RULES.near) continue;
+    if (!war.before[j].pinned && war.before[j].doing !== "support") return (b.watches = 0) > 0;
+    friend = true;
+  }
+  b.watches = friend ? b.watches + TICK : 0;
+  return b.watches >= RULES.helps;
 }
 
 export function rout(war: Battle, i: number, because: Cause) {
