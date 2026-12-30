@@ -39,7 +39,7 @@ export const foresee = (recording: Recording, scenario: Scenario, from = 0): For
     : recording.frames.findLastIndex((frame, i) => frame[unit].because === "path" && i * recording.step <= (met.get(unit) ?? end)) * recording.step));
   const times = [...met.values()].sort((a, b) => a - b);
   const half = times[times.length >> 1] ?? end;
-  const last = Math.min(from + (half - from) * 1.5, Math.max(half, ...walks));
+  const last = Math.min(from + (half - from) * 1.5, Math.max(half, ...walks), recording.outcome.time - recording.step);
   const moves = scenario.units.flatMap(({ side, id }, unit) => {
     if (beaten[unit]) return [];
     const until = met.get(unit) ?? last;

@@ -20,6 +20,10 @@ export const FAULTS = {
   stacked: "stands inside a friend",
   unexplained: "chases somebody, and nothing in the recording says why",
   panics: "breaks though hardly anyone was hurt",
+  sudden: "goes from steady to running in a few seconds",
+  herd: "many units of one army start running at the same moment",
+  even: "an army gives up though it has as much fight left as the winner",
+  frozen: "the winners stand like statues while the beaten run",
   leaves: "walks off the field without being beaten",
   nonsense: "has numbers that cannot be",
   lull: "nobody does anything for a long time",
@@ -46,10 +50,11 @@ export interface Fault {
   about: string;
 }
 
-/** The bounds beyond which a player notices. Metres, seconds and radians. */
+/** The bounds beyond which a player notices. Metres, seconds, radians, units, and shares of a unit's or an army's strength. */
 const LIMIT = {
   stuck: 6, arrived: 8, stray: 15, wander: 30, window: 6, changes: 4, struck: 4, near: 25, watch: 15, waits: 60, slides: 3, ghost: 2, stacked: 12,
   lull: 20, speed: 25, spin: 6, unhurt: 0.03, flip: 0.4, same: 0.02,
+  steady: 0.9, sudden: 20, herd: 4, together: 3, ahead: 0.1, watched: 5,
 };
 
 /** Loose bodies: they may stand among other friends, and those that shoot ride up and away again for as long as an enemy is near. */
@@ -94,7 +99,11 @@ export function gap(a: Formation & { depth: number }, b: Formation & { depth: nu
 
 /** Side 0's fight left less side 1's, each as a share of its own army: 1 is a perfect win, -1 the opposite, and near 0 a battle that could have gone either way. */
 export function margin(scenario: Scenario, { frames }: Recording): number {
-  const last = frames[frames.length - 1];
+  return lead(scenario, frames[frames.length - 1]);
+}
+
+/** The same at one moment. */
+function lead(scenario: Scenario, last: UnitState[]): number {
   const left = [0, 0];
   const all = [0, 0];
   scenario.units.forEach((u, i) => {
@@ -201,6 +210,9 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         const [one, two] = [apart(a, b), apart(b, c)];
         if (one > 0.35 && two > 0.35 && ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (one * two) < -0.5) turns.course.push(f);
       }
+      // Men who only turn where they stand, as when a column becomes a line, keep the ground they cover, give or take a file.
+      const [before, after] = [corners(was, was.depth), corners(is, is.depth)];
+      if (apart(was.at, is.at) < 1 && after.every((p) => before.some((q) => apart(p, q) < 4))) continue;
       if (apart(was.at, is.at) > LIMIT.speed * step + 0.5) say("jumps", i, f, apart(was.at, is.at), `moves ${apart(was.at, is.at).toFixed(0)} m in ${step.toFixed(2)} s`);
       else if (Math.abs(by) > LIMIT.spin * step) say("jumps", i, f, Math.abs(by), `turns ${((Math.abs(by) * 180) / Math.PI).toFixed(0)} degrees in ${step.toFixed(2)} s`);
       else if (Math.abs(is.width - was.width) > Math.max(1, 20 * step)) say("jumps", i, f, 1, `goes from ${was.width.toFixed(0)} to ${is.width.toFixed(0)} m wide in ${step.toFixed(2)} s`);
@@ -238,6 +250,12 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       if (s(f).doing === "pursue" && s(f - 1).doing !== "pursue" && !happenings.some((h) => h.unit === i && (h.kind === "reflex" || h.kind === "general") && Math.abs(h.time - at(f)) <= 1 + step)) say("unexplained", i, f, 1, "starts a chase");
       if (s(f).doing === "rout" && fit(s(f - 1)) && s(f).men > u.men * (1 - LIMIT.unhurt)) say("panics", i, f, s(f).men / u.men, `breaks with ${s(f).men.toFixed(0)} of ${u.men} men`);
     }
+    const breaks = happenings.find((h) => h.unit === i && h.kind === "break");
+    if (breaks && KINDS[u.kind].counts) {
+      const steady = frames.findLastIndex((_, f) => at(f) < breaks.time && s(f).morale >= LIMIT.steady);
+      const took = breaks.time - at(Math.max(0, steady));
+      if (took < LIMIT.sudden) say("sudden", i, Math.max(0, steady), LIMIT.sudden - took, `from ${LIMIT.steady * 100}% of its morale to running in ${took.toFixed(0)} s`, "");
+    }
     const outside = frames.findIndex((_, f) => fit(s(f)) && (s(f).at.x < 0 || s(f).at.y < 0 || s(f).at.x > ground.width || s(f).at.y > ground.height));
     const sentOff = goal && (Math.min(goal.x, goal.y) < 8 || goal.x > ground.width - 8 || goal.y > ground.height - 8);
     if (outside >= 0 && !sentOff) say("leaves", i, outside, 1, `at ${s(outside).at.x.toFixed(0)}, ${s(outside).at.y.toFixed(0)}`);
@@ -261,6 +279,25 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       }
     }
   });
+
+  for (const side of [0, 1]) {
+    const mine = units.map((_, i) => i).filter((i) => units[i].side === side);
+    const flights = mine.map((i) => recording.frames.findIndex((f) => f[i].doing === "rout")).filter((f) => f >= 0).sort((a, b) => a - b);
+    const together = (f: number) => flights.filter((g) => g >= f && at(g - f) <= LIMIT.together).length;
+    const most = Math.max(0, ...flights.map(together));
+    if (most >= LIMIT.herd) say("herd", -1, flights.find((f) => together(f) === most)!, most, `${most} of the ${mine.length} units of ${scenario.armies[side].name} within ${LIMIT.together} s`);
+  }
+  const { winner } = outcome;
+  const after = recording.frames.slice(Math.round(outcome.time / step) + 1);
+  if (winner !== null && after.length) {
+    const [first, last] = [after[0], after.at(-1)!];
+    const won = lead(scenario, frames.at(-2) ?? frames[0]) * (winner ? -1 : 1);
+    const flees = units.some((u, i) => u.side !== winner && last[i].doing === "rout");
+    if (flees && won < LIMIT.ahead) say("even", -1, frames.length - 1, 1 - won, `the winner is ${(won * 100).toFixed(0)}% of an army ahead`);
+    const free = units.map((_, i) => i).filter((i) => units[i].side === winner && fit(last[i]) && KINDS[units[i].kind].speed > 0);
+    const statues = free.filter((i) => apart(first[i].at, last[i].at) < 1);
+    if (flees && after.length * step > LIMIT.watched && statues.length > free.length / 2) say("frozen", -1, frames.length - 1, statues.length, `${statues.length} of ${free.length} units do not move for ${(after.length * step).toFixed(0)} s`);
+  }
 
   const attacked = plans.some((p) => p.some((o) => o.path.length));
   if (attacked) {

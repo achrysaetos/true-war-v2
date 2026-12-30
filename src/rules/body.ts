@@ -89,6 +89,8 @@ export interface Body {
   behind: number;
   /** Seconds since it broke, or -1. */
   fled: number;
+  /** When it learns that its army is beaten. */
+  yields: number;
   wavered: boolean;
   /** Until when its close order is lost, on rough ground or just after it. */
   ragged: number;
@@ -120,6 +122,8 @@ export interface Body {
   strike: number;
   touch: number;
   harm: number;
+  /** Harm it has taken that has yet to tell on it. */
+  owed: number;
   weight: number;
   fighting: boolean;
   /** An enemy holds its front, so it cannot turn. */
@@ -174,8 +178,8 @@ export function muster(unit: Unit, order: Order): Body {
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, recast: null, stays: 0, alone: 0, chose: -Infinity, thinks: 0, nears: false, rounds: false, hunts: false, watches: 0, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
-    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false, ragged: 0, hidden: false, ways: null, formed: false, surprise: 0, done: false, cornered: false, left: false,
-    metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
+    doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, yields: Infinity, wavered: false, ragged: 0, hidden: false, ways: null, formed: false, surprise: 0, done: false, cornered: false, left: false,
+    metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, owed: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };
   resize(body, width);

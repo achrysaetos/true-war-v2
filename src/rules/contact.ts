@@ -59,7 +59,8 @@ export function touch(war: Battle) {
     b.metres = b.wide = b.strike = b.harm = 0;
     b.frontFoe = b.striker = b.touch = -1;
     b.hit = 0;
-    b.weight = b.fled < 0 ? (b.unit.men * b.kind.mass) / (b.halfWidth * 2) : 0;
+    const heart = b.health < b.fresh * RULES.falters.below ? RULES.falters.weight : 1;
+    b.weight = b.fled < 0 ? (heart * b.unit.men * b.kind.mass) / (b.halfWidth * 2) : 0;
   }
   for (const b of war.bodies) {
     if (b.behind < 0) continue;
