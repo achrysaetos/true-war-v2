@@ -1,5 +1,4 @@
-import type { Plan, Recording, Scenario, Side, Simulate } from "../shared/types.ts";
-import { stands } from "../shared/types.ts";
+import { type Plan, type Recording, type Scenario, type Side, stands } from "../shared/types.ts";
 import { fits, RULES, unwrap, wrap } from "./envelope.ts";
 import type { Letter } from "./letters.ts";
 import * as today from "./rules.ts";
@@ -12,7 +11,7 @@ export interface Rules {
   name: string;
   file?: string;
   battles: Scenario[];
-  simulate: Simulate;
+  simulate: typeof today.simulate;
   plain: typeof today.plain;
   read: typeof today.read;
   write: typeof today.write;

@@ -54,7 +54,8 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="ways"><button class="again">Watch this moment</button><button class="main">Change the plan</button></div></footer>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
-  find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.${ways.note ? ` ${ways.note}` : ""}`;
+  find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
+  if (ways.note) find("header").append(Object.assign(document.createElement("p"), { className: "note", textContent: ways.note }));
   find<HTMLButtonElement>(".main").onclick = ways.plan;
   for (const { label, go } of ways.onward ?? []) {
     const button = document.createElement("button");

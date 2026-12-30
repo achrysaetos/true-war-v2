@@ -17,6 +17,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |
 | `src/end` | `createEnding`: who won, and the moments that decided it, drawn over the field | Show why a battle was won |
+| `src/friends` | Challenges and sealed plans between two players, all of it in links. `plans.ts` and `letters.ts` pack a plan into the 128 characters that an address inside claude.ai hands on. `build.ts` puts the rules and battles of each build into `rules/NAME.js`, which the published page must keep for ever: an old link is fought by its old file | Challenge a friend |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
 | `src/battles` | One file per battle: ground, armies, both plans. `all.ts` lists the ones that can be played; the address opens one by its id, as in `#cannae` | Make Cannae a battle worth winning |
 
