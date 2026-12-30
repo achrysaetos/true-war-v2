@@ -1,7 +1,7 @@
 import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import type { Cause, Recording, Scenario } from "../shared/types.ts";
-import type { Chronicle } from "./chronicle.ts";
+import type { Chronicle, Division } from "./chronicle.ts";
 import { oneByOne, type Turning } from "./turnings.ts";
 import type { UnitMoment } from "./footage.ts";
 
@@ -22,6 +22,8 @@ const SOUGHT: readonly Cause[] = ["path", "target", "strikes", "next"];
 const ROUND = -0.6;
 /** Metres and seconds within which one blow to a side or a back is told, and not the answer to it. */
 const NEAR = 300, SOON = 40;
+/** Seconds for which a line of news is read. */
+const SAID = 10;
 /** Seconds after the first foot have met within which the lines must follow, to be told as one meeting. */
 const TOGETHER = 45;
 /** Seconds before the first foot meet by which arrows must fly to have opened the battle. */
@@ -170,7 +172,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     if (empty >= 0 && once(`empty ${d.side}`)) add(empty, spot(empty, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "ride")} back to the camels for more arrows`, { about: i, tale: 0.4 });
     if (bent >= 0 && once(`bent ${d.side}`)) add(bent, spot(bent, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "give")} ground, step by step`, { about: i, tale: 0.4 });
     const s = rec.breaks(i);
-    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
+    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${stands(d, s + SAID) ? "Most of " : ""}${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
@@ -218,6 +220,10 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   function rides(unit: number): boolean {
     const { mounted, drives } = rec.roster.kinds[cards[unit].kind];
     return mounted && !drives && units[unit].kind !== "camels";
+  }
+  /** Whether some of a division are still in good order. */
+  function stands(d: Division, seconds: number): boolean {
+    return rec.units[Math.min(Math.round(seconds), rec.units.length - 1)].some((u) => u.unit >= d.first && u.unit < d.first + d.units && !u.broken && u.standing > 0);
   }
   function loose(unit: number): boolean {
     // camels carry arrows and strike nobody
