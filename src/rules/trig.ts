@@ -11,7 +11,8 @@ export const cos = (a: number): number => sin(a + Math.PI / 2);
 
 export function atan2(y: number, x: number): number {
   if (x === 0 && y === 0) return 0;
-  const [ax, ay] = [Math.abs(x), Math.abs(y)];
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
   let t = Math.min(ax, ay) / Math.max(ax, ay);
   // Halving the angle twice brings t under 0.2, where the series is exact enough.
   t = t / (1 + Math.sqrt(1 + t * t));

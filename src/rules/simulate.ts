@@ -7,6 +7,9 @@ const TICK = 0.2;
 const TICKS_A_FRAME = 2;
 /** Places along a front that are asked whether they reach an enemy. */
 const FILES = 9;
+/** How near another unit must be to matter this tick, and how near an enemy to be watched. */
+const NEXT = 14;
+const WATCH = 82;
 /** How far before its front a unit looks for an enemy to charge. */
 const AHEAD = [5, 20];
 const HIT = ["front", "flank", "flank", "rear"] as const;
@@ -43,8 +46,12 @@ class Battle {
   on = [0, 0, 0, 0];
   before: Claim[];
   last: UnitState[] = [];
-  /** Square of the distance between the middles of units a and b when the tick began, at a * n + b. */
-  apart: Float64Array;
+  xs: Float64Array;
+  ys: Float64Array;
+  rounds: Float64Array;
+  /** For each unit those within reach of a step, friend or foe, and the enemies it may have to watch. */
+  beside: Int32Array[];
+  foes: Int32Array[];
   pushX: Float64Array;
   pushY: Float64Array;
   /** When each unit last did each reflex, so that one going on is told once. */
@@ -63,7 +70,10 @@ class Battle {
     this.harmBy = new Float64Array(n * n);
     this.frights = this.bodies.map(() => 0);
     this.before = this.bodies.map(() => ({ doing: "stand", prey: -1, face: 0, since: 0, foe: -1, pinned: false }));
-    this.apart = new Float64Array(n * n);
+    [this.xs, this.ys, this.rounds] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+    // Each list begins with how long it is.
+    this.beside = this.bodies.map(() => new Int32Array(n + 1));
+    this.foes = this.bodies.map(() => new Int32Array(n + 1));
     this.pushX = new Float64Array(n);
     this.pushY = new Float64Array(n);
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
@@ -119,24 +129,39 @@ class Battle {
     this.happenings.push({ time: this.time, kind, unit, foe, at: { x, y }, ...(what && { what }) });
   }
 
-  /** Most units are far from each other, and every step asks this before it looks any closer. */
+  /** Most units are far from each other, so every step looks only at those listed here. */
   measure() {
-    const { bodies, apart } = this;
+    const { bodies, xs, ys, rounds, beside, foes } = this;
     const n = bodies.length;
     for (let i = 0; i < n; i++) {
-      const { x, y } = bodies[i];
+      const b = bodies[i];
+      xs[i] = b.x;
+      ys[i] = b.y;
+      rounds[i] = b.fled < 0 ? b.round : -Infinity;
+      beside[i][0] = foes[i][0] = 0;
+    }
+    for (let i = 0; i < n; i++) {
+      if (rounds[i] < 0) continue;
+      const x = xs[i];
+      const y = ys[i];
+      const round = rounds[i];
+      const { side } = bodies[i].unit;
       for (let j = i + 1; j < n; j++) {
-        const dx = bodies[j].x - x;
-        const dy = bodies[j].y - y;
-        apart[i * n + j] = apart[j * n + i] = dx * dx + dy * dy;
+        const dx = xs[j] - x;
+        const dy = ys[j] - y;
+        const apart = dx * dx + dy * dy;
+        const wide = round + rounds[j] + WATCH;
+        if (wide < 0 || apart > wide * wide) continue;
+        if (side !== bodies[j].unit.side) {
+          foes[i][++foes[i][0]] = j;
+          foes[j][++foes[j][0]] = i;
+        }
+        const near = wide - WATCH + NEXT;
+        if (apart > near * near) continue;
+        beside[i][++beside[i][0]] = j;
+        beside[j][++beside[j][0]] = i;
       }
     }
-  }
-
-  /** Whether some part of unit j may lie within `room` of unit i. */
-  close(i: number, j: number, room: number) {
-    const far = this.bodies[i].round + this.bodies[j].round + room;
-    return this.apart[i * this.bodies.length + j] <= far * far;
   }
 
   /** Who reaches whom, with how many metres of front, and on which side. */
@@ -157,10 +182,14 @@ class Battle {
     for (const i of this.sides[0]) {
       const a = this.bodies[i];
       if (a.fled >= 0) continue;
-      for (const j of this.sides[1]) {
+      const list = this.beside[i];
+      for (let at = 1; at <= list[0]; at++) {
+        const j = list[at];
         const b = this.bodies[j];
-        if (!this.close(i, j, RULES.lap * 1.5) || b.fled >= 0 || !overlap(a, b, RULES.lap * 1.5)) continue;
-        const touching = !a.kind.shy && !b.kind.shy && overlap(a, b, 1.5) !== null;
+        if (b.unit.side === 0) continue;
+        const o = overlap(a, b, RULES.lap * 1.5);
+        if (!o) continue;
+        const touching = !a.kind.shy && !b.kind.shy && o.deep > RULES.lap * 1.5 - 1.5;
         if (touching && (a.touch < 0 || this.nearer(a, j, a.touch))) a.touch = j;
         if (touching && (b.touch < 0 || this.nearer(b, i, b.touch))) b.touch = i;
         this.reach(i, j);
@@ -423,10 +452,11 @@ class Battle {
     const away = length(post.x - b.x, post.y - b.y);
     let close = -1;
     let closest = Infinity;
-    for (const j of this.sides[1 - b.unit.side]) {
+    const list = this.foes[i];
+    for (let at = 1; at <= list[0]; at++) {
+      const j = list[at];
       const foe = this.bodies[j];
       if (foe.fled >= 0) continue;
-      if (!this.close(i, j, 80)) continue;
       const g = gap(b, foe, 80);
       if (g < closest) [closest, close] = [g, j];
     }
@@ -489,9 +519,11 @@ class Battle {
 
   pace(i: number, b: Body): Doing {
     if (!b.kind.charge || b.run < RULES.run) return "march";
-    for (const j of this.sides[1 - b.unit.side]) {
+    const list = this.foes[i];
+    for (let at = 1; at <= list[0]; at++) {
+      const j = list[at];
       const foe = this.bodies[j];
-      if (!this.close(i, j, 40) || foe.fled >= 0) continue;
+      if (foe.fled >= 0) continue;
       for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (b.doing === "charge" ? 20 : 15)) return "charge";
     }
     return "march";
@@ -548,9 +580,11 @@ class Battle {
   /** A friend in the way who is fighting, or waiting behind one who is. */
   friendAhead(i: number, b: Body, before: Claim[]): number {
     let best = -1;
-    for (const j of this.sides[b.unit.side]) {
+    const list = this.beside[i];
+    for (let at = 1; at <= list[0]; at++) {
+      const j = list[at];
       const f = this.bodies[j];
-      if (j === i || !this.close(i, j, 10) || f.fled >= 0 || f.kind.shy) continue;
+      if (f.unit.side !== b.unit.side || f.fled >= 0 || f.kind.shy) continue;
       if (!before[j].pinned && before[j].doing !== "support") continue;
       if (f.fx * b.fx + f.fy * b.fy < 0.6) continue;
       const [dx, dy] = [f.x - b.x, f.y - b.y];
@@ -769,10 +803,14 @@ class Battle {
   move() {
     for (const b of this.bodies) {
       if (b.doing === "gone") continue;
-      const turn = b.wx === b.fx && b.wy === b.fy ? 0 : clamp(atan2(b.fx * b.wy - b.fy * b.wx, b.fx * b.wx + b.fy * b.wy), -b.rate * TICK, b.rate * TICK);
-      if (Math.abs(turn) > 1e-4) {
-        const [c, s] = [cos(turn), sin(turn)];
-        const [x, y] = [b.fx * c - b.fy * s, b.fy * c + b.fx * s];
+      const across = b.fx * b.wy - b.fy * b.wx;
+      const along = b.fx * b.wx + b.fy * b.wy;
+      if (along < 0 || Math.abs(across) > 1e-4 * along) {
+        const turn = clamp(atan2(across, along), -b.rate * TICK, b.rate * TICK);
+        const c = cos(turn);
+        const s = sin(turn);
+        const x = b.fx * c - b.fy * s;
+        const y = b.fy * c + b.fx * s;
         const size = length(x, y);
         b.fx = trim(x / size);
         b.fy = trim(y / size);
@@ -793,10 +831,12 @@ class Battle {
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
       if (a.fled >= 0 || a.kind.shy) continue;
-      for (let j = i + 1; j < bodies.length; j++) {
+      const list = this.beside[i];
+      for (let at = 1; at <= list[0]; at++) {
+        const j = list[at];
+        if (j < i) continue;
         const b = bodies[j];
-        // Neither can have come more than 4 m nearer since the tick began.
-        if (!this.close(i, j, 8) || b.fled >= 0 || b.kind.shy || !near(a, b, 0)) continue;
+        if (b.fled >= 0 || b.kind.shy || !near(a, b, 0)) continue;
         const friends = a.unit.side === b.unit.side;
         // Friends may walk through each other, but not fight or stand on the same ground.
         if (friends && !(settled(a) && settled(b))) continue;
