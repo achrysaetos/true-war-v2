@@ -115,7 +115,7 @@ if (!isMainThread) {
     console.log(`${String(battles).padStart(4)}  ${key}: ${FAULTS[worst.kind]}\n      in "${c.name}"${n === null ? "" : ` (battle ${n})`}, ${worst.unit ?? "the battle"} at ${worst.time.toFixed(1)} s: ${worst.detail}`);
     if (!ask.out) return;
     const file = resolve(ask.out, `${key.replace(/[^a-z]+/gi, "-").replace(/-$/, "")}.json`);
-    writeFileSync(file, JSON.stringify({ ...small[i], scenario: { ...small[i].scenario, story: "" } }, null, 1));
+    writeFileSync(file, JSON.stringify(small[i], null, 1));
     console.log(`      ${small[i].scenario.units.length} units: ${file}`);
   });
   if (most.length > show) console.log(`\nand ${most.length - show} rarer kinds (--show ${most.length} for all).`);

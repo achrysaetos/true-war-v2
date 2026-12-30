@@ -146,11 +146,11 @@ export class Atlas {
 
   private write(trouble?: string) {
     const p = this.place;
-    const { title, date, story, armies: [own, other] } = p.scenario;
+    const { title, date, armies: [own, other] } = p.scenario;
     this.page.replaceChildren(
       h("h2", {}, title),
       h("p", { class: "date" }, `${date}. ${p.where}.`),
-      h("p", {}, story),
+      h("p", {}, own.story),
       h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name}`), h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`)),
       ...(trouble ? [h("p", { class: "note", role: "alert" }, trouble)] : []),
     );
@@ -204,6 +204,10 @@ export class Atlas {
     };
     await Promise.all([down(), opened.then(() => (this.ready = true))]);
     if (this.through < 1) await new Promise<void>((r) => (this.uncovered = r));
+    this.close();
+  }
+
+  close() {
     this.shown = false;
     this.el.hidden = true;
   }
