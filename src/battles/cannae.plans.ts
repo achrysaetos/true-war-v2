@@ -50,10 +50,8 @@ const jaws = {
   "libyans-3": { at: v(645, 205), facing: W, path: [] },
   "libyans-4": { at: v(645, 170), facing: W, path: [] },
 };
-const numidians = {
-  "numidians-1": { path: [v(760, 420)] },
-  "numidians-2": { path: [v(840, 420)] },
-};
+/** Holding, they throw javelins and slip away from heavier horse. */
+const numidians = hold(["numidians-1", "numidians-2"]);
 
 export const hannibal = draw({ ...round, ...bow, ...jaws, ...numidians });
 
