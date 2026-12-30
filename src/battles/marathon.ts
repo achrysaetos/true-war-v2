@@ -3,7 +3,7 @@ import { groundOf } from "../ground/land.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
 /** Real metres to a metre of the field, the field's size in real metres, and where its lower left corner lies on version 1's map. Up is northeast, and the sea is on the right. */
-const SCALE = 4, SIZE = { x: 2500, y: 2120 }, CORNER: Vec = { x: -1200, y: -1800 };
+const SCALE = 4, SIZE = { x: 2500, y: 3100 }, CORNER: Vec = { x: -1200, y: -1800 };
 type Place = [x: number, y: number];
 export const at = (x: number, y: number): Vec => ({ x: (x - CORNER.x) / SCALE, y: (y - CORNER.y) / SCALE });
 
@@ -27,6 +27,7 @@ const armies: Division[] = [
   line(1, "best", 215.5, -170, { ...PEOPLES, of: ["persian-490"], abreast: 22, units: whole("persians", "Persians", 22) }),
   line(1, "sea", 451.8, -170, { ...COAST, units: whole("inner-sea", "Inner sea wing", 23) }),
   line(1, "sea", 693.2, -170, { ...COAST, units: whole("outer-sea", "Outer sea wing", 23) }),
+  line(1, "horse", 1010, 1150, { of: ["persian-horse-490"], abreast: 8, files: 10, ranks: 5, gap: 4, lines: 2, back: 30, units: whole("horse", "Persian horse", 8) }),
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
 
@@ -65,7 +66,7 @@ export const marathon: Scenario = {
       name: "Persia", general: "Datis",
       story:
         "You are Datis, and you have burned every town on your way across the sea. Now ten thousand men without archers or horse are running at you across a mile of open plain. Their wings are deep and their middle is thin.",
-      strength: 13600, zone: { min: at(-1000, -700), max: at(950, 300) }, plan: datis },
+      strength: 14400, zone: { min: at(-1200, -700), max: at(1200, 1250) }, plan: datis },
   ],
   units: placed.map((p) => p.unit),
   groups: {
@@ -77,5 +78,6 @@ export const marathon: Scenario = {
     inland: { name: "Inland wing" },
     best: { name: "Persians and Sacae", leader: { name: "Datis", with: "persians" } },
     sea: { name: "Sea wing" },
+    horse: { name: "Persian horse", leader: { name: "Artaphernes", with: "horse" } },
   },
 };
