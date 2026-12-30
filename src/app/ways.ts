@@ -1,6 +1,10 @@
+import type { Door } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
-import { led } from "../shared/led.ts";
+import { addressOf, led } from "../shared/led.ts";
 import { openBattle, type Page } from "./battle.ts";
+
+/** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
+export const doors: Door[] = [];
 
 /** Where an address leads. */
 interface Place {
@@ -17,7 +21,7 @@ const ways: Record<string, (rest: string[]) => Place | null> = Object.fromEntrie
   battles.map((battle) => [
     battle.id,
     ([name]) => {
-      const side = name === battle.armies[1].name.toLowerCase() ? 1 : 0;
+      const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
       return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: side ? `${battle.id}-${name}` : battle.id }) };
     },
   ]),

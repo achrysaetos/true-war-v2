@@ -11,7 +11,7 @@ const base = () => battle("test", { blue: { side: 0, at: [300, 100], path: [[300
 function film(c: Case, seconds: number, blue: (t: number, s: UnitState) => Partial<UnitState>, red: (t: number, s: UnitState) => Partial<UnitState> = () => ({})): Recording {
   const frames = Array.from({ length: seconds / STEP + 1 }, (_, f) =>
     c.scenario.units.map((u, i): UnitState => {
-      const s: UnitState = { ...structuredClone(c.plans[u.side].find((o) => o.unit === u.id)!.start), depth: 10, men: 400, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null };
+      const s: UnitState = { ...structuredClone(c.plans[u.side].find((o) => o.unit === u.id)!.start), depth: 10, men: 400, morale: 1, doing: "stand", because: "hold", foe: -1, hit: null, passed: 0 };
       return { ...s, ...[blue, red][i]?.(f * STEP, s) };
     }));
   return { step: STEP, frames, happenings: [], outcome: { winner: 0, time: seconds, why: "", lost: [0, 0] } };
@@ -40,6 +40,7 @@ const odd: [FaultKind, number, (t: number, s: UnitState) => Partial<UnitState>, 
   ["lull", 70, march],
   ["lull", 70, (t) => (t < 40 ? march(t) : { at: { x: 300, y: 300 }, doing: "fallBack" })],
   ["wanders", 90, (t) => ({ at: { x: 300 + 25 * Math.sin(t / 4), y: 150 }, doing: "march" })],
+  ["slides", 30, (t) => ({ at: { x: 300 + 5 * t, y: 100 }, doing: "march" })],
 ];
 odd.forEach(([kind, seconds, blue, red], n) => {
   test(`finds planted fault ${n + 1}: ${kind}`, () => assert.ok(kinds(base(), film(base(), seconds, blue, red)).includes(kind), kinds(base(), film(base(), seconds, blue, red)).join()));
@@ -52,6 +53,13 @@ test("finds a friend who only watches, and friends who stand in each other", () 
   const slid = film(c, 20, fight(1), fight(0));
   slid.frames.forEach((f, n) => (f[2] = { ...f[2], doing: "fight", foe: 1, at: { x: 360 - Math.min(50, n), y: 100 } }));
   assert.ok(kinds(c, slid).includes("stacked"));
+});
+
+test("finds a unit forgotten after its fight, but not one that is still busy", () => {
+  const c = battle("test", { blue: { side: 0, at: [300, 100], path: [[300, 300]] }, red: { side: 1, at: [300, 312] } });
+  const until = (end: number) => film(c, 120, (t) => ({ ...march(t), ...(t > 40 && t < end && { doing: "fight" as const, foe: 1 }) }), (t) => (t > 40 && t < end ? { doing: "fight", foe: 0 } : { at: { x: 300, y: 450 } }));
+  assert.ok(kinds(c, until(50)).includes("waits"));
+  assert.ok(!kinds(c, until(110)).includes("waits"));
 });
 
 test("a rule that favours a side, or luck, or a hair's breadth is found", () => {
