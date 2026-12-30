@@ -18,8 +18,8 @@ const marching = (id: string, name: string, x: number, y: number, lines: number)
 /** The Gauls lie a hundred metres nearer the road than in version 1, or the column would wait minutes for them. */
 const GAULS = { of: ["gaul" as const], abreast: 12, files: 22, ranks: 16, gap: 0.6, lines: 2, back: 16 };
 const armies: Division[] = [
-  division(0, "africans", 232, 130, 212, { of: ["libyan-218"], abreast: 16, files: 11, ranks: 27, gap: 0.6, units: cut("africans-front", "Africans", 8, 8) }),
-  division(0, "africans", 252, 150, 212, { of: ["libyan-218"], abreast: 14, files: 11, ranks: 27, gap: 0.6, units: cut("africans-rear", "Rear Africans", 7, 7) }),
+  division(0, "africans", 232, 130, 212, { of: ["libyan-218"], abreast: 16, files: 11, ranks: 27, gap: 0.6, units: cut("africans-front", "Libyans", 8, 8) }),
+  division(0, "africans", 252, 150, 212, { of: ["libyan-218"], abreast: 14, files: 11, ranks: 27, gap: 0.6, units: cut("africans-rear", "Rear Libyans", 7, 7) }),
   division(0, "iberians", 138, 268, 236, { of: ["iberian"], abreast: 8, files: 22, ranks: 16, gap: 0.6, lines: 2, back: 16, units: cut("iberians", "Iberians", 4, 4) }),
   division(0, "gauls-north", -296, 83, 128, { ...GAULS, units: cut("gauls-north", "Northern Gauls", 6, 6) }),
   division(0, "gauls-south", -306, -82, 128, { ...GAULS, units: cut("gauls-south", "Southern Gauls", 6, 6) }),
@@ -39,13 +39,16 @@ const armies: Division[] = [
   division(1, "horse", -413, -590, 66, { of: ["allied-horse"], abreast: 2, files: 11, ranks: 27, gap: 3, lines: 3, back: 46, units: cut("allied-horse", "Allied horse", 2) }),
 ];
 const { placed, plan, men } = deploy(armies, SCALE, CORNER);
-/** Rome marches in column, and all of Hannibal's men but the Africans lie hidden above the road. */
-const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.3 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
+/** Rome marches in column, and all of Hannibal's men but the Libyans lie hidden above the road. */
+const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.25 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** Hannibal's plan: the Africans bar the way below the camp. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
+/** The way the Libyans face, down their hill toward the head of the column. */
+const downhill = (from: Vec, metres: number): Vec[] => [v(from.x - 0.53 * metres, from.y - 0.85 * metres)];
+
+/** Hannibal's plan: the first Libyans come down from the camp and drive in the velites, so that the first blow falls early. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
 const paths: Record<string, Vec[]> = {
   "iberians-1": [at(180, 0), at(230, -120)], "iberians-2": [at(150, -60), at(220, -170)],
   "numidians-1": [at(-250, -350), at(-150, -330)], "numidians-2": [at(-250, -350), at(-180, -400)],
@@ -55,12 +58,13 @@ const targets: Record<string, string> = {
   "light-1": "first-legion", "light-2": "first-legion",
   "gauls-north-1": "allies-right", "gauls-north-2": "first-legion", "gauls-south-1": "second-legion", "gauls-south-2": "allies-left",
 };
-const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
+const hannibal = plan(0, (id, here) => ({ path: id.startsWith("africans-front") ? downhill(here, 230) : paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
-/** Against a player he spreads them wider: the Gauls lie a hundred metres higher in the hills, the Numidians go for the middle of the column, and the light foot only for its head. */
+/** Against a player he spreads them wider: the Gauls lie a hundred metres higher in the hills, the Numidians go for the middle of the column, the light foot only for its head, and the Libyans stop higher on their hill. */
 const spread = hannibal.map((o): Order => {
   const { at: here } = o.start;
   if (o.unit.startsWith("gauls")) return { ...o, start: { ...o.start, at: v(here.x - 79, here.y + 62) } };
+  if (o.unit.startsWith("africans")) return { ...o, path: downhill(here, 90) };
   if (o.unit.startsWith("light")) return { ...o, path: [o.unit === "light-1" ? at(320, 0) : at(290, 40)], target: undefined };
   return o.unit.startsWith("numidians") ? { ...o, path: [], target: o.unit === "numidians-1" ? "second-legion" : "allies-left" } : o;
 });
@@ -84,7 +88,7 @@ export const trasimene: Scenario = {
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Africans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before evening, 7:00 from now, or he slips away.",
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before evening, 7:00 from now, or he slips away.",
       strength: men(0), zone: { min: at(-590, -330), max: at(590, 380) }, plan: hannibal,
     },
     {
@@ -96,7 +100,7 @@ export const trasimene: Scenario = {
   ],
   units,
   groups: {
-    africans: { name: "Africans", leader: { name: "Hannibal", with: "africans-front-1" }, zone: AHEAD },
+    africans: { name: "Libyans", leader: { name: "Hannibal", with: "africans-rear-1" }, zone: AHEAD },
     iberians: { name: "Iberians", zone: AHEAD },
     "gauls-north": { name: "Northern Gauls", zone: HILLS },
     "gauls-south": { name: "Southern Gauls", zone: HILLS },
@@ -106,8 +110,8 @@ export const trasimene: Scenario = {
     velites: { name: "Velites", zone: HEAD },
     van: { name: "Picked allied foot", zone: HEAD },
     "allies-right": { name: "Right allied foot", zone: SHORE },
-    "first-legion": { name: "First legion", leader: { name: "Flaminius", with: "first-legion" }, zone: SHORE },
-    "second-legion": { name: "Second legion", zone: SHORE },
+    "first-legion": { name: "First legion", zone: SHORE },
+    "second-legion": { name: "Second legion", leader: { name: "Flaminius", with: "second-legion" }, zone: SHORE },
     "allies-left": { name: "Left allied foot", zone: SHORE },
     horse: { name: "Roman and allied horse", zone: SHORE },
   },
