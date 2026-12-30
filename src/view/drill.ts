@@ -47,6 +47,8 @@ const HEARS = 5, EXULTS = 10;
 const LOOSENS = 1.6, STEPS_OUT = 7, SLACKENS = 12;
 /** Seconds for which a frightened man looks behind him, the share of such men who do when their unit is about to run, and metres a second above which they look where they go. */
 const GLANCE = 2.2, GLANCES = 0.5, WALKING = 1.2;
+/** Metres that riders who ride down a broken enemy leave their ranks, ahead and to each side. */
+const CHASES = [16, 7];
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 
 /**
@@ -263,7 +265,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. `wins` is for how many seconds they have known that the battle is won, and `beaten` where those run whom they watch leave. */
   private keep(b: Body, s: UnitState, ux: number, uy: number, t: number, out: number, wins: number, beaten: Vec | undefined): void {
-    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t;
+    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t, chases = s.doing === "pursue" && m.mounted && !m.drives;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     const brisk = (company: number): number => (forming ? (t < b.formed + company * AFTER ? 0 : m.walk * BRISK) : run), there = this.ranks.march(b, s, ux, uy, brisk, t, this.dt);
@@ -275,6 +277,11 @@ export class Drill {
       let [tx, ty] = this.ranks.post(b, s, i, out);
       if (won && !m.drives) {
         const wide = (hash(i * 13) * 2 - 1) * LOOSENS * slack, ahead = ((hash(i * 13 + 1) * 2 - 1) * LOOSENS + (this.men.deep[i] < 3 ? hash(i * 13 + 2) ** 2 * STEPS_OUT : 0)) * slack, c = Math.cos(b.companies[company].way), n = Math.sin(b.companies[company].way);
+        [tx, ty] = [tx + c * ahead + n * wide, ty + n * ahead - c * wide];
+      }
+      if (chases) {
+        // each after a man of his own, the boldest far out in front
+        const wide = (hash(i * 37) * 2 - 1) * CHASES[1], ahead = (hash(i * 37 + 1) * 1.5 - 0.5) * CHASES[0], c = Math.cos(b.companies[company].way), n = Math.sin(b.companies[company].way);
         [tx, ty] = [tx + c * ahead + n * wide, ty + n * ahead - c * wide];
       }
       const dx = tx - this.men.x[i], dy = ty - this.men.y[i], off = Math.sqrt(dx * dx + dy * dy);

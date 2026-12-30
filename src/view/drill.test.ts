@@ -144,11 +144,17 @@ test("a unit that falters crumbles from the back, one that is only uneasy keeps 
 });
 
 test("riders whose charge strikes home are among the enemy at once", () => {
-  const [horse, foot] = ["hasdrubal-1", "triarii-3"].map((id) => cannae.units.findIndex((u) => u.id === id)), { time } = recording.happenings.find((h) => h.kind === "charge" && h.unit === horse && h.foe === foot)!;
-  drill.raise(time * cannae.scale - 10);
-  while (drill.tick / RATE < time * cannae.scale + 4) drill.step(STEP);
-  drill.write(words);
-  const at = (u: number) => Array.from({ length: roll[u].count }, (_, k) => (roll[u].first + k) * WORDS).filter((w) => ((words[w + 2] >>> 24) & 15) === 0).map((w) => [places[w], places[w + 1]]), foes = at(foot);
+  const [horse, foot] = ["hasdrubal-1", "triarii-3"].map((id) => cannae.units.findIndex((u) => u.id === id)), start = recording.frames[0], facing = -Math.PI / 2, lands = 20, middle = cannae.ground.width / 2;
+  // they stop as far off as the rules keep two bodies apart
+  const front = 60 + start[foot].depth / 2 + 9 + start[horse].depth / 2;
+  const frames = Array.from({ length: 40 }, (_, k) => start.map((s, u) =>
+    u === foot ? { ...s, at: { x: middle, y: 60 }, facing } : u === horse ? { ...s, at: { x: middle, y: front + Math.max(0, lands - k) * 4 }, facing, doing: k < lands ? ("charge" as const) : ("fight" as const), foe: foot } : { ...s, doing: "gone" as const }));
+  const page = new Uint32Array(drill.people * WORDS), place = new Float32Array(page.buffer), hit = lands * 0.4 * cannae.scale;
+  drill.take({ step: 0.4, frames, happenings: [{ kind: "charge", unit: horse, foe: foot, time: lands * 0.4, at: { x: middle, y: 60 } }], outcome: { winner: null, time: 16, why: "", lost: [0, 0] } });
+  drill.raise(hit - 10);
+  while (drill.tick / RATE < hit + 4) drill.step(STEP);
+  drill.write(page);
+  const at = (u: number) => Array.from({ length: roll[u].count }, (_, k) => (roll[u].first + k) * WORDS).filter((w) => ((page[w + 2] >>> 24) & 15) === 0).map((w) => [place[w], place[w + 1]]), foes = at(foot);
   const among = at(horse).filter(([x, y]) => foes.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < 3)).length;
   assert.ok(among > 40, `${among} riders`);
 });
