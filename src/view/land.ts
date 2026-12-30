@@ -219,7 +219,7 @@ export class Land {
         const at = c + o;
         this.tread[at]! += weight * w;
         this.touch(at, t, longest);
-        this.wear[at * 4] = 150 * (1 - Math.exp(-this.tread[at]! * 0.4)); // never far from white: the armies must stay the darkest thing
+        this.wear[at * 4] = 75 * (1 - Math.exp(-this.tread[at]! * 0.3)); // never far from white: the armies must stay the darkest thing
       }
     }
   }

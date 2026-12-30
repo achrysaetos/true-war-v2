@@ -1,7 +1,7 @@
 import { moment } from "../shared/moment.ts";
 import type { Recording as Course, Scenario, UnitState } from "../shared/types.ts";
 import { Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
-import type { Ask, Answer } from "./drill.worker.ts";
+import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { clamp, hash } from "./math.ts";
 import { dressFor, mannerOf } from "./people.ts";
 import { WORDS, type Blow, type Frame, type Kind, type Recording, type Roster, type UnitMoment } from "./recording.ts";
@@ -12,6 +12,8 @@ const AHEAD = 16, BEHIND = 2, LATE = 40;
 const SHOWN = 20 * RATE;
 /** Ticks before the asked moment at which the men are put in place, so that they have found their opponents by then. */
 const SETTLES = 3 * RATE;
+/** Milliseconds a worker may take to answer for the first time. */
+const SILENT = 4000;
 const ROLES = ["man", "officer", "standard", "trumpet"];
 
 /**
@@ -24,7 +26,11 @@ export class Muster implements Recording {
   finished = false;
   private readonly scenario: Scenario;
   private readonly drill: Drill;
-  private readonly worker: Worker;
+  private worker?: Worker;
+  private ask!: (ask: Ask, give?: Transferable[]) => void;
+  /** When the worker was first asked for something it has not answered, or 0. */
+  private waits = 0;
+  private answered = false;
   private course?: Course;
   /** The course the worker has, the number of its present run, and the first tick of that run. */
   private sent?: Course;
@@ -44,10 +50,15 @@ export class Muster implements Recording {
   constructor(scenario: Scenario, scenery: Roster["scenario"], ground: Roster["ground"]) {
     this.scenario = scenario;
     this.drill = new Drill(scenario);
-    this.worker = new Worker(new URL("./drill.worker.ts", import.meta.url), { type: "module" });
-    this.worker.onmessage = ({ data }: MessageEvent<Answer>) => this.take(data);
-    this.worker.onerror = (e) => console.error(`The soldiers cannot be worked out: ${e.message}`);
-    this.ask({ scenario });
+    try {
+      const worker = (this.worker = new Worker(new URL("./drill.worker.ts", import.meta.url), { type: "module" }));
+      worker.onmessage = ({ data }: MessageEvent<Answer>) => this.take(data);
+      worker.onerror = (e) => (e.preventDefault(), this.alone(e.message ?? "it could not be loaded"));
+      this.ask = (ask, give = []) => worker.postMessage(ask, give);
+      this.ask({ scenario });
+    } catch (e) {
+      this.alone(String(e));
+    }
     const kinds: Kind[] = [], roll = musterRoll(scenario), n = this.drill.people, men = new Uint32Array(n * 4);
     const units = scenario.units.map((u, unit) => {
       const dress = dressFor(u), manner = mannerOf(u), { first, count } = roll[unit];
@@ -64,8 +75,15 @@ export class Muster implements Recording {
     this.line = { tick: 0, words: new Uint32Array(n * WORDS) };
   }
 
-  private ask(ask: Ask, give: Transferable[] = []): void {
-    this.worker.postMessage(ask, give);
+  /** Works the soldiers out on the page, less smoothly, when the worker does not start. */
+  private alone(why: string): void {
+    console.warn(`The soldiers are worked out on the page itself: ${why}`);
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.answered = true;
+    this.sent = undefined;
+    this.ask = serve((a) => this.take(a));
+    this.ask({ scenario: this.scenario });
   }
 
   /** Lines the men up for the start of a battle. Says which units had to be placed again, or null when all of them were. */
@@ -93,6 +111,7 @@ export class Muster implements Recording {
 
   /** Follows a battle at a tick of it, or races through it with longer paces. True when the men were put in place anew, so nothing drawn before holds any more. */
   watch(course: Course, at: number, races: boolean): boolean {
+    if (!this.answered && performance.now() - (this.waits ||= performance.now()) > SILENT) this.alone("it does not answer");
     const tick = clamp(at, 0, this.last(course)), stride = races ? RACING : STEP;
     if (this.course !== course) (this.course = course), (this.passed = []);
     const lost = this.planning || this.sent !== course || this.stride !== stride || tick < this.from || tick > this.end + LATE * stride;
@@ -126,6 +145,7 @@ export class Muster implements Recording {
   }
 
   private take({ run, words, news }: Answer): void {
+    this.answered = true;
     if (run !== this.run || this.planning) return this.ask({ spare: words }, [words.buffer as ArrayBuffer]);
     this.frames.push({ tick: news.tick, words });
     this.end = news.tick;
@@ -168,7 +188,7 @@ export class Muster implements Recording {
   }
 
   dispose(): void {
-    this.worker.terminate();
+    this.worker?.terminate();
   }
 }
 
