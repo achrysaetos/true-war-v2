@@ -70,9 +70,15 @@ export class Hand {
     return units.length > 1 && group ? this.groups?.[group]?.name ?? name : name;
   }
 
+  /** Engines stay where they are put: they take no arrow. */
+  moves(id: string): boolean {
+    return KINDS[this.units.get(id)!.kind].speed > 0;
+  }
+
   /** Whoever stands nearest the middle of a piece. */
   guide({ units, frame, places }: Piece) {
-    return units.reduce((a, b, i) => (apart(places[i], frame.at) < apart(places[units.indexOf(a)], frame.at) ? b : a));
+    const off = (id: string) => apart(places[units.indexOf(id)], frame.at) + (this.moves(id) ? 0 : 1e6);
+    return units.reduce((a, b) => (off(b) < off(a) ? b : a));
   }
 
   /**
@@ -142,16 +148,17 @@ export class Hand {
 
   piece(all: Order[]): Piece {
     const frame = this.frame(all);
+    const able = all.some((o) => this.moves(o.unit)) ? all.filter((o) => this.moves(o.unit)) : all;
     // Units that stand far apart have nobody in their middle, so their arrow starts from one of them.
     if (all.reduce((sum, o) => sum + o.start.width, 0) < frame.width * 0.35) {
-      const { path } = all[0];
-      return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame: this.block(all[0]), path };
+      const [{ path }] = able;
+      return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame: this.block(able[0]), path };
     }
-    const steps = all[0].path.length;
-    const path = all.every((o) => o.path.length === steps)
-      ? all[0].path.map((_, i) => middle(all.map((o) => o.path[i])))
+    const steps = able[0].path.length;
+    const path = able.every((o) => o.path.length === steps)
+      ? all[0].path.map((_, i) => middle(able.map((o) => o.path[i])))
       // Someone had to go round something: the arrow is that of whoever stands nearest the middle.
-      : all.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) ? b : a)).path;
+      : able.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) ? b : a)).path;
     return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path };
   }
 
@@ -209,7 +216,7 @@ export class Hand {
       spots.push({ grip: { on: "end", right: true }, off: apart(p, handles.right) });
       if (handles.middle) spots.push({ grip: { on: "middle" }, off: apart(p, handles.middle) });
     }
-    for (const piece of pieces)
+    for (const piece of pieces) if (piece.units.some((id) => this.moves(id)))
       spots.push({ grip: { on: "arrow", unit: piece.units[0], kept: [piece.frame.at, ...piece.path] }, off: apart(p, this.tip(piece)) });
     const spot = spots.sort((a, b) => a.off - b.off)[0];
     // Small units can be grabbed a little outside, up to a mark of 28 pixels, or 44 for a finger. The nearest one wins.
@@ -294,7 +301,8 @@ export class Hand {
     const { orders } = sheet;
     const by = minus(hand.at(-1)!, hand[0]);
     const wanted = add(orders[unit].start.at, by);
-    if (this.now || apart(wanted, held(wanted, this.ours)) > 22 * this.metres) {
+    if (this.now && !this.moves(unit)) return orders;
+    if (this.now || this.moves(unit) && apart(wanted, held(wanted, this.ours)) > 22 * this.metres) {
       // Taken by a man far from the middle, the arrow still leaves from the middle and comes to the hand on the way.
       const { at } = this.pieceOf(orders, unit).frame;
       const aside = minus(at, hand[0]);
@@ -476,7 +484,8 @@ export class Hand {
     const { frame } = this.pieceOf(orders, unit);
     const bent = this.draw(kept, hand);
     const drawn = rest.length ? [...bent, ...this.draw([bent.at(-1) ?? frame.at], rest)] : bent;
-    const going = picked.includes(unit) ? picked : this.together(orders, unit);
+    const going = (picked.includes(unit) ? picked : this.together(orders, unit)).filter((id) => this.moves(id));
+    if (!going.length) return orders;
     const places = going.map((id) => minus(orders[id].start.at, frame.at));
     const turns = this.wheel(frame, drawn, places);
     // A sharp turn on the first steps would send the outer ones out sideways and back, so they make straight for their place further on.

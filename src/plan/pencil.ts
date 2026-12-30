@@ -59,7 +59,7 @@ export class Pencil {
           this.arrow(line, this.inks[0], alpha, thick, false, walked / hand.metres - apart(piece.frame.at, line[0]) / hand.metres);
         }
       }
-      else this.stub(piece.frame, hand.tip(piece), strong);
+      else if (piece.units.some((id) => hand.moves(id))) this.stub(piece.frame, hand.tip(piece), strong);
       for (const id of piece.units) {
         const { target } = orders[id];
         if (target) foes.set(target, foes.get(target) || strong);
