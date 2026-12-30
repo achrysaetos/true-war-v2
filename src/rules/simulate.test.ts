@@ -206,7 +206,7 @@ test("a unit goes through a narrow gate in a column and takes up its own front a
 
 test("a unit that holds a wall lasts longer than one in the open", () => {
   const put: Put[] = [
-    { id: "holds", side: 0, at: v(400, 280) },
+    { id: "holds", side: 0, at: v(400, 296) },
     { id: "comes", side: 1, at: v(400, 420), men: 500, path: [v(400, 300)] },
     { id: "rest", side: 0, at: v(20, 20), men: 1000 },
   ];

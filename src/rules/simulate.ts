@@ -934,7 +934,7 @@ class Battle {
       this.shift(b, b.vx * TICK * pace, b.vy * TICK * pace);
       const moved = length(b.x - ox, b.y - oy);
       b.run += moved;
-      if (b.doing === "march" && moved < wish * 0.05) b.stuck += TICK;
+      if ((b.doing === "march" || b.doing === "charge") && moved < wish * 0.05) b.stuck += TICK;
       else b.stuck = 0;
     }
     const { bodies, pushX, pushY } = this;
