@@ -44,6 +44,10 @@ const OPENING = 9, OPENS = 600;
 const LATEST = 10;
 /** Metres to each side of the enemy's middle within which a beast in a long row is taken to strike him. */
 const STRIKES = 15;
+/** Metres from the end of a row to the man whom the camera goes along with. */
+const INWARD = 10;
+/** Battle seconds kept at the very end for going down to those who won, how fast they run and how many seconds it takes to slow down to that, the share of a short end that is watched from above all the same, and metres from the winners within which the beaten run. */
+const TRIUMPH = 24, UNHURRIED = 1.1, SLOWING = 3, SHARED = 0.25, WATCHED = 120;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Battle seconds after which it is no longer news that the lines have met. */
@@ -124,6 +128,8 @@ interface Spot {
   rushes?: boolean;
   /** Slows the battle, for the moments it turns on. */
   dwells?: boolean;
+  /** Keeps the battle near its own pace from the moment the camera sets out, for what would be over before it is there. */
+  slows?: boolean;
   /** Gives way to whatever is told next, so that nobody here is taken for the one being spoken of. */
   yields?: boolean;
   /** The tick of the turning point it shows. */
@@ -386,6 +392,7 @@ export class Director {
     // counted at the film's own pace, whatever pace the viewer has chosen
     this.late = clamp(this.late + (seconds - before) * (1 / this.speed(speedAt(this.camera.now.distance)) - this.length / (this.rec.end / this.tps)), -IN_HAND, ARREARS);
     this.fastest = lerp(this.fastest, this.spot.rushes && (this.spot.until ?? 0) - seconds > 25 ? Math.min(this.haste(seconds), this.telling) : this.spot.dwells && this.flown > 0.8 ? lerp(SOLEMN, 6, this.hurry) + (this.once(this.turnings.find((m) => m.tick === this.spot.of)) ? 0 : 6 * this.sated) : this.quick, ease(dt, 1.2));
+    if (this.spot.slows) this.fastest = Math.min(this.fastest, lerp(this.fastest, UNHURRIED, ease(dt, SLOWING)));
     // and it does not race past a moment that comes only once before the camera can be there
     const once = this.turnings.find((m) => this.once(m) && m.tick > this.kept && m.tick !== this.spot.of && m.tick / this.tps > seconds - 10 && m.tick / this.tps < seconds + 120);
     if (once) this.fastest = Math.min(this.fastest, Math.max(SOLEMN, (once.tick / this.tps - seconds) / NOTICE));
@@ -523,7 +530,7 @@ export class Director {
     this.kept = Math.max(this.kept, m.tick);
     if (m.clash || m.guard) this.clashed.add(m.tick);
     this.filmedFights = [...this.filmedFights.slice(-9), { x: m.x, y: m.y, at }];
-    if (m.weight >= 1) return [this.above(m)];
+    if (m.weight >= 1) return [{ ...this.above(m), until: Math.max(at + Math.min(READ * FASTEST, (this.rec.end / this.tps - at) * SHARED), this.rec.end / this.tps - TRIUMPH) }];
     // where a general strikes in the midst of a great clash, it is seen whole first and then from beside him
     const led = m.clash ? this.turnings.filter((o) => o.first !== undefined && Math.abs(o.tick - m.tick) < 45 * this.tps).sort((a, b) => press(b) - press(a))[0] : undefined, among = led && this.closest(led, led.first);
     if (led && this.beasts(led) && led.tick < m.tick + 15 * this.tps) return this.keep(led);
@@ -633,6 +640,39 @@ export class Director {
       },
     };
   }
+  /** Among those who won, who shout and watch the beaten run: before their first rank, where their faces are seen. */
+  private triumph(m: Turning): Spot | undefined {
+    const at = m.tick / this.tps, { units, kinds } = this.rec.roster, row = this.lookout.row(at + 4), beaten = row.filter((u) => units[u.unit]!.side === m.side && u.standing + u.running >= 12);
+    const near = (u: UnitMoment): number => beaten.reduce((n, o) => n + (Math.hypot(o.x - u.x, o.y - u.y) < WATCHED ? o.standing + o.running : 0), 0);
+    // riders keep to the saddle and show less of their joy
+    const score = (u: UnitMoment): number => ((kinds[units[u.unit]!.kind]!.mounted ? 0.4 : 1) * Math.min(u.standing, 400) * Math.min(near(u), 800)) / (200 + Math.hypot(u.x - this.camera.now.x, u.y - this.camera.now.y)), won = row.filter((u) => units[u.unit]!.side !== m.side && !u.broken && u.standing >= 40 && !kinds[units[u.unit]!.kind]!.drives);
+    const u = won.length ? won.reduce((a, b) => (score(b) > score(a) ? b : a)) : undefined;
+    if (!u || !score(u)) return undefined;
+    // the battle slows as the camera sets out, and the film must not end before it is there and has looked
+    const flight = Math.max(path(this.camera.now, { ...this.camera.now, x: u.x, y: u.y, distance: 9 }).length * PACE, 2.4);
+    if (this.rec.end / this.tps - this.last < flight * UNHURRIED + SLOWING * (this.speed(speedAt(this.camera.now.distance)) - UNHURRIED) + 2) return undefined;
+    // most have turned to watch the beaten, wherever those run, so the camera goes to where they look from
+    const men = this.men(u.unit).flatMap((i) => this.witness.sight(i, this.last) ?? []).filter((he) => he.up), looks = Math.atan2(men.reduce((n, he) => n + Math.sin(he.facing), 0), men.reduce((n, he) => n + Math.cos(he.facing), 0));
+    // one of the foremost near the middle: where a body has come apart, nobody stands in the middle of it
+    const fx = Math.sin(looks), fy = Math.cos(looks), mounted = kinds[units[u.unit]!.kind]!.mounted;
+    let man: number | undefined, least = Infinity;
+    for (const i of this.men(u.unit)) {
+      const he = this.witness.sight(i, this.last), off = he?.up ? Math.abs((he.x - u.x) * fy - (he.y - u.y) * fx) - 2 * ((he.x - u.x) * fx + (he.y - u.y) * fy) : Infinity;
+      if (off < least) (least = off), (man = i);
+    }
+    const side = hash(++this.count) > 0.5 ? 1 : -1;
+    let last: Pose | undefined;
+    return {
+      why: "those who won",
+      stay: 9,
+      until: Infinity,
+      slows: true,
+      pose: (t, held, dt) => {
+        const he = man === undefined ? undefined : this.witness.sight(man, t), x = he?.up ? he.x : u.x + (fx * u.depth) / 2, y = he?.up ? he.y : u.y + (fy * u.depth) / 2, k = last ? ease(dt, 1.5) : 1;
+        return (last = { x: lerp(last?.x ?? x, x, k), y: lerp(last?.y ?? y, y, k), lift: mounted ? 1.7 : 1.3, distance: (mounted ? 13 : 8.5) + 0.25 * held, heading: looks + Math.PI + side * (0.6 - 0.015 * held), pitch: 0.07 + 0.004 * held });
+      },
+    };
+  }
   /** Whether a turning point tells of men who lay hidden. */
   private springs(m: Turning): boolean {
     return m.man !== undefined && (m.tale ?? 0) > 1 && m.weight < WHOLE;
@@ -679,11 +719,15 @@ export class Director {
     const unit = this.arriving(m) === undefined && !this.lookout.thickest(at + AFTER, 12) ? this.closest(m) : undefined;
     return unit === undefined ? [] : [{ ...this.beside(unit), of: m.tick }];
   }
+  private men(unit: number): number[] {
+    const { men, people } = this.rec.roster, found: number[] = [];
+    for (let i = 0; i < people; i++) if ((men[i * 4 + 1]! & 65535) === unit) found.push(i);
+    return found;
+  }
   /** Low beside the leading men of a body on its way, going along with them, or beside those of a long row who will strike at `there`. */
   private beside(unit: number, there?: { x: number; y: number }): Spot {
     const r = this.rec.roster, side = hash(++this.count) > 0.5 ? 1 : -1, kind = r.kinds[r.units[unit]!.kind]!, distance = kind.drives ? 20 : kind.mounted ? 9 : 5.5;
-    const men: number[] = [];
-    for (let i = 0; i < r.people; i++) if ((r.men[i * 4 + 1]! & 65535) === unit) men.push(i);
+    const men = this.men(unit);
     let leader: number | undefined, last: Pose | undefined, seen = 0;
     return {
       why: "on their way",
@@ -698,17 +742,15 @@ export class Director {
         if (!u) return last ?? this.camera.now;
         const fx = Math.sin(u.facing), fy = Math.cos(u.facing);
         if (leader === undefined && this.flown > 0.5) {
-          // the foremost on the camera's side, so that the rest are seen coming on behind him
-          const aim = there && (there.x - u.x) * fy - (there.y - u.y) * fx;
-          let top = -Infinity;
-          for (const i of men) {
+          // one of the foremost on the camera's side, so that the rest are seen coming on behind him, but not the last of the row, or half the picture is empty
+          const aim = there ? (there.x - u.x) * fy - (there.y - u.y) * fx : side * Math.max(0, u.width / 2 - INWARD), wide = there ? STRIKES : 2;
+          const up = men.flatMap((i) => {
             const s = this.witness.sight(i, t);
-            if (!s?.up) continue;
-            const ahead = (s.x - u.x) * fx + (s.y - u.y) * fy, aside = (s.x - u.x) * fy - (s.y - u.y) * fx;
-            // a man who has strayed from the others shows nothing but himself, so he is the last choice
-            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside - (aim === undefined ? 0 : 3 * Math.max(0, Math.abs(aside - aim) - STRIKES));
-            if (score > top) (top = score), (leader = i);
-          }
+            return s?.up ? [{ i, ahead: (s.x - u.x) * fx + (s.y - u.y) * fy, off: Math.max(0, Math.abs((s.x - u.x) * fy - (s.y - u.y) * fx - aim) - wide) }] : [];
+          });
+          // of those abreast of that place, whichever way their block still has to turn; the very first may have strayed from the others and would show nothing but himself
+          const row = up.filter(({ off }) => off === 0).sort((p, q) => q.ahead - p.ahead);
+          leader = (row[Math.min(2, row.length - 1)] ?? up.sort((p, q) => p.off - q.off)[0])?.i;
         }
         const he = leader === undefined ? undefined : this.witness.sight(leader, t);
         const x = he?.up ? he.x : u.x + (fx * u.depth) / 2, y = he?.up ? he.y : u.y + (fy * u.depth) / 2;
@@ -748,7 +790,9 @@ export class Director {
       }
       const two = !whole && !one && this.last < at - 2 ? this.lookout.approach(this.last, at, m.x, m.y) : undefined;
       if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
-      const near = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => (m.weight < 1 && !(m.whole && apart)) || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
+      const standing = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side) : [], close = standing.filter((u) => (m.weight < 1 && !(m.whole && apart)) || Math.hypot(u.x - m.x, u.y - m.y) < ENDS);
+      // the end is told of the middle of an army, and where that was in several places nobody may stand near it
+      const near = !whole ? this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170)) : close.length || m.weight < 1 ? close : this.lookout.together(standing);
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
@@ -815,8 +859,10 @@ export class Director {
 
   /** Picks the next thing worth seeing and the shots that lead to it. */
   private plan(now: number): void {
-    // once an army is beaten the film stays with where it happened, and does not run after those who get away
-    const over = this.turnings.find((m) => m.weight >= 1 && m.tick <= now * this.tps);
+    // once an army is beaten the film goes down to those who beat it, and does not run after those who get away
+    const over = this.turnings.find((m) => m.weight >= 1 && m.tick <= now * this.tps), won = over && this.triumph(over);
+    if (over) this.kept = Math.max(this.kept, over.tick);
+    if (won) return void this.queue.push(won);
     if (over) return void this.queue.push({ ...this.above(over), why: "after the battle", dwells: false, of: undefined, until: Infinity });
     const end = this.turnings.find((m) => m.weight >= 1);
     if (end && end.tick / this.tps < now + 40 && this.kept < end.tick) return void this.queue.push(...this.keep(end));
@@ -921,7 +967,7 @@ export class Director {
       }
       // the shape of the battle is the story, so the camera keeps going back up to it
       const wide = this.wide(now, 5), over = wide.pose(now, 0, 0), aloft = spare + this.cost(before, arrive) - this.cost(before, over) - this.cost(over, arrive);
-      if (aloft > 2.5 * this.quick || (!faces && this.filmed - this.wideAt > 42)) {
+      if (aloft > 2.5 * this.quick || (!faces && (this.filmed - this.wideAt > 42 || (!turning && spare > WAITING)))) {
         wide.stay = clamp(aloft / this.quick, 2.5, 5);
         wide.until = Math.max(now, at - lead - this.cost(over, arrive));
         this.queue.push(wide);

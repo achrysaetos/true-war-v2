@@ -124,6 +124,17 @@ export interface Body {
   harm: number;
   /** Harm it has taken that has yet to tell on it. */
   owed: number;
+  /** Share of the harm that gets through its armour, and through its shields from before the front: hand to hand, and from missiles. */
+  armour: number;
+  shield: number;
+  screen: number;
+  /** The enemy it has just broken and rides down, and until when. */
+  chased: number;
+  chases: number;
+  /** How much of that is only fright. */
+  dread: number;
+  /** Harm by blows and missiles that has told on it. Men fall by this. */
+  wounds: number;
   weight: number;
   fighting: boolean;
   /** An enemy holds its front, so it cannot turn. */
@@ -170,16 +181,17 @@ export function muster(unit: Unit, order: Order): Body {
   const { facing, width } = order.start;
   const at = { x: tidy(order.start.at.x), y: tidy(order.start.at.y) };
   const [fx, fy] = [trim(cos(facing)), trim(sin(facing))];
+  const [armour, [shield, screen]] = [RULES.armour[unit.armour ?? kind.wears[0]], RULES.shield[unit.shield ?? kind.wears[1]]];
   const fresh = tidy(unit.men * kind.stay * quality);
   const body: Body = {
-    unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
+    unit, kind, quality, armour, shield, screen, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
     men: unit.men, health: tidy(fresh * (unit.fresh ?? 1)), fresh,
     order, came: at, route: order.path, next: 0,
     gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, recast: null, stays: 0, alone: 0, chose: -Infinity, thinks: 0, nears: false, rounds: false, hunts: false, watches: 0, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
     doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, yields: Infinity, wavered: false, ragged: 0, hidden: false, ways: null, formed: false, surprise: 0, done: false, cornered: false, left: false,
-    metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, owed: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
+    metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, owed: 0, dread: 0, chased: -1, chases: 0, wounds: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
   };
   resize(body, width);

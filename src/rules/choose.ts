@@ -102,6 +102,7 @@ function choose(war: Battle, i: number, b: Body) {
   }
   if (stayBehind(war, i, b) || (b.held && fight(war, b, say))) return;
 
+  if (rideDown(war, b, say)) return;
   const facing = whomToFace(war, b);
   // Whoever gives ground goes on with it before all who come at its front.
   const steps = b.gives && b.struck && underWay(b) && facing >= 0 && inFront(b, war.bodies[facing]);
@@ -120,10 +121,20 @@ function choose(war: Battle, i: number, b: Body) {
   hold(war, i, b, shot, say);
 }
 
-/** The battle is decided. Whoever is steady in the beaten army marches off in good order, and the winners stay. */
+/** The battle is decided. Whoever is steady in the beaten army marches off in good order. The winners stay, and the picture lets their men cheer. */
 function end(war: Battle, b: Body, say: Say) {
   if (war.time < b.yields || b.kind.speed === 0) return say("stand", "over");
   return walkOff(war, b, say, "march", "over");
+}
+
+/** Horse rides after the enemy it has broken for a few seconds, unless another strikes it. */
+function rideDown(war: Battle, b: Body, say: Say) {
+  if (b.chased < 0 || war.time >= b.chases) return false;
+  const foe = war.bodies[b.chased];
+  if (foe.doing !== "rout" || b.striker >= 0 || b.metres > 0) b.chased = -1;
+  if (b.chased < 0) return false;
+  go(war, b, foe.x, foe.y, b.kind.speed);
+  return say("pursue", "chases", b.chased);
 }
 
 /** Takes a unit off the field by its way home. */

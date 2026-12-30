@@ -1,3 +1,4 @@
+import { gliding } from "../shared/keys.ts";
 import type { Camera } from "./camera.ts";
 import { clamp, turn } from "./math.ts";
 
@@ -56,5 +57,18 @@ export function hands(camera: Camera, host: HTMLElement, may: () => boolean, mov
     taken();
     camera.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 20 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022)), ...offset(e.clientX, e.clientY));
   });
+  let then = 0, frame = 0;
+  const way = gliding(stop.signal, () => {
+    if (!frame && may()) (then = performance.now()), (frame = requestAnimationFrame(glide));
+  });
+  function glide(now: number): void {
+    const by = way(Math.max(0.001, (now - then) / 1000));
+    then = now;
+    frame = 0;
+    if ((!by.x && !by.y) || !may() || stop.signal.aborted) return;
+    taken();
+    camera.drag(by.x, by.y, host.clientHeight);
+    frame = requestAnimationFrame(glide);
+  }
   return () => stop.abort();
 }

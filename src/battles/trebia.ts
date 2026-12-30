@@ -41,8 +41,8 @@ const armies: Division[] = [
   division(1, "horse-left", LINE, -165, { of: ["allied-horse"], abreast: 4, ...HORSE, gap: 20, units: cut("horse-left", "Allied horse", 4) }),
 ];
 const { placed, plan, men } = deploy(armies, SCALE, CORNER);
-/** The Romans came through an icy river before breakfast, after a night of snow. Their lines of maniples take turns, which lets the foot last longer than one body would, and the Gauls have only just joined Hannibal. Mago waits for the fight to begin. */
-const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9, ...(unit.group === "velites" ? {} : { quality: unit.kind === "cavalry" ? 1.2 : 1.64 }) } : unit.group === "celts" ? { ...unit, quality: 0.9 } : unit.group === "mago" ? { ...unit, ambush: true } : unit));
+/** The Romans came through an icy river before breakfast, after a night of snow. Mago waits for the fight to begin. */
+const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9 }  : unit.group === "mago" ? { ...unit, ambush: true } : unit));
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
