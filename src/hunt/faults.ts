@@ -247,7 +247,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
     stretches(LIMIT.slides, slides, (f, t) => say("slides", i, f, t, `for ${t.toFixed(0)} s`));
 
     for (let f = 1; f < frames.length; f++) {
-      if (s(f).doing === "pursue" && s(f - 1).doing !== "pursue" && !happenings.some((h) => h.unit === i && (h.kind === "reflex" || h.kind === "general") && Math.abs(h.time - at(f)) <= 1 + step)) say("unexplained", i, f, 1, "starts a chase");
+      if (s(f).doing === "pursue" && s(f).because !== "chases" && s(f - 1).doing !== "pursue" && !happenings.some((h) => h.unit === i && (h.kind === "reflex" || h.kind === "general") && Math.abs(h.time - at(f)) <= 1 + step)) say("unexplained", i, f, 1, "starts a chase");
       if (s(f).doing === "rout" && fit(s(f - 1)) && s(f).men > u.men * (1 - LIMIT.unhurt)) say("panics", i, f, s(f).men / u.men, `breaks with ${s(f).men.toFixed(0)} of ${u.men} men`);
     }
     const breaks = happenings.find((h) => h.unit === i && h.kind === "break");

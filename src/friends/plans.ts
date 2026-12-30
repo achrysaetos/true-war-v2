@@ -18,6 +18,8 @@ interface Steps {
   wider: number;
   /** From bend to bend, the first from where the unit stands. Null keeps the path it had. */
   path: number[][] | null;
+  /** The front at the end of a new path, in steps from the one it starts with: how far it is turned, and how much wider. */
+  end?: number[] | null;
   /** 0 for whom it had, 1 for nobody, and from 2 on the enemy units. */
   aim: number;
 }
@@ -30,7 +32,7 @@ const fit = (n: number, from: number, step: number, low: number, high: number) =
 const half = (turn: number) => turn - Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
 
 /** Where a unit's steps lead. Steps come from other people too, so whatever leaves the ground a side may use is cut short. */
-function order(scenario: Scenario, unit: Unit, first: Order, { by, turned, wider, path, aim }: Steps): Order {
+function order(scenario: Scenario, unit: Unit, first: Order, { by, turned, wider, path, end, aim }: Steps): Order {
   const { ground, units } = scenario, { min, max } = zoneOf(scenario, unit);
   const { at, facing, width } = first.start;
   const limits = widths(unit);
@@ -38,11 +40,13 @@ function order(scenario: Scenario, unit: Unit, first: Order, { by, turned, wider
   const place = go(at, by, min, max);
   const target = aim ? units[aim - 2]?.id : first.target;
   let spot = place;
+  const front = (turned: number, wider: number) => ({ facing: turned ? half(facing + turned / RADIAN) : facing, width: width * (1 + fit(wider, 1, 1 / FRONT, limits.min / width, limits.max / width) / FRONT) });
   return {
     unit: unit.id,
-    start: { at: place, facing: turned ? half(facing + turned / RADIAN) : facing, width: width * (1 + fit(wider, 1, 1 / FRONT, limits.min / width, limits.max / width) / FRONT) },
+    start: { at: place, ...front(turned, wider) },
     path: path ? path.map((step) => (spot = go(spot, step, { x: 0, y: 0 }, { x: ground.width, y: ground.height }))) : first.path,
     ...(!path && first.end && { end: first.end }),
+    ...(path?.length && end && { end: front(end[0], end[1]) }),
     ...(target && { target }),
   };
 }
@@ -51,14 +55,17 @@ function order(scenario: Scenario, unit: Unit, first: Order, { by, turned, wider
 function steps(scenario: Scenario, unit: Unit, first: Order, drawn: Order): Steps {
   const { at, facing, width } = drawn.start;
   const apart = (a: Vec, b: Vec) => [Math.round((a.x - b.x) * METRE), Math.round((a.y - b.y) * METRE)];
+  const front = (facing: number, width: number) => [Math.round(half(facing - first.start.facing) * RADIAN), Math.round((width / first.start.width - 1) * FRONT)];
+  const [turned, wider] = front(facing, width);
   const found: Steps = {
     by: apart(at, first.start.at),
-    turned: Math.round(half(facing - first.start.facing) * RADIAN),
-    wider: Math.round((width / first.start.width - 1) * FRONT),
+    turned,
+    wider,
     path: null,
     aim: drawn.target === first.target ? 0 : drawn.target ? scenario.units.findIndex((u) => u.id === drawn.target) + 2 : 1,
   };
-  if (same(drawn.path, first.path)) return found;
+  if (same(drawn.path, first.path) && near(drawn.end?.facing ?? 9, first.end?.facing ?? 9) && near(drawn.end?.width ?? 0, first.end?.width ?? 0)) return found;
+  if (drawn.end) found.end = front(drawn.end.facing, drawn.end.width);
   let spot = order(scenario, unit, first, found).start.at;
   found.path = drawn.path.map((p) => {
     const step = apart(p, spot);
@@ -75,16 +82,17 @@ function pass(pen: Pen, count: number, now: Steps, before: Steps): Steps {
   const by = pair("by", now.by, before.by);
   const turned = number("turned", now.turned, before.turned);
   const wider = number("wider", now.wider, before.wider);
-  let path: number[][] | null = null;
+  let path: number[][] | null = null, end: number[] | null = null;
   if (pen.bit("path", now.path !== null)) {
     const like = before.path ?? [];
     const long = number("bends", now.path?.length ?? 0, like.length);
     if (long < 0 || long > BENDS) throw new Error("No such path");
     path = [];
     for (let i = 0; i < long; i++) path.push(pair(i ? "on" : "off", now.path?.[i] ?? [0, 0], like[i] ?? [0, 0]));
+    if (long && pen.bit("end", !!now.end)) end = [number("faces", now.end?.[0] ?? 0, before.end?.[0] ?? 0), number("fronts", now.end?.[1] ?? 0, before.end?.[1] ?? 0)];
   }
   const aim = pen.bit("aim", now.aim !== before.aim) ? below(pen, "at", count + 2, now.aim) : before.aim;
-  return { by, turned, wider, path, aim };
+  return { by, turned, wider, path, end, aim };
 }
 
 const firsts = (scenario: Scenario, side: Side) => scenario.armies[side].plan.map((first) => ({ first, unit: scenario.units.find((u) => u.id === first.unit)! }));

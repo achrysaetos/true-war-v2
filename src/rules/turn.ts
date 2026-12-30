@@ -18,7 +18,7 @@ export function turnTo(war: Battle, orders: Order[]) {
       gives: b.held && givesWay(order, b), struck: true,
       forms: !!end && !path.length,
       post: { x: b.x, y: b.y, fx, fy },
-      because: "hold", prey: quarry, quarry, hunts: false, nears: false, rounds: false, thinks: 0, mate: -1, stays: 0,
+      because: "hold", prey: quarry, quarry, hunts: false, nears: false, rounds: false, thinks: 0, mate: -1, stays: 0, chased: -1,
     });
   }
 }
