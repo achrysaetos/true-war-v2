@@ -42,6 +42,8 @@ const PRESSING = 420, SURGE = 1.6;
 const OPENING = 9, OPENS = 600;
 /** Guessed: seconds of film that news which stays true waits for its picture. */
 const LATEST = 10;
+/** Metres to each side of the enemy's middle within which a beast in a long row is taken to strike him. */
+const STRIKES = 15;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Battle seconds after which it is no longer news that the lines have met. */
@@ -56,6 +58,8 @@ const HEARD = 3;
 const WAITING = 30;
 /** Guessed: seconds of film for which men on the march are watched from close by. */
 const MARCHED = 4;
+/** Guessed: battle seconds from when the film sets out for one man until it has seen enough of him. */
+const FOLLOWED = 60;
 /** Guessed: battle seconds between two visits to men who wait. */
 const WATCHES = 300;
 /** Real seconds that a film in a hurry keeps away from the men after it has been among them. */
@@ -94,8 +98,12 @@ const BREATH = 28;
 const LOW = 60, ASTRAY = 90, STALE = 75;
 /** Battle seconds to be there before it is told and to stay on after, and how fast the battle runs meanwhile. */
 const BEFORE = 16, AFTER = 20, SOLEMN = 4;
-/** Battle seconds before a body's first blow at which the camera is beside it. */
-const FIRST = 5;
+/** Battle seconds for which men who were kept back are seen at work once they have struck. */
+const KEPT_BACK = 34;
+/** Battle seconds before a body's first blow at which the camera is beside it, and at which it sets out to go down there. */
+const FIRST = 5, DOWNWARD = 12;
+/** Battle seconds that a ride along with men on a long way takes, there and back. */
+const BESIDE = 30;
 /** Guessed: the seconds of film that the camera needs to leave one place and be at another. */
 const NOTICE = 7;
 /** By how much news must outweigh what is told less than a minute before it for the camera to skip the earlier. */
@@ -120,6 +128,8 @@ interface Spot {
   yields?: boolean;
   /** The tick of the turning point it shows. */
   of?: number;
+  /** The unit whose men it goes beside. */
+  body?: number;
 }
 
 /**
@@ -282,7 +292,8 @@ export class Director {
     if (news.some((o) => o.weight >= 1)) return false;
     // where it happened, the men of the other army stand too, and nobody takes it for theirs
     const there = !elsewhere && news.some((o) => o.weight >= DECISIVE);
-    if (this.spot.of === tick && !elsewhere) return this.flown < 0.75;
+    // on the way there, unless the shot before showed them too: beside them first and then from above
+    if (this.spot.of === tick && !elsewhere) return this.flown < 0.75 && !news.every((o) => this.shows(o, this.from));
     if (there) return false;
     // nor is anything told over the men the camera is just leaving
     if (this.flown > 0 && this.flown < 0.6) return true;
@@ -303,10 +314,14 @@ export class Director {
     const m = this.great.find((o) => o.tick === tick) ?? this.names.find((o) => o.tick === tick);
     const over = this.great.find((o) => o.weight >= 1);
     if (over && over.tick !== tick && this.last > over.tick / this.tps) return true;
+    // while an army is watched to its end, nothing is told of men elsewhere, unless its commander falls
+    if (m && over && this.spot.of === over.tick && m !== over && !m.fell && !this.holds(m)) return true;
     // once the fight has moved on to blows of its own, nobody needs to hear that it began
     if (m?.whole && this.last > tick / this.tps + BEGUN && !this.holds(m)) return true;
     // men who have broken far from the picture are not spoken of over somebody else
     if (m?.lasts && !m.fell && !m.presents && this.waiting.has(tick) && !this.holds(m) && !this.coming(tick)) return true;
+    // nor is a blow that one body struck, once its picture has been waited for in vain
+    if (m && m.about !== undefined && !m.fell && !m.lasts && m.weight < 1 && this.waiting.has(tick) && !this.holds(m) && !this.coming(tick)) return true;
     if (!m || m.whole || m.lasts || m.weight >= PRESSES) return false;
     const asked = this.asked.get(tick) ?? this.filmed;
     this.asked.set(tick, asked);
@@ -321,9 +336,12 @@ export class Director {
   private shows(m: Turning, { x, y, distance }: Pose): boolean {
     const body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
     if (m.whole && distance > 300) return this.sees(m.x, m.y);
+    // the foot of two armies meet all along their lines, so any of them at blows will do
+    if (m.whole && this.lookout.foot(this.last).some((u) => u.contact > 0 && Math.hypot(u.x - x, u.y - y) - u.width / 2 < distance / 2)) return true;
     if (Math.hypot(m.x - x, m.y - y) < near && this.sees(m.x, m.y)) return true;
+    const { breaks } = m;
     return body !== undefined && this.lookout.row(this.last).some((u) => {
-      if (this.rec.roster.units[u.unit]!.division !== body || u.standing < 1) return false;
+      if (this.rec.roster.units[u.unit]!.division !== body || u.standing < 1 || (breaks && !u.broken)) return false;
       const gap = Math.hypot(u.x - x, u.y - y);
       // close by, the middle of a long body may lie outside a picture full of its men
       return gap - Math.max(u.width, u.depth) / 2 < distance / 2 || (gap < near && this.sees(u.x, u.y));
@@ -410,9 +428,12 @@ export class Director {
       return this.next();
     }
     if (this.flown < 1 || this.held < this.spot.stay || (this.spot.until !== undefined && seconds < this.spot.until)) {
-      if (this.flown < 1 || !this.spot.spent?.()) return;
+      if (this.flown < 1 || !(this.gone(this.spot, seconds) || this.spot.spent?.())) return;
     }
     if (this.filmed < this.askAt) return;
+    // what is about to happen comes before another look at what is over
+    const calling = this.due(seconds);
+    if (calling && this.queue[0]?.of !== calling.tick) this.queue = this.keep(calling);
     if (this.queue.length === 0) this.plan(seconds);
     // nothing to go to yet: stay above and look again in a moment
     if (this.queue.length === 0) return void (this.askAt = this.filmed + 1.5);
@@ -426,9 +447,21 @@ export class Director {
   /** Goes on to the next shot, from wherever this one has drifted to. */
   private next(): void {
     this.from = { ...this.camera.now };
+    // a body that will have broken before the camera is beside it leaves nothing but empty ground there
+    while (this.queue.length > 1 && this.gone(this.queue[0]!, this.last + this.reach(this.queue[0]!))) this.queue.shift();
     this.spot = this.queue.shift()!;
     this.flown = 0;
     this.held = 0;
+  }
+
+  /** Battle seconds until the camera is beside the men a shot goes to. */
+  private reach({ body }: Spot): number {
+    const u = body === undefined ? undefined : this.lookout.unit(this.last, body);
+    return u ? this.cost(this.camera.now, { ...this.camera.now, x: u.x, y: u.y, distance: 9 }) : 0;
+  }
+  /** Whether the men a shot goes beside have broken by then. */
+  private gone(spot: Spot, seconds: number): boolean {
+    return spot.body !== undefined && !!this.lookout.unit(seconds, spot.body)?.broken;
   }
 
   /** What news must weigh to call the camera down off its way: as much as what it has just come to see, for a while. */
@@ -454,7 +487,7 @@ export class Director {
 
   /** The next turning point that the camera has to be present at. */
   private appointment(now: number): Turning | undefined {
-    const ahead = this.turnings.filter((m) => (this.arriving(m) !== undefined || m.first !== undefined || m.whole || m.guard || m.weight >= (this.spot.yields ? this.told : this.filmed - this.keptAt > BREATH ? DECISIVE : PRESSES)) && (m.clash || m.guard ? !this.clashed.has(m.tick) : m.tick > this.kept) && m.tick / this.tps > now - (m.guard ? 90 : m.clash ? 60 : this.spot.yields || this.once(m) ? 30 : 2)), first = ahead[0];
+    const ahead = this.turnings.filter((m) => (this.arriving(m) !== undefined || m.first !== undefined || m.whole || m.guard || m.rides || m.weight >= (this.spot.yields ? this.told : this.filmed - this.keptAt > BREATH ? DECISIVE : PRESSES)) && (m.clash || m.guard ? !this.clashed.has(m.tick) : m.tick > this.kept) && m.tick / this.tps > now - (m.guard ? 90 : m.clash ? 60 : this.spot.yields || this.once(m) ? 30 : 2)), first = ahead[0];
     // of several told within a minute, the one that matters most; but the end can still be told when its commander has fallen, since the film stays there
     return first && ahead.filter((m) => m.tick < first.tick + 60 * this.tps && !(m.weight >= 1 && this.bereft(first))).reduce((a, b) => (press(b) > press(a) + OUTWEIGHS ? b : a));
   }
@@ -478,9 +511,11 @@ export class Director {
     if (here && now < here.tick / this.tps + 4 && (press(m) <= press(here) + OUTWEIGHS || (this.leads(here) && m.weight < PRESSES))) return undefined;
     // the first blows of a great clash, or of a general, are not left the moment they have fallen, unless a commander falls
     if (here && (here.clash || here.first !== undefined) && now < here.tick / this.tps + 14 && !this.bereft(m)) return undefined;
+    // and men kept back for this moment have more than their first blow seen, since nothing shows better what they were kept for
+    if (here && here.fresh !== undefined && here.weight >= PRESSES && now < here.tick / this.tps + KEPT_BACK && !this.bereft(m) && press(m) <= press(here) + OUTWEIGHS) return undefined;
     // an army's defeat can wait until those who lost its commander have been seen
     if (here && m.weight >= 1 && this.bereft(here) && now < here.tick / this.tps + 75) return undefined;
-    return m.tick / this.tps - (m.first !== undefined ? FIRST : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 0)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
+    return m.tick / this.tps - (m.first !== undefined ? FIRST : m.rides ? 0 : BEFORE + (this.arriving(m) !== undefined ? 0 : this.springs(m) ? 8 : 0)) - now < this.cost(this.camera.now, this.above(m).pose(m.tick / this.tps, 0, 0)) ? m : undefined;
   }
   /** Above a turning point in time to see it come, and then down into it. */
   private keep(m: Turning): Spot[] {
@@ -498,10 +533,13 @@ export class Director {
     }
     // beasts and chariots are seen from beside them as they come on, and from above as they strike
     const beast = this.beasts(m) ? this.closest(m, m.first) : undefined;
-    if (beast !== undefined) return [{ ...this.beside(beast), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
+    if (beast !== undefined) return [...this.early(m), { ...this.beside(beast, m), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
+    // men on a long way are ridden along with until they have been spoken of, unless something as great is close at hand
+    const along = m.rides && !this.turnings.some((o) => o.tick > m.tick && o.tick < m.tick + BESIDE * this.tps && o.weight >= m.weight) ? this.closest(m, m.about) : undefined;
+    if (along !== undefined) return [{ ...this.beside(along), of: m.tick, yields: false, until: at + 6, spent: () => false }];
     // men who come up fresh, or behind the enemy, are met on their way, and then seen from above as they arrive; late in a long day only from above
     const division = this.arriving(m), coming = division !== undefined && (m.first !== undefined || this.sated < 0.5) ? this.closest(m, division) : undefined;
     const leader = this.leads(m) ? this.closest(m, m.about) : undefined;
@@ -523,6 +561,11 @@ export class Director {
   private beasts(m: Turning): boolean {
     const { divisions, units, kinds } = this.rec.roster;
     return m.first !== undefined && !!kinds[units[divisions[m.first]!.first]!.kind]!.drives;
+  }
+  /** From above, for as long as it is too soon to go down beside those who will strike: beasts that only come on are soon seen enough. */
+  private early(m: Turning): Spot[] {
+    const down = m.tick / this.tps - DOWNWARD;
+    return this.last < down - 4 ? [{ ...this.above(m), stay: 0, until: down }] : [];
   }
   /** The division whose arrival a turning point tells of. */
   private arriving(m: Turning): number | undefined {
@@ -636,14 +679,15 @@ export class Director {
     const unit = this.arriving(m) === undefined && !this.lookout.thickest(at + AFTER, 12) ? this.closest(m) : undefined;
     return unit === undefined ? [] : [{ ...this.beside(unit), of: m.tick }];
   }
-  /** Low beside the leading men of a body on its way, going along with them. */
-  private beside(unit: number): Spot {
+  /** Low beside the leading men of a body on its way, going along with them, or beside those of a long row who will strike at `there`. */
+  private beside(unit: number, there?: { x: number; y: number }): Spot {
     const r = this.rec.roster, side = hash(++this.count) > 0.5 ? 1 : -1, kind = r.kinds[r.units[unit]!.kind]!, distance = kind.drives ? 20 : kind.mounted ? 9 : 5.5;
     const men: number[] = [];
     for (let i = 0; i < r.people; i++) if ((r.men[i * 4 + 1]! & 65535) === unit) men.push(i);
     let leader: number | undefined, last: Pose | undefined, seen = 0;
     return {
       why: "on their way",
+      body: unit,
       // marching men are soon understood, however long they still have to go
       spent: () => seen > MARCHED,
       yields: true,
@@ -655,13 +699,14 @@ export class Director {
         const fx = Math.sin(u.facing), fy = Math.cos(u.facing);
         if (leader === undefined && this.flown > 0.5) {
           // the foremost on the camera's side, so that the rest are seen coming on behind him
+          const aim = there && (there.x - u.x) * fy - (there.y - u.y) * fx;
           let top = -Infinity;
           for (const i of men) {
             const s = this.witness.sight(i, t);
             if (!s?.up) continue;
             const ahead = (s.x - u.x) * fx + (s.y - u.y) * fy, aside = (s.x - u.x) * fy - (s.y - u.y) * fx;
             // a man who has strayed from the others shows nothing but himself, so he is the last choice
-            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside;
+            const strays = ahead > u.depth / 2 + 4 || Math.abs(aside) > u.width / 2 + 4, score = strays ? -Math.hypot(ahead, aside) - 1000 : ahead + side * 0.6 * aside - (aim === undefined ? 0 : 3 * Math.max(0, Math.abs(aside - aim) - STRIKES));
             if (score > top) (top = score), (leader = i);
           }
         }
@@ -686,6 +731,8 @@ export class Director {
     const at = m.tick / this.tps, whole = (m.whole || m.weight >= WHOLE) && this.arriving(m) === undefined, one = !whole && m.man !== undefined, heading = clamp(turn(0, this.camera.now.heading), -0.5, 0.5);
     const decides = m.weight >= 1 ? this.deciding(m) : undefined;
     let last: [number, number, number] = [m.x, m.y, 0];
+    // where the lines meet in two places far apart, nobody stands in the middle of them all, so the greater fight is seen
+    const met = m.whole ? this.lookout.foot(at) : [], men = met.reduce((n, u) => n + u.standing, 0), middle = (of: "x" | "y"): number => met.reduce((n, u) => n + u[of] * u.standing, 0) / (men || 1), apart = men > 0 && Math.hypot(middle("x") - m.x, middle("y") - m.y) > ENDS / 2;
     const box = (t: number, x: number, y: number): [number, number, number] => {
       let [n, sx, sy, sxx, syy] = [0, 0, 0, 0, 0];
       // a battle that is over is seen in those who won it and those who leave, together
@@ -701,7 +748,7 @@ export class Director {
       }
       const two = !whole && !one && this.last < at - 2 ? this.lookout.approach(this.last, at, m.x, m.y) : undefined;
       if (two && two.apart < 600) return (last = [two.x, two.y, two.apart]);
-      const near = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => m.weight < 1 || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
+      const near = whole ? this.lookout.foot(t, m.whole || m.weight >= 1 ? undefined : m.side).filter((u) => (m.weight < 1 && !(m.whole && apart)) || Math.hypot(u.x - m.x, u.y - m.y) < ENDS) : this.lookout.row(t).filter((u) => this.rec.roster.units[u.unit]!.side === m.side && !u.broken && u.standing >= 12 && Math.hypot(u.x - x, u.y - y) <= (one ? 90 : 170));
       for (const u of near) {
         (n += u.standing), (sx += u.x * u.standing), (sy += u.y * u.standing), (sxx += (u.x * u.x + (u.width * u.width) / 12) * u.standing), (syy += u.y * u.y * u.standing);
       }
@@ -729,7 +776,7 @@ export class Director {
       pose: (t, held, dt) => {
         const k = ease(dt, 0.7), [bx, by, bw] = place(t, m.weight >= 1 ? t : Math.max(t, at - BEFORE), x, y);
         (x = lerp(x, bx, k)), (y = lerp(y, by, k)), (across = lerp(across, bw, k));
-        const distance = clamp((across + 80) * 1.2, 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
+        const distance = clamp((across + 80) * 1.2, m.weight >= 1 ? 420 : 190, m.weight >= 1 ? HIGHEST : 900) * (1 - 0.008 * Math.min(held, 20));
         return { x, y, lift: 0, distance, heading: heading + 0.008 * held, pitch: easyPitch(distance) };
       },
     };
@@ -885,7 +932,8 @@ export class Director {
       } else if (faces) faces.stay += clamp(spare, 0, 2);
       // rather than look down on one place until something happens there, it goes to those who fight in the meantime
       if (turning && his === undefined && spare > WAITING) {
-        const close = this.down(now + 8, best.x, best.y, true).map((s) => ({ ...s, until: undefined, stay: Math.min(s.stay, spare / 2) }));
+        // after another fight seen from so near it is a glance
+        const most = this.camera.now.distance < LOW ? 5 : Infinity, close = this.down(now + 8, best.x, best.y, true).map((s) => ({ ...s, until: undefined, stay: Math.min(s.stay, spare / 2, most) }));
         this.queue.unshift(...close);
       }
       spot.until ??= at + 3;
@@ -980,6 +1028,19 @@ export class Director {
     };
   }
 
+  /** The place itself while men stand there, or else that of the nearest man: a fight that is known to come may be over bare ground until then. */
+  private peopled(p: { x: number; y: number }): { x: number; y: number } {
+    const w = this.rec.around(this.last * this.tps)?.a.words;
+    if (!w) return p;
+    const f = new Float32Array(w.buffer, w.byteOffset, w.length);
+    let best = p, least = Infinity;
+    for (let i = 0; i < w.length; i += WORDS) {
+      const gap = ((w[i + 2]! >>> 24) & 15) === 0 ? Math.hypot(f[i]! - p.x, f[i + 1]! - p.y) : Infinity;
+      if (gap < 5) return p;
+      if (gap < least) (least = gap), (best = { x: f[i]!, y: f[i + 1]! });
+    }
+    return best;
+  }
   /** Tells when a place has had next to nobody on his feet for a second of film: riders may have gone through, or never come. */
   private deserted(): (x: number, y: number, reach: number) => boolean {
     let looked = -1e9, since: number | undefined;
@@ -1079,6 +1140,8 @@ export class Director {
       if (first && this.lookout.heat(now, first.x, first.y, AMONG, 12) < BUSY) return undefined;
     }
     if (man === undefined || !first) return undefined;
+    // nor is a man followed who is about to run: he would lead the film off the field
+    if (first.up && this.lookout.row(now + FOLLOWED)[this.rec.roster.men[man * 4 + 1]! & 65535]?.broken) return undefined;
     const he = man, distance = this.lookout.mounted(he) ? 7.5 : 4.6, side = hash(++this.count) > 0.5 ? 1 : -1;
     // a fallen man is visited once more, and then the film lets him rest
     this.witness.man = first.up ? he : undefined;
@@ -1152,7 +1215,7 @@ export class Director {
       return { x: ends.from[0], y: ends.from[1] };
     };
     const quiet = (t: number, p: { x: number; y: number }, reach: number): number => (shooters ? this.lookout.heat(t - 2, ...ends.to, 50, 7) : this.lookout.heat(t - 2, p.x, p.y, reach, 7));
-    let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0;
+    let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0, off = { x: 0, y: 0 };
     const deserted = this.deserted();
     const far = hash(this.count + 3), side = far > 0.5 ? 1 : -1, near = 4.6 + 3.4 * hash(this.count + 5);
     return [
@@ -1161,7 +1224,12 @@ export class Director {
         stay: (12 + 4 * far) * this.brief,
         spent: () => misses > 2 || (last !== undefined && deserted(last.x, last.y, 15)),
         pose: (t, held, dt) => {
-          const c = middle(t), meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };
+          const hot = middle(t);
+          if (!pair && t > next) {
+            const there = this.peopled(hot);
+            off = { x: there.x - hot.x, y: there.y - hot.y };
+          }
+          const c = { x: hot.x + off.x, y: hot.y + off.y }, meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };
           if (!pair && t > next) {
             next = t + 1;
             const there = t + (this.flown < 1 ? (1 - this.flown) * this.cost(this.from, { ...meeting, distance: near }) : 1);

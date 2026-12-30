@@ -16,7 +16,7 @@ function nearest({ at, facing, width, depth }: Body, to: Vec): Vec {
 }
 
 /** Metres between two bodies up to which their men close, and from which they no longer do. */
-const CLOSE = [36, 50] as const;
+export const CLOSE = [36, 50] as const;
 export const fights = (d: Doing): boolean => d === "fight" || d === "charge" || d === "pursue" || d === "fallBack";
 
 /** Real metres by which a unit is drawn off its place in the rules, which keep fighting bodies apart, so that its men stand before their enemy. */

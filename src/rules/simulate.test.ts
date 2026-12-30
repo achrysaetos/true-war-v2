@@ -280,6 +280,38 @@ test("horse archers sent at one enemy each shoot from a place of their own, and 
   }
 });
 
+test("horse archers move aside with their front to the enemy when he shifts", () => {
+  const { recording, track } = field(
+    { id: "archers", side: 0, kind: "horseArcher", men: 100, width: 60, at: v(400, 200), target: "square" },
+    { id: "square", side: 1, at: v(400, 340), men: 900, path: [v(520, 340)] },
+  );
+  const foe = track("square");
+  track("archers").slice(0, Math.round(80 / recording.step)).forEach((s, i) => {
+    near(s.facing, Math.atan2(foe[i].at.y - s.at.y, foe[i].at.x - s.at.x), 0.3, `front after ${i * recording.step} s`);
+  });
+});
+
+test("javelin men go home round an enemy who stands in their way", () => {
+  const { track } = field(
+    { id: "javelins", side: 0, kind: "skirmisher", men: 150, at: v(400, 420), target: "foe" },
+    { id: "foe", side: 1, at: v(400, 500), men: 900 },
+    { id: "between", side: 1, at: v(400, 300), men: 900, width: 60 },
+  );
+  const home = track("javelins").filter((s) => s.because === "spent");
+  assert.ok(home.length && home.at(-1)!.doing === "gone", "it left the field");
+  for (const s of home) assert.ok(Math.hypot(s.at.x - 400, s.at.y - 300) > 30, "it walked through the enemy");
+});
+
+test("engines beside a fight do not keep horse from helping", () => {
+  const { track } = field(
+    { id: "engine", side: 1, kind: "engines", men: 20, at: v(300, 300) },
+    { id: "foe", side: 1, at: v(500, 300), men: 600 },
+    { id: "friend", side: 0, at: v(500, 200), men: 600, path: [v(500, 285)] },
+    { id: "horse", side: 0, kind: "cavalry", men: 300, at: v(300, 200) },
+  );
+  assert.ok(track("horse").some((s) => s.because === "next"), "it never went");
+});
+
 test("horse archers stay out of the reach of enemies who shoot less far", () => {
   const { recording, track } = field(
     { id: "archers", side: 0, kind: "horseArcher", men: 100, width: 60, at: v(400, 150), target: "square" },
@@ -393,6 +425,18 @@ test("chariots charge once, foot in front too, and then go home", () => {
   assert.ok(before - after > 0.05, `${before} ${after}`);
   assert.ok(track("cars").some((s) => s.because === "done"));
   assert.equal(recording.happenings.filter((h) => h.kind === "charge" && h.unit === 0).length, 1);
+});
+
+test("an arrow that steps back and then goes ahead is a march, and one that ends behind is not", () => {
+  const { track } = field({ id: "round", side: 0, at: v(300, 200), path: [v(300, 150), v(420, 150), v(420, 300)] }, { id: "back", side: 0, at: v(100, 200), path: [v(100, 100)] }, { id: "far", side: 1, at: v(700, 580) });
+  assert.ok(track("round").some((s) => Math.hypot(s.at.x - 420, s.at.y - 300) < 2));
+  assert.equal(track("back")[50].at.y, 200);
+});
+
+test("horse with the edge of the field at its back does not turn to and fro before elephants", () => {
+  const { track } = field({ id: "horse", side: 0, kind: "cavalry", at: v(400, 40) }, { id: "beast", side: 1, kind: "elephants", men: 20, at: v(400, 200), path: [v(400, 10)] });
+  const names = track("horse").map((s) => s.because).filter((b, i, all) => b !== all[i - 1]);
+  assert.ok(names.filter((b) => b === "shies").length <= 1, names.join(" "));
 });
 
 test("horse will not go near elephants", () => {
@@ -564,6 +608,12 @@ test("a unit that waits says whether it had an arrow, and only the player is tol
   assert.equal(says(0), "You drew no arrow for it, so it holds its place.");
   assert.equal(says(1), "It has come to the end of its arrow and waits there.");
   assert.equal(says(2), "Holding its place, as ordered.");
+});
+
+test("before the first step a unit says what it is about to do", () => {
+  const { recording, scenario } = field({ id: "goes", side: 0, at: v(100, 100), path: [v(100, 200)] }, { id: "gives", side: 0, at: v(300, 100), path: [v(300, 50)] }, { id: "hunts", side: 0, at: v(500, 100), target: "red" }, { id: "red", side: 1, at: v(100, 580) });
+  const says = [0, 1, 2].map((i) => why(scenario, scenario.armies[0].plan, i, recording.frames[0][i]));
+  assert.deepEqual(says, ["About to follow its arrow.", "Waiting for the enemy. Then it gives ground slowly, as you ordered.", "About to go for red, as you ordered."]);
 });
 
 test("no unit says it has come to the end of its arrow while it stands far from there", () => {

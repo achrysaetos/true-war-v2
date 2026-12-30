@@ -126,13 +126,18 @@ export class Chronicle {
     });
     divisions.forEach((d, division) => {
       const s = this.breaks(division);
-      if (s !== undefined && d.units > 1) at(s, d.first, "wing broke");
+      if (s !== undefined && d.units > 1) at(s, this.breaking(division, s), "wing broke");
     });
     const { winner, time } = this.course.outcome;
     if (winner !== null) at(time * K, units.findIndex((u) => u.side !== winner), "army broke", time * K * tps);
     return found.sort((a, b) => a.tick - b.tick);
   }
 
+  /** The unit of a division whose flight breaks the whole at that second: others may have fled long before, and far from there. */
+  breaking(division: number, second: number): number {
+    const { first, units } = this.roster.divisions[division]!, was = this.units[Math.max(0, second - 1)];
+    return this.units[second].findIndex((u, i) => i >= first && i < first + units && u.broken && !was[i].broken);
+  }
   /** The second at which most of a division has run, if it does. */
   breaks(division: number): number | undefined {
     const { first, units } = this.roster.divisions[division]!, cards = this.roster.units.slice(first, first + units), all = cards.reduce((n, u) => n + u.count, 0);
@@ -143,14 +148,18 @@ export class Chronicle {
 
 /** The groups of a scenario, or its units one by one where it names none. */
 function divide({ units, groups = {} }: Scenario): Division[] {
-  const all: Division[] = [];
-  units.forEach((u, i) => {
-    const last = all.at(-1), before = units[i - 1];
-    if (last && u.group !== undefined && before?.group === u.group && before.side === u.side) return void last.units++;
-    const group = u.group === undefined ? undefined : groups[u.group];
-    all.push({ side: u.side, name: group?.name ?? u.name, first: i, units: 1, leader: group?.leader?.name });
+  const all: { side: 0 | 1; group?: string; first: number; units: number }[] = [];
+  units.forEach(({ side, group }, i) => {
+    const last = all.at(-1);
+    if (last && group !== undefined && last.group === group && last.side === side) last.units++;
+    else all.push({ side, group, first: i, units: 1 });
   });
-  return all;
+  // A group whose units are listed in two places makes two divisions, and each goes by the name of its own men.
+  const alone = (d: (typeof all)[number]) => all.every((o) => o === d || o.group !== d.group || o.side !== d.side);
+  return all.map((d) => {
+    const { name, leader } = (d.group !== undefined && groups[d.group]) || {}, his = units[d.first];
+    return { side: d.side, name: (alone(d) && name) || his.name, first: d.first, units: d.units, leader: leader && units.slice(d.first, d.first + d.units).some((u) => u.id === leader.with) ? leader.name : undefined };
+  });
 }
 
 function inside(o: UnitMoment, x: number, y: number, more: number): boolean {

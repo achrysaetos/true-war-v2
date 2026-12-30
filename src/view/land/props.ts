@@ -190,6 +190,8 @@ export function furnish(s: Survey, { scenario }: Site): { things: Thing[]; paint
     if (boughs > 0) stand("boughs", mid, THICK - fenceOf(p.work), { size: boughs, along: p.long / 3 / boughs, shape: i % 2 });
   });
   for (const { at, turn } of towersOf(s.works)) put("tower", ...at, { turn, fixed: "built" });
+  // they stand where their crews do, which `Props.arm` is told
+  for (let n = 0; n < scenario.engines; n++) put("scorpion", 0, 0, { fixed: "built" });
 
   // plants, tried on a jittered grid so that density is even and nothing lines up
   const grow = (list: [Plant, number][], cell: number, chance: (x: number, y: number) => number): void => {
@@ -350,6 +352,14 @@ export class Props {
     for (const [x, y] of posts)
       for (const c of [-1, 0, 1]) for (const r of [-1, 0, 1])
         for (const i of this.loose.get(squareOf(x + c * HIDES, y + r * HIDES)) ?? []) if (Math.hypot(this.things[i]!.x - x, this.things[i]!.y - y) < HIDES) this.hidden[i] = 1;
+  }
+  /** Puts the scorpions before their crews: where each stands, how high the ground is there, and which way it points. */
+  arm(engines: { at: V3; facing: number }[]): void {
+    let n = 0;
+    this.things.forEach(({ model }, i) => {
+      const e = model === "scorpion" ? engines[n++] : undefined;
+      if (e) this.rows.set([...e.at, 1, e.facing + Math.PI / 2], i * NUMBERS);
+    });
   }
   /** Marks where men stand, so that the forest can open above them. */
   reveal(frame: Frame, field: At): void {

@@ -1,6 +1,9 @@
 import { moment, wentHome } from "../shared/moment.ts";
-import type { Recording, Scenario, Unit, UnitState } from "../shared/types.ts";
-import { companyOf, Drill, musterRoll, RACING, RATE, STEP, type News } from "./drill.ts";
+import type { Recording, Scenario, Unit, UnitState, Vec } from "../shared/types.ts";
+import type { News } from "./arms.ts";
+import { companyOf, musterRoll } from "./bodies.ts";
+import { Drill } from "./drill.ts";
+import { RACING, RATE, STEP } from "./men.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { cornerOf } from "./corner.ts";
 import { clamp, hash } from "./math.ts";
@@ -18,6 +21,8 @@ const SHOWN = STUCK * RATE;
 const SETTLES = 3 * RATE;
 /** Milliseconds a worker may take to answer for the first time. */
 const SILENT = 4000;
+/** Pixels from a man in which he is still meant by a click, and how tall he is in metres. */
+const NEAR = 24, TALL = 1.8;
 const ROLES = ["man", "officer", "standard", "trumpet", "general"];
 
 /**
@@ -190,6 +195,23 @@ export class Muster implements Footage {
       return { a, b, mix: (Math.max(0, tick) - a.tick) / (b.tick - a.tick) };
     }
     return end && next < 0 && this.finished ? { a: end, b: end, mix: 0 } : null;
+  }
+
+  /** The unit of the living man nearest to a place of the page, from his feet to his head, or -1 when nobody is near it. `sight` tells where a place on the ground, or so many metres above it, is on the page. */
+  nearest(tick: number, sight: (x: number, y: number, up?: number) => [number, number] | null, p: Vec): number {
+    const now = this.around(tick);
+    if (!now) return -1;
+    const { words } = now.mix < 0.5 ? now.a : now.b, places = new Float32Array(words.buffer, words.byteOffset, words.length);
+    let unit = -1, least = NEAR;
+    for (let i = 0; i < this.roster.people; i++) {
+      const w = i * WORDS;
+      if ((words[w + 2] >>> 24) & 15) continue;
+      const feet = sight(places[w], places[w + 1]);
+      if (!feet || Math.abs(feet[0] - p.x) > least + (feet[1] - p.y)) continue;
+      const head = sight(places[w], places[w + 1], TALL), off = Math.hypot(feet[0] - p.x, p.y - clamp(p.y, head?.[1] ?? feet[1], feet[1]));
+      if (off < least) (least = off), (unit = this.roster.men[i * 4 + 1] & 65535);
+    }
+    return unit;
   }
 
   blows(from: number, to: number): Blow[] {

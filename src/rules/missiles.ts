@@ -231,8 +231,10 @@ export function evade(war: Battle, b: Body, say: Say): boolean {
 export function shy(war: Battle, b: Body, say: Say): boolean {
   const from = b.because === "shies";
   const goes = from && b.doing === "fallBack";
-  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => (foe.kind.beast ? groundTo(b, foe) - (from && j === b.foe ? 10 : 0) : Infinity), RULES.dread * (from ? 2.5 : 1));
-  if (close < 0) return false;
+  const [close, metres] = war.closest(b, war.sides[1 - b.unit.side], (foe, j) => (foe.kind.beast ? groundTo(b, foe) - (from && j === b.foe ? 10 : 0) : Infinity), RULES.dread * (from || b.cornered ? 2.5 : 1));
+  if (close < 0) return (b.cornered = false);
+  // With the edge of the field at its back it fights until they are well away, or it would turn to and fro.
+  if (b.cornered) return false;
   const foe = war.bodies[close];
   // Once it goes it puts some way behind it, or it would stop and start with every step they take.
   if (metres >= RULES.dread * (goes ? 2 : 1)) {
@@ -241,7 +243,10 @@ export function shy(war: Battle, b: Body, say: Say): boolean {
   }
   const apart = length(b.x - foe.x, b.y - foe.y) || 1;
   const [nx, ny] = [(b.x - foe.x) / apart, (b.y - foe.y) / apart];
-  if (!hasRoom(war, b, b.x + nx * 15, b.y + ny * 15)) return false;
+  if (!hasRoom(war, b, b.x + nx * 15, b.y + ny * 15)) {
+    b.cornered = true;
+    return false;
+  }
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
   b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
   return say("fallBack", "shies", close);

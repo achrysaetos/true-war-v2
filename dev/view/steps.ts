@@ -3,7 +3,9 @@
 import { battles } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Action, WORDS } from "../../src/view/footage.ts";
-import { Drill, musterRoll, RATE, STEP } from "../../src/view/drill.ts";
+import { musterRoll } from "../../src/view/bodies.ts";
+import { Drill } from "../../src/view/drill.ts";
+import { RATE, STEP } from "../../src/view/men.ts";
 import { mannerOf } from "../../src/view/people.ts";
 
 const [name = "cannae", number] = process.argv.slice(2), scenario = battles.find((b) => b.id === name)!;

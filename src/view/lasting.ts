@@ -70,6 +70,7 @@ export const lasting = (paint: Paint): CreateField => async (host, scenario) => 
     },
     toScreen: (p) => view.toScreen(p),
     toGround: (p) => view.toGround(p),
+    unitAt: (p) => view.unitAt(p),
     zoom: (at, factor, to) => view.zoom(at, factor, to),
     pace: () => (away ? 0 : view.pace()),
     sound(on) {

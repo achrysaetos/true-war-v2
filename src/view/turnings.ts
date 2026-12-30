@@ -25,8 +25,12 @@ export interface Turning {
   tale?: number;
   /** It stays true, so that it is told in any case, with its picture or a little later without. */
   lasts?: boolean;
+  /** It tells that men have broken, so only those who have are its picture. */
+  breaks?: boolean;
   /** The division it tells of, when that comes up fresh to a fight it had stood back from. */
   fresh?: number;
+  /** That the body it tells of is on a long way, and soon gone from the place where it was told of. */
+  rides?: boolean;
   /** The body among which the commander of an army fights has broken. */
   guard?: boolean;
   /** The division that strikes its first blow, led by the commander himself or kept back until then: seen once from close by. */

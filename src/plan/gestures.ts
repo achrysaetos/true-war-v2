@@ -67,10 +67,10 @@ export class Hand {
     return this.block(this.enemy[id]);
   }
 
-  /** What units that act together are called. */
+  /** What units that act together are called: by their wing, as the film and the ending do, unless one was taken out of it. */
   called(units: string[]): string {
-    const { name, group } = this.units.get(units[0])!;
-    return units.length > 1 && group ? this.groups?.[group]?.name ?? name : name;
+    const { name, group } = this.units.get(units[0])!, one = units.length === 1 && [...this.units.values()].filter((u) => u.group === group).length > 1;
+    return group && !one ? this.groups?.[group]?.name ?? name : name;
   }
 
   home(id: string): Zone {
@@ -161,11 +161,13 @@ export class Hand {
       const [{ path, target }] = able;
       return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame: this.block(able[0]), path, ...(target && { target }) };
     }
-    const steps = able[0].path.length;
+    // Whoever stands nearest the middle, and the first when two stand as near.
+    const near = able.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) - 1 ? b : a));
+    const steps = able[0].path.length, straight = able.filter((o) => o.path.length === 1);
     const path = able.every((o) => o.path.length === steps)
       ? all[0].path.map((_, i) => middle(able.map((o) => o.path[i])))
-      // Someone had to go round something: the arrow is that of whoever stands nearest the middle, and of the first when two stand as near.
-      : able.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) - 1 ? b : a)).path;
+      // Some stand while others go on, so the arrow is that of those who go, or someone had to go round something, and it is his who stands in the middle.
+      : near.path.length === 1 ? [middle(straight.map((o) => o.path[0]))] : near.path;
     const target = able.find((o) => o.target)?.target;
     return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path, ...(target && { target }) };
   }
@@ -605,6 +607,7 @@ const held = (p: Vec, a: Zone) => point(Math.max(a.min.x, Math.min(a.max.x, p.x)
 const stand = (order: Order, to: Vec): Order => ({ ...order, start: { ...order.start, at: to } });
 export const byUnit = (plan: readonly Order[]): Orders => Object.fromEntries(plan.map((o) => [o.unit, o]));
 
-/** An arrow that starts backwards: they hold until struck, then give ground along it, unless it ends on an enemy. The rules read it the same way. */
+/** An arrow that starts backwards and ends behind them: they hold until struck, then give ground along it, unless it ends on an enemy. The rules read it the same way. */
 export const givesGround = ({ at, facing }: Pick<Block, "at" | "facing">, path: Vec[], target?: string) =>
-  !target && path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3;
+  !target && path.length > 0 && Math.abs(wrap(angleOf(minus(path[0], at)) - facing)) > (Math.PI * 2) / 3 &&
+  Math.abs(wrap(angleOf(minus(path[path.length - 1], at)) - facing)) > Math.PI / 2;

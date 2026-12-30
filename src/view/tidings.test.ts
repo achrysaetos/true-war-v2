@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cannae } from "../battles/cannae.ts";
+import { hydaspes } from "../battles/hydaspes.ts";
+import { zama } from "../battles/zama.ts";
+import { simulate } from "../rules/simulate.ts";
+import type { Scenario } from "../shared/types.ts";
+import { Chronicle } from "./chronicle.ts";
+import { Muster } from "./muster.ts";
+import { scene } from "./scene.ts";
+import { tidings } from "./tidings.ts";
+
+// the news needs none of the soldiers that a worker would place, and this place has no worker
+Object.assign(globalThis, { Worker: class { postMessage(): void {} terminate(): void {} } });
+
+/** Everything there is to tell of a battle fought by the commanders' own plans. */
+const newsOf = async (battle: Scenario): Promise<string[]> => {
+  const { scenario, ground } = await scene(battle), muster = new Muster(battle, scenario, ground), course = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
+  muster.watch(course, 0, false);
+  const titles = tidings(battle, course, new Chronicle(battle, course, muster)).map((n) => n.title);
+  muster.dispose();
+  return titles;
+};
+
+test("beasts that strike nobody are told of as they run through the lanes left for them", async () => {
+  assert.ok((await newsOf(zama)).includes("The elephants run through the lanes between the legions"));
+  assert.ok(!(await newsOf(hydaspes)).some((words) => words.includes("lanes")));
+});
+
+test("a body of which some still stand is not said to have broken", async () => {
+  assert.ok((await newsOf(cannae)).includes("Most of the triarii have broken"));
+});

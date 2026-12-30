@@ -79,7 +79,7 @@ const HILLS = { min: v(10, 425), max: v(600, 1070) }, AHEAD = { min: v(600, 640)
 export const trasimene: Scenario = {
   id: "trasimene",
   title: "Lake Trasimene",
-  date: "June, 217 BC",
+  date: "June 217 BC",
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   goal: { holds: 1, until: 420 },

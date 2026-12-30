@@ -69,7 +69,7 @@ const pompey = plan(1, (id, at) => ride[id] ?? (/second|third/.test(id) ? { path
 export const pharsalus: Scenario = {
   id: "pharsalus",
   title: "Pharsalus",
-  date: "9 August, 48 BC",
+  date: "9 August 48 BC",
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 330 },

@@ -1,8 +1,10 @@
-// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
+// Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`, or battle/army for the other side, as in an address of the game. With --quick the men are left out: a second or two for each battle, but nothing is said of BARE, nor of STARE: without the men the camera chooses other shots.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
-// ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall, and "idle" the seconds of a near shot in which nobody fights there though others fight.
+// STARE marks a near shot of twenty-five seconds or more.
+// ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall or the meeting of the lines, and "idle" the seconds of a near shot in which nobody fights there though others fight.
 import { battles } from "../../src/battles/all.ts";
+import { addressOf, led } from "../../src/shared/led.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
@@ -13,8 +15,8 @@ import { Muster } from "../../src/view/muster.ts";
 import { WORDS } from "../../src/view/footage.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
-const [name = "cannae", number] = process.argv.slice(2), scenario = battles.find((b) => b.id === name)!;
-const plan = number ? (await import(`../../src/battles/${name}.plans.ts`)).trials[Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
+const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "--quick"), quick = process.argv.includes("--quick"), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address === addressOf(battle, 1) ? 1 : 0, scenario = led(battle, side);
+const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
 muster.watch(course, 0, false);
@@ -49,17 +51,23 @@ const bare = (at: number): boolean => {
   for (let i = 0, n = 0; i < words.length; i += WORDS) if (Math.hypot(f[i] - x, f[i + 1] - y) < reach && director.sees(f[i], f[i + 1]) && ++n > (beside ? 0 : 12)) return false;
   return true;
 };
-const FPS = 15, end = told.units.length - 1, close = [0, 0, 0, 0];
-let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0;
+// as often as a screen draws: at 15 pictures a second the camera chose other shots, and news went untold that was told here
+const FPS = 60, LOOK = 20, end = told.units.length - 1, close = [0, 0, 0, 0];
+let second = 0, film = 0, last = "", put = { x: 0, y: 0, distance: 0 }, most = 0, waits = 0, idle = 0, idled = 0, frame = 0, empty = 0, stare = 0;
 for (; second < end; film += 1 / FPS) {
-  muster.watch(course, second * 10, false);
-  while (!muster.around(second * 10)) await new Promise((r) => (waits++, setTimeout(r, 1)));
+  if (!quick) muster.watch(course, second * 10, false);
+  while (!quick && !muster.around(second * 10)) await new Promise((r) => (waits++, setTimeout(r, 1)));
   const began = performance.now();
   director.update(1 / FPS, second);
   most = Math.max(most, performance.now() - began);
   const speed = director.speed(speedAt(camera.now.distance)), then = second, { distance, x, y } = camera.now;
   close[distance < 40 ? 0 : distance < 200 ? 1 : distance < 900 ? 2 : 3]++;
   second = Math.min(end, second + speed / FPS);
+  if (distance < 40) stare += 1 / FPS;
+  else {
+    if (stare >= 25 && !quick) console.log(`STARE ${stare.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
+    stare = 0;
+  }
   for (const n of news) if (n.tick > then * 10 && n.tick <= second * 10) console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  * ${n.weight} ${n.title}`);
   const said = line.textContent;
   words.draw(second, 1 / FPS, blind, director);
@@ -68,8 +76,8 @@ for (; second < end; film += 1 / FPS) {
     spoken.add(n.title);
     console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  > ${n.title}${n.spare || director.holds(n) || n.weight >= 1 ? "" : "  ELSEWHERE"}`);
   }
-  if (frame++ % 5 === 0) {
-    if (bare(then)) empty += 5 / FPS;
+  if (!quick && frame++ % LOOK === 0) {
+    if (bare(then)) empty += LOOK / FPS;
     else {
       if (empty >= 3) console.log(`BARE ${empty.toFixed(0)} s until ${film.toFixed(0)} s, ${last}`);
       empty = 0;
@@ -86,7 +94,7 @@ for (; second < end; film += 1 / FPS) {
   // a picture that wanders off with the men it follows is said once more
   if (director.about !== last || Math.hypot(x - put.x, y - put.y) > Math.max(100, put.distance)) put = { x, y, distance }, console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  ${speed.toFixed(1)}x  ${distance.toFixed(0)} m at ${x.toFixed(0)},${y.toFixed(0)}  ${(last = director.about)}`);
 }
-for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${n.fell && n.weight >= 0.93 ? "UNTOLD" : "NEVER"} ${n.title}`);
+for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${(n.fell && n.weight >= 0.93) || (n.whole && n.weight > 0.9) ? "UNTOLD" : "NEVER"} ${n.title}`);
 promised.forEach(({ at, what }, i) => console.log(`${seen[i] < 2 ? "UNSEEN" : "seen"} ${what} at ${at.toFixed(0)} s, ${seen[i].toFixed(0)} s in the picture`));
 console.log(`idle for ${idled.toFixed(0)} s; the film takes ${(film / 60).toFixed(1)} min; under 40 m, 200 m, 900 m and above: ${close.map((n) => `${Math.round((n / film / FPS) * 100)}%`).join(", ")}; slowest look ${most.toFixed(0)} ms`);
 process.exit();

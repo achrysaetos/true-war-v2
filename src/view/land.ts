@@ -153,6 +153,11 @@ export class Land {
     this.props.clear(posts);
   }
 
+  /** Puts the scorpions where their crews stand, pointing where these face. */
+  arm(engines: { at: At; facing: number }[]): void {
+    this.props.arm(engines.map(({ at: [x, y], facing }) => ({ at: [x, y, this.height(x, y)], facing })));
+  }
+
   /** Nothing trodden yet, for another course of the same battle. */
   forget(): void {
     this.wear.fill(0);
