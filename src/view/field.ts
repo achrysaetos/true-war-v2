@@ -34,6 +34,8 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = performance.now(), touched = -Infinity;
   /** The recording whose first moment the men stand in, and whether the ground is being worn by the one on show. */
   let lined: Recording | null = null, worn = false;
+  /** Whether the last picture could be drawn. On a slow computer the men may not be worked out yet, and the battle waits for them. */
+  let drawn = true;
   const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
   /** Straight down and still, the whole field between the title and the buttons, or closer when the player looks closer. */
   const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
@@ -101,13 +103,13 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
           director.update(dt, time * K);
         }
       }
-      const drawn = stage.draw(time * K, now);
+      drawn = stage.draw(time * K, now);
       if (mode === "plan") captions.clear();
       else if (drawn) captions.draw(time * K, dt, stage, steered() ? null : director);
       const { x, y, distance, pitch, heading } = camera.now;
       sound.update({ recording, time, mode, ear: { x: (x + width / 2) / K, y: (y + height / 2) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
     },
-    pace: () => (mode === "plan" ? 1 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
+    pace: () => (mode === "plan" ? 1 : !drawn ? 0 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
     look(how) {
       mode = how;
       closer.whole();
