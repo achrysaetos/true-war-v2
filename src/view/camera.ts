@@ -1,4 +1,4 @@
-import { add, clamp, cross, lerp, mul, norm, smooth, turn, type V3 } from "./math.ts";
+import { add, clamp, cross, dot, lerp, mul, norm, smooth, turn, type V3 } from "./math.ts";
 
 /** Where the camera wants to be: a point on the ground it cares about, and how it stands to that point. */
 export interface Pose {
@@ -52,6 +52,15 @@ export class Camera {
     this.limits = limits;
     this.now = { ...start };
     this.want = { ...start };
+  }
+  /** Where a place on the ground, or metres above it, stands on a page of this size as the view stands now. Nothing for what lies behind the eye. */
+  sight(w: number, h: number): (x: number, y: number, up?: number) => [number, number] | null {
+    const e = this.eye(w / h);
+    return (x, y, up = 0) => {
+      const d: V3 = [x - e.eye[0], y - e.eye[1], this.height(x, y) + up - e.eye[2]], z = dot(d, e.forward);
+      if (z < 1) return null;
+      return [w / 2 + (dot(d, e.right) / z) * e.focal * (h / 2), h / 2 - (dot(d, e.up) / z) * e.focal * (h / 2)];
+    };
   }
   private keep(p: Pose): void {
     p.x = clamp(p.x, -this.limits.x, this.limits.x);
