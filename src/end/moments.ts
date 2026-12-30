@@ -71,6 +71,8 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   const latest = new Map<Moment, number>();
   /** How many of those struck in each moment were struck from behind. */
   const behind = new Map<Moment, number>();
+  /** What each of the strikers in a moment broke, in units, skirmishers for less. */
+  const credit = new Map<Moment, Map<number, number>>();
   const fallen = new Map<number, { fall: Happening; moment: Moment }>();
   for (const fall of happenings.filter((h) => (h.kind === "break" || h.kind === "destroyed") && h.time <= outcome.time).sort((a, b) => a.time - b.time)) {
     const { unit, time, at } = fall;
@@ -92,6 +94,8 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
     if (!swept) {
       add(moment.strikers, blow!.striker);
       add(moment.struck, unit);
+      const theirs = credit.get(moment) ?? new Map<number, number>();
+      credit.set(moment, theirs.set(blow!.striker, (theirs.get(blow!.striker) ?? 0) + share(units[unit])));
       moment.began = Math.min(moment.began, blow!.began);
       latest.set(moment, Math.max(latest.get(moment) ?? 0, blow!.began));
       if (blow!.blow === "rear") behind.set(moment, (behind.get(moment) ?? 0) + 1);
@@ -105,6 +109,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
 
   for (const m of found) {
     m.struck.sort((a, b) => share(units[b]) - share(units[a]));
+    m.strikers.sort((a, b) => credit.get(m)!.get(b)! - credit.get(m)!.get(a)!);
     if (around(m.blow) || m.blow === "volley" || m.blow === "contact") pose(m, recording);
   }
   const [first, ...rest] = found.sort((a, b) => weight(b.broken) - weight(a.broken) || a.time - b.time);
@@ -118,7 +123,7 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   return second ? [first, second].sort((a, b) => a.time - b.time) : [first];
 }
 
-/** Stops an attack where the most of its strikers are at work, and names first those seen there. A blow from the side or behind is shown as it falls, and a fight or a shower of arrows as late as it lasts. */
+/** Stops an attack where the most of its strikers are at work, and names first the one there who broke the most, and whom he is at. A blow from the side or behind is shown as it falls, and a fight or a shower of arrows as late as it lasts. */
 function pose(m: Moment, { frames, step }: Recording) {
   const work = m.blow === "volley" ? "shoot" : "fight";
   const at = (f: number) => m.strikers.filter((s) => frames[f][s].doing === work && m.struck.includes(frames[f][s].foe));
@@ -127,8 +132,9 @@ function pose(m: Moment, { frames, step }: Recording) {
   const working = at(best);
   const hits = (unit: number) => working.filter((s) => frames[best][s].foe === unit).length;
   m.time = best * step;
-  m.struck.sort((a, b) => hits(b) - hits(a));
-  m.strikers.sort((a, b) => Number(working.includes(b)) - Number(working.includes(a)) || Number(frames[best][b].foe === m.struck[0]) - Number(frames[best][a].foe === m.struck[0]));
+  m.strikers.sort((a, b) => Number(working.includes(b)) - Number(working.includes(a)));
+  const lead = working.includes(m.strikers[0]) ? frames[best][m.strikers[0]].foe : -1;
+  m.struck.sort((a, b) => Number(b === lead) - Number(a === lead) || hits(b) - hits(a));
 }
 
 /**
