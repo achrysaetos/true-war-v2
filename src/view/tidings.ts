@@ -68,6 +68,18 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   const generals = new Map(armies.flatMap(({ general }) => Object.values(groups).flatMap(({ leader }) => (leader?.name === general ? [[units.findIndex((u) => u.id === leader.with), general] as const] : []))));
   let struck = { s: -Infinity, x: 0, y: 0 };
   const first = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && foot(h.unit) && foot(h.foe)), began = first ? first.time * K : Infinity;
+  // men who lay hidden rise all at once, and that is what the battle was planned for: a whole army is told of as it rises, and a single body once it strikes
+  for (const side of [0, 1]) {
+    const hid = units.flatMap((u, i) => (u.side === side && u.ambush ? [i] : [])), row = course.frames.findIndex((f, k) => k > 0 && hid.some((i) => course.frames[k - 1][i].because === "lurks" && f[i].because !== "lurks"));
+    if (row < 0) continue;
+    const enemies = course.frames[row].filter((_, i) => cards[i].side !== side), gap = (i: number): number => Math.min(...enemies.map((e) => Math.hypot(e.at.x - course.frames[row][i].at.x, e.at.y - course.frames[row][i].at.y)));
+    const s = row * course.step * K, unit = hid.reduce((a, b) => (gap(b) < gap(a) ? b : a)), about = cards[unit].division, d = divisions[about];
+    if (hid.some((i) => cards[i].division !== about)) add(s, spot(s, (u) => u.unit === unit), side, BEASTS, `${armyOf(armies[side].name)} springs the ambush`, { about, man: unit, tale: 1.1 });
+    else {
+      const blow = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && h.time >= row * course.step && [h.unit, h.foe].some((u) => hid.includes(u))), foe = blow && (hid.includes(blow.unit) ? blow.foe : blow.unit);
+      if (blow && once(`meet ${[about, cards[foe!].division].sort().join()}`)) add(blow.time * K, spot(blow.time * K, (u) => u.unit === foe), side, TRAP, `${called(d.name)} ${verb(d.name, "strike")} ${called(divisions[cards[foe!].division].name)}`, { about, fresh: about, tale: 0.9 });
+    }
+  }
   for (const h of course.happenings) {
     const s = h.time * K, me = cards[h.unit], foe = cards[h.foe], own = divisions[me.division], other = foe && divisions[foe.division], at = spot(s, (u) => u.unit === h.unit);
     if (h.kind === "contact" && other && ((foot(h.unit) && foot(h.foe)) || (rides(h.unit) && rides(h.foe)))) {
@@ -140,18 +152,6 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     const s = rec.breaks(i);
     if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
   });
-  // men who lay hidden rise all at once, and that is what the battle was planned for: a whole army is told of as it rises, and a single body once it strikes
-  for (const side of [0, 1]) {
-    const hid = units.flatMap((u, i) => (u.side === side && u.ambush ? [i] : [])), row = course.frames.findIndex((f, k) => k > 0 && hid.some((i) => course.frames[k - 1][i].because === "lurks" && f[i].because !== "lurks"));
-    if (row < 0) continue;
-    const enemies = course.frames[row].filter((_, i) => cards[i].side !== side), gap = (i: number): number => Math.min(...enemies.map((e) => Math.hypot(e.at.x - course.frames[row][i].at.x, e.at.y - course.frames[row][i].at.y)));
-    const s = row * course.step * K, unit = hid.reduce((a, b) => (gap(b) < gap(a) ? b : a)), about = cards[unit].division, d = divisions[about];
-    if (hid.some((i) => cards[i].division !== about)) add(s, spot(s, (u) => u.unit === unit), side, BEASTS, `${armyOf(armies[side].name)} springs the ambush`, { about, man: unit, tale: 1.1 });
-    else {
-      const blow = course.happenings.find((h) => h.kind === "contact" && h.foe >= 0 && h.time >= row * course.step && [h.unit, h.foe].some((u) => hid.includes(u))), foe = blow && (hid.includes(blow.unit) ? blow.foe : blow.unit);
-      if (blow) add(blow.time * K, spot(blow.time * K, (u) => u.unit === foe), side, TRAP, `${called(d.name)} ${verb(d.name, "strike")} ${called(divisions[cards[foe!].division].name)}`, { about, fresh: about, tale: 0.9 });
-    }
-  }
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
     const track = course.frames.map((f) => f[d.first]), end = track.findIndex((u) => u.because !== "path" && u.because !== "hold"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
