@@ -12,6 +12,7 @@ export interface Rules {
   file?: string;
   battles: Scenario[];
   simulate: typeof today.simulate;
+  led: typeof today.led;
   plain: typeof today.plain;
   read: typeof today.read;
   write: typeof today.write;
@@ -50,6 +51,9 @@ export function posted(letter: Letter, rules: Rules, words: string): { text: str
   if (fits(word)) return { text: `${home}#${word}`, short: true };
   return { text: `${words}\n\nOpen ${home}#friend and paste this whole message there.\n\n${word}`, short: false };
 }
+
+/** A battle between two people, as whoever leads this side sees it. Both have the same goal, unlike a player alone, who may get another puzzle from the other side. */
+export const between = (rules: Rules, { other: _, ...battle }: Scenario, side: Side) => rules.led(battle, side);
 
 export interface Result {
   /** 1 when the army won, 0 when nobody did, and -1 when it lost. */

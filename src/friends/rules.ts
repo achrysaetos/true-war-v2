@@ -4,5 +4,6 @@
  */
 export { battles } from "../battles/all.ts";
 export { simulate } from "../rules/simulate.ts";
+export { led } from "../shared/led.ts";
 export { read, sealOf, write } from "./letters.ts";
 export { plain } from "./plans.ts";

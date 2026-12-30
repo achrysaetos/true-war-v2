@@ -1,13 +1,12 @@
 import { type Match, openBattle, type Page } from "../app/battle.ts";
 import { element } from "../app/dom.ts";
 import type { Onward } from "../end/ending.ts";
-import { led } from "../shared/led.ts";
 import type { Plan, Recording, Scenario, Side } from "../shared/types.ts";
 import { inksOf } from "../view/inks.ts";
 import { find } from "./envelope.ts";
 import { keepAnswer, keepSealed, kept, type Kept, lasting, type Secret } from "./kept.ts";
 import { type Answer, type Dare, type Duel, newKey, type Sealed } from "./letters.ts";
-import { better, fought, posted, receive, type Result, resultOf, type Rules, rulesOf, TODAY } from "./post.ts";
+import { better, between, fought, posted, receive, type Result, resultOf, type Rules, rulesOf, TODAY } from "./post.ts";
 import { button, row, sending, sheet, signature, small, wax } from "./sheet.ts";
 
 const other = (side: Side) => (1 - side) as Side;
@@ -64,7 +63,7 @@ class Stage {
 
 /** The way from an ending to a friend: a battle just fought, for him to do better. */
 export function challenge(rules: Rules, battle: Scenario, side: Side, label = "Challenge a friend", foe?: Plan): NonNullable<Match["onward"]> {
-  return (plan: Plan, recording: Recording): Onward[] => [{ label, go: () => dareSheet(rules, battle, side, plan, resultOf(led(battle, side), recording), foe) }];
+  return (plan: Plan, recording: Recording): Onward[] => [{ label, go: () => dareSheet(rules, battle, side, plan, resultOf(rules.led(battle, side), recording), foe) }];
 }
 
 function dareSheet(rules: Rules, battle: Scenario, side: Side, plan: Plan, result: Result, foe?: Plan) {
@@ -129,7 +128,7 @@ const gone = (stage: Stage) => stage.lay(sheet("This was written in an earlier v
 
 /** Planning against somebody whose plan is hidden. The map shows what history had the enemy do. */
 function blind(rules: Rules, battle: Scenario, side: Side, whose: string, label: string, go: (plan: Plan) => void): Match {
-  const scenario = led(battle, side);
+  const scenario = between(rules, battle, side);
   const [own, foe] = scenario.armies;
   const story = `${whose} leads ${foe.name}, and you can't see that plan. The map shows what ${foe.general} did in history, which may be nothing like it.`;
   return { scenario: { ...scenario, armies: [{ ...own, story }, foe] }, rules, keep: `friend-${battle.id}-${side}`, seal: { label, go } };
@@ -221,7 +220,7 @@ function settle(stage: Stage, rules: Rules, battle: Scenario, mine: Secret, answ
 
 /** The battle of two people's plans, as the one who led this side sees it. */
 function meet(stage: Stage, rules: Rules, battle: Scenario, side: Side, own: Plan, foe: Plan, them: string) {
-  const scenario = led(battle, side);
+  const scenario = between(rules, battle, side);
   const [one, two] = scenario.armies;
   void stage.fight({
     scenario: { ...scenario, armies: [{ ...one, plan: own, story: `Both plans are open. Try what would have beaten ${them === "Your friend" ? "your friend" : them}.` }, { ...two, plan: foe }] },
@@ -259,7 +258,7 @@ async function open(stage: Stage, word: string) {
 }
 
 function dared(stage: Stage, rules: Rules, battle: Scenario, { side, plan: theirs, foe, from }: Dare) {
-  const base = led(battle, side);
+  const base = rules.led(battle, side);
   const [own, enemy] = base.armies;
   const scenario: Scenario = foe ? { ...base, armies: [own, { ...enemy, plan: foe }] } : base;
   const score = fought(rules, scenario, theirs);
