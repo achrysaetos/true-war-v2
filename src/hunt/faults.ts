@@ -1,5 +1,5 @@
 import { corners, forward } from "../shared/formation.ts";
-import type { Formation, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
+import type { Army, Formation, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
 import type { Case } from "./cases.ts";
 
 /** What would make a player ask "why is my army doing this?". */
@@ -37,6 +37,8 @@ export interface Fault {
   /** How bad it is, only to be compared with others of its kind. */
   weight: number;
   detail: string;
+  /** What the unit was about, to keep apart faults of one kind that have different causes. */
+  about: string;
 }
 
 /** The bounds beyond which a player notices. Metres, seconds and radians. */
@@ -80,25 +82,28 @@ export function gap(a: Formation & { depth: number }, b: Formation & { depth: nu
   return Math.min(edges(ca, cb), edges(cb, ca));
 }
 
-/** Side 0's strength left less side 1's, each as a share of its own army: 1 is a perfect win and -1 the opposite. */
+/** Side 0's fight left less side 1's, each as a share of its own army: 1 is a perfect win, -1 the opposite, and near 0 a battle that could have gone either way. */
 export function margin(scenario: Scenario, { frames }: Recording): number {
   const last = frames[frames.length - 1];
   const left = [0, 0];
   const all = [0, 0];
   scenario.units.forEach((u, i) => {
     all[u.side] += u.men;
-    if (fit(last[i])) left[u.side] += last[i].men;
+    if (fit(last[i])) left[u.side] += last[i].men * last[i].morale;
   });
   return left[0] / (all[0] || 1) - left[1] / (all[1] || 1);
 }
 
 /** Everything odd in one recording. It reads only what the screens read. */
 export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Recording): Fault[] {
-  const { frames, step, happenings, outcome } = recording;
+  const { step, happenings, outcome } = recording;
+  // What follows the end is only a last look at a battle that is over.
+  const frames = recording.frames.slice(0, Math.max(2, Math.round(outcome.time / step)));
   const { units, ground } = scenario;
   const faults: Fault[] = [];
   const at = (f: number) => f * step;
-  const say = (kind: FaultKind, i: number, f: number, weight: number, detail: string) => faults.push({ kind, unit: i < 0 ? null : units[i].id, time: at(f), weight, detail });
+  const causes = (i: number, from: number, to: number) => [...new Set(frames.slice(from, to).map((f) => f[i].because))].sort().slice(0, 3).join(" and ");
+  const say = (kind: FaultKind, i: number, f: number, weight: number, detail: string, about = i < 0 || kind === "nonsense" ? "" : causes(i, f, f + 1)) => faults.push({ kind, unit: i < 0 ? null : units[i].id, time: at(f), weight, detail, about });
   /** Each stretch of frames for which `is` holds, if it lasts. */
   const stretches = (long: number, is: (f: number) => boolean, found: (from: number, seconds: number) => void) => {
     let from = -1;
@@ -164,7 +169,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       if (was.doing !== is.doing) turns.task.push(f);
       if (was.foe !== is.foe && was.foe >= 0 && is.foe >= 0) turns.enemy.push(f);
       const by = turned(was.facing, is.facing);
-      if (Math.abs(by) > 0.02) {
+      if (Math.abs(by) > 0.05) {
         if (swing * by < 0) turns.facing.push(f);
         swing = by;
       }
@@ -177,15 +182,15 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
       else if (Math.abs(by) > LIMIT.spin * step) say("jumps", i, f, Math.abs(by), `turns ${((Math.abs(by) * 180) / Math.PI).toFixed(0)} degrees in ${step.toFixed(2)} s`);
       else if (Math.abs(is.width - was.width) > Math.max(1, 20 * step)) say("jumps", i, f, 1, `goes from ${was.width.toFixed(0)} to ${is.width.toFixed(0)} m wide in ${step.toFixed(2)} s`);
     }
+    let shaky = { what: "", most: LIMIT.changes, since: 0 };
     for (const [what, frames] of Object.entries(turns)) {
-      let most = 0;
-      let since = 0;
       frames.forEach((f, n) => {
-        const count = frames.filter((g, m) => m >= n && g - f <= LIMIT.window / step).length;
-        if (count > most) [most, since] = [count, f];
+        const most = frames.filter((g, m) => m >= n && g - f <= LIMIT.window / step).length;
+        if (most > shaky.most) shaky = { what, most, since: f };
       });
-      if (most > LIMIT.changes) say("jitters", i, since, most, `changes its ${what} ${most} times in ${LIMIT.window} s`);
     }
+    const { what, most, since } = shaky;
+    if (what) say("jitters", i, since, most, `changes its ${what} ${most} times in ${LIMIT.window} s`, causes(i, Math.max(0, since - 1), since + Math.round(LIMIT.window / step)));
 
     const beset = (f: number) => units.findIndex((o, j) => o.side !== u.side && fit(frames[f][j]) && frames[f][j].foe === i && frames[f][j].doing === "fight" && gap(s(f), frames[f][j]) < 5);
     stretches(LIMIT.struck, (f) => fit(s(f)) && s(f).foe < 0 && (s(f).doing === "stand" || s(f).doing === "march") && beset(f) >= 0, (f, t) => say("helpless", i, f, t, `${units[beset(f)].id} strikes it for ${t.toFixed(0)} s`));
@@ -195,7 +200,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
 
     for (let f = 1; f < frames.length; f++) {
       if (s(f).doing === "pursue" && s(f - 1).doing !== "pursue" && !happenings.some((h) => h.unit === i && (h.kind === "reflex" || h.kind === "general") && Math.abs(h.time - at(f)) <= 1 + step)) say("unexplained", i, f, 1, "starts a chase");
-      if (!fit(s(f)) && fit(s(f - 1)) && s(f).men > u.men * (1 - LIMIT.unhurt)) say("panics", i, f, s(f).men / u.men, `breaks with ${s(f).men.toFixed(0)} of ${u.men} men`);
+      if (s(f).doing === "rout" && fit(s(f - 1)) && s(f).men > u.men * (1 - LIMIT.unhurt)) say("panics", i, f, s(f).men / u.men, `breaks with ${s(f).men.toFixed(0)} of ${u.men} men`);
     }
     const outside = frames.findIndex((_, f) => fit(s(f)) && (s(f).at.x < 0 || s(f).at.y < 0 || s(f).at.x > ground.width || s(f).at.y > ground.height));
     if (outside >= 0) say("leaves", i, outside, 1, `at ${s(outside).at.x.toFixed(0)}, ${s(outside).at.y.toFixed(0)}`);
@@ -212,7 +217,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         stretches(LIMIT.ghost, (f) => both(f) && s(f).foe !== j && frames[f][j].foe !== i && sunk(f) > 4, (f, t) => say("ghost", i, f, t, `inside ${units[j].id} for ${t.toFixed(0)} s, and neither fights the other`));
       } else {
         const small = (f: number) => Math.min(s(f).depth, frames[f][j].depth, s(f).width, frames[f][j].width);
-        if (sunk(0) <= 0) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`));
+        if (sunk(0) <= 0) stretches(LIMIT.stacked, (f) => both(f) && s(f).doing !== "march" && frames[f][j].doing !== "march" && sunk(f) > small(f) * 0.6, (f, t) => say("stacked", i, f, t, `${sunk(f).toFixed(0)} m into ${units[j].id} for ${t.toFixed(0)} s`, [causes(i, f, f + 1), causes(j, f, f + 1)].sort().join(" with ")));
       }
     }
   });
@@ -220,7 +225,7 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
   const attacked = plans.some((p) => p.some((o) => o.path.length));
   if (attacked) {
     stretches(LIMIT.lull, (f) => frames[f].every((s, i) => !fit(s) || ((s.doing === "stand" || s.doing === "march") && (f === 0 || apart(s.at, frames[Math.max(0, f - span)][i].at) < 0.3))), (f, t) => say("lull", -1, f, t, `nothing moves for ${t.toFixed(0)} s`));
-    if (outcome.winner === null) say("endless", -1, frames.length - 1, outcome.time, outcome.why);
+    if (outcome.winner === null && frames.at(-1)!.some(fit) && recording.frames.at(-1)!.some(fit)) say("endless", -1, frames.length - 1, outcome.time, outcome.why);
   }
   return faults;
 }
@@ -230,7 +235,11 @@ const swapped = <T>([a, b]: [T, T]): [T, T] => [b, a];
 function place(c: Case, point: (p: Vec) => Vec, angle: (a: number) => number): Case {
   const plan = (p: Plan): Plan => p.map((o) => ({ ...o, start: { ...o.start, at: point(o.start.at), facing: angle(o.start.facing) }, path: o.path.map(point), ...(o.end && { end: { ...o.end, facing: angle(o.end.facing) } }) }));
   const { scenario } = c;
-  return { ...c, plans: [plan(c.plans[0]), plan(c.plans[1])], scenario: { ...scenario, ground: { ...scenario.ground, areas: scenario.ground.areas.map((a) => ({ ...a, outline: a.outline.map(point) })) } } };
+  const army = (a: Army): Army => {
+    const [p, q] = [point(a.zone.min), point(a.zone.max)];
+    return { ...a, plan: plan(a.plan), zone: { min: { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y) }, max: { x: Math.max(p.x, q.x), y: Math.max(p.y, q.y) } } };
+  };
+  return { ...c, plans: [plan(c.plans[0]), plan(c.plans[1])], scenario: { ...scenario, armies: [army(scenario.armies[0]), army(scenario.armies[1])], ground: { ...scenario.ground, areas: scenario.ground.areas.map((a) => ({ ...a, outline: a.outline.map(point) })) } } };
 }
 
 /** Left for right. */
@@ -246,9 +255,18 @@ export function exchanged(c: Case): Case {
 
 const relisted = (c: Case): Case => ({ ...c, scenario: { ...c.scenario, units: c.scenario.units.toReversed() }, plans: [c.plans[0].toReversed(), c.plans[1].toReversed()] });
 
+/** When two tellings of one battle first part by more than a hand's breadth. `same` finds a unit of the first in the second. */
+function parting(scenario: Scenario, one: Recording, two: Recording, same: (frame: UnitState[], i: number) => Vec): string {
+  for (let f = 0; f < Math.min(one.frames.length, two.frames.length); f++) {
+    const i = scenario.units.findIndex((_, i) => apart(one.frames[f][i].at, same(two.frames[f], i)) > 0.1);
+    if (i >= 0) return `they part at ${(f * one.step).toFixed(1)} s with ${scenario.units[i].id}`;
+  }
+  return "nobody walks another way";
+}
+
 /** Fights a case, then fights it again in the ways that ought to change nothing. */
 export function examine(simulate: Simulate, c: Case): { faults: Fault[]; recording: Recording | null; took: number } {
-  const whole = (kind: FaultKind, weight: number, detail: string): Fault => ({ kind, unit: null, time: 0, weight, detail });
+  const whole = (kind: FaultKind, weight: number, detail: string): Fault => ({ kind, unit: null, time: 0, weight, detail, about: "" });
   try {
     const before = JSON.stringify(c.plans);
     const start = performance.now();
@@ -257,14 +275,17 @@ export function examine(simulate: Simulate, c: Case): { faults: Fault[]; recordi
     const faults = watch(c.scenario, c.plans, recording);
     if (JSON.stringify(c.plans) !== before) faults.push(whole("spoils", 1, "the plans are not as they were"));
     const mine = margin(c.scenario, recording);
-    const compare = (kind: FaultKind, limit: number, other: Case, sign: 1 | -1, what: string) => {
-      const theirs = sign * margin(other.scenario, simulate(other.scenario, other.plans));
-      if (Math.abs(mine - theirs) > limit) faults.push(whole(kind, Math.abs(mine - theirs), `${what}: ${mine.toFixed(2)} against ${theirs.toFixed(2)} (1 is a perfect win for the player, -1 for the enemy)`));
+    const { width, height } = c.scenario.ground;
+    const last = c.scenario.units.length - 1;
+    const compare = (kind: FaultKind, limit: number, other: Case, sign: 1 | -1, what: string, same?: (frame: UnitState[], i: number) => Vec) => {
+      const again = simulate(other.scenario, other.plans);
+      const theirs = sign * margin(other.scenario, again);
+      if (Math.abs(mine - theirs) > limit) faults.push(whole(kind, Math.abs(mine - theirs), `${what}: ${mine.toFixed(2)} against ${theirs.toFixed(2)}, where 1 is a perfect win for the player and -1 for the enemy${same ? `; ${parting(c.scenario, recording, again, same)}` : ""}`));
     };
     if (JSON.stringify(simulate(c.scenario, c.plans)) !== JSON.stringify(recording)) faults.push(whole("moody", 1, "fought twice"));
-    compare("unfair", LIMIT.same, mirrored(c), 1, "left for right");
-    compare("unfair", LIMIT.same, exchanged(c), -1, "sides exchanged");
-    compare("order", LIMIT.same, relisted(c), 1, "units listed backwards");
+    compare("unfair", LIMIT.same, mirrored(c), 1, "left for right", (f, i) => ({ x: width - f[i].at.x, y: f[i].at.y }));
+    compare("unfair", LIMIT.same, exchanged(c), -1, "sides exchanged", (f, i) => ({ x: width - f[i].at.x, y: height - f[i].at.y }));
+    compare("order", LIMIT.same, relisted(c), 1, "units listed backwards", (f, i) => f[last - i].at);
     if (c.other) compare("flips", LIMIT.flip, { ...c, plans: c.other }, 1, "every point moved by at most a metre");
     return { faults, recording, took };
   } catch (error) {
@@ -272,9 +293,13 @@ export function examine(simulate: Simulate, c: Case): { faults: Fault[]; recordi
   }
 }
 
+/** Faults that no single recording shows. */
+const COMPARED: ReadonlySet<FaultKind> = new Set(["flips", "unfair", "order", "moody", "spoils", "fails"]);
+
 /** The smallest battle that still shows the fault: fewer units, fewer points, rounder numbers. */
-export function shrink(simulate: Simulate, c: Case, kind: FaultKind): Case {
-  const shows = (t: Case) => examine(simulate, t).faults.some((f) => f.kind === kind);
+export function shrink(simulate: Simulate, c: Case, { kind, about }: Fault): Case {
+  const shown = (f: Fault) => f.kind === kind && f.about === about;
+  const shows = (t: Case) => (COMPARED.has(kind) ? examine(simulate, t).faults : watch(t.scenario, t.plans, simulate(t.scenario, t.plans))).some(shown);
   const each = (t: Case, change: (p: Plan) => Plan): Case => ({ ...t, plans: [change(t.plans[0]), change(t.plans[1])], ...(t.other && { other: [change(t.other[0]), change(t.other[1])] as [Plan, Plan] }) });
   const tries = (t: Case): Case[] => {
     const fewer = t.scenario.units
@@ -288,7 +313,8 @@ export function shrink(simulate: Simulate, c: Case, kind: FaultKind): Case {
     best = smaller;
     smaller = tries(best).find(shows);
   }
-  if (kind === "flips") return best;
+  // Rounding both plans would make them one.
+  if (best.other && !shows({ ...best, other: undefined })) return best;
   const near = (p: Vec): Vec => ({ x: Math.round(p.x / 5) * 5, y: Math.round(p.y / 5) * 5 });
   const round = { ...each(best, (p) => p.map((o) => ({ ...o, start: { ...o.start, at: near(o.start.at), width: Math.round(o.start.width) }, path: o.path.map(near) }))), other: undefined };
   return shows(round) ? round : best;

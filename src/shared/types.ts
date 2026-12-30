@@ -82,6 +82,11 @@ export interface Army {
 /** "support" stands close behind a friend's fight, "fallBack" gives ground in order, "pursue" goes after a beaten enemy. */
 export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot" | "fallBack" | "pursue" | "rout" | "gone";
 
+/** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
+export type Cause =
+  | "hold" | "path" | "target"
+  | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "horn" | "broken" | "over";
+
 /** A unit at one moment. */
 export interface UnitState extends Formation {
   depth: number;
@@ -89,6 +94,7 @@ export interface UnitState extends Formation {
   /** 1 is fresh, and at 0 the unit breaks. */
   morale: number;
   doing: Doing;
+  because: Cause;
   /** Index in `scenario.units` of the enemy it is dealing with, or -1. */
   foe: number;
   /** The worst side it is being hit on right now. */

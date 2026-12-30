@@ -12,9 +12,9 @@ import { parseArgs } from "node:util";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import type { Recording, Scenario, Simulate } from "../shared/types.ts";
 import { type Case, draw, WISER } from "./cases.ts";
-import { examine, type Fault, type FaultKind, FAULTS, margin, shrink } from "./faults.ts";
+import { examine, type Fault, FAULTS, margin, shrink } from "./faults.ts";
 
-const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, case: { type: "string" } } });
+const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, case: { type: "string" } } });
 const load = (file: string) => import(pathToFileURL(resolve(ask.rules, file)).href);
 const { simulate } = (await load("rules/simulate.ts")) as { simulate: Simulate };
 const { cannae } = (await load("battles/cannae.ts")) as { cannae: Scenario };
@@ -68,12 +68,18 @@ if (!isMainThread) {
   if (recording) story(c, recording);
   console.log(`\n${faults.map(tell).join("\n") || "Nothing odd."}`);
 } else {
-  const found = new Map<FaultKind, { battles: number; worst: { c: Case; fault: Fault } }>();
+  const found = new Map<string, { battles: number; c: Case; worst: Fault }>();
   const add = (c: Case, faults: Fault[]) => {
-    for (const kind of new Set(faults.map((f) => f.kind))) {
-      const fault = faults.filter((f) => f.kind === kind).reduce((a, b) => (b.weight > a.weight ? b : a));
-      const known = found.get(kind);
-      found.set(kind, { battles: (known?.battles ?? 0) + 1, worst: known && known.worst.fault.weight >= fault.weight ? known.worst : { c, fault } });
+    const worst = new Map<string, Fault>();
+    for (const f of faults) {
+      const key = f.about ? `${f.kind} (${f.about})` : f.kind;
+      if (f.weight > (worst.get(key)?.weight ?? -1)) worst.set(key, f);
+    }
+    for (const [key, f] of worst) {
+      const known = found.get(key);
+      // Of two alike, the battle with fewer units is the easier one to understand.
+      const keep = known && known.c.scenario.units.length <= c.scenario.units.length;
+      found.set(key, { battles: (known?.battles ?? 0) + 1, ...(keep ? { c: known.c, worst: known.worst } : { c, worst: f }) });
     }
   };
   const count = Number(ask.battles);
@@ -84,16 +90,20 @@ if (!isMainThread) {
   const clean = seen.filter(({ faults }) => !faults.length).length;
   for (const { name, better, worse } of WISER) {
     const [good, bad] = [better, worse].map((c) => margin(c.scenario, simulate(c.scenario, c.plans)));
-    if (good < bad + 0.02) add(better, [{ kind: "foolish", unit: null, time: 0, weight: 1 + bad - good, detail: `${name}: ${good.toFixed(2)} against ${bad.toFixed(2)}` }]);
+    if (good < bad + 0.02) add(better, [{ kind: "foolish", unit: null, time: 0, weight: 1 + bad - good, about: name, detail: `${name}: ${good.toFixed(2)} against ${bad.toFixed(2)}` }]);
   }
   const middle = (a: number[]) => a.toSorted((x, y) => x - y)[a.length >> 1];
   console.log(`${count} battles, ${clean} with nothing odd. ${cannae.title}: ${middle(took).toFixed(1)} ms to fight, ${middle(real.map((r) => r.time)).toFixed(0)} s to watch (middle values).\n`);
   if (ask.out) mkdirSync(ask.out, { recursive: true });
-  for (const [kind, { battles, worst }] of [...found].sort((a, b) => b[1].battles - a[1].battles)) {
-    console.log(`${kind} in ${battles}: ${FAULTS[kind]}\n   worst in "${worst.c.name}", ${worst.fault.unit ?? "the battle"} at ${worst.fault.time.toFixed(1)} s: ${worst.fault.detail}`);
+  const most = [...found].sort((a, b) => b[1].battles - a[1].battles);
+  const show = Number(ask.show);
+  for (const [key, { battles, c, worst }] of most.slice(0, show)) {
+    console.log(`${String(battles).padStart(4)}  ${key}: ${FAULTS[worst.kind]}\n      in "${c.name}", ${worst.unit ?? "the battle"} at ${worst.time.toFixed(1)} s: ${worst.detail}`);
     if (!ask.out) continue;
-    const small = kind === "foolish" ? worst.c : shrink(simulate, worst.c, kind);
-    writeFileSync(resolve(ask.out, `${kind}.json`), JSON.stringify(small, null, 1));
-    console.log(`   smallest case: ${small.scenario.units.length} units, ${resolve(ask.out, `${kind}.json`)}`);
+    const small = worst.kind === "foolish" ? c : shrink(simulate, c, worst);
+    const file = resolve(ask.out, `${key.replace(/[^a-z]+/gi, "-").replace(/-$/, "")}.json`);
+    writeFileSync(file, JSON.stringify({ ...small, scenario: { ...small.scenario, story: "" } }, null, 1));
+    console.log(`      ${small.scenario.units.length} units: ${file}`);
   }
+  if (most.length > show) console.log(`\nand ${most.length - show} rarer kinds (--show ${most.length} for all).`);
 }

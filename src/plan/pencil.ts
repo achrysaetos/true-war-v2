@@ -1,0 +1,250 @@
+import { corners as around } from "../shared/formation.ts";
+import { moment } from "../shared/moment.ts";
+import type { FieldView, Recording, Vec } from "../shared/types.ts";
+import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
+import { givesGround, type Grip, type Hand, type Sheet } from "./gestures.ts";
+import type { Foresight } from "./foresight.ts";
+
+const LOOK = { ink: "#2e2622", paper: "#f7f3ea", sides: ["#2c4f93", "#a5352b"], figures: '"Alegreya Sans", sans-serif' } as const;
+const corners = (b: Block) => around(b, b.depth);
+
+type Scene = {
+  sheet: Sheet; hover: Grip; held?: Grip; box?: [Vec, Vec];
+  recording: Recording; foresight: Foresight; seconds: number;
+};
+
+export class Pencil {
+  private readonly on: CanvasRenderingContext2D;
+  private readonly field: FieldView;
+  private readonly hand: Hand;
+  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand) {
+    this.on = on;
+    this.field = field;
+    this.hand = hand;
+  }
+
+  draw(s: Scene) {
+    const { on, hand } = this;
+    const grip = s.held ?? s.hover;
+    if (s.held?.on === "body") this.edge();
+    for (const move of s.foresight.moves) this.track(move.track, LOOK.sides[move.side], move.side ? 0.38 : 0.5);
+    for (const [id, order] of Object.entries(s.sheet.orders)) {
+      const strong = s.sheet.picked.includes(id) || (grip.on !== "ground" && grip.on !== "end" && grip.unit === id);
+      if (order.path.length) this.arrow(leaving(hand.block(order), order.path), LOOK.sides[0], strong ? 0.92 : 0.5, strong ? 9 : 5, givesGround(order));
+      else this.stub(hand.block(order), hand.tip(order), strong);
+      if (order.target) {
+        const enemy = hand.enemy[order.target];
+        this.outline(this.grown(hand.block(enemy), 5), LOOK.sides[1], 2.5, strong ? 1 : 0.55);
+      }
+    }
+    if (s.seconds > 0) for (const move of s.foresight.moves) {
+      const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
+      if (move.until && now.doing !== "gone") this.ghost(now, LOOK.sides[move.side]);
+    }
+    for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
+
+    const holding = new Set(s.sheet.picked);
+    if (grip.on === "body") holding.add(grip.unit);
+    for (const id of holding) if (!s.sheet.orders[id].path.length) this.ring(hand.block(s.sheet.orders[id]), hand.ring(s.sheet.orders[id]));
+    if (grip.on === "body" && !s.sheet.picked.includes(grip.unit))
+      this.outline(this.grown(hand.block(s.sheet.orders[grip.unit]), 4), LOOK.ink, 1.2, 0.5);
+    for (const id of s.sheet.picked)
+      this.outline(this.grown(hand.block(s.sheet.orders[id]), 4), LOOK.ink, 1.6, 0.9);
+    const frame = hand.frame(s.sheet);
+    if (frame) {
+      const ends = hand.ends(frame);
+      for (const right of [false, true])
+        this.knob(right ? ends.right : ends.left, grip.on === "end" && grip.right === right);
+    }
+    if (s.box) this.boxed(...s.box);
+    on.globalAlpha = 1;
+  }
+
+  /** Marks that would cover each other become one, for the first of them to happen. */
+  private sparse(meetings: Foresight["meetings"]) {
+    const kept: Foresight["meetings"] = [];
+    for (const m of meetings) if (kept.every(({ at }) => apart(at, m.at) > 60 * this.hand.metres)) kept.push(m);
+    return kept;
+  }
+
+  /** How far forward we may set up. Past it, a drag becomes a march. */
+  private edge() {
+    const { min, max } = this.hand.ours;
+    this.path([{ x: min.x, y: min.y }, { x: min.x, y: max.y }, { x: max.x, y: max.y }, { x: max.x, y: min.y }], true);
+    Object.assign(this.on, { strokeStyle: LOOK.ink, fillStyle: LOOK.ink, lineWidth: 1, globalAlpha: 0.05 });
+    this.on.fill();
+    this.on.globalAlpha = 0.45;
+    this.on.stroke();
+  }
+
+  private grown(b: Block, pixels: number): Block {
+    const by = 2 * pixels * this.hand.metres;
+    return { ...b, width: b.width + by, depth: b.depth + by };
+  }
+
+  private path(points: Vec[], closed = false) {
+    this.on.beginPath();
+    points.forEach((p, i) => {
+      const { x, y } = this.field.toScreen(p);
+      if (i) this.on.lineTo(x, y); else this.on.moveTo(x, y);
+    });
+    if (closed) this.on.closePath();
+  }
+
+  private outline(b: Block, ink: string, thick: number, alpha: number) {
+    this.path(corners(b), true);
+    Object.assign(this.on, { strokeStyle: ink, lineWidth: thick, globalAlpha: alpha, lineJoin: "miter" });
+    this.on.stroke();
+  }
+
+  private ghost(b: Block, ink: string) {
+    this.path(corners(b), true);
+    Object.assign(this.on, { fillStyle: ink, globalAlpha: 0.2 });
+    this.on.fill();
+    const [l, r] = corners(b);
+    this.path([l!, r!]);
+    Object.assign(this.on, { strokeStyle: ink, lineWidth: 2, globalAlpha: 0.7 });
+    this.on.stroke();
+  }
+
+  private track(points: Vec[], ink: string, alpha: number) {
+    this.path(points);
+    Object.assign(this.on, { strokeStyle: ink, lineWidth: 1.6, globalAlpha: alpha, lineCap: "round" });
+    this.on.setLineDash([0.1, 6]);
+    this.on.stroke();
+    this.on.setLineDash([]);
+  }
+
+  /** A brush stroke that swells towards the head, as on an old campaign map. */
+  private arrow(line: Vec[], ink: string, alpha: number, thick: number, hollow = false) {
+    const { on } = this;
+    const pts = rounded(line.map((p) => this.field.toScreen(p)));
+    const far = [0];
+    for (let i = 1; i < pts.length; i++) far.push(far[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const total = far.at(-1)!;
+    const head = Math.min(thick * 2.2, total * 0.6);
+    const neck = pts.filter((_, i) => far[i] <= total - head);
+    if (neck.length < 2) neck.push(pts.at(-1)!);
+    const way = (i: number) => {
+      const [a, b] = [neck[Math.max(0, i - 1)], neck[Math.min(neck.length - 1, i + 1)]];
+      const size = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      return { x: (b.x - a.x) / size, y: (b.y - a.y) / size };
+    };
+    const edge = (side: number) => neck.map((p, i) => {
+      const w = way(i);
+      const half = (thick * (0.3 + 0.7 * (i / (neck.length - 1)))) / 2;
+      return { x: p.x - w.y * half * side, y: p.y + w.x * half * side };
+    });
+    const [left, right] = [edge(1), edge(-1)];
+    const base = neck.at(-1)!;
+    const tip = pts.at(-1)!;
+    const size = Math.hypot(tip.x - base.x, tip.y - base.y) || 1;
+    const n = { x: (tip.x - base.x) / size, y: (tip.y - base.y) / size };
+    const barb = (side: number) => ({
+      x: base.x - n.x * thick * 0.35 - n.y * thick * 1.25 * side, y: base.y - n.y * thick * 0.35 + n.x * thick * 1.25 * side,
+    });
+    on.beginPath();
+    for (const p of [...left, barb(1), tip, barb(-1), ...right.reverse()]) on.lineTo(p.x, p.y);
+    on.closePath();
+    Object.assign(on, { fillStyle: hollow ? LOOK.paper : ink, globalAlpha: alpha, strokeStyle: hollow ? ink : LOOK.paper, lineWidth: hollow ? 3 : 1.4, lineJoin: "round" });
+    on.stroke();
+    on.fill();
+  }
+
+  private stub(b: Block, tip: Vec, strong: boolean) {
+    this.arrow([add(b.at, heading(b.facing), b.depth / 2 + 5 * this.hand.metres), tip], LOOK.sides[0], strong ? 0.95 : 0.55, 6);
+  }
+
+  /** Everything within `reach` metres of the body: four sides with round corners. */
+  private ring(b: Block, reach: number) {
+    const points = corners(b).flatMap((corner, i) => {
+      const from = b.facing + Math.PI / 2 - (i * Math.PI) / 2;
+      return [0, 1, 2, 3, 4, 5, 6].map((k) => add(corner, heading(from - (k * Math.PI) / 12), reach));
+    });
+    this.path(points, true);
+    Object.assign(this.on, { fillStyle: LOOK.sides[0], strokeStyle: LOOK.sides[0], lineWidth: 1.3, globalAlpha: 0.06 });
+    this.on.fill();
+    this.on.globalAlpha = 0.45;
+    this.on.stroke();
+  }
+
+  private knob(at: Vec, hot: boolean) {
+    const { on } = this;
+    const { x, y } = this.field.toScreen(at);
+    on.beginPath();
+    on.arc(x, y, hot ? 8 : 6, 0, 7);
+    Object.assign(on, { fillStyle: hot ? LOOK.ink : LOOK.paper, strokeStyle: LOOK.ink, lineWidth: 1.8, globalAlpha: 1 });
+    on.fill();
+    on.stroke();
+  }
+
+  private clash(at: Vec, seconds: number) {
+    const { on } = this;
+    const { x, y } = this.field.toScreen(at);
+    const r = 6;
+    Object.assign(on, { lineCap: "round", globalAlpha: 1 });
+    for (const [ink, thick] of [[LOOK.paper, 6], [LOOK.ink, 2.2]] as const) {
+      Object.assign(on, { strokeStyle: ink, lineWidth: thick });
+      on.beginPath();
+      on.moveTo(x - r, y - r); on.lineTo(x + r, y + r);
+      on.moveTo(x + r, y - r); on.lineTo(x - r, y + r);
+      on.stroke();
+    }
+    const words = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+    Object.assign(on, { font: `500 14px ${LOOK.figures}`, textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
+    on.strokeText(words, x + 12, y);
+    on.fillText(words, x + 12, y);
+  }
+
+  private boxed(a: Vec, b: Vec) {
+    const [p, q] = [this.field.toScreen(a), this.field.toScreen(b)];
+    const size = minus(q, p);
+    Object.assign(this.on, { strokeStyle: LOOK.ink, fillStyle: LOOK.ink, lineWidth: 1.2 });
+    this.on.globalAlpha = 0.06;
+    this.on.fillRect(p.x, p.y, size.x, size.y);
+    this.on.globalAlpha = 0.7;
+    this.on.strokeRect(p.x, p.y, size.x, size.y);
+  }
+}
+
+/** The stroke starts at the edge of the body, so that it does not cover the men. */
+const leaving = (body: Block, path: Vec[]): Vec[] => {
+  const line = [body.at, ...path];
+  while (line.length > 2 && inside(line[1], body)) line.shift();
+  let [from, to] = line;
+  if (!inside(from, body) || inside(to, body)) return line;
+  for (let i = 0; i < 12; i++) {
+    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    if (inside(mid, body)) from = mid; else to = mid;
+  }
+  return [to, ...line.slice(1)];
+};
+
+/** Bends are eased only close to the corner, so that the stroke stays on the way the unit will really walk. */
+const EASE = 16;
+const rounded = (line: Vec[]): Vec[] => {
+  const pts = [line[0]];
+  for (let i = 1; i < line.length - 1; i++) {
+    const corner = line[i];
+    const beside = (other: Vec) => {
+      const far = apart(corner, other) || 1;
+      return add(corner, minus(other, corner), Math.min(EASE / far, 0.5));
+    };
+    const [a, b] = [beside(line[i - 1]), beside(line[i + 1])];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      pts.push({
+        x: a.x * (1 - t) ** 2 + 2 * corner.x * t * (1 - t) + b.x * t ** 2,
+        y: a.y * (1 - t) ** 2 + 2 * corner.y * t * (1 - t) + b.y * t ** 2,
+      });
+    }
+  }
+  pts.push(line.at(-1)!);
+  const fine = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3));
+    for (let k = 1; k <= steps; k++) fine.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
+  }
+  return fine;
+};

@@ -13,6 +13,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
+| `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
 | `src/battles` | One file per battle: ground, armies, both plans | Make Cannae a battle worth winning |
 
 - Change files in your own folder. If `src/shared` lacks something, ask its owner or send a small change with the merge.
