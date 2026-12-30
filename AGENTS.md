@@ -10,6 +10,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 |---|---|---|
 | `src/shared` | What the parts say to each other: `types.ts`, body shapes, reading a recording between frames | Build the first playable battle |
 | `src/app` | The page, the loop from plan to battle and back, the common style | Build the first playable battle |
+| `src/atlas` | `Atlas`: the map a battle is chosen from, and the way down to its field and back. A battle needs `battles/ID.ts` here and its two sheets, both ready for sixteen battles in version 1 | Bring back the atlas |
 | `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
