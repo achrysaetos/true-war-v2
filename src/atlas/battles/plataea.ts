@@ -5,6 +5,7 @@ export default {
   ...spot(23.30, 38.235),
   id: "plataea",
   where: "Boeotia, under Mount Cithaeron",
+  lure: "Your army is scattered, and the Persians are already coming.",
   sheets: ["plataea", "plataea-near"],
   look: spot(22.9, 38.0),
   span: 5,

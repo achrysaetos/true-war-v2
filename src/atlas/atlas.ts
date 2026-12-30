@@ -3,7 +3,7 @@ import { addressOf } from "../shared/led.ts";
 import type { Ground, Scenario } from "../shared/types.ts";
 import { h } from "./dom.ts";
 import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
-import { crosses, Ink, type Box } from "./ink.ts";
+import { around, crosses, Ink, inside, type Box } from "./ink.ts";
 import type { BattlePlace } from "./place.ts";
 import { PLACES } from "./places.ts";
 import { Relief } from "./relief.ts";
@@ -22,9 +22,20 @@ const FREE = { wide: 32, high: 160 };
 /** Pixels at the left that something laid on the atlas covers. */
 const LAID = 880;
 
+/** A phone held upright, where the text lies under the map. `atlas.css` has the same rule. */
+const upright = matchMedia("(max-width: 760px) and (orientation: portrait)");
+/** Without a pointer that can rest on a name, the first press shows a battle and the next one opens it. */
+const touch = matchMedia("(hover: none)");
+
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Written under the name of a battle. */
 const when = (s: Scenario) => s.date.match(/\d+ BC|AD \d+/)?.[0] ?? s.date;
+const year = (s: Scenario) => {
+  const [, before, after] = s.date.match(/(\d+) BC|AD (\d+)/) ?? [];
+  return before ? -before : Number(after);
+};
+/** A name such as "The Germans" as it stands within a sentence. */
+const within = (name: string) => name.replace(/^The /, "the ");
 const count = (n: number) => n.toLocaleString("en-US");
 
 /** A battle that can be played, at its place on the map. */
@@ -36,6 +47,13 @@ interface Site extends BattlePlace {
 export interface Door {
   label: string;
   address: string;
+}
+
+/** What the player has done, by the address of a battle. */
+export interface Progress {
+  newcomer(): boolean;
+  /** Won with the plan the commander left, or with one of the player's own. */
+  winAt(address: string): "given" | "drawn" | undefined;
 }
 
 /** Something else than a battle that lies on the atlas: what is written, and the battles whose fields can be picked for it. */
@@ -63,6 +81,10 @@ export class Atlas {
   /** How wide each battle's name is, measured once, and where the names stand now. */
   private wide = new Map<Site, number>();
   private words: Box[] = [];
+  /** The side of its dot where a name stands, true for the left, so that it does not hop about. */
+  private sides = new Map<Site, boolean>();
+  /** The part of the map that no text covers. */
+  private room: Box = [0, 0, innerWidth, innerHeight];
   private sites: Site[];
   private place: Site;
   private view: View;
@@ -80,10 +102,14 @@ export class Atlas {
   private part: Size | undefined;
   shown = false;
   private open: (address: string) => void;
+  private record: Progress;
 
   /** `open` answers one press on a battle, wherever its name is written, and on a door. */
-  constructor(battles: Scenario[], doors: Door[], open: (address: string) => void) {
-    this.sites = battles.flatMap((scenario) => PLACES.filter((p) => p.id === scenario.id).map((p) => ({ ...p, scenario })));
+  constructor(battles: Scenario[], doors: Door[], open: (address: string) => void, record: Progress) {
+    this.record = record;
+    const [first, ...rest] = battles.flatMap((scenario) => PLACES.filter((p) => p.id === scenario.id).map((p) => ({ ...p, scenario })));
+    // The first opens the book, and the others follow in the order in which they were fought.
+    this.sites = [first, ...rest.sort((a, b) => year(a.scenario) - year(b.scenario))];
     this.place = this.sites[0];
     this.open = open;
     this.view = this.over(this.place);
@@ -106,14 +132,22 @@ export class Atlas {
       this.marks.append(pin);
       this.lines.set(p, this.button(p, true, {}, p.scenario.title, h("small", {}, when(p.scenario))));
     }
-    this.leaf.append(h("h1", {}, "True War"), this.page, h("nav", { "aria-label": "Battles", class: this.sites.length > 5 ? "many" : "" }, ...this.lines.values()));
+    this.leaf.append(h("h1", {}, "True War"), this.page, h("nav", { "aria-label": "Battles", class: this.sites.length > 5 ? "many" : "", style: `--rows: ${Math.ceil(this.sites.length / 2)}` }, ...this.lines.values()));
     if (doors.length) this.leaf.append(h("nav", { class: "doors", "aria-label": "More" }, ...doors.map(({ label, address }) => h("button", { onclick: () => open(address) }, label))));
     this.el.append(this.canvas, this.ink.el as unknown as HTMLElement, this.marks, h("div", { class: "margin" }), this.credit, this.leaf);
     this.el.hidden = true;
+    const settle = () => {
+      // On a phone held upright the map has no corner to spare.
+      (upright.matches ? this.leaf : this.el).append(this.credit);
+      this.measure();
+      if (this.shown && !this.flight) this.view = this.over(this.place);
+    };
+    addEventListener("resize", settle);
     // Whoever is in a hurry presses once more and is there.
     this.el.addEventListener("pointerdown", () => this.flight?.down && (this.flight.lasts = 0.01));
     void document.fonts.ready.then(() => this.wide.clear());
     this.choose(this.place, true);
+    settle();
   }
 
   /** A battle's name. Pointing at it tells of the battle and pressing it goes there. The map only travels when the name itself is not on it. */
@@ -123,7 +157,7 @@ export class Atlas {
       "button",
       {
         ...props,
-        onclick: () => (this.laid ? this.laid.pick(p.id) : this.open(p.id)),
+        onclick: () => (this.laid ? this.laid.pick(p.id) : touch.matches && p !== this.place ? this.choose(p, false, travels) : this.open(p.id)),
         // A name that slides under a resting pointer has not been pointed at.
         onpointermove: (e: PointerEvent) => {
           if (e.pointerType === "touch" || !(e.movementX || e.movementY)) return;
@@ -139,13 +173,19 @@ export class Atlas {
 
   /** The resting view of a battle: the country around it, with the war that led there. */
   private over(p: Site): View {
-    const aspect = innerWidth / innerHeight;
-    const narrow = aspect < 1;
-    const span = Math.min(p.span, 56 / aspect);
-    // What is laid on the map covers its left side, so the battle stands in the middle of the rest.
-    if (this.laid && !narrow) return { ...p.look, x: p.x - ((Math.min((LAID + innerWidth) / 2, innerWidth - 130) - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
+    const span = Math.min(p.span, (56 * innerHeight) / innerWidth);
+    if (this.laid && !upright.matches) {
+      // What is laid on the map covers its left side, so the battle stands in the middle of the rest, with room for the longest name at its right.
+      const stands = Math.max(Math.min((LAID + innerWidth) / 2, innerWidth - 215), Math.min(LAID + 50, innerWidth - 130));
+      return { ...p.look, x: p.x - ((stands - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
+    }
     // On a tall screen the text lies below, so the map is centred on the battle above it.
-    return narrow ? { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 } : { ...p.look, span, heading: 0, tilt: 0.14 };
+    if (upright.matches) return { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 };
+    // Beside the text the battle and its name must have room, however the window is cut.
+    const [left, , right] = this.room;
+    const stands = innerWidth / 2 + ((p.x - p.look.x) / span) * innerHeight;
+    const wanted = Math.max(left + (right - left) * 0.25, Math.min(right - 150, stands));
+    return { ...p.look, x: p.look.x + ((stands - wanted) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
   }
 
   /** The plan of the battlefield, as `src/view/field.ts` lays it on the screen. */
@@ -162,13 +202,20 @@ export class Atlas {
     for (const [q, pin] of this.pins) pin.classList.toggle("now", q === p);
     for (const [q, line] of this.lines) q === p ? line.setAttribute("aria-current", "true") : line.removeAttribute("aria-current");
     this.wide.clear();
-    this.ink.show(this.laid ? { ...p, marches: [] } : p);
+    this.sides.clear();
+    this.ink.show(this.laid ? { ...p, marches: [] } : p, this.sites);
     this.drawn = still() ? 1 : 0;
     void this.relief?.load(p.sheets[0]).catch(console.warn);
     if (atOnce) this.view = this.over(p);
     else if (travels) void this.fly(this.over(p), 2.2);
     this.write();
     if (!again) this.leaf.scrollTop = 0;
+  }
+
+  /** Finds the part of the map beside the text, or above it. */
+  private measure() {
+    const text = this.leaf.getBoundingClientRect();
+    this.room = upright.matches ? [0, 0, innerWidth, text.top || innerHeight] : [text.right + 12, 0, innerWidth, innerHeight - 28];
   }
 
   /** Lays something else on the atlas, or with nothing the battle it is open at. */
@@ -186,6 +233,18 @@ export class Atlas {
     if (p && p !== this.place) this.choose(p, !this.shown);
   }
 
+  /** How each side of a battle was won. */
+  private wins = ({ scenario }: Site) => [this.record.winAt(scenario.id), this.record.winAt(addressOf(scenario, 1))];
+
+  /** What there is to say of the player at a battle: where to begin, or what he has won. */
+  private told(p: Site): string {
+    const { armies } = p.scenario, wins = this.wins(p);
+    if (wins[0] && wins[1]) return "You have won this battle from both sides.";
+    const side = wins.findIndex(Boolean);
+    if (side < 0) return p === this.sites[0] && this.record.newcomer() ? "New here? Begin with this one." : "";
+    return wins[side] === "drawn" ? `You have won this battle for ${within(armies[side].name)}.` : `Won with ${armies[side].general}’s own plan. Can you win with yours?`;
+  }
+
   private write(trouble?: string) {
     const p = this.place;
     const { title, date, armies: [own, other] } = p.scenario;
@@ -194,12 +253,15 @@ export class Atlas {
     else this.page.replaceChildren(
       h("h2", {}, title),
       h("p", { class: "date" }, `${date}. ${p.where}.`),
-      h("p", {}, own.story),
-      h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name}`),
-        h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`),
-        h("button", { class: "across", onclick: () => this.open(addressOf(p.scenario, 1)) }, `Or lead ${other.name} as ${other.general}`)),
+      h("p", { class: "lure" }, p.lure),
+      h("p", { class: "story" }, own.story),
+      h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${within(own.name)}`),
+        h("small", {}, `${count(own.strength)} men against ${count(other.strength)}`),
+        h("button", { class: "across", onclick: () => this.open(addressOf(p.scenario, 1)) }, other.name === other.general ? `Or lead ${other.name}` : `Or lead ${within(other.name)} as ${other.general}`)),
+      h("p", { class: "note" }, this.told(p)),
       ...note,
     );
+    for (const [q, line] of this.lines) line.classList.toggle("won", this.wins(q).some(Boolean));
     const out = (href: string, words: string) => h("a", { href, target: "_blank", rel: "noopener" }, words);
     this.credit.replaceChildren(
       "Heights from ",
@@ -223,11 +285,12 @@ export class Atlas {
     if (p !== this.place) this.choose(p, true);
     this.flight?.done();
     this.flight = null;
-    this.view = this.over(p);
     this.through = 0;
     this.uncovered = null;
     this.shown = true;
     this.el.hidden = false;
+    this.measure();
+    this.view = this.over(p);
     this.el.classList.remove("falling");
     this.write(trouble);
   }
@@ -302,7 +365,7 @@ export class Atlas {
     this.relief?.draw(v, this.place.sheets, this.clock, printed);
     this.ink.el.style.opacity = falling ? String(printed) : "";
     const l = lens(v, w / height);
-    this.ink.draw(v, l, w, height, this.drawn, Math.max(0, Math.min(1, (v.span - 2) / 6)), this.words);
+    this.ink.draw(v, l, w, height, this.drawn, Math.max(0, Math.min(1, (v.span - 2) / 6)), this.words, this.room);
     this.name(l, v, w, height);
   }
 
@@ -310,22 +373,30 @@ export class Atlas {
   private name(l: Lens, v: View, w: number, height: number) {
     const dots = [...this.pins].flatMap(([p, pin]) => {
       const at = project(l, v, p);
-      pin.hidden = !at || at[0] < -0.1 || at[0] > 1.1 || !(this.laid?.places.includes(p.id) ?? true);
+      pin.hidden = !at || at[0] < 0 || at[0] > 1 || !(this.laid?.places.includes(p.id) ?? true);
       return at && !pin.hidden ? [{ p, pin, x: at[0] * w, y: at[1] * height }] : [];
     });
     for (const { p, pin } of dots) if (!this.wide.has(p)) this.wide.set(p, pin.offsetWidth - 20);
-    this.words = [];
+    this.words = dots.map((d) => around(d.x, d.y, 6));
     for (const { p, pin, x, y } of dots.sort((a, b) => Number(b.p === this.place) - Number(a.p === this.place))) {
       const now = p === this.place;
       const box = (left: boolean): Box => {
         const from = left ? x - 11 - this.wide.get(p)! : x + 11;
         return [from, y - 13, from + this.wide.get(p)!, y + (now ? 31 : 20)];
       };
-      const others: Box[] = [...this.words, ...this.ink.labels, ...dots.filter((d) => d.p !== p).map((d): Box => [d.x - 6, d.y - 6, d.x + 6, d.y + 6])];
-      const free = (left: boolean) => box(left)[2] < w && !others.some((o) => crosses(o, box(left)));
-      const left = !free(false) && (free(true) || x > w - 130);
-      const written = now || free(left);
-      if (written) this.words.push(box(left));
+      const others = [...this.words, ...this.ink.labels];
+      // A name that stands keeps its place until something really reaches it.
+      const was = this.sides.get(p);
+      const cost = (left: boolean) => {
+        const [x0, y0, x1, y1] = box(left), by = left === was ? 3 : 0, b: Box = [x0 + by, y0 + by, x1 - by, y1 - by];
+        return !inside(b, this.room) || others.some((o) => crosses(o, b)) ? Infinity : this.ink.letters.filter((o) => crosses(o, b)).length;
+      };
+      const [east, west] = [cost(false), cost(true)];
+      const kept = !this.flight && was !== undefined && cost(was) < Infinity;
+      const left = kept ? was : west < east || (east === Infinity && x > w - 130);
+      const written = now || Math.min(east, west) < Infinity;
+      if (written) (this.words.push(box(left)), this.sides.set(p, left));
+      else this.sides.delete(p);
       pin.classList.toggle("leftward", left);
       pin.classList.toggle("wordless", !written);
       pin.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

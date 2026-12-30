@@ -1,9 +1,10 @@
 import "./planner.css";
 import { element } from "../app/dom.ts";
-import { stands, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
+import { stands, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
+import { KIND } from "../shared/called.ts";
 import { clock } from "../shared/moment.ts";
 import { inksOf } from "../view/inks.ts";
 
@@ -13,12 +14,6 @@ const REST = 1.6;
 
 /** Some of the men, as the line at the foot of the map names them. */
 type Name = { side: Side; name: string; about?: string };
-
-/** What a player calls each kind. Those left out are plain from their names. */
-const KIND: Partial<Record<Kind, string>> = {
-  heavy: "heavy foot", light: "light foot", spears: "spearmen", skirmisher: "skirmishers", cavalry: "horse", lightCavalry: "light horse",
-  horseArcher: "horse archers", lancer: "lancers", bowmen: "archers", pikes: "pikemen",
-};
 
 export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
   host.classList.add("planner");
@@ -74,7 +69,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const grip = grab?.grip ?? hover;
     const many = sheet.picked.length > 1;
     const [lead] = sheet.picked.map((id) => sheet.orders[id]);
-    if (grab && grip.on === "end" && givesGround(lead.start, lead.path)) return ["Their arrow leads behind them now: they hold until struck, then give ground."];
+    if (grab && grip.on === "end" && givesGround(lead.start, lead.path, lead.target)) return ["Their arrow leads behind them now: they hold until struck, then give ground."];
     if (grip.on === "end") return [many ? "Pull to widen or turn the whole line." : "Pull to widen or turn them."];
     if (grip.on === "middle") return ["Pull to bow the line forward or back."];
     if (grip.on === "ground") {
@@ -88,8 +83,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const order = sheet.orders[grip.unit];
     if (grab && marching()) {
       if (hand.isBarred(grab.way.at(-1)!)) return ["Nobody can cross here."];
-      if (midway && hand.isFighting(grip.unit) && order.path.length) return [givesGround(order.start, order.path) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go."];
-      if (!midway && givesGround(order.start, order.path)) return ["They hold until struck, then give ground to here."];
+      if (midway && hand.isFighting(grip.unit) && order.path.length) return [givesGround(order.start, order.path, order.target) ? "They give ground to here, fighting." : "They are held in a fight. They march once it lets them go."];
+      if (!midway && givesGround(order.start, order.path, order.target)) return ["They hold until struck, then give ground to here."];
       const surprise = met(grip.unit, " If they win, they march on.");
       if (surprise) return surprise;
       if (order.target) return ["They attack ", { ...who(order.target), about: undefined }, "."];
@@ -214,7 +209,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const { grip } = grab;
     const tapped = grab.way.length === 1;
     if (tapped) {
-      if (grab.grip.on === "body" && !e.shiftKey) sheet = hand.click(grab.before, grab.grip.unit);
+      // A handle is only ever pulled, so a click on one that lies over a neighbour means him.
+      const unit = grip.on === "body" ? grip.unit : grip.on === "end" || grip.on === "middle" ? hand.under(sheet, grab.way[0])?.unit : undefined;
+      if (unit && !e.shiftKey) sheet = hand.click(grab.before, unit);
     } else if (!same(sheet.orders, grab.from.orders)) {
       past.push(grab.from.orders);
       future.length = 0;
