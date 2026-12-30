@@ -373,6 +373,21 @@ function tower(seed: number, cut: Cut): Folder {
   }
   return f;
 }
+/** A light bolt-thrower on its stand, at breast height and pointing at the enemy, who is at -y. */
+function scorpion(seed: number, cut: Cut): Folder {
+  const f = new Folder(seed * 53), z = 1.28, sides = cut === 0 ? 6 : 4;
+  for (const [x, y] of [[0, -0.75], [-0.42, 0.25], [0.42, 0.25]] as const) f.tube([x, y - 0.35, 0], [0, -0.4, z - 0.1], 0.04, 0.035, sides, Stuff.Stake, 0.5);
+  f.tube([0, 0.65, z - 0.12], [0, -0.95, z], 0.06, 0.06, 4, Stuff.Stake, 0.6);
+  // two upright springs of twisted sinew in a frame, and an arm drawn back from each
+  for (const side of [-1, 1]) {
+    f.tube([side * 0.2, -0.85, z - 0.24], [side * 0.2, -0.85, z + 0.26], 0.07, 0.07, sides, Stuff.Hide, 0.6);
+    f.tube([side * 0.2, -0.85, z], [side * 0.62, -0.62, z], 0.035, 0.02, sides, Stuff.Stake, 0.45);
+    if (cut < 2) f.tube([side * 0.62, -0.62, z], [0, 0.2, z + 0.05], 0.008, 0.008, 3, Stuff.Straw, 0.7);
+  }
+  for (const up of [-0.27, 0.27]) f.box(0, -0.85, z + up - 0.03, 0.62, 0.2, 0.06, 0, Stuff.Stake, 0.5);
+  if (cut < 2) f.tube([0, 0.2, z + 0.07], [0, -0.95, z + 0.08], 0.014, 0.014, 4, Stuff.Bark, 0.4);
+  return f;
+}
 /** Three metres of one row of forked boughs, sunk in the ground with their sharpened ends out. */
 function cippi(seed: number, cut: Cut): Folder {
   const f = new Folder(seed * 43), n = cut === 0 ? 7 : cut === 1 ? 5 : 3, w = cut === 0 ? 0.022 : cut === 1 ? 0.03 : 0.055;
@@ -470,6 +485,7 @@ export const MODELS = {
   palisade,
   boughs,
   tower,
+  scorpion,
   cippi,
   galley,
 } satisfies Record<string, (seed: number, cut: Cut) => Folder>;
@@ -479,5 +495,5 @@ export const FORMS: Record<Model, { shapes: number; tall: number }> = {
   willow: { shapes: 3, tall: 6.5 }, poplar: { shapes: 2, tall: 13 }, olive: { shapes: 3, tall: 4.6 }, oak: { shapes: 3, tall: 8 }, pine: { shapes: 3, tall: 9 }, cypress: { shapes: 1, tall: 11 }, scrub: { shapes: 3, tall: 1.6 }, thorn: { shapes: 2, tall: 1.6 }, reed: { shapes: 2, tall: 2 },
   rock: { shapes: 3, tall: 1.4 }, house: { shapes: 6, tall: 9 }, ruin: { shapes: 6, tall: 7 }, stack: { shapes: 2, tall: 4 }, romanTent: { shapes: 8, tall: 3 }, punicTent: { shapes: 4, tall: 3 }, rampart: { shapes: 2, tall: 5 }, masonry: { shapes: 1, tall: 5 },
   highOak: { shapes: 3, tall: 19 }, beech: { shapes: 3, tall: 21 }, alder: { shapes: 3, tall: 13 }, birch: { shapes: 3, tall: 14 }, fern: { shapes: 3, tall: 0.8 },
-  sods: { shapes: 2, tall: 3 }, palisade: { shapes: 2, tall: 1.8 }, boughs: { shapes: 2, tall: 0.6 }, tower: { shapes: 2, tall: 5.5 }, cippi: { shapes: 4, tall: 0.8 }, galley: { shapes: 2, tall: 7 },
+  sods: { shapes: 2, tall: 3 }, palisade: { shapes: 2, tall: 1.8 }, boughs: { shapes: 2, tall: 0.6 }, tower: { shapes: 2, tall: 5.5 }, scorpion: { shapes: 1, tall: 1.6 }, cippi: { shapes: 4, tall: 0.8 }, galley: { shapes: 2, tall: 7 },
 };

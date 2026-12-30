@@ -1,3 +1,4 @@
+import { layout, SPACING } from "../shared/formation.ts";
 import type { CreateField, FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
 import { createBlocks } from "./blocks.ts";
 import { DOWN, FASTEST, FOV, speedAt } from "./camera.ts";
@@ -84,6 +85,17 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
       const along = ((i + 0.5) / n - 0.5) * s.width;
       return [(s.at.x + along * Math.sin(s.facing)) * K + corner.x, (s.at.y - along * Math.cos(s.facing)) * K + corner.y];
     }));
+  /** The scorpion of every crew at the start: a step before the man who shoots it, who is `middle` in the row. */
+  const engines = ({ frames }: Recording) =>
+    frames[0].flatMap((s, i) => {
+      const u = scenario.units[i];
+      if (u.kind !== "engines") return [];
+      const { abreast, files, across, back } = layout(u, s.width), c = Math.cos(s.facing), n = Math.sin(s.facing), file = u.companies?.spacing[0] ?? SPACING.engines.file, off = ((files >> 1) - (files - 1) / 2) * file;
+      return Array.from({ length: u.companies?.count ?? 1 }, (_, k) => {
+        const side = ((k % abreast) - (abreast - 1) / 2) * across + off, ahead = s.depth / 2 - Math.floor(k / abreast) * back;
+        return { at: [(s.at.x + c * ahead + n * side) * K + corner.x, (s.at.y + n * ahead - c * side) * K + corner.y] as [number, number], facing: s.facing };
+      });
+    });
   /** What a watcher has before him, for the report on how smoothly it runs. */
   const part = (time: number): string => (mode === "plan" ? (time === 0 ? "Planning" : "After the battle") : performance.now() - began < FIRST ? "First seconds of the battle" : camera.now.distance < 60 ? "Beside the men" : camera.now.distance < 500 ? "Over a unit" : "Over the field");
   const steered = (): boolean => performance.now() - touched <= RETURNS * 1000;
@@ -97,7 +109,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
       last = now;
       let still = false;
       moment = time * K * muster.roster.ticks_per_second;
-      if (recording !== shown) (shown = recording), (director = null), (worn = false);
+      if (recording !== shown) (shown = recording), (director = null), (worn = false), stage.arm(engines(recording));
       if (mode === "plan" && time === 0) {
         const moved = lined === recording ? [] : muster.lineUp(recording);
         lined = recording;

@@ -167,6 +167,10 @@ export class BattleStage {
   clear(posts: [number, number][]): void {
     this.land.clear(posts);
   }
+  /** Puts the scorpions where their crews stand, pointing where these face. */
+  arm(engines: { at: [number, number]; facing: number }[]): void {
+    this.land.arm(engines);
+  }
   /** The ground's height at a place, in metres. */
   height(x: number, y: number): number {
     return this.land.height(x, y);

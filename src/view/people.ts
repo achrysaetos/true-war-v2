@@ -40,6 +40,7 @@ export function mannerOf(u: Pick<Unit, "kind" | "people">): Manner {
   const { drives, horse, weapon, bow, missile, figures: [figure] } = DRESS[dressFor(u)], open = u.kind === "skirmisher" || u.kind === "lightCavalry" || u.kind === "horseArcher";
   const throws = !missile ? undefined : bow || figure === "horse_archer" ? Means.Arrow : weapon === SLING ? Means.Stone : Means.Javelin;
   const own: Partial<Manner> = weapon === PIKE ? { pike: true, loose: 0.3, reach: 4.6, strikes: [Means.Spear, Means.Spear] } : weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
+  if (u.kind === "engines") return { ...FOOT, ...own, loose: 0.1, throws: Means.Bolt };
   if (drives) return { ...DRIVEN[drives], throws };
   if (horse !== undefined) return { ...HORSE, ...own, throws, ...(open && { loose: 0.9, room: 1.8 }) };
   return { ...FOOT, ...own, throws, ...(open ? { run: 6, loose: 0.9, room: 1 } : { volley: throws === Means.Javelin }) };
@@ -52,4 +53,4 @@ export function dressFor({ people }: Pick<Unit, "people">): string {
 }
 
 /** Metres from which each sort of missile is let go. */
-export const RANGE: Partial<Record<number, number>> = { [Means.Javelin]: 28, [Means.Stone]: 140, [Means.Arrow]: 110 };
+export const RANGE: Partial<Record<number, number>> = { [Means.Javelin]: 28, [Means.Stone]: 140, [Means.Arrow]: 110, [Means.Bolt]: 220 };

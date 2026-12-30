@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { alesia } from "../battles/alesia.ts";
 import { cannae } from "../battles/cannae.ts";
 import { thermopylae } from "../battles/thermopylae.ts";
 import { simulate } from "../rules/simulate.ts";
 import { moment } from "../shared/moment.ts";
-import { Drill, musterRoll, STEP } from "./drill.ts";
+import { Drill, musterRoll, RATE, STEP } from "./drill.ts";
 import { Action, WORDS } from "./footage.ts";
 
 const recording = simulate(cannae, [cannae.armies[0].plan, cannae.armies[1].plan]);
@@ -60,4 +61,14 @@ test("a second line that comes up into the first stands back behind it, and nobo
   }
   const taken = new Set(each(front).map((i) => at(now, i).map(Math.round).join()));
   assert.equal(each(rear).filter((i) => taken.has(at(now, i).map(Math.round).join())).length, 0);
+});
+
+test("the crews of scorpions stay beside them while they shoot", () => {
+  const men = new Drill(alesia), page = new Uint32Array(men.people * WORDS), at = new Float32Array(page.buffer), crews = musterRoll(alesia).filter((_, u) => alesia.units[u].kind === "engines");
+  const where = () => (men.write(page), crews.flatMap(({ first, count }) => Array.from({ length: count }, (_, k) => [at[(first + k) * WORDS], at[(first + k) * WORDS + 1]])));
+  men.take(simulate(alesia, [alesia.armies[0].plan, alesia.armies[1].plan]));
+  men.raise(0);
+  const were = where();
+  for (let k = 0; k * STEP < 40 * RATE; k++) men.step(STEP);
+  where().forEach(([x, y], k) => assert.ok(Math.hypot(x - were[k][0], y - were[k][1]) < 3, `man ${k}`));
 });
