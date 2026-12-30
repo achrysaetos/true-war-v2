@@ -2,18 +2,20 @@ import type { Simulate, UnitState } from "../shared/types.ts";
 import { Battle, TICK } from "./battle.ts";
 import { decide } from "./choose.ts";
 import { HIT, measure, touch } from "./contact.ts";
+import { settle } from "./ending.ts";
 import { RULES } from "./kinds.ts";
-import { hurt, settle } from "./rout.ts";
+import { push } from "./push.ts";
+import { hurt, shatter } from "./rout.ts";
 import { turnTo } from "./turn.ts";
 import { watch } from "./sight.ts";
 import { atan2 } from "./trig.ts";
-import { move } from "./walk.ts";
+import { march } from "./walk.ts";
 
 const TICKS_A_FRAME = 2;
 
 /**
- * Fights the battle. Each tick has five steps, and each step reads what the one before left for every unit, so neither
- * side ever moves first: who touches whom, what each unit does about it, moving, harm, and breaking.
+ * Fights the battle. Each tick is a row of steps, and each step reads what the one before left for every unit, so neither
+ * side ever moves first.
  */
 export const simulate: Simulate = (scenario, plans, turns = []) => {
   const war = new Battle(scenario, plans);
@@ -26,8 +28,10 @@ export const simulate: Simulate = (scenario, plans, turns = []) => {
     touch(war);
     watch(war);
     decide(war);
-    move(war);
+    march(war);
+    push(war);
     hurt(war);
+    shatter(war);
     settle(war);
     if (tick % TICKS_A_FRAME === 0) frames.push(frame(war));
   }

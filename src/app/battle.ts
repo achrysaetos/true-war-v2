@@ -5,7 +5,7 @@ import { nameOf } from "../end/moments.ts";
 import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
 import { handheld } from "../shared/handheld.ts";
-import { clock, duration } from "../shared/moment.ts";
+import { clock, duration, moment } from "../shared/moment.ts";
 import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
 import { compare } from "../replay/compare.ts";
 import { newOrders, placed, standing, under } from "../replay/standing.ts";
@@ -13,6 +13,7 @@ import { called, tries } from "../replay/tries.ts";
 import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
+import { createAsking } from "./asking.ts";
 import { keepAwake } from "./awake.ts";
 import { bar, element, find, heading } from "./dom.ts";
 import { win } from "./won.ts";
@@ -237,9 +238,11 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
   function watching(attempt: Attempt, from = 0, still = false) {
     clear();
     const light = keepAwake();
-    clear = light.release;
     field.look("watch");
     const recording = recordingOf(attempt);
+    // who had new orders in the middle follows those from then on
+    const asking = createAsking(page, field, scenario, (side, at) => (side === 0 ? attempt.turns.filter((t) => t.time <= at).reduce(under, attempt.plan) : scenario.armies[1].plan));
+    clear = () => (light.release(), asking.dispose());
     const end = duration(recording);
     let time = Math.min(from, end - recording.step);
     let paused = false;
@@ -270,11 +273,13 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     const ways: HTMLElement[] = [element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
     if (attempt.seen) ways.unshift(unfold(attempt, () => time), ...(rules.file ? [] : [element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) })]));
     page.replaceChildren(heading(scenario.title, ""), bar(pause, shows, element("div", { className: "line" }, ...marks, line), ...ways));
+    page.lastElementChild!.before(asking.words);
     tick = (seconds) => {
       if (!paused && !dragged) time = Math.min(end, time + seconds * field.pace());
       line.value = String(time);
       shows.textContent = clock(time);
       field.show(recording, time);
+      asking.show(moment(recording, time), time, paused);
       if (time >= end && !dragged) ending(attempt);
     };
   }

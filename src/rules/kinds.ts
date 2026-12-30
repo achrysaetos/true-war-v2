@@ -30,7 +30,7 @@ export interface Strength {
   carries: boolean;
   /** Its men count when an army gives up. */
   counts: boolean;
-  /** What only a few kinds do. */
+  // What only a few kinds do.
   /** Struck from the side or behind it suffers this many times more than others. */
   sides?: number;
   /** It charges once, whoever stands in front, and is then done. */

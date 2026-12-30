@@ -566,6 +566,12 @@ test("a unit that waits says whether it had an arrow, and only the player is tol
   assert.equal(says(2), "Holding its place, as ordered.");
 });
 
+test("before the first step a unit says what it is about to do", () => {
+  const { recording, scenario } = field({ id: "goes", side: 0, at: v(100, 100), path: [v(100, 200)] }, { id: "gives", side: 0, at: v(300, 100), path: [v(300, 50)] }, { id: "hunts", side: 0, at: v(500, 100), target: "red" }, { id: "red", side: 1, at: v(100, 580) });
+  const says = [0, 1, 2].map((i) => why(scenario, scenario.armies[0].plan, i, recording.frames[0][i]));
+  assert.deepEqual(says, ["About to follow its arrow.", "Waiting for the enemy. Then it gives ground slowly, as you ordered.", "About to go for red, as you ordered."]);
+});
+
 test("no unit says it has come to the end of its arrow while it stands far from there", () => {
   for (const battle of battles) {
     const { frames } = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
