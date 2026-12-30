@@ -1,4 +1,4 @@
-import type { Gpu } from "./gpu.ts";
+import type { Gpu, Program } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Country } from "./land/country.ts";
 import { Props, type View } from "./land/props.ts";
@@ -33,14 +33,14 @@ export class Land {
   readonly springs: At[];
   private readonly props: Props;
   private readonly group: GPUBindGroup;
-  private readonly landPipe: GPURenderPipeline;
-  private readonly waterPipe: GPURenderPipeline;
-  private readonly grassPipe: GPURenderPipeline;
-  private readonly sowPipe: GPUComputePipeline;
+  private readonly landPipe: Program<GPURenderPipeline>;
+  private readonly waterPipe: Program<GPURenderPipeline>;
+  private readonly grassPipe: Program<GPURenderPipeline>;
+  private readonly sowPipe: Program<GPUComputePipeline>;
   private readonly sowGroup: GPUBindGroup;
   private readonly tufts: GPUBuffer;
   private readonly tuftDraw: GPUBuffer;
-  private readonly sunPipe: GPUComputePipeline;
+  private readonly sunPipe: Program<GPUComputePipeline>;
   private readonly sunGroup: GPUBindGroup;
   private readonly sunBuffer: GPUBuffer;
   private readonly shadeSize: [number, number];
@@ -115,7 +115,7 @@ export class Land {
     this.tufts = gpu.buffer("tufts", TUFT * TUFTS * TUFTS * RINGS, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX);
     this.tuftDraw = gpu.buffer("tufts to draw", 16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
     const store = { visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" as const } }, sown = d.createBindGroupLayout({ label: "sow", entries: [{ binding: 0, ...store }, { binding: 1, ...store }] });
-    this.sowPipe = d.createComputePipeline({ label: "sow", layout: d.createPipelineLayout({ bindGroupLayouts: [...groups, sown] }), compute: { module: gpu.module("sow", SOW), entryPoint: "main" } });
+    this.sowPipe = gpu.compute("sow", SOW, [...groups, sown]);
     this.sowGroup = d.createBindGroup({ layout: sown, entries: [{ binding: 0, resource: { buffer: this.tufts } }, { binding: 1, resource: { buffer: this.tuftDraw } }] });
     this.props = new Props(gpu, things, this.group, layout);
 
@@ -136,8 +136,9 @@ export class Land {
     const shade = gpu.texture("hill shade", ...this.shadeSize, "rgba8unorm", GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING);
     this.shade = shade.createView();
     this.sunBuffer = gpu.buffer("hill shade", 32, GPUBufferUsage.UNIFORM);
-    this.sunPipe = d.createComputePipeline({ label: "hill shade", layout: "auto", compute: { module: gpu.module("hill shade", RELIEF_SHADE), entryPoint: "main" } });
-    this.sunGroup = d.createBindGroup({ layout: this.sunPipe.getBindGroupLayout(0), entries: [this.heights, this.shade, { buffer: this.sunBuffer }].map((resource, binding) => ({ binding, resource })) });
+    const C = GPUShaderStage.COMPUTE, shading = d.createBindGroupLayout({ label: "hill shade", entries: [{ binding: 0, visibility: C, texture: exact }, { binding: 1, visibility: C, storageTexture: { format: "rgba8unorm" } }, { binding: 2, visibility: C, buffer: {} }] });
+    this.sunPipe = gpu.compute("hill shade", RELIEF_SHADE, [shading]);
+    this.sunGroup = d.createBindGroup({ layout: shading, entries: [this.heights, this.shade, { buffer: this.sunBuffer }].map((resource, binding) => ({ binding, resource })) });
   }
 
   height(x: number, y: number): number {
@@ -240,7 +241,7 @@ export class Land {
     if (this.height0 < GRASS_SEEN) {
       this.gpu.device.queue.writeBuffer(this.tuftDraw, 0, new Uint32Array([36, 0, 0, 0]));
       const p = enc.beginComputePass({ label: "sow" });
-      p.setPipeline(this.sowPipe);
+      p.setPipeline(this.sowPipe.it);
       [frame, this.group, this.sowGroup].forEach((g, k) => p.setBindGroup(k, g));
       p.dispatchWorkgroups(TUFTS / 8, (TUFTS / 8) * RINGS);
       p.end();
@@ -249,7 +250,7 @@ export class Land {
     this.sunAt = sun;
     this.gpu.device.queue.writeBuffer(this.sunBuffer, 0, new Float32Array([...sun, 0, this.survey.step, this.survey.relief + 4, 0, 0]));
     const p = enc.beginComputePass({ label: "hill shade" });
-    p.setPipeline(this.sunPipe);
+    p.setPipeline(this.sunPipe.it);
     p.setBindGroup(0, this.sunGroup);
     p.dispatchWorkgroups(Math.ceil(this.shadeSize[0] / 8), Math.ceil(this.shadeSize[1] / 8));
     p.end();
@@ -266,14 +267,14 @@ export class Land {
     p.setBindGroup(1, this.group);
     p.setVertexBuffer(0, this.grid);
     p.setIndexBuffer(this.index, "uint32");
-    p.setPipeline(this.landPipe);
+    p.setPipeline(this.landPipe.it);
     sheets(LEVELS + 1 - Math.min(3, first));
     if (first < 2) {
-      p.setPipeline(this.waterPipe);
+      p.setPipeline(this.waterPipe.it);
       sheets(Math.max(1, 3 - first));
     }
     if (this.height0 < GRASS_SEEN) {
-      p.setPipeline(this.grassPipe);
+      p.setPipeline(this.grassPipe.it);
       p.setVertexBuffer(0, this.tufts);
       p.drawIndirect(this.tuftDraw, 0);
     }

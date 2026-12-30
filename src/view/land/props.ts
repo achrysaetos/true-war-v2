@@ -1,4 +1,4 @@
-import type { Gpu } from "../gpu.ts";
+import type { Gpu, Program } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
 import { hash, smooth, type V3 } from "../math.ts";
 import { PROP } from "../wgsl/prop.ts";
@@ -157,8 +157,8 @@ export interface View { eye: V3; forward: V3; pixel: number; half: number }
 
 /** Draws every standing thing, in the simplest cut that will do for its size on the screen. */
 export class Props {
-  private readonly pipe: GPURenderPipeline;
-  private readonly cast: GPURenderPipeline;
+  private readonly pipe: Program<GPURenderPipeline>;
+  private readonly cast: Program<GPURenderPipeline>;
   private readonly mesh: GPUBuffer;
   private readonly instances: GPUBuffer;
   private readonly cascades: GPUBindGroup[];
@@ -245,11 +245,11 @@ export class Props {
     if (sum) this.gpu.device.queue.writeBuffer(this.instances, 0, data, 0, sum * NUMBERS);
   }
   draw(p: GPURenderPassEncoder): void {
-    p.setPipeline(this.pipe);
+    p.setPipeline(this.pipe.it);
     this.each(p);
   }
   shadow(p: GPURenderPassEncoder, k: number): void {
-    p.setPipeline(this.cast);
+    p.setPipeline(this.cast.it);
     p.setBindGroup(2, this.cascades[k]!);
     this.each(p);
   }

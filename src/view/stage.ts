@@ -2,7 +2,7 @@ import { Air } from "./air.ts";
 import { daylight } from "./daylight.ts";
 import { Camera, DOWN, FOV } from "./camera.ts";
 import { Crowd } from "./crowd.ts";
-import { COLOR, DEPTH, Gpu, SAMPLES } from "./gpu.ts";
+import { COLOR, DEPTH, Gpu, SAMPLES, type Program } from "./gpu.ts";
 import { Land } from "./land.ts";
 import { surveyed, type Country } from "./land/country.ts";
 import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math.ts";
@@ -29,7 +29,9 @@ export class BattleStage {
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
     await dressed;
     const { vendor, architecture, description } = adapter.info;
-    return new BattleStage(canvas, device, rec, wardrobe, await country, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    const stage = new BattleStage(canvas, device, rec, wardrobe, await country, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    await stage.gpu.ready();
+    return stage;
   }
 
   readonly camera: Camera;
@@ -52,7 +54,7 @@ export class BattleStage {
   private readonly frame: GPUBuffer;
   private readonly frameGroup: GPUBindGroup;
   private readonly shadowViews: GPUTextureView[];
-  private readonly print: GPURenderPipeline;
+  private readonly print: Program<GPURenderPipeline>;
   private readonly printLayout: GPUBindGroupLayout;
   private readonly castGroup: GPUBindGroup;
   private printGroup!: GPUBindGroup;
@@ -100,7 +102,7 @@ export class BattleStage {
       ],
     });
     const module = gpu.module("print", PRINT);
-    this.print = device.createRenderPipeline({ label: "print", layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.printLayout] }), vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format }] } });
+    this.print = gpu.render({ label: "print", layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.printLayout] }), vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format }] } });
     void device.lost.then((why) => console.error(`The graphics device was lost: ${why.message}`));
     this.resize();
   }
@@ -254,7 +256,7 @@ export class BattleStage {
     this.air.draw(air);
     air.end();
     const out = enc.beginRenderPass({ label: "print", colorAttachments: [{ view: this.ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store" }] });
-    out.setPipeline(this.print);
+    out.setPipeline(this.print.it);
     out.setBindGroup(0, this.frameGroup);
     out.setBindGroup(1, this.printGroup);
     out.draw(3);

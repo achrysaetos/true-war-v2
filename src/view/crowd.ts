@@ -1,4 +1,4 @@
-import type { Gpu } from "./gpu.ts";
+import type { Gpu, Program } from "./gpu.ts";
 import type { Cut } from "./figure.ts";
 import { hash1 } from "./math.ts";
 import { caster, opaque, STAIN } from "./gpu.ts";
@@ -128,7 +128,7 @@ export class Crowd {
   private readonly shadeArgs: GPUBuffer;
   private readonly jobs: GPUBuffer;
   private readonly shaftArgs: GPUBuffer;
-  private shaftPipe!: GPURenderPipeline;
+  private shaftPipe!: Program<GPURenderPipeline>;
   private shaftGroup!: GPUBindGroup;
   private readonly mesh: GPUBuffer;
   private readonly marks: { v: GPUBuffer; i: GPUBuffer; n: number }[];
@@ -139,13 +139,13 @@ export class Crowd {
   /** Whether anybody can be near enough to be a figure. */
   private figured = true;
   private readonly quad: GPUBuffer;
-  private cullPipe!: GPUComputePipeline;
-  private posePipe!: GPUComputePipeline;
-  private figurePipe!: GPURenderPipeline;
-  private nearPipe!: GPURenderPipeline;
-  private castPipe!: GPURenderPipeline;
-  private markPipe!: GPURenderPipeline;
-  private shadePipe!: GPURenderPipeline;
+  private cullPipe!: Program<GPUComputePipeline>;
+  private posePipe!: Program<GPUComputePipeline>;
+  private figurePipe!: Program<GPURenderPipeline>;
+  private nearPipe!: Program<GPURenderPipeline>;
+  private castPipe!: Program<GPURenderPipeline>;
+  private markPipe!: Program<GPURenderPipeline>;
+  private shadePipe!: Program<GPURenderPipeline>;
   private cullGroup!: GPUBindGroup;
   private poseGroup!: GPUBindGroup;
   private drawGroup!: GPUBindGroup;
@@ -300,10 +300,8 @@ export class Crowd {
     this.shaftGroup = group(shaftL, [this.menBuffer, this.placed, bones, lookBuffer, this.jobs, kindBuffer]);
     this.drawGroup = group(drawL, [this.menBuffer, this.placed, bones, lookBuffer]);
     for (let c = 0; c < 2; c++) this.cascades.push(group(cascadeL, [gpu.filled("cascade", new Uint32Array([c, 0, 0, 0]), U.UNIFORM)]));
-    const compute = (label: string, code: string, l: GPUBindGroupLayout): GPUComputePipeline =>
-      d.createComputePipeline({ label, layout: d.createPipelineLayout({ bindGroupLayouts: [l] }), compute: { module: gpu.module(label, code), entryPoint: "main" } });
-    this.cullPipe = compute("place", CULL, cullL);
-    this.posePipe = compute("pose", POSE, poseL);
+    this.cullPipe = gpu.compute("place", CULL, [cullL]);
+    this.posePipe = gpu.compute("pose", POSE, [poseL]);
     const fm = gpu.module("figure", FIGURE), mm = gpu.module("mark", MARK), base = [gpu.frameLayout, drawL];
     this.figurePipe = opaque(gpu, "figures", fm, base, [...VERTEX, WHO]);
     this.nearPipe = opaque(gpu, "figures near the camera", fm, base, [...VERTEX, WHO], { fs: "fsNear" });
@@ -575,10 +573,10 @@ export class Crowd {
     q.writeBuffer(this.args, 0, this.template as Uint32Array<ArrayBuffer>);
     q.writeBuffer(this.jobs, 0, new Uint32Array(2));
     const p = enc.beginComputePass({ label: "men" });
-    p.setPipeline(this.cullPipe);
+    p.setPipeline(this.cullPipe.it);
     p.setBindGroup(0, this.cullGroup);
     p.dispatchWorkgroups(Math.ceil(this.count / 64));
-    p.setPipeline(this.posePipe);
+    p.setPipeline(this.posePipe.it);
     p.setBindGroup(0, this.poseGroup);
     p.dispatchWorkgroupsIndirect(this.args, F * LODS * 5 * 4);
     p.end();
@@ -632,7 +630,7 @@ export class Crowd {
     });
   }
   castShadows(p: GPURenderPassEncoder, cascade: number): void {
-    p.setPipeline(this.castPipe);
+    p.setPipeline(this.castPipe.it);
     p.setBindGroup(1, this.drawGroup);
     p.setBindGroup(2, this.cascades[cascade]!);
     this.each(p, cascade === 0 ? 0 : 1, cascade === 0 ? 2 : 3, 1);
@@ -642,7 +640,7 @@ export class Crowd {
   }
   drawShade(p: GPURenderPassEncoder): void {
     if (!this.shaded) return;
-    p.setPipeline(this.shadePipe);
+    p.setPipeline(this.shadePipe.it);
     p.setBindGroup(1, this.drawGroup);
     p.setIndexBuffer(this.quad, "uint16");
     this.worn.forEach((w, f) => {
@@ -652,17 +650,17 @@ export class Crowd {
   }
   draw(p: GPURenderPassEncoder): void {
     p.setBindGroup(1, this.drawGroup);
-    p.setPipeline(this.figurePipe);
+    p.setPipeline(this.figurePipe.it);
     if (this.parting) {
       this.each(p, 2, 3, 0);
-      p.setPipeline(this.nearPipe);
+      p.setPipeline(this.nearPipe.it);
       this.each(p, 0, 1, 0);
     } else this.each(p, 0, 3, 0);
-    p.setPipeline(this.shaftPipe);
+    p.setPipeline(this.shaftPipe.it);
     p.setBindGroup(1, this.shaftGroup);
     p.drawIndirect(this.shaftArgs, 0);
     p.setBindGroup(1, this.drawGroup);
-    p.setPipeline(this.markPipe);
+    p.setPipeline(this.markPipe.it);
     this.worn.forEach((w, f) => {
       const m = this.mark(w);
       p.setVertexBuffer(0, m.v);
