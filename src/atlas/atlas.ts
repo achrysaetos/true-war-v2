@@ -1,4 +1,5 @@
 import "./atlas.css";
+import { addressOf } from "../shared/led.ts";
 import type { Scenario } from "../shared/types.ts";
 import { h } from "./dom.ts";
 import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
@@ -26,6 +27,12 @@ const count = (n: number) => n.toLocaleString("en-US");
 /** A battle that can be played, at its place on the map. */
 interface Site extends BattlePlace {
   scenario: Scenario;
+}
+
+/** A way from the atlas to something that is no battle on it. */
+export interface Door {
+  label: string;
+  address: string;
 }
 
 /** The opening: the ancient world on one sheet, a war crossing it, and the way down to a battlefield. */
@@ -56,10 +63,10 @@ export class Atlas {
   private ready = false;
   private uncovered: (() => void) | null = null;
   shown = false;
-  private open: (id: string) => void;
+  private open: (address: string) => void;
 
-  /** `open` answers one press on a battle, wherever its name is written. */
-  constructor(battles: Scenario[], open: (id: string) => void) {
+  /** `open` answers one press on a battle, wherever its name is written, and on a door. */
+  constructor(battles: Scenario[], doors: Door[], open: (address: string) => void) {
     this.sites = battles.flatMap((scenario) => PLACES.filter((p) => p.id === scenario.id).map((p) => ({ ...p, scenario })));
     this.place = this.sites[0];
     this.open = open;
@@ -84,6 +91,7 @@ export class Atlas {
       this.lines.set(p, this.button(p, true, {}, p.scenario.title, h("small", {}, when(p.scenario))));
     }
     this.leaf.append(h("h1", {}, "True War"), this.page, h("nav", { "aria-label": "Battles", class: this.sites.length > 5 ? "many" : "" }, ...this.lines.values()));
+    if (doors.length) this.leaf.append(h("nav", { class: "doors", "aria-label": "More" }, ...doors.map(({ label, address }) => h("button", { onclick: () => open(address) }, label))));
     this.el.append(this.canvas, this.ink.el as unknown as HTMLElement, this.marks, h("div", { class: "margin" }), this.credit, this.leaf);
     this.el.hidden = true;
     // Whoever is in a hurry presses once more and is there.
@@ -151,7 +159,9 @@ export class Atlas {
       h("h2", {}, title),
       h("p", { class: "date" }, `${date}. ${p.where}.`),
       h("p", {}, own.story),
-      h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name}`), h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`)),
+      h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${own.name}`),
+        h("small", {}, `${count(own.strength)} soldiers against ${count(other.strength)}`),
+        h("button", { class: "across", onclick: () => this.open(addressOf(p.scenario, 1)) }, `Or lead ${other.name} as ${other.general}`)),
       ...(trouble ? [h("p", { class: "note", role: "alert" }, trouble)] : []),
     );
     const out = (href: string, words: string) => h("a", { href, target: "_blank", rel: "noopener" }, words);

@@ -20,7 +20,7 @@ function battle(winner: Side | null, fights: Fight[], happenings: Happening[], m
       const fight = fights.find(([striker, , , from, to]) => striker === i && time >= from && time <= to);
       const [x, y] = fight ? AHEAD[fight[2]] : [0, 0];
       const where = at(fight ? fight[1] : i);
-      return { at: { x: where.x + x, y: where.y + y }, facing: 0, width: 40, depth: 10, men: 1, morale: morale[i], doing: fight ? "fight" : "stand", because: "hold", foe: fight ? fight[1] : -1, hit: null };
+      return { at: { x: where.x + x, y: where.y + y }, facing: 0, width: 40, depth: 10, men: 1, morale: morale[i], doing: fight ? "fight" : "stand", because: "hold", foe: fight ? fight[1] : -1, hit: null, passed: 0 };
     }),
   );
   return { step: 1, frames, happenings, outcome: { winner, time: 200, why: "", lost: [0, 0] } };
