@@ -43,6 +43,8 @@ const CLOSE = [36, 50];
 const OUT = 60;
 /** Metres between two fronts that fight, and how many metres a second a company's front moves to get there. */
 const MEET = 1.4, HEAVE = 2.2;
+/** Metres that a body stands back from the friends it has come up into, the share of a company's width in which friends must stand before it does so, and the most metres it goes. */
+const SPACE = 2, SHARED = 0.25, YIELDS = 45;
 /** The same before a front of pikes, the ranks that level theirs, metres within which these pick out an enemy, and the share of men who slip in between the points. */
 const POINTS = 4.2, LEVEL = 5, PICK = 13, INSIDE = 0.15;
 /** Metres that elephants and chariots press on into the ranks before them, and most metres from the front of a body to the middle of its first rank. */
@@ -183,6 +185,8 @@ export class Drill {
   private readonly corner: Vec;
   private readonly dry: Dry;
   private readonly trunks: Trunks;
+  /** Which of two bodies of one army on the same ground stands back, for as long as they share it: the one that comes second in the battle's list, or not. */
+  private readonly yields = new Map<number, boolean>();
   private course!: Recording;
 
   /** `trees` as in `Scenery`. */
@@ -252,6 +256,7 @@ export class Drill {
     this.harm = [];
     this.horses = [];
     this.thrown.clear();
+    this.yields.clear();
     this.bodies.forEach((b, u) => {
       if (only && !only.has(u)) return;
       b.living = Array.from({ length: b.count }, (_, k) => b.first + k);
@@ -436,7 +441,8 @@ export class Drill {
 
   /**
    * Moves the front of each company toward where it belongs, by at most so many metres. A line runs on smoothly from unit to
-   * unit, bowed or hollow, and a company with an enemy before it goes up to him or gives way until the two just meet.
+   * unit, bowed or hollow, and a company with an enemy before it goes up to him or gives way until the two just meet. One that
+   * has come up into friends stands back behind them, as a second line does.
    */
   private dress(u: number, now: UnitState[], most: number): void {
     const b = this.bodies[u], s = now[u];
@@ -456,6 +462,7 @@ export class Drill {
         const e = this.bodies[v];
         if (e.side !== b.side && e.left === Infinity && e.broke === Infinity && Math.hypot(o.at.x - s.at.x, o.at.y - s.at.y) < half + (o.width + o.depth + s.depth) / 2 + CLOSE[1] * 2) foes.push(v);
       });
+    const friends = now.flatMap((_, v) => (this.standsBack(u, v, now) ? [v] : []));
     for (const m of b.companies) {
       if (m.line > 0 || !m.living) continue;
       const x = this.aside(b, m), own = (b.plan.files * b.file) / 2;
@@ -474,11 +481,38 @@ export class Drill {
           want = m.ahead + (gap - (b.manner.drives || e.manner.drives ? -INTO : b.manner.pike || e.manner.pike ? POINTS : MEET)) * (both ? 0.5 : 1);
         }
       }
-      const step = clamp(want - m.ahead, -most, most);
+      const lines = b.companies.filter((o) => o.column === m.column && o.living).length;
+      for (const v of friends) {
+        const o = now[v], e = this.bodies[v], co = Math.cos(o.facing), so = Math.sin(o.facing), along = Math.abs(co * c + so * n), across = Math.abs(co * n - so * c), deep = e.plan.ranks * e.rank, wide = e.plan.files * e.file, thick = along * deep + across * wide, reach = (along * wide + across * deep) / 2;
+        for (const f of e.companies) {
+          if (!f.living) continue;
+          const fx = this.aside(e, f), fy = o.depth / 2 - f.line * e.plan.back - deep / 2 + f.ahead, dx = o.at.x + co * fy + so * fx - s.at.x, dy = o.at.y + so * fy - co * fx - s.at.y;
+          if (own + reach - Math.abs(dx * n - dy * c - x) < 2 * SHARED * Math.min(own, reach)) continue;
+          const rear = dx * c + dy * n - thick / 2 - s.depth / 2;
+          if (want > rear - SPACE && want - (lines - 1) * b.plan.back - b.plan.ranks * b.rank < rear + thick) want = rear - SPACE;
+        }
+      }
+      const step = clamp((want < -YIELDS ? level(x) : want) - m.ahead, -most, most);
       if (Math.abs(step) > 0.02) b.settled = false;
       m.ahead += step;
     }
     for (const m of b.companies) if (m.line > 0) m.ahead = b.companies.find((o) => o.line === 0 && o.column === m.column && o.living)?.ahead ?? m.ahead;
+  }
+
+  /** Metres that a body stands back at the most, so that those behind it make room in turn. */
+  private back(b: Body): number {
+    return -Math.min(0, ...b.companies.map((c) => (c.living ? c.ahead : 0)));
+  }
+  /** Whether a body stands back from another of its own army that has the same ground. Once settled, that stays so until they part. */
+  private standsBack(u: number, v: number, now: UnitState[]): boolean {
+    const me = this.bodies[u], you = this.bodies[v], s = now[u], o = now[v];
+    // skirmishers slip through the files, and nobody makes room for them
+    if (u === v || me.side !== you.side || [me, you].some((b) => b.unit.kind === "skirmisher" || b.manner.drives)) return false;
+    const key = Math.min(u, v) * this.bodies.length + Math.max(u, v), c = Math.cos(s.facing), n = Math.sin(s.facing), dx = o.at.x - s.at.x, dy = o.at.y - s.at.y, ahead = dx * c + dy * n;
+    if (you.broke < Infinity || you.left < Infinity || Math.cos(o.facing - s.facing) < 0.6 || ahead - this.back(you) > (s.depth + o.depth) / 2 || ahead + this.back(me) < -(s.depth + o.depth) / 2 || Math.abs(dx * n - dy * c) > (s.width + o.width) / 2) return this.yields.delete(key), false;
+    const front = ahead + (o.depth - s.depth) / 2;
+    if (!this.yields.has(key)) this.yields.set(key, Math.abs(front) > SPACE ? front > 0 === u > v : fights(s.doing) === fights(o.doing) || fights(s.doing) === u < v);
+    return this.yields.get(key) === u > v;
   }
 
   /** The unit at a real second, between the frames of the rules, in real metres from the middle of the field. */
@@ -539,9 +573,9 @@ export class Drill {
       }
       if (b.broke < Infinity) return this.run(b, s, vx, vy, t);
       const low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
+      this.dress(u, now, HEAVE * this.dt);
       if (b.settled && same && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
       b.low = low;
-      this.dress(u, now, HEAVE * this.dt);
       if (this.draw(b, s)) this.reform(b, s, t);
       this.keep(b, u, now[u], vx, vy, t, this.out(u, now));
       if (!same) b.settled = false;
