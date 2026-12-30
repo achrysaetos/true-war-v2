@@ -50,6 +50,7 @@ button.main { background: var(--ink); color: var(--paper); padding: 0 24px; bord
 #page .mark.side-1::after { background: var(--theirs); }
 /* Paper under the words, for they may lie on dark woods or in the shadow of a hill. */
 #page header p { --under: color-mix(in srgb, var(--paper) 72%, transparent); margin-top: 6px; color: var(--soft); max-width: 44ch; transition: opacity 0.6s; background: var(--under); box-shadow: 0 0 10px 6px var(--under); }
+#page header p:empty { background: none; box-shadow: none; }
 #page header .back { padding: 0; }
 #page header p.read:not(.stays) { opacity: 0; }
 #page .asking { align-self: center; margin: auto 0 4px; max-width: 60ch; padding: 6px 16px; text-align: center; background: color-mix(in srgb, var(--paper) 90%, transparent); border-radius: 2px; }
