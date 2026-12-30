@@ -1,15 +1,23 @@
-import type { Door } from "../atlas/atlas.ts";
+import type { Door, Leaf } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
-import { came, challenge, friends } from "../friends/desk.ts";
+import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
 import { TODAY } from "../friends/post.ts";
 import { addressOf, led } from "../shared/led.ts";
 import { openBattle, type Page } from "./battle.ts";
+import { chooser } from "../own/chooser.ts";
+import { battleOwn, placeEnemy } from "../own/pages.ts";
+import { kept } from "../own/kept.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
-export const doors: Door[] = [{ label: "Play against a friend", address: "friend" }];
+export const doors: Door[] = [{ label: "A battle of your own", address: "own" }, { label: "Play against a friend", address: "friend" }];
 
-/** Where an address leads. */
-interface Place {
+/** Where an address leads: to something that lies on the atlas, or to a page of its own. */
+type Place = Sheet | Field;
+interface Sheet {
+  /** `turn` turns the atlas to a battle's country. */
+  leaf(turn: (id: string) => void): Leaf;
+}
+interface Field {
   /** The battle over whose field the atlas comes down, if it does. */
   over?: string;
   open(): Promise<Page>;
@@ -20,10 +28,15 @@ interface Place {
  * from the other side. A part of the game with an address of its own gets a line here. Null means there is no such place.
  */
 const ways: Record<string, (rest: string[]) => Place | null> = {
-  friend: () => ({ open: friends }),
+  friend: ([what]) => ({ open: what === "own" ? againstOwn : friends }),
+  own: ([what]) => {
+    if (what === "battle") return { over: kept().ground, open: battleOwn };
+    if (what === "enemy") return { over: kept().ground, open: placeEnemy };
+    return { leaf: chooser };
+  },
   ...Object.fromEntries(battles.map((battle) => [
     battle.id,
-    ([name]) => {
+    ([name]: string[]) => {
       const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
       return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: side ? `${battle.id}-${name}` : battle.id, onward: challenge(TODAY, battle, side) }) };
     },
