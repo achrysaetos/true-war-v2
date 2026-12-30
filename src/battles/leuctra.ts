@@ -1,0 +1,91 @@
+import { groundOf } from "../ground/land.ts";
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { type Division, drawUp } from "./drawn-up.ts";
+
+/** Real metres to a metre of the field, the field's size in real metres, and where its lower left corner lies on version 1's map. Up is north: Thebes above, Sparta below. */
+const SCALE = 2.5, SIZE = { x: 1600, y: 1000 }, CORNER: Vec = { x: -850, y: -500 };
+type Place = [x: number, y: number];
+export const at = (x: number, y: number): Vec => ({ x: (x - CORNER.x) / SCALE, y: (y - CORNER.y) / SCALE });
+
+/** Both armies as version 1 drew them up. `cut` says how many companies of a line each unit takes. */
+const line = (side: Side, group: string, x: number, y: number, rest: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({ side, group, at: { x, y }, facing: side === 0 ? -Math.PI / 2 : Math.PI / 2, ...rest });
+const cut = (id: string, names: string[], ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name: names[i], abreast: n }));
+const armies: Division[] = [
+  line(0, "thebans", 281.1, 130, { of: ["theban-371"], abreast: 5, files: 16, ranks: 50, gap: 1, units: cut("thebans", ["Thebans"], 5) }),
+  line(0, "band", 336.1, 124, { of: ["sacred-band-371"], abreast: 2, files: 15, ranks: 10, gap: 1, units: cut("band", ["Sacred Band"], 2) }),
+  line(0, "boeotians", 171.1, 165, { of: ["boeotian-371"], abreast: 9, files: 16, ranks: 8, gap: 1, units: cut("near", ["Boeotians beside the Thebans"], 9) }),
+  line(0, "boeotians", 25.1, 205, { of: ["boeotian-371"], abreast: 9, files: 16, ranks: 8, gap: 1, units: cut("far", ["Boeotians on the right"], 9) }),
+  line(0, "horse", 250, 70, { of: ["theban-horse-371"], abreast: 7, files: 10, ranks: 5, gap: 4, lines: 2, back: 30, units: cut("horse", ["Boeotian horse"], 7) }),
+  line(1, "spartans", 308.4, -190, { of: ["lacedaemonian-371"], abreast: 4, files: 12, ranks: 12, gap: 1, units: cut("first-mora", ["First regiment"], 4) }),
+  line(1, "spartans", 253.7, -190, { of: ["spartiate-371"], abreast: 5, files: 12, ranks: 12, gap: 1, units: cut("king", ["The king's regiment"], 5) }),
+  line(1, "spartans", 181, -190, { of: ["lacedaemonian-371"], abreast: 7, files: 12, ranks: 12, gap: 1, units: cut("morai", ["Third and fourth regiments"], 7) }),
+  line(1, "allies", 12.6, -190, { of: ["peloponnesian-371"], abreast: 16, files: 16, ranks: 12, gap: 1, units: cut("allies-right", ["Second allies from the left", "Allies beside the Spartans"], 8, 8) }),
+  line(1, "allies", -239.4, -190, { of: ["peloponnesian-371"], abreast: 16, files: 16, ranks: 12, gap: 1, units: cut("allies-left", ["Allies on the left end", "Allies on the left"], 8, 8) }),
+  line(1, "laconian-horse", 250, -135, { of: ["laconian-horse-371"], abreast: 8, files: 10, ranks: 5, gap: 4, units: cut("laconian-horse", ["Lacedaemonian horse"], 8) }),
+  line(1, "allied-horse", -426.2, -195, { of: ["allied-horse-371"], abreast: 4, files: 10, ranks: 5, gap: 5, lines: 3, back: 26, units: cut("allied-horse", ["Horse of Heraclea and Phlius"], 4) }),
+  line(1, "javelins", -541.2, -195, { of: ["hired-peltast-371"], abreast: 4, files: 16, ranks: 8, gap: 4, units: cut("hired", ["Hieron's hired men"], 4) }),
+  line(1, "javelins", -541.2, -235, { of: ["peltast-371"], abreast: 4, files: 16, ranks: 8, gap: 4, units: cut("phocians", ["Phocian javelin men"], 4) }),
+];
+const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+
+/** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
+const plan = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}): Plan =>
+  placed.flatMap(({ unit, at: place, facing, width }): Order[] =>
+    unit.side === side ? [{ unit: unit.id, start: { at: unit.id in posts ? at(...posts[unit.id]) : place, facing, width }, path: ways[unit.id].map((p) => at(...p)) }] : []);
+
+/** All the weight on the left, against the king himself, with the Sacred Band beside it. The horse opens the battle and comes back to the column's open flank. The right hangs back in steps, each part farther than the last. */
+const epaminondas = plan(0, {
+  horse: [[250, -20], [430, 60]],
+  thebans: [[228, -190]],
+  band: [[300, -190]],
+  near: [],
+  far: [],
+}, { band: [338, 134], near: [188, 230], far: [18, 368] });
+/** The horse first, then the whole line, with the first regiment reaching round the Theban flank. */
+const cleombrotus = plan(1, {
+  "laconian-horse": [[250, 60]],
+  "first-mora": [[400, -60], [420, 80], [330, 110]],
+  king: [[260, 130]],
+  morai: [[186, 130]],
+  "allies-right-1": [[-50, 130]],
+  "allies-right-2": [[75, 130]],
+  "allies-left-1": [[-302, 130]],
+  "allies-left-2": [[-176, 130]],
+  "allied-horse": [[-420, 200], [-200, 380], [30, 330]],
+  hired: [[-470, 200]],
+  phocians: [[-500, 130]],
+});
+
+export const leuctra: Scenario = {
+  id: "leuctra",
+  title: "Leuctra",
+  date: "371 BC",
+  scale: SCALE,
+  ground: groundOf("leuctra", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
+  armies: [
+    {
+      name: "Thebes", general: "Epaminondas",
+      story:
+        "You are Epaminondas. All Greece has made peace with Sparta except Thebes, and the king has come to finish it. His line is far longer than yours, and no Spartan line has ever been broken. You have stacked your Thebans fifty deep on one wing, opposite the king himself.",
+      strength: 7304, zone: { min: at(-700, 0), max: at(740, 490) }, plan: epaminondas,
+    },
+    {
+      name: "Sparta", general: "Cleombrotus",
+      story:
+        "You are Cleombrotus, king of Sparta. Only Thebes still defies you, with little more than half your numbers. But their whole left wing is one block of men, fifty deep, and it stands opposite you.",
+      strength: 10472, zone: { min: at(-750, -490), max: at(740, -40) }, plan: cleombrotus,
+    },
+  ],
+  units: placed.map((p) => p.unit),
+  groups: {
+    thebans: { name: "Thebans", leader: { name: "Epaminondas", with: "thebans" } },
+    band: { name: "Sacred Band", leader: { name: "Pelopidas", with: "band" } },
+    boeotians: { name: "Boeotians" },
+    horse: { name: "Boeotian horse" },
+    spartans: { name: "Spartans", leader: { name: "Cleombrotus", with: "king" } },
+    allies: { name: "Allies of Sparta" },
+    "laconian-horse": { name: "Lacedaemonian horse" },
+    "allied-horse": { name: "Allied horse" },
+    javelins: { name: "Javelin men", leader: { name: "Hieron", with: "hired" } },
+  },
+};

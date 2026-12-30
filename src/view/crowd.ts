@@ -1,4 +1,5 @@
-import type { Gpu } from "./gpu.ts";
+import type { Gpu, Program } from "./gpu.ts";
+import type { Cut } from "./figure.ts";
 import { hash1 } from "./math.ts";
 import { caster, opaque, STAIN } from "./gpu.ts";
 import { CUTTER } from "./dress.ts";
@@ -8,7 +9,7 @@ import { CULL, FIGURE, FIGURES, MARK, SHAFT, SHAFTS } from "./wgsl/crowd.ts";
 import { POSE } from "./wgsl/pose.ts";
 
 export interface FigureFile {
-  figures: { name: string; variant: number; lods: { v: number; nv: number; i: number; ni: number }[] }[];
+  figures: { name: string; variant: number; lods: Cut[] }[];
 }
 const LODS = 5;
 const POSED = 24000;
@@ -35,8 +36,10 @@ const VERTEX: GPUVertexBufferLayout[] = [
 const WHO: GPUVertexBufferLayout = { arrayStride: 8, stepMode: "instance", attributes: [{ shaderLocation: 5, offset: 0, format: "uint32x2" }] };
 const MARK_VERTEX: GPUVertexBufferLayout = { arrayStride: 32, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x4" }, { shaderLocation: 1, offset: 16, format: "float32x4" }] };
 
-/** A tapered body, a head and a board, or a horse. The fourth number says which part. */
-function markMesh(mount: boolean): { v: Float32Array; i: Uint16Array } {
+/** What carries a man: his own feet, a horse or camel, an elephant, or a chariot and its team. */
+type Mount = 0 | 1 | 2 | 3;
+/** A tapered body, a head and a board; or a horse; or an elephant; or a chariot. The fourth number says which part. */
+function markMesh(mount: Mount): { v: Float32Array; i: Uint16Array } {
   const v: number[] = [], ix: number[] = [];
   const block = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, part: number, top = 0.8, cx = 0): void => {
     const q = (p: number[][], n: number[]): void => {
@@ -51,11 +54,21 @@ function markMesh(mount: boolean): { v: Float32Array; i: Uint16Array } {
     q([[x1, y0, z0], [x1, y1, z0], [X1, Y1, z1], [X1, Y0, z1]], [1, 0, 0.15]);
     q([[x0, y0, z0], [x0, y1, z0], [X0, Y1, z1], [X0, Y0, z1]], [-1, 0, 0.15]);
   };
-  if (mount) {
-    block(-0.24, 0.24, -0.82, 0.70, 0.72, 1.32, 3, 0.86);
-    block(-0.09, 0.09, 0.55, 0.98, 1.2, 1.78, 3, 0.7);
-    block(-0.07, 0.07, 0.95, 1.34, 1.38, 1.66, 3, 0.8);
-    for (const s of [-1, 1]) for (const y of [-0.62, 0.46]) block(s * 0.15 - 0.05, s * 0.15 + 0.05, y - 0.06, y + 0.06, 0, 0.8, 3, 1.3, s * 0.15);
+  if (mount === 2) {
+    block(-0.60, 0.60, -1.72, 1.20, 0.85, 2.40, 3, 0.78);
+    block(-0.34, 0.34, 1.05, 2.05, 1.45, 2.52, 3, 0.8);
+    block(-0.92, 0.92, 1.42, 1.62, 1.62, 2.48, 3, 0.92);
+    block(-0.12, 0.12, 2.02, 2.42, 0.30, 2.05, 3, 1.3);
+    for (const s of [-1, 1]) for (const y of [-1.15, 1.1]) block(s * 0.32 - 0.16, s * 0.32 + 0.16, y - 0.17, y + 0.17, 0, 1.1, 3, 1.3, s * 0.32);
+  } else if (mount) {
+    for (const x of mount === 3 ? [-1.05, -0.35, 0.35, 1.05] : [0]) {
+      const f = mount === 3 ? 0.75 : 0;
+      block(x - 0.24, x + 0.24, f - 0.82, f + 0.70, 0.72, 1.32, 3, 0.86, x);
+      block(x - 0.09, x + 0.09, f + 0.55, f + 0.98, 1.2, 1.78, 3, 0.7, x);
+      block(x - 0.07, x + 0.07, f + 0.95, f + 1.34, 1.38, 1.66, 3, 0.8, x);
+      for (const s of [-1, 1]) for (const y of [-0.62, 0.46]) block(x + s * 0.15 - 0.05, x + s * 0.15 + 0.05, f + y - 0.06, f + y + 0.06, 0, 0.8, 3, 1.3, x + s * 0.15);
+    }
+    if (mount === 3) block(-0.78, 0.78, -1.55, -0.65, 0.3, 1.2, 3, 0.95);
   } else {
     block(-0.17, 0.17, -0.12, 0.12, 0, 0.9, 1, 1.15);
     block(-0.24, 0.24, -0.13, 0.13, 0.85, 1.46, 1, 0.75);
@@ -65,18 +78,34 @@ function markMesh(mount: boolean): { v: Float32Array; i: Uint16Array } {
   return { v: new Float32Array(v), i: new Uint16Array(ix) };
 }
 
+/** What is left of a man or a horse who is hardly a point high: the back or shoulders seen from above, and one upright sheet for a slanting view. */
+function speckMesh(mount: 0 | 1): { v: Float32Array; i: Uint16Array } {
+  const [part, x0, x1, y0, y1, top] = mount ? [3, -0.22, 0.22, -0.78, 1.1, 1.3] : [1, -0.27, 0.25, -0.12, 0.31, 1.42];
+  const flat = [[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]].flatMap((p) => [...p, part, 0, 0, 1, 0]), x = mount ? 0 : x0, X = mount ? 0 : x1, y = mount ? y0 : 0.1, Y = mount ? y1 : 0.1;
+  const upright = [[x, y, 0], [X, Y, 0], [X, Y, top + 0.2], [x, y, top + 0.2]].flatMap((p) => [...p, part, 0, 0, 1, 0]);
+  return { v: new Float32Array([...flat, ...upright]), i: new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]) };
+}
+/** Safari 26 mixes up the counts of draws that read them from one buffer (WebKit bug 321876), so there each draw gets a buffer of its own. */
+const APART = typeof navigator !== "undefined" && navigator.vendor.startsWith("Apple");
+/** Pixels a man must be high on the screen to be drawn as a figure and not as a mark; `nearness` in the shader has the same. */
+const FIGURED = 13;
+/** Points on the screen to a metre below which men and horses are drawn as specks. */
+const SPECK = 1.2;
+/** Metres above the ground from where a man's shadow has faded out. */
+const SHADELESS = 5200;
+
 /** `Blow.part` when it struck his horse. */
 const HORSE = 4;
 
 /** Speed to cycles: one cycle is a left and a right step, or a horse's full stride. */
-const strideOf = (v: number, mounted: boolean): number => (mounted ? 1.3 + 0.42 * v : 0.62 + 0.62 * v);
+const strideOf = (v: number, mount: Mount): number => (mount === 2 ? 1.5 + 0.3 * v : mount ? 1.3 + 0.42 * v : 0.62 + 0.62 * v);
 
 /** One model as worn by one kind of soldier on one side, or the animals such men ride. */
 interface Worn {
   model: number;
   kind: string;
   side: number;
-  mount: boolean;
+  mount: Mount;
   count: number;
   horseEntry: number;
 }
@@ -87,7 +116,7 @@ export class Crowd {
   private readonly first: Uint32Array;
   private readonly template: Uint32Array;
   private readonly figureOf: Uint32Array;
-  private readonly rides: Uint8Array;
+  private readonly mountOf: Uint8Array;
   private readonly slots: GPUBuffer;
   private readonly samples: GPUBuffer;
   private readonly odoBuffer: GPUBuffer;
@@ -99,18 +128,24 @@ export class Crowd {
   private readonly shadeArgs: GPUBuffer;
   private readonly jobs: GPUBuffer;
   private readonly shaftArgs: GPUBuffer;
-  private shaftPipe!: GPURenderPipeline;
+  private shaftPipe!: Program<GPURenderPipeline>;
   private shaftGroup!: GPUBindGroup;
   private readonly mesh: GPUBuffer;
   private readonly marks: { v: GPUBuffer; i: GPUBuffer; n: number }[];
+  /** The same for `Mount` 0 and 1 from very far off. */
+  private readonly specks: { v: GPUBuffer; i: GPUBuffer; n: number }[];
+  private specky = false;
+  private shaded = true;
+  /** Whether anybody can be near enough to be a figure. */
+  private figured = true;
   private readonly quad: GPUBuffer;
-  private cullPipe!: GPUComputePipeline;
-  private posePipe!: GPUComputePipeline;
-  private figurePipe!: GPURenderPipeline;
-  private nearPipe!: GPURenderPipeline;
-  private castPipe!: GPURenderPipeline;
-  private markPipe!: GPURenderPipeline;
-  private shadePipe!: GPURenderPipeline;
+  private cullPipe!: Program<GPUComputePipeline>;
+  private posePipe!: Program<GPUComputePipeline>;
+  private figurePipe!: Program<GPURenderPipeline>;
+  private nearPipe!: Program<GPURenderPipeline>;
+  private castPipe!: Program<GPURenderPipeline>;
+  private markPipe!: Program<GPURenderPipeline>;
+  private shadePipe!: Program<GPURenderPipeline>;
   private cullGroup!: GPUBindGroup;
   private poseGroup!: GPUBindGroup;
   private drawGroup!: GPUBindGroup;
@@ -144,8 +179,11 @@ export class Crowd {
 
   private readonly gpu: Gpu;
   private readonly rec: Footage;
+  /** The ground under a place. */
+  private readonly height: (x: number, y: number) => number;
 
-  constructor(gpu: Gpu, rec: Footage, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView) {
+  constructor(gpu: Gpu, rec: Footage, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView, height: (x: number, y: number) => number) {
+    this.height = height;
     this.gpu = gpu;
     this.rec = rec;
     const r = rec.roster, n = (this.count = r.people), d = gpu.device;
@@ -159,11 +197,11 @@ export class Crowd {
     this.menU = new Uint32Array(this.men);
     this.menF = new Float32Array(this.men);
     this.figureOf = new Uint32Array(n);
-    this.rides = new Uint8Array(n);
+    this.mountOf = new Uint8Array(n);
     // a figure's colors belong to its kind, so the same model worn by two kinds becomes two entries
     const worn: Worn[] = [];
     const key = new Map<string, number>();
-    const entry = (model: number, kind: string, side: number, mount: boolean, rides = false): number => {
+    const entry = (model: number, kind: string, side: number, mount: Mount, rides = false): number => {
       // an officer on foot and one in the saddle may wear the same, and only one of them has a horse
       const k = `${model}/${kind}/${side}/${mount}/${rides}`;
       let e = key.get(k);
@@ -178,14 +216,14 @@ export class Crowd {
       const look = r.men[i * 4]!, uk = r.men[i * 4 + 1]!, fr = r.men[i * 4 + 2]!, sr = r.men[i * 4 + 3]!;
       const side = sr & 255, role = (sr >>> 8) & 255, kind = r.kinds[uk >>> 16]!;
       const id = guise(kind, r.names.role[role] ?? ""), dress = dressOf(id), pool = dress.figures.flatMap((f) => byName.get(f) ?? []);
-      const e = entry(pool[(look >>> 7) % pool.length]!, id, side, false, kind.mounted);
+      const e = entry(pool[(look >>> 7) % pool.length]!, id, side, 0, kind.mounted);
       worn[e]!.count++;
       this.figureOf[i] = e;
       if (kind.mounted) {
-        const h = entry(byName.get(mountOf(kind)!)![dress.horse ?? 0]!, id, side, true);
+        const mount = kind.drives === "elephant" ? 2 : kind.drives ? 3 : 1, h = entry(byName.get(mountOf(kind)!)![kind.drives ? (kind.drives === "chariot" ? 1 : 0) : (dress.horse ?? 0)]!, id, side, mount);
         if (worn[e]!.horseEntry !== h) worn[e]!.horseEntry = h;
         worn[h]!.count++;
-        this.rides[i] = 1;
+        this.mountOf[i] = mount;
       }
       this.menU.set([e, look, uk & 65535, (fr & 255) | (((fr >>> 16) & 255) << 8) | (role << 16) | (side << 24)], i * MAN);
       this.menF.set([NEVER, 0, NEVER], i * MAN + 4);
@@ -199,10 +237,11 @@ export class Crowd {
     let at = 0;
     const kinds = new Uint32Array(F * 4), looks = new DataView(new ArrayBuffer(F * LOOK_BYTES));
     worn.forEach((w, f) => {
-      this.first.set([at, w.horseEntry < 0 ? NOBODY : w.horseEntry, w.count, 0], 12 + f * 4);
+      const rides = w.horseEntry < 0 ? 0 : worn[w.horseEntry]!.mount;
+      this.first.set([at, w.horseEntry < 0 ? NOBODY : w.horseEntry, w.count, rides], 12 + f * 4);
       const dress = dressOf(w.kind);
-      kinds.set([dress.weapon, dress.long ? 1 : 0, w.horseEntry < 0 ? 0 : 1, dress.bow ? 2 : dress.missile ? 1 : 0], f * 4);
-      writeLook(looks, f * LOOK_BYTES, dress, w.mount);
+      kinds.set([dress.weapon, dress.long ? 1 : 0, rides, dress.bow ? 2 : dress.missile ? 1 : 0], f * 4);
+      writeLook(looks, f * LOOK_BYTES, dress, w.mount > 0);
       for (let l = 0; l < LODS; l++) {
         const m = file.figures[w.model]!.lods[l];
         this.template.set(m ? [m.ni, 0, 0, 0, 0] : [0, 0, 0, 0, 0], (f * LODS + l) * 5);
@@ -231,14 +270,16 @@ export class Crowd {
     this.placed = gpu.buffer("placed", n * 2 * PLACED_BYTES, U.STORAGE);
     this.list = gpu.buffer("drawn", at * 8, U.STORAGE | U.VERTEX);
     this.args = gpu.buffer("draw counts", this.template.byteLength, U.STORAGE | U.INDIRECT | U.COPY_SRC);
-    this.shadeArgs = gpu.buffer("shade counts", F * 20, U.INDIRECT);
+    this.shadeArgs = gpu.buffer("shade counts", F * 20, U.INDIRECT | U.COPY_SRC);
     this.jobs = gpu.buffer("pose jobs", (POSED + 1) * 8, U.STORAGE | U.COPY_SRC);
     this.shaftArgs = gpu.filled("shaft counts", new Uint32Array([SHAFTS * 6, 0, 0, 0]), U.INDIRECT);
     const bones = gpu.buffer("bones", POSED * 60 * 16, U.STORAGE);
     const kindBuffer = gpu.filled("kinds", kinds, U.STORAGE), lookBuffer = gpu.filled("looks", looks, U.STORAGE);
     this.slots = gpu.filled("slots", this.first, U.UNIFORM);
     this.mesh = gpu.filled("figures", new Uint8Array(bin), U.VERTEX | U.INDEX);
-    this.marks = [false, true].map(markMesh).map((m) => ({ v: gpu.filled("mark", m.v, U.VERTEX), i: gpu.filled("mark", m.i, U.INDEX), n: m.i.length }));
+    const laid = (m: ReturnType<typeof markMesh>): (typeof this.marks)[number] => ({ v: gpu.filled("mark", m.v, U.VERTEX), i: gpu.filled("mark", m.i, U.INDEX), n: m.i.length });
+    this.marks = ([0, 1, 2, 3] as const).map((m) => laid(markMesh(m)));
+    this.specks = ([0, 1] as const).map((m) => laid(speckMesh(m)));
     this.quad = gpu.filled("quad", new Uint16Array([0, 1, 2, 2, 1, 3]), U.INDEX);
 
     const C = GPUShaderStage.COMPUTE, V = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
@@ -259,10 +300,8 @@ export class Crowd {
     this.shaftGroup = group(shaftL, [this.menBuffer, this.placed, bones, lookBuffer, this.jobs, kindBuffer]);
     this.drawGroup = group(drawL, [this.menBuffer, this.placed, bones, lookBuffer]);
     for (let c = 0; c < 2; c++) this.cascades.push(group(cascadeL, [gpu.filled("cascade", new Uint32Array([c, 0, 0, 0]), U.UNIFORM)]));
-    const compute = (label: string, code: string, l: GPUBindGroupLayout): GPUComputePipeline =>
-      d.createComputePipeline({ label, layout: d.createPipelineLayout({ bindGroupLayouts: [l] }), compute: { module: gpu.module(label, code), entryPoint: "main" } });
-    this.cullPipe = compute("place", CULL, cullL);
-    this.posePipe = compute("pose", POSE, poseL);
+    this.cullPipe = gpu.compute("place", CULL, [cullL]);
+    this.posePipe = gpu.compute("pose", POSE, [poseL]);
     const fm = gpu.module("figure", FIGURE), mm = gpu.module("mark", MARK), base = [gpu.frameLayout, drawL];
     this.figurePipe = opaque(gpu, "figures", fm, base, [...VERTEX, WHO]);
     this.nearPipe = opaque(gpu, "figures near the camera", fm, base, [...VERTEX, WHO], { fs: "fsNear" });
@@ -356,7 +395,7 @@ export class Crowd {
     for (let i = 0; i < this.count; i++) {
       const k = i * WORDS, d = Math.sqrt((B[k]! - A[k]!) ** 2 + (B[k + 1]! - A[k + 1]!) ** 2), v = d / this.interval;
       const smooth = (this.stride[i] = onward ? this.stride[i]! * 0.5 + v * 0.5 : v);
-      const s = d / strideOf(smooth, this.rides[i] === 1);
+      const s = d / strideOf(smooth, this.mountOf[i] as Mount);
       if (back) {
         const end = this.odo[i * 2]!;
         this.odo[i * 2] = end - s;
@@ -418,6 +457,7 @@ export class Crowd {
   private fallen(frames: Frame[]): void {
     for (const f of frames)
       for (let i = 0; i < this.count; i++) {
+        if (this.mountOf[i] === 2 && f.words[i * WORDS + 3]! >>> 30 !== 0) this.unseat(f, i);
         const w = f.words[i * WORDS + 2]!, life = (w >>> 24) & 15, known = this.menF[i * MAN + 4]!;
         if (life === 1 || life === 2) {
           const died = this.menU[i * MAN + 5]! >>> 8, tenth = Math.round((f.tick / this.tps) * 10);
@@ -438,6 +478,18 @@ export class Crowd {
           this.saveMan(i);
         }
       }
+  }
+
+  /** An elephant's driver has fallen: he stays where that was first seen, while the elephant goes on. */
+  private unseat(f: Frame, i: number): void {
+    const t = f.tick / this.tps;
+    if (this.menF[i * MAN + 6]! <= t) return;
+    const at = new Float32Array(f.words.buffer, f.words.byteOffset + i * WORDS * 4, 2), way = ((f.words[i * WORDS + 2]! & 255) / 128) * Math.PI, out = hash1(this.menU[i * MAN + 1]!) > 0.5 ? 1.3 : -1.3;
+    const x = at[0]! + Math.sin(way) * 0.9 + Math.cos(way) * out, y = at[1]! + Math.cos(way) * 0.9 - Math.sin(way) * out;
+    this.menF[i * MAN + 6] = t;
+    this.menF[i * MAN + 3] = this.height(x, y);
+    this.menU[i * MAN + 7] = packed(x, y);
+    this.gpu.device.queue.writeBuffer(this.menBuffer, i * MAN_BYTES, this.men, i * MAN_BYTES, MAN_BYTES);
   }
 
   /** Lays the blows around this moment on the men who give and receive them. */
@@ -473,7 +525,7 @@ export class Crowd {
       const shot = isMissile(b.means), t = b.tick / f, way = Math.atan2(b.x1 - b.x0, b.y1 - b.y0), info = b.means | (b.result << 8) | ((Math.round((way / (2 * Math.PI)) * 256) & 255) << 16) | (((b.part ?? 1) & 7) << 24), windup = shot ? 0 : b.flight / f;
       if (b.from !== NOBODY && (!shot || (b.tick - b.flight >= first && b.tick - b.flight < last))) {
         lay(this.gave, this.gaveF, b.from, shot ? t - b.flight / f : t, b.on, info, windup);
-        if (!shot && this.menF[b.from * MAN + 6]! > t - 1.5) {
+        if (!shot && this.mountOf[b.from] !== 2 && this.menF[b.from * MAN + 6]! > t - 1.5) {
           this.menF[b.from * MAN + 6] = t - 1.5;
           this.saveMan(b.from);
         }
@@ -483,8 +535,12 @@ export class Crowd {
         if (b.result === Result.Kill && b.part !== HORSE) this.kill(b, way);
       }
     }
-    for (const c of dirty) {
-      const at = c * 512 * 32, size = Math.min(512 * 32, this.gave.byteLength - at);
+    // neighbours go in one piece, since every write costs something whatever its size
+    const sorted = [...dirty].sort((p, q) => p - q);
+    for (let k = 0, from = 0; k < sorted.length; k++) {
+      if (sorted[k + 1]! <= sorted[k]! + 4) continue;
+      const at = sorted[from]! * 512 * 32, size = Math.min((sorted[k]! + 1) * 512 * 32, this.gave.byteLength) - at;
+      from = k + 1;
       this.gpu.device.queue.writeBuffer(this.gaveBuffer, at, this.gave.buffer as ArrayBuffer, at, size);
       this.gpu.device.queue.writeBuffer(this.tookBuffer, at, this.took.buffer as ArrayBuffer, at, size);
     }
@@ -499,8 +555,11 @@ export class Crowd {
   }
 
   private parting = false;
-  /** First pass of a frame: who is where, who is seen, and every bone of those near enough to have them. */
-  prepare(enc: GPUCommandEncoder, clearing: number, dt: number): void {
+  /** First pass of a frame: who is where, who is seen, and every bone of those near enough to have them. `sharp` is how many points a metre takes on the screen where the camera looks, `up` how high the camera is above whatever stands highest. */
+  prepare(enc: GPUCommandEncoder, clearing: number, dt: number, sharp: number, up: number, focal: number): void {
+    this.specky = sharp < SPECK;
+    this.shaded = up < SHADELESS;
+    this.figured = up < (focal * 1.8 * this.detail) / FIGURED;
     this.parting = clearing > 0;
     const q = this.gpu.device.queue, F = this.worn.length;
     this.first.set(this.ringAt, 0);
@@ -510,14 +569,14 @@ export class Crowd {
     reach[6] = this.share;
     reach.set([this.detail, dt / 0.45, clearing, 1 / this.interval], 8);
     q.writeBuffer(this.slots, 0, this.first as Uint32Array<ArrayBuffer>);
-    this.worn.forEach((w, f) => (this.template[(f * LODS + 4) * 5] = this.marks[w.mount ? 1 : 0]!.n));
+    this.worn.forEach((w, f) => (this.template[(f * LODS + 4) * 5] = this.mark(w).n));
     q.writeBuffer(this.args, 0, this.template as Uint32Array<ArrayBuffer>);
     q.writeBuffer(this.jobs, 0, new Uint32Array(2));
     const p = enc.beginComputePass({ label: "men" });
-    p.setPipeline(this.cullPipe);
+    p.setPipeline(this.cullPipe.it);
     p.setBindGroup(0, this.cullGroup);
     p.dispatchWorkgroups(Math.ceil(this.count / 64));
-    p.setPipeline(this.posePipe);
+    p.setPipeline(this.posePipe.it);
     p.setBindGroup(0, this.poseGroup);
     p.dispatchWorkgroupsIndirect(this.args, F * LODS * 5 * 4);
     p.end();
@@ -526,16 +585,29 @@ export class Crowd {
     for (let f = 0; f < F; f++) shade.set([6, 0, 0, 0, 0], f * 5);
     q.writeBuffer(this.shadeArgs, 0, shade);
     for (let f = 0; f < F; f++) enc.copyBufferToBuffer(this.args, ((f * LODS + 4) * 5 + 1) * 4, this.shadeArgs, (f * 5 + 1) * 4, 4);
+    if (APART) for (const [from, n] of [[this.args, F * LODS], [this.shadeArgs, F]] as const) for (let k = 0; k < n; k++) enc.copyBufferToBuffer(from, k * 20, this.ownCounts(from, k), 0, 20);
+  }
+  private readonly apart = new Map<GPUBuffer, GPUBuffer[]>();
+  private ownCounts(of: GPUBuffer, k: number): GPUBuffer {
+    const all = this.apart.get(of) ?? [];
+    this.apart.set(of, all);
+    return (all[k] ??= this.gpu.buffer("counts of one draw", 20, GPUBufferUsage.INDIRECT));
+  }
+  /** Draws as many as the `k`th counts of a buffer say. */
+  private counted(p: GPURenderPassEncoder, by: GPUBuffer, k: number): void {
+    if (APART) p.drawIndexedIndirect(this.ownCounts(by, k), 0);
+    else p.drawIndexedIndirect(by, k * 20);
   }
 
   private each(p: GPURenderPassEncoder, from: number, to: number, coarser: number): void {
+    if (!this.figured) return;
     this.worn.forEach((w, f) => {
       for (let l = from; l <= to; l++) {
         const m = this.figures.figures[w.model]!.lods[Math.min(l + coarser, 3)]!;
         p.setVertexBuffer(0, this.mesh, m.v, m.nv * 20);
         p.setIndexBuffer(this.mesh, "uint16", m.i, Math.ceil((m.ni * 2) / 4) * 4);
         p.setVertexBuffer(1, this.list, (this.first[12 + f * 4]! + l * w.count) * 8, w.count * 8);
-        if (coarser === 0) p.drawIndexedIndirect(this.args, (f * LODS + l) * 20);
+        if (coarser === 0) this.counted(p, this.args, f * LODS + l);
         else p.drawIndexedIndirect(this.castArgs(f, l, m.ni), 0);
       }
     });
@@ -552,44 +624,49 @@ export class Crowd {
   }
   /** Shadows use the next coarser model, with the same count of men. */
   countShadows(enc: GPUCommandEncoder): void {
+    if (!this.figured) return;
     this.worn.forEach((w, f) => {
       for (let l = 0; l < 4; l++) enc.copyBufferToBuffer(this.args, ((f * LODS + l) * 5 + 1) * 4, this.castArgs(f, l, this.figures.figures[w.model]!.lods[Math.min(l + 1, 3)]!.ni), 4, 4);
     });
   }
   castShadows(p: GPURenderPassEncoder, cascade: number): void {
-    p.setPipeline(this.castPipe);
+    p.setPipeline(this.castPipe.it);
     p.setBindGroup(1, this.drawGroup);
     p.setBindGroup(2, this.cascades[cascade]!);
     this.each(p, cascade === 0 ? 0 : 1, cascade === 0 ? 2 : 3, 1);
   }
+  private mark({ mount }: Worn): (typeof this.marks)[number] {
+    return (this.specky ? this.specks[mount] : undefined) ?? this.marks[mount]!;
+  }
   drawShade(p: GPURenderPassEncoder): void {
-    p.setPipeline(this.shadePipe);
+    if (!this.shaded) return;
+    p.setPipeline(this.shadePipe.it);
     p.setBindGroup(1, this.drawGroup);
     p.setIndexBuffer(this.quad, "uint16");
     this.worn.forEach((w, f) => {
       p.setVertexBuffer(0, this.list, (this.first[12 + f * 4]! + 4 * w.count) * 8, w.count * 8);
-      p.drawIndexedIndirect(this.shadeArgs, f * 20);
+      this.counted(p, this.shadeArgs, f);
     });
   }
   draw(p: GPURenderPassEncoder): void {
     p.setBindGroup(1, this.drawGroup);
-    p.setPipeline(this.figurePipe);
+    p.setPipeline(this.figurePipe.it);
     if (this.parting) {
       this.each(p, 2, 3, 0);
-      p.setPipeline(this.nearPipe);
+      p.setPipeline(this.nearPipe.it);
       this.each(p, 0, 1, 0);
     } else this.each(p, 0, 3, 0);
-    p.setPipeline(this.shaftPipe);
+    p.setPipeline(this.shaftPipe.it);
     p.setBindGroup(1, this.shaftGroup);
     p.drawIndirect(this.shaftArgs, 0);
     p.setBindGroup(1, this.drawGroup);
-    p.setPipeline(this.markPipe);
+    p.setPipeline(this.markPipe.it);
     this.worn.forEach((w, f) => {
-      const m = this.marks[w.mount ? 1 : 0]!;
+      const m = this.mark(w);
       p.setVertexBuffer(0, m.v);
       p.setIndexBuffer(m.i, "uint16");
       p.setVertexBuffer(1, this.list, (this.first[12 + f * 4]! + 4 * w.count) * 8, w.count * 8);
-      p.drawIndexedIndirect(this.args, (f * LODS + 4) * 20);
+      this.counted(p, this.args, f * LODS + 4);
     });
   }
 }

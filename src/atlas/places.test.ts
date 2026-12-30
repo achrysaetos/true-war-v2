@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
-import { battles } from "../battles/all.ts";
+import { every } from "../battles/all.ts";
 import type { BattlePlace } from "./place.ts";
 
-for (const { id } of battles)
+for (const { id } of every)
   test(`${id} can be reached from the atlas`, async () => {
     const place: BattlePlace = (await import(`./battles/${id}.ts`)).default;
     assert.equal(place.id, id);

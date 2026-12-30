@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { battles } from "../battles/all.ts";
+import { every } from "../battles/all.ts";
 import { simulate } from "../rules/simulate.ts";
 import { foresee } from "./foresight.ts";
 
 test("the preview is the battle itself, and tells less than its end", () => {
-  for (const battle of battles) {
+  for (const battle of every) {
     const recording = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
     const { moves, until } = foresee(recording, battle);
     assert.ok(until < recording.outcome.time, battle.id);

@@ -102,8 +102,8 @@ export function passPlan(pen: Pen, scenario: Scenario, side: Side, plan?: Plan):
 }
 
 /** The plan as a link carries it, every place to half a metre. Only such plans are fought, so a link never tells of another battle. */
-export const plain = (plan: Plan, scenario: Scenario): Plan =>
-  firsts(scenario, 0).map(({ first, unit }) => {
+export const plain = (plan: Plan, scenario: Scenario, side: Side = 0): Plan =>
+  firsts(scenario, side).map(({ first, unit }) => {
     const drawn = plan.find((o) => o.unit === unit.id)!;
-    return { ...order(scenario, 0, unit, first, steps(scenario, 0, unit, first, drawn)), ...(drawn.group && { group: drawn.group }) };
+    return { ...order(scenario, side, unit, first, steps(scenario, side, unit, first, drawn)), ...(drawn.group && { group: drawn.group }) };
   });

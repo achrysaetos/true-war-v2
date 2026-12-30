@@ -3,6 +3,9 @@ export const COLOR: GPUTextureFormat = "rgb10a2unorm";
 export const DEPTH: GPUTextureFormat = "depth32float";
 export const SAMPLES = 4;
 
+/** A program for the graphics chip. It is made beside the page, and is there once `Gpu.ready` has answered. */
+export interface Program<T> { it: T }
+
 export class Gpu {
   readonly frameLayout: GPUBindGroupLayout;
   readonly device: GPUDevice;
@@ -20,6 +23,22 @@ export class Gpu {
         { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       ],
     });
+  }
+  private readonly coming: Promise<unknown>[] = [];
+  /** Waits for every program asked for so far, so that none has to be made while a picture waits for it. */
+  async ready(): Promise<void> {
+    await Promise.all(this.coming);
+  }
+  private soon<T>(made: Promise<T>): Program<T> {
+    const program = {} as Program<T>;
+    this.coming.push(made.then((it) => (program.it = it)));
+    return program;
+  }
+  render(what: GPURenderPipelineDescriptor): Program<GPURenderPipeline> {
+    return this.soon(this.device.createRenderPipelineAsync(what));
+  }
+  compute(label: string, code: string, bindGroupLayouts: GPUBindGroupLayout[]): Program<GPUComputePipeline> {
+    return this.soon(this.device.createComputePipelineAsync({ label, layout: this.device.createPipelineLayout({ bindGroupLayouts }), compute: { module: this.module(label, code), entryPoint: "main" } }));
   }
   private made: { destroy(): void }[] | null = null;
   /** Runs `f` and hands back everything it put on the graphics chip, to be freed when that is no longer shown. */
@@ -50,8 +69,8 @@ export class Gpu {
 }
 
 /** Opaque geometry drawn into the picture. */
-export function opaque(gpu: Gpu, label: string, module: GPUShaderModule, layouts: GPUBindGroupLayout[], buffers: GPUVertexBufferLayout[], o: Partial<{ vs: string; fs: string; cull: GPUCullMode; blend: GPUBlendState; write: boolean; topology: GPUPrimitiveTopology; depth: boolean }> = {}): GPURenderPipeline {
-  return gpu.device.createRenderPipeline({
+export function opaque(gpu: Gpu, label: string, module: GPUShaderModule, layouts: GPUBindGroupLayout[], buffers: GPUVertexBufferLayout[], o: Partial<{ vs: string; fs: string; cull: GPUCullMode; blend: GPUBlendState; write: boolean; topology: GPUPrimitiveTopology; depth: boolean }> = {}): Program<GPURenderPipeline> {
+  return gpu.render({
     label,
     layout: gpu.device.createPipelineLayout({ bindGroupLayouts: layouts }),
     vertex: { module, entryPoint: o.vs ?? "vs", buffers },
@@ -63,8 +82,8 @@ export function opaque(gpu: Gpu, label: string, module: GPUShaderModule, layouts
 }
 
 /** The same geometry seen from the sun. */
-export function caster(gpu: Gpu, label: string, module: GPUShaderModule, layouts: GPUBindGroupLayout[], buffers: GPUVertexBufferLayout[]): GPURenderPipeline {
-  return gpu.device.createRenderPipeline({
+export function caster(gpu: Gpu, label: string, module: GPUShaderModule, layouts: GPUBindGroupLayout[], buffers: GPUVertexBufferLayout[]): Program<GPURenderPipeline> {
+  return gpu.render({
     label,
     layout: gpu.device.createPipelineLayout({ bindGroupLayouts: layouts }),
     vertex: { module, entryPoint: "vsShadow", buffers },

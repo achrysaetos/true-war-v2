@@ -1,4 +1,4 @@
-import type { Gpu } from "./gpu.ts";
+import type { Gpu, Program } from "./gpu.ts";
 import { opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
 import { hash, lerp, smooth, type V3 } from "./math.ts";
@@ -11,7 +11,7 @@ export const STUCK = 45;
 
 /** Javelins, arrows and stones, in the air and where they came down. */
 export class Shots {
-  private readonly pipe: GPURenderPipeline;
+  private readonly pipe: Program<GPURenderPipeline>;
   private readonly buffer: GPUBuffer;
   private readonly shot = new Float32Array(SHOTS * 8);
   private flying = 0;
@@ -60,7 +60,7 @@ export class Shots {
 
   draw(p: GPURenderPassEncoder): void {
     if (!this.flying) return;
-    p.setPipeline(this.pipe);
+    p.setPipeline(this.pipe.it);
     p.setVertexBuffer(0, this.buffer);
     p.draw(4, this.flying);
   }

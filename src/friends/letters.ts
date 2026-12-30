@@ -1,11 +1,12 @@
 import { battles } from "../battles/all.ts";
 import type { Plan, Scenario, Side } from "../shared/types.ts";
-import { below, type Pen, Reader, whole, Writer } from "./bits.ts";
+import { below, type Pen, Reader, Writer } from "./bits.ts";
+import { type Named, passNamed, raised } from "./fields.ts";
 import { passPlan } from "./plans.ts";
 
-/** Whose army a letter speaks of, and on which field. Both are as the battle is listed, whoever leads it here. */
+/** Whose army a letter speaks of, and on which field. Both are as the battle is listed or was raised, whoever leads it here. */
 interface Seat {
-  battle: string;
+  battle: Named;
   side: Side;
   from: string;
 }
@@ -54,13 +55,12 @@ const passSign = (pen: Pen, long: number, sign = "") => Array.from({ length: lon
 
 /** Writes a letter with the pen, or reads one of this kind. */
 function pass(pen: Pen, kind: Kind, l?: Letter): Letter {
-  const at = whole(pen, "battle", l ? battles.findIndex((b) => b.id === l.battle) : 0);
-  const scenario: Scenario | undefined = battles[at];
-  if (!scenario) throw new Error("No such battle");
+  const battle = passNamed(pen, l?.battle);
+  const scenario: Scenario = typeof battle === "string" ? battles.find((b) => b.id === battle)! : raised(battle);
   const side = Number(pen.bit("side", l?.side === 1)) as Side;
   const over = (1 - side) as Side;
   const maybe = (plan: Plan | undefined) => (pen.bit("other", plan !== undefined) ? passPlan(pen, scenario, over, plan) : undefined);
-  const seat = () => ({ battle: scenario.id, side, from: passName(pen, l?.from) });
+  const seat = () => ({ battle, side, from: passName(pen, l?.from) });
   if (kind === "seal") {
     const seal = passSign(pen, SEAL, l?.kind === kind ? l.seal : "");
     return { kind, seal, ...seat() };
