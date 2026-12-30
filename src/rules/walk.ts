@@ -174,12 +174,14 @@ export function move(war: Battle) {
       // Friends may walk through each other, but not fight or stand on the same ground.
       if (friends && !(settled(a) && settled(b)) && !flock(a, b)) continue;
       const o = overlap(a, b, friends ? 0 : 1);
-      if (!o || (friends && o.deep < 2)) continue;
+      // Ranks of friends may brush each other, thin lines less than deep ones.
+      const brush = Math.min(2, 0.8 * Math.min(a.halfDepth, b.halfDepth));
+      if (!o || (friends && o.deep < brush)) continue;
       // Nobody is driven from behind a wall, or into water, a cliff or a wall at his back.
       const firm = !friends && war.ways ? [war.shelters(a, b) || !war.footing(a.x + o.x, a.y + o.y, a.kind.mounted), war.shelters(b, a) || !war.footing(b.x - o.x, b.y - o.y, b.kind.mounted)] : null;
       const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
       // Half at a time, or a unit between two enemies would be thrown to and fro.
-      const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
+      const most = friends ? Math.min(o.deep - brush, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
       const to: [number, number][] = friends ? [mayPush(war, a, b, o.x, o.y), mayPush(war, b, a, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
       if (friends) for (const [k, u] of [a, b].entries()) if (u.ways) to[k] = dry(u.ways, u, to[k]);
       // Rounded, so that the sum is the same in whatever order the units are listed.
