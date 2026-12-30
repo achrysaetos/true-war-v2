@@ -58,18 +58,18 @@ const pausanias = march(0, {
 });
 /** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
 const gathered = march(0, {
-  tegeans: [[528, -1179]],
-  perioikoi: [[631, -1179]],
-  spartans: [[773, -1179]],
-  amompharetus: [[838, -1189]],
-  "helots-west": [[621, -1229]],
-  "helots-east": [[728, -1229]],
-  "athenians-left": [[214, -1132]],
-  "athenians-right": [[294, -1132]],
-  archers: [[254, -1192]],
-  "corinthians-left": [[100, -1190], [394, -1002]],
-  "corinthians-right": [[200, -1190], [484, -1002]],
-  megarians: [[-300, -1100], [300, -1050]],
+  tegeans: [[526, -1206]],
+  perioikoi: [[689, -1175]],
+  spartans: [[825, -1247]],
+  amompharetus: [[863, -1274]],
+  "helots-west": [[626, -1240]],
+  "helots-east": [[649, -1240]],
+  "athenians-left": [[180, -1117]],
+  "athenians-right": [[380, -1101]],
+  archers: [[183, -1119]],
+  "corinthians-left": [[75, -1165], [319, -1014]],
+  "corinthians-right": [[133, -1176], [576, -1012]],
+  megarians: [[-319, -1140], [264, -1143]],
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = march(1, {
