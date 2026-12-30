@@ -95,7 +95,6 @@ export const MEN = {
   "thessalian-479": { kind: "spears", spacing: [0.92, 1.3], quality: 0.8 },
   "theban-horse-479": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1.1 },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
-<<<<<<< HEAD
   companion: { kind: "cavalry", spacing: [1.7, 3.2], quality: 1.6 },
   hypaspist: { kind: "heavy", spacing: [0.92, 1.2], quality: 1.3 },
   phalangite: { kind: "pikes", spacing: [1, 1] },
@@ -137,8 +136,6 @@ export const MEN = {
   "legionary-202": { kind: "heavy", spacing: [0.95, 1.3] },
   "libyan-218": { kind: "heavy", spacing: [0.95, 1.3] },
   "italian-horse-202": { kind: "cavalry", spacing: [1.7, 3.4] },
-  "numidian-foot": { kind: "skirmisher", spacing: [2.6, 3] },
-  "numidian-ally": { kind: "lightCavalry", spacing: [2.8, 4.4] },
   "war-elephant": { kind: "elephants", spacing: [12, 14] },
   moor: { kind: "skirmisher", spacing: [2.6, 3] },
   ligurian: { kind: "light", spacing: [0.98, 1.4] },
@@ -146,10 +143,7 @@ export const MEN = {
   "libyan-levy": { kind: "heavy", spacing: [0.95, 1.3], quality: 0.9 },
   bruttian: { kind: "heavy", spacing: [0.95, 1.3], quality: 1.35 },
   "punic-citizen-horse": { kind: "cavalry", spacing: [1.7, 3.4], quality: 0.8 },
-} satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number }>;
-=======
 } satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number; worth?: number }>;
->>>>>>> origin/claude/project-thread-6z3w3p
 export type Soldier = keyof typeof MEN;
 
 /** A division as version 1 drew it up: lines of equal companies behind each other. Lengths are real metres. */
@@ -178,11 +172,7 @@ export interface Division {
 
 /** Cuts a division into units that together stand exactly as it did, on a field where `scale` real metres are one. `corner` is the real place of the field's lower left corner. */
 export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; at: Vec; facing: number; width: number }[] {
-<<<<<<< HEAD
-  const { lines = 1, back = 0, bow = 0, of, wedge, files, ranks, gap } = d, { kind, spacing: [file, rank], quality }: { kind: Kind; spacing: [number, number]; quality?: number } = MEN[of[0]], pitch = files * file + gap;
-=======
-  const { lines = 1, back = 0, bow = 0, of, files, ranks, gap } = d, { kind, spacing: [file, rank], quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
->>>>>>> origin/claude/project-thread-6z3w3p
+  const { lines = 1, back = 0, bow = 0, of, wedge, files, ranks, gap } = d, { kind, spacing: [file, rank], quality, worth = 1 }: { kind: Kind; spacing: [number, number]; quality?: number; worth?: number } = MEN[of[0]], pitch = files * file + gap;
   if (d.units.reduce((n, u) => n + u.abreast, 0) !== d.abreast) throw new Error(`The units of ${d.group} are not ${d.abreast} companies wide`);
   const ahead = forward(d.facing), right = { x: ahead.y, y: -ahead.x };
   let first = 0;
@@ -195,11 +185,7 @@ export function drawUp(d: Division, scale: number, corner: Vec): { unit: Unit; a
       ...(of.length > 1 && { peoples: places.map((_, k) => of[(from + k) % of.length]) }),
     };
     // as many men to the rules as there is room for at their scale
-<<<<<<< HEAD
-    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks) / scale ** 2, ...(quality && { quality }), group: d.group, ...(wedge && { wedge }), companies };
-=======
-    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks * worth) / scale ** 2, ...(quality && { quality }), group: d.group, companies };
->>>>>>> origin/claude/project-thread-6z3w3p
+    const unit: Unit = { id, side: d.side, name, kind, people: of[0], men: (companies.count * files * ranks * worth) / scale ** 2, ...(quality && { quality }), group: d.group, ...(wedge && { wedge }), companies };
     const width = (abreast * pitch - gap) / scale, across = mean(places) / scale, front = mean(places.map((x) => bow * (1 - ((2 * x) / (pitch * d.abreast)) ** 2))) / scale - layout(unit, width).depth / 2;
     return { unit, at: { x: (d.at.x - corner.x) / scale + right.x * across + ahead.x * front, y: (d.at.y - corner.y) / scale + right.y * across + ahead.y * front }, facing: d.facing, width };
   });
