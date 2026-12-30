@@ -11,6 +11,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/shared` | What the parts say to each other: `types.ts`, body shapes, reading a recording between frames | Build the first playable battle |
 | `src/app` | The page, the loop from plan to battle and back, the common style | Build the first playable battle |
 | `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
+| `src/ground` | The country each battle was fought in: heights, water and walls from version 1 in real metres, and the areas the rules read. `groundOf` cuts a battle's field from its middle. Files in `lands` are written by `npm run carry`; how a land looks is in `src/view/land/places` | Bring back the original battlefields |
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |

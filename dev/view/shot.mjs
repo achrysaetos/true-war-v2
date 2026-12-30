@@ -1,5 +1,5 @@
 // Stills of the battle without a graphics chip. `npx vite --port 5199` first, then
-//   node dev/view/shot.mjs OUT_DIR [--battle=NAME] [--plan=N] [--land=thermopylae --scale=1.5 --field=1000,700] [--size=1280x800] plan@0 watch@60 watch@90:x,y,distance,heading,pitch
+//   node dev/view/shot.mjs OUT_DIR [--battle=cannae] [--plan=N] [--land=thermopylae --scale=1.5 --field=1000,700] [--size=1280x800] plan@0 watch@60 watch@90:x,y,distance,heading,pitch
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");

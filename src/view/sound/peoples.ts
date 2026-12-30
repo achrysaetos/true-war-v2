@@ -27,6 +27,9 @@ const PEOPLES: Record<string, People> = {
   numidian: { cry: "numidian", horn: () => "longTrumpet" },
   greek: { cry: "greek", horn: () => "tuba" },
 };
+/** Kinds of soldier who sound like their people. */
+const KIN: Record<string, string> = { legionary: "roman", triarius: "roman", veles: "roman", "roman-horse": "roman", "allied-horse": "italian", "punic-horse": "gaul", spearman: "libyan" };
+for (const kind in KIN) PEOPLES[kind] = PEOPLES[KIN[kind]];
 const STRANGER: People = { cry: "roman", horn: () => "tuba" };
 
 export const isKnown = (people: string) => Object.hasOwn(PEOPLES, people);
