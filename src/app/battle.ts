@@ -4,6 +4,7 @@ import { measure } from "../end/measure.ts";
 import { nameOf } from "../end/moments.ts";
 import { plain } from "../friends/plans.ts";
 import { simulate } from "../rules/simulate.ts";
+import { handheld } from "../shared/handheld.ts";
 import { clock, duration } from "../shared/moment.ts";
 import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
 import { compare } from "../replay/compare.ts";
@@ -12,6 +13,7 @@ import { called, tries } from "../replay/tries.ts";
 import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "../shared/types.ts";
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
+import { keepAwake } from "./awake.ts";
 import { bar, element, find, heading } from "./dom.ts";
 import { win } from "./won.ts";
 
@@ -46,6 +48,14 @@ export interface Page {
   dispose(): void;
 }
 
+/** Said where the soldiers can't be seen. */
+const BLOCKS = {
+  cannot: `This browser cannot draw the soldiers, so each unit is a block. ${matchMedia("(pointer: coarse)").matches ? "Safari on iOS 26 and Chrome on newer Android phones can." : "Current versions of Chrome, Edge and Safari can."}`,
+  stopped: "The browser stopped while it drew the soldiers, so each unit is a block for now. Open the battle again to see them.",
+};
+
+const isPhone = () => handheld({ x: innerWidth, y: innerHeight });
+
 /** One battle from its plan to its ending and back, until it is disposed of. */
 export async function openBattle({ scenario: given, keep: name, opening, back: away, onward, note, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
@@ -79,7 +89,6 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
   const first = foretell({ plan: attempts.draft, turns: [] });
   const field = await createField(find("field"), scenario);
   const page = find("page");
-  const flat = !(await navigator.gpu?.requestAdapter());
   for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
 
   /** What came of every attempt asked about since the battle was opened. */
@@ -108,10 +117,27 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     let fought = drawn;
     let coming: Orders | null = null;
     let left = false;
+    /** The place down to which these words fill the upper left corner of the page. */
+    const end = (words: string) => {
+      const rooms = [...texts.querySelectorAll(words)].map((word) => {
+        const letters = document.createRange();
+        letters.selectNodeContents(word);
+        return letters.getBoundingClientRect();
+      });
+      return { x: Math.max(...rooms.map((room) => room.right)), y: Math.max(...rooms.map((room) => room.bottom)) };
+    };
+    const read = () => {
+      if (texts.querySelector("p.read")) return;
+      texts.querySelectorAll("p").forEach((p) => p.classList.add("read"));
+      planner.uncover(end(isPhone() ? "h1, .back" : "h1, .stays, .back"));
+    };
     const planner: Planner = createPlanner(find("plan"), field, on, begin, (plan) => {
       drawn = orders(plan);
-      for (const p of texts.querySelectorAll("p")) p.classList.add("read");
+      read();
     }, midway);
+    // On a phone the story lies over the map, and goes as soon as a finger comes down there.
+    const touched = new AbortController();
+    find("plan").addEventListener("pointerdown", (e) => e.pointerType === "touch" && isPhone() && read(), { signal: touched.signal });
     let posted: ReturnType<typeof placed> | undefined;
     planner.preview(recording);
     const look = async (ahead: Orders) => {
@@ -123,15 +149,16 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       fought = ahead;
       planner.preview((recording = next));
     };
-    const words = new ResizeObserver(() => {
-      const story = [...texts.querySelectorAll("p")].map((p) => p.getBoundingClientRect());
-      planner.clearOf({ x: Math.max(...story.map((p) => p.right)), y: Math.max(...story.map((p) => p.bottom)) });
-    });
+    const words = new ResizeObserver(() => planner.clearOf(end("p, .back")));
     // Each paragraph too: its width changes when its letters arrive, though the heading may stay as tall as it was.
     for (const e of [texts, ...texts.querySelectorAll("p")]) words.observe(e);
+    // The line of advice lies between the buttons at the left and these.
+    const buttons = new ResizeObserver(([{ target }]) => find("plan").style.setProperty("--bar", `${innerWidth - Math.min(...[...target.querySelectorAll("button")].map((b) => b.getBoundingClientRect().left))}px`));
     clear = () => {
       left = true;
+      touched.abort();
       words.disconnect();
+      buttons.disconnect();
       planner.dispose();
     };
     const start = async () => {
@@ -141,9 +168,11 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       known.set(attempt, next);
       watching(attempt, midway?.time);
     };
-    page.replaceChildren(texts, bar(...others, ...(seal && !midway
+    const below = bar(...others, ...(seal && !midway
       ? [element("button", { textContent: "Try it first", onclick: start }), element("button", { className: "main", textContent: seal.label, onclick: () => seal.go(drawn.plan) })]
-      : [element("button", { className: "main", textContent: "Fight", onclick: start })])));
+      : [element("button", { className: "main", textContent: "Fight", onclick: start })]));
+    page.replaceChildren(texts, below);
+    buttons.observe(below);
     tick = () => {
       if (fought !== drawn && !coming) void look(drawn);
       // From a moment on the men stay as they stood: only the marks over them change.
@@ -161,10 +190,10 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       }
       return { plan, turns: [] };
     };
-    const texts = heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story);
+    const texts = heading(scenario.title, scenario.armies[0].story, scenario.date);
     if ((!note || seal) && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
     if (away) texts.append(element("button", { className: "back", textContent: away.label, onclick: away.go }));
-    if (flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
+    if (field.flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: BLOCKS[field.flat] }));
     drawing(scenario, attempts.draft, orders, shown, texts, [unfold(null, 0)]);
   }
 
@@ -205,7 +234,8 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
 
   function watching(attempt: Attempt, from = 0, still = false) {
     clear();
-    clear = () => {};
+    const light = keepAwake();
+    clear = light.release;
     field.look("watch");
     const recording = recordingOf(attempt);
     const end = duration(recording);
@@ -231,6 +261,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     const pause = element("button", { className: "pause", onclick: () => stop(!paused) });
     const stop = (on: boolean) => {
       paused = on;
+      light.keep(!on);
       pause.textContent = on ? "Play" : "Pause";
     };
     stop(still);

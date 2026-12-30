@@ -27,8 +27,8 @@ test("it never shows past the whole field, and all the way out is exactly the wh
   assert.deepEqual(closer.on({ x: 123, y: 45 }), { x: 123, y: 45 });
 });
 
-test("the whole field lies between the title and the bar below, in a wide window and a narrow one", () => {
-  for (const page of [{ x: 1280, y: 800 }, { x: 390, y: 844 }]) {
+test("the whole field lies between the title and the bar below, in a wide window and a tall one", () => {
+  for (const page of [{ x: 1280, y: 800 }, { x: 1000, y: 1400 }]) {
     const { scale, middle } = whole(page, { x: 1300, y: 1300 }), half = 650 * scale;
     assert.ok(middle.y - half >= 76 - 1e-6 && middle.y + half <= page.y - 84 + 1e-6);
     assert.ok(middle.x - half >= 16 - 1e-6 && middle.x + half <= page.x - 16 + 1e-6);
@@ -42,4 +42,29 @@ test("in every battle both armies stand clear of the story, on a map that still 
     for (const p of places) assert.ok(middle.x + p.x * scale > words.x || middle.y - p.y * scale > words.y, `${battle.id} at ${page.x}`);
     assert.ok(scale >= whole(page, field).scale * 0.7 - 1e-9 && middle.x + (field.x * scale) / 2 <= page.x - 15);
   }
+});
+
+test("on a phone, upright or sideways, the armies are all on the page and stand clear of a short story", () => {
+  for (const battle of every) for (const [page, words] of [[{ x: 390, y: 664 }, { x: 366, y: 190 }], [{ x: 750, y: 342 }, { x: 250, y: 250 }]]) {
+    const closer = new Closer(() => page, battle), men = drawnUp(battle), { scale, middle } = whole(page, { x: battle.ground.width, y: battle.ground.height });
+    closer.clearOf(words, men);
+    const places = men.map((p) => closer.on({ x: middle.x + p.x * scale, y: middle.y - p.y * scale })), at = `${battle.id} at ${page.x}`;
+    assert.ok(places.every((p) => p.x > 0 && p.x < page.x && p.y > 0 && p.y < page.y), `${at}: all on the page`);
+    // The column in the forest is as long as a phone held sideways, and at Marathon the Persian horse stands a mile behind the rest: there the story lies over some until the first touch.
+    if (!(page.x === 750 ? "teutoburg" : "marathon").includes(battle.id)) assert.ok(places.every((p) => p.x > words.x || p.y > words.y), `${at}: clear of the story`);
+  }
+});
+
+test("a phone that is turned round shows both armies again", () => {
+  let page = { x: 390, y: 664 };
+  const closer = new Closer(() => page, every[0]);
+  closer.clearOf({ x: 0, y: 0 }, drawnUp(every[0]));
+  const { times } = closer;
+  closer.zoom({ x: 10, y: 600 }, 5);
+  page = { x: 664, y: 390 };
+  assert.ok(closer.times < 5);
+  page = { x: 390, y: 664 };
+  closer.whole();
+  closer.clearOf({ x: 0, y: 0 }, drawnUp(every[0]));
+  assert.equal(closer.times, times);
 });

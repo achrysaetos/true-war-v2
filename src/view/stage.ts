@@ -17,20 +17,26 @@ const SHADOW = 2048, FRAME = 480;
 
 /** Draws one battle on one canvas: the men a `Muster` makes, on their ground, from wherever the camera stands. */
 export class BattleStage {
-  /** Null when this browser has no WebGPU. */
+  /** Null when this browser has no WebGPU, or too little memory for it. */
   static async create(canvas: HTMLCanvasElement, rec: Footage): Promise<BattleStage | null> {
     // the slowest part starts before anything else is waited for
     const country = surveyed(rec.roster), wardrobe = new Wardrobe(), dressed = wardrobe.fetch(rec.roster);
     dressed.catch(() => {});
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
-    if (!adapter) return null;
-    const device = await adapter.requestDevice({
+    const device = await adapter?.requestDevice({
       requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize },
-    });
+    }).catch(console.warn);
+    if (!adapter || !device) return null;
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
     await dressed;
     const { vendor, architecture, description } = adapter.info;
-    const stage = new BattleStage(canvas, device, rec, wardrobe, await country, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    const land = await country;
+    device.pushErrorScope("out-of-memory");
+    const stage = new BattleStage(canvas, device, rec, wardrobe, land, description || [vendor, architecture].join(" ").trim() || "unknown chip");
+    if (await device.popErrorScope()) {
+      stage.destroy();
+      return null;
+    }
     await stage.gpu.ready();
     return stage;
   }

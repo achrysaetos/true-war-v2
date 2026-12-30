@@ -8,6 +8,7 @@ import { cornerOf } from "./corner.ts";
 import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
 import { inksOf } from "./inks.ts";
+import { lasting } from "./lasting.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
@@ -25,19 +26,23 @@ const STILL = 60;
 const FIRST = 3000;
 
 /** The battle as living figures on a paper atlas. */
-export const createField: CreateField = paint;
+export const createField: CreateField = lasting(paint);
 
 /** The same, with its workings within reach of `dev/view`. */
-export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; direct?: () => Director | null }> {
+export async function paint(host: HTMLElement, scenario: Scenario, lost = () => {}): Promise<FieldView & { muster?: Muster; stage?: BattleStage; direct?: () => Director | null }> {
   // the rules and the plan have metres of their own; everything the stage draws is in real ones
   const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, corner = cornerOf(scenario), { scenario: scenery, ground } = await scene(scenario);
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
-  if (!stage) return createBlocks(host, scenario);
+  if (!stage) {
+    muster.dispose();
+    return createBlocks(host, scenario);
+  }
   // the flight down from the atlas gets a picture in between, before the page goes on to fight the battle
   await new Promise((r) => setTimeout(r));
   host.append(canvas);
   stage.resize();
+  void stage.device.lost.then(({ reason }) => reason !== "destroyed" && lost());
   const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario, placeOf(scenario.ground.land).rain);
 
   const { camera } = stage;
@@ -132,10 +137,10 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       if (how === "watch") began = performance.now();
       mode = how;
       closer.whole();
-      closer.clearOf({ x: 0, y: 0 });
       touched = -Infinity;
     },
-    clearOf: (words) => closer.clearOf(words),
+    clearOf: (words, men) => closer.clearOf(words, men),
+    frame: (places, part) => closer.frame(places, part),
     sound: (on) => sound.on(on),
     toScreen(p: Vec) {
       const at = stage.project(p.x * K + corner.x, p.y * K + corner.y);

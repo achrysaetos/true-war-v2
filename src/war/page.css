@@ -39,15 +39,22 @@
 .army nav [aria-current] { color: var(--madder); }
 .army nav :disabled { opacity: 0.4; cursor: default; color: inherit; }
 .army.over li { grid-template-columns: minmax(0, 1fr) 170px 142px; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .laid .leaf:has(.army) { top: 26vh; padding-top: 12px; }
   .laid .margin:has(~ .leaf .army) { background: linear-gradient(#f7f3ea00, #f7f3ea 12px); }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .laid .leaf:has(.army) { width: calc(100vw - 40px); padding-top: 18px; }
+  .laid .margin:has(~ .leaf .army) { background: #f7f3eaf0; }
+  .army footer { position: static; }
+}
+@media (max-width: 760px) {
   .army .roll > li { grid-template-columns: minmax(0, 1fr) 150px; padding: 10px 0; row-gap: 6px; }
   .ranks { width: 150px; }
   .army h1 span { display: block; margin: 0; }
   .army nav { gap: 0 18px; }
   .army nav small { width: 100%; }
-  .army nav button { min-height: 34px; }
+  .army nav button { min-height: 44px; }
   .army .away { margin-left: 0; }
   .army footer { position: static; flex-direction: column; align-items: stretch; gap: 14px; }
 }
