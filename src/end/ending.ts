@@ -73,7 +73,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const count = (side: Side) => lostBy(scenario, recording, side).toLocaleString("en");
   box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><div class="told"><ol></ol><div class="here"><button class="again">Watch this moment</button><button class="branch">New orders from here</button></div></div><div class="ways"><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
-  find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
+  find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title.replace(/^The /, "the ")}`;
   find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
   if (ways.note) find("header").append(Object.assign(document.createElement("p"), { className: "note", textContent: ways.note }));
   find<HTMLButtonElement>(".main").onclick = ways.plan;
