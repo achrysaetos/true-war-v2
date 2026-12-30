@@ -44,8 +44,8 @@ const armies: Division[] = [
   division(1, "horse-left", LINE, -165, { of: ["allied-horse"], abreast: 4, ...HORSE, gap: 20, units: cut("horse-left", "Allied horse", 4) }),
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-/** The Romans came through an icy river before breakfast, after a night of snow. Their lines of maniples take turns, which lets the foot last longer than one body would, and the Gauls have only just joined Hannibal. */
-const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9, ...(unit.group === "velites" ? {} : { quality: unit.kind === "cavalry" ? 1.2 : 1.65 }) } : unit.group === "celts" ? { ...unit, quality: 0.9 } : unit));
+/** The Romans came through an icy river before breakfast, after a night of snow. Their lines of maniples take turns, which lets the foot last longer than one body would, and the Gauls have only just joined Hannibal. Mago waits for the fight to begin. */
+const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9, ...(unit.group === "velites" ? {} : { quality: unit.kind === "cavalry" ? 1.2 : 1.55 }) } : unit.group === "celts" ? { ...unit, quality: 0.9 } : unit.group === "mago" ? { ...unit, ambush: true } : unit));
 
 const plan = (side: Side, order: (id: string, here: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
@@ -85,7 +85,7 @@ export const trebia: Scenario = {
   date: "December, 218 BC",
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  other: { goal: { holds: 0, until: 330 } },
+  other: { goal: { holds: 0, until: 300 } },
   armies: [
     {
       name: "Carthage", general: "Hannibal",

@@ -21,7 +21,7 @@ export const trials: Trial[] = [
   { name: "Hannibal's plan", wins: true, plan: trebia.armies[0].plan },
   { name: "The Gauls give ground, and the wings close", wins: true, plan: draw(each(celts, by(-90))) },
   { name: "The elephants go for the horse", wins: true, plan: draw({ "elephants-left": { target: "horse-right" }, "elephants-right": { target: "horse-left" } }) },
-  { name: "Mago's horse rides round by the river", wins: null, plan: draw({ "mago-horse": { path: [place(500, -330), place(490, -60), place(110, 0)] } }) },
+  { name: "Mago's horse rides round by the river", wins: true, plan: draw({ "mago-horse": { path: [place(500, -330), place(490, -60), place(110, 0)] } }) },
   { name: "Mago never comes out", wins: null, plan: draw(each(mago, stay)) },
   { name: "The horse guards the ends of the line", wins: false, plan: draw(each(horse, stay)) },
   { name: "Everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at, facing } }) => [unit, { path: [v(at.x + 300 * Math.cos(facing), at.y + 300 * Math.sin(facing))] }]))) },
@@ -36,10 +36,12 @@ const watch = { "triarii-1": () => ({ path: [place(230, -150)] }), "triarii-2": 
 /** What the other side's leader could draw. */
 export const others: Trial[] = [
   { name: "Sempronius's plan", wins: false, plan: rome({}) },
-  { name: "Nobody moves", wins: null, plan: rome({ "": stay }) },
+  { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
   { name: "Everyone straight ahead", wins: false, plan: rome({ "": west(390) }) },
-  { name: "The triarii watch the thorns", wins: true, plan: rome(watch) },
+  { name: "The triarii watch the thorns", wins: null, plan: rome(watch) },
   { name: "The horse stands back beside the triarii", wins: null, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
+  { name: "The horse stands back, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
+  { name: "All the horse on the right wing, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ at: place(290, 240) }), ...watch }) },
   { name: "The army waits by the river, its horse behind it", wins: null, plan: rome({ "": stay, "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
   { name: "The left horse searches the thorns, the triarii watch them", wins: true, plan: rome({ "horse-left": () => ({ target: "mago-horse" }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
   { name: "The horse goes for Mago together", wins: null, plan: rome({ "horse-left": () => ({ target: "mago-horse" }), "horse-right": () => ({ target: "mago-horse" }) }) },

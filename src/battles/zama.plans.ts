@@ -21,12 +21,12 @@ export const groups: [string, RegExp][] = [
 export const trials: Trial[] = [
   { name: "Scipio's plan", wins: true, plan: zama.armies[0].plan },
   { name: "Lanes, and the triarii stay behind the legions", wins: null, plan: draw(each(["triarii-right", "triarii-left"], () => ({ path: [] }))) },
-  { name: "The horse rides straight for Hannibal's back", wins: null, plan: draw({ laelius: { path: [place(330, -190), place(250, -380), place(60, -300), place(60, 55)] }, "masinissa-2": { path: [place(-460, -100), place(-460, -330), place(-60, -330), place(0, 40)] } }) },
-  { name: "The triarii swing round both ends", wins: true, plan: draw({ "triarii-right": { path: [place(-195, 180), place(-195, 20), place(-110, 60)] }, "triarii-left": { path: [place(195, 180), place(195, 20), place(110, 60)] } }) },
+  { name: "The horse rides straight for Hannibal's back", wins: true, plan: draw({ laelius: { path: [place(330, -190), place(250, -380), place(60, -300), place(60, 55)] }, "masinissa-2": { path: [place(-460, -100), place(-460, -330), place(-60, -330), place(0, 40)] } }) },
+  { name: "The triarii lengthen the line and go no farther", wins: null, plan: draw({ "triarii-right": { path: [place(-175, 200), place(-130, 118)] }, "triarii-left": { path: [place(175, 200), place(140, 118)] } }) },
   { name: "Lanes, but the horse guards the ends of the line", wins: false, plan: draw(each(horse, () => ({ path: [] }))) },
   { name: "No lanes: the legions stand shoulder to shoulder", wins: false, plan: draw(closed) },
   { name: "No lanes, and everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { ...closed[unit], path: [v((closed[unit]?.at ?? at).x, at.y - 300)] }]))) },
-  { name: "Lanes, and everyone attacks at once", wins: null, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y - 300)] }]))) },
+  { name: "Lanes, and everyone attacks at once", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y - 300)] }]))) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
 
@@ -42,7 +42,7 @@ export const others: Trial[] = [
   { name: "Hannibal's plan", wins: false, plan: carthage({}) },
   { name: "Nobody moves", wins: false, plan: carthage({ "": stay }) },
   { name: "Everyone straight ahead", wins: null, plan: carthage({ "": down(200) }) },
-  { name: "The elephants aim at the maniples", wins: true, plan: carthage(herds) },
+  { name: "The elephants aim at the maniples", wins: null, plan: carthage(herds) },
   { name: "The veterans guard the rear", wins: null, plan: carthage({ veterans: down(-60) }) },
   { name: "Elephants at the maniples, veterans at the rear", wins: true, plan: carthage({ ...herds, veterans: down(-60) }) },
   { name: "The elephants go for the horse", wins: true, plan: carthage({ "elephants-1": () => ({ target: "masinissa-2" }), "elephants-2": () => ({ target: "masinissa-1" }), "elephants-3": () => ({ target: "laelius" }), "elephants-4": () => ({ target: "laelius" }) }) },

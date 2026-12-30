@@ -60,8 +60,8 @@ const scipio = plan(0, (id, here) => {
   if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-170, -50)] };
   if (id === "legions-1") return { path: [at(-165, 30)] };
   if (id === "legions-5") return { path: [at(172, 30)] };
-  if (id === "triarii-right") return { path: [at(-175, 200), at(-130, 118)] };
-  if (id === "triarii-left") return { path: [at(175, 200), at(140, 118)] };
+  if (id === "triarii-right") return { path: [at(-195, 180), at(-195, 20), at(-110, 60)] };
+  if (id === "triarii-left") return { path: [at(195, 180), at(195, 20), at(110, 60)] };
   return {};
 });
 
