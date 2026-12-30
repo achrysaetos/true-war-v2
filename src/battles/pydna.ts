@@ -92,7 +92,10 @@ export const pydna: Scenario = {
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
   // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope.
-  other: { plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : o)) },
+  other: {
+    goal: { holds: 0, until: 420 },
+    plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : o)),
+  },
   armies: [
     {
       name: "Rome", general: "Paullus",
@@ -103,7 +106,7 @@ export const pydna: Scenario = {
     {
       name: "Macedon", general: "Perseus",
       story: 
-        "You are Perseus, king of Macedon. A fight over a runaway animal has brought both armies down to the stream. Your phalanx sweeps away whatever stands before its pikes, but struck in the side it is helpless. Beyond the stream the hills will pull it apart, and Rome has elephants on your left.",
+        "You are Perseus, king of Macedon. A fight over a runaway animal has brought both armies down to the stream. Your phalanx sweeps away whatever stands before its pikes, but struck in the side it is helpless. Beyond the stream the hills will pull it apart, and Rome has elephants on your left. Drive him into his camp before evening, 7:00 from now.",
       strength: men(1), zone: { min: v(20, 445), max: v(898, 740) }, plan: perseus,
     },
   ],
