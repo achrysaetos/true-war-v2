@@ -157,7 +157,8 @@ export function move(war: Battle) {
       const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
       // Half at a time, or a unit between two enemies would be thrown to and fro.
       const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
-      const to = friends ? [mayPush(war, a, o.x, o.y), mayPush(war, b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
+      const to: [number, number][] = friends ? [mayPush(war, a, o.x, o.y), mayPush(war, b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
+      if (friends && war.ways) for (const [k, u] of [a, b].entries()) to[k] = dry(war.ways, u, to[k]);
       // Rounded, so that the sum is the same in whatever order the units are listed.
       pushX[i] += trim(to[0][0] * most * share);
       pushY[i] += trim(to[0][1] * most * share);
@@ -182,11 +183,11 @@ function fit(war: Battle, b: Body, ways: Ways) {
   const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
   const now = b.halfWidth * 2;
   // Whoever waits keeps his front, and whoever fights does not give any of it up.
-  if ((b.doing === "support" || b.doing === "fight") && width < now) return;
-  if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
+  const keeps = (b.doing === "support" || b.doing === "fight") && width < now;
+  if (!keeps && Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
   // It keeps to the middle as far as its front needs.
-  const half = width / 2 + 1;
-  const aside = left < half ? Math.max(0, Math.min(half - left, right - half)) : right < half ? -Math.max(0, Math.min(half - right, left - half)) : 0;
+  const half = (keeps ? now : width) / 2 + 1;
+  const aside = left + right < 2 * half ? (right - left) / 2 : left < half ? Math.max(0, Math.min(half - left, right - half)) : right < half ? -Math.max(0, Math.min(half - right, left - half)) : 0;
   // At a corner it is going round, the way itself keeps clear of the ground beside it.
   if (b.via && b.next < b.route.length && b.doing !== "support") return;
   // Close to the side of an enemy it goes for, it has picked its place already.
@@ -196,6 +197,14 @@ function fit(war: Battle, b: Body, ways: Ways) {
   const step = clamp(aside, -most, most);
   shift(war, b, b.fy * step, -b.fx * step);
   if (b.next >= b.route.length && b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
+}
+
+/** Where the ground beside a unit lets friends push it: not into water or up a cliff. */
+function dry(ways: Ways, b: Body, [x, y]: [number, number]): [number, number] {
+  const aside = y * b.fx - x * b.fy;
+  if (Math.abs(aside) < 0.05) return [x, y];
+  const [left, right] = ways.beside(b, b.fx, b.fy, b.halfDepth, b.halfDepth, b.halfWidth + 3);
+  return (aside > 0 ? left : right) > b.halfWidth + 2 ? [x, y] : [x + aside * b.fy, y - aside * b.fx];
 }
 
 /** Where a friend may push a unit: not back out of its fight, only along its front. */

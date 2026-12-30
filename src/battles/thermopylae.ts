@@ -60,7 +60,7 @@ export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = 
   spartans: { at: at(18, 12), facing: WEST, path: [] },
   "thespians-1": { at: at(45, 35), facing: WEST, path: [] },
   "thespians-2": { at: at(60, 85), facing: WEST, path: [] },
-  thebans: { at: at(70, 60) },
+  thebans: { at: at(60, 130) },
 };
 const gate = leonidas.map(({ start, path, ...o }): Order => {
   const { path: way = path, ...stands } = GATE[o.unit] ?? {};
