@@ -43,6 +43,8 @@ const MEET = 1.4, HEAVE = 2.2;
 const POINTS = 4.2, LEVEL = 5, PICK = 13, INSIDE = 0.15;
 /** Metres that elephants and chariots press on into the ranks before them, and most metres from the front of a body to the middle of its first rank. */
 const INTO = 5, FRONT = 2.5;
+/** Ranks by which each file of a wedge stands behind the one nearer the middle: version 1's own. */
+const SWEPT = 0.5;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
 const STRAY = [0.1, 0.12];
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
@@ -392,13 +394,21 @@ export class Drill {
   }
   /** Fills a company's files from the front with these men, rank by rank. */
   private fill(b: Body, c: Company, men: number[]): void {
-    const { files } = b.plan;
-    men.forEach((i, k) => {
-      const rank = Math.floor(k / files), row = Math.min(files, men.length - rank * files);
-      this.along[i] = ((k % files) - (row - 1) / 2) * b.file;
-      this.deep[i] = rank;
-    });
+    let i = 0;
+    for (const row of this.places(b, men.length)) for (const [along, deep] of row) (this.along[men[i]] = along), (this.deep[men[i++]] = deep);
     c.lost = 0;
+  }
+  /** The places of so many men of one company, row by row from the front and each row from left to right: metres from the middle, and how many ranks deep. */
+  private places(b: Body, men: number): [along: number, deep: number][][] {
+    const { files } = b.plan;
+    if (!b.unit.wedge) return Array.from({ length: Math.ceil(men / files) }, (_, deep) => Array.from({ length: Math.min(files, men - deep * files) }, (_, k, row = Math.min(files, men - deep * files)) => [(k - (row - 1) / 2) * b.file, deep]));
+    // each file stands back from the one nearer the middle, and is as much shorter, so that the rear is level
+    const back = Array.from({ length: files }, (_, f) => Math.abs(f - (files - 1) / 2) * SWEPT), rear = [...back], rows: [number, number][][] = [];
+    for (let n = 0; n < men; n++) {
+      const f = rear.indexOf(Math.min(...rear)), deep = rear[f]++;
+      (rows[Math.floor(deep)] ??= []).push([(f - (files - 1) / 2) * b.file, deep]);
+    }
+    return rows.map((row) => row.sort((p, q) => p[0] - q[0]));
   }
   /** Where a company is gone, the ones behind it move up. */
   private close(b: Body): void {
@@ -642,7 +652,7 @@ export class Drill {
   private reform(b: Body, s: UnitState, t: number): void {
     b.slotted = t;
     b.settled = false;
-    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y, { abreast, files } = b.plan;
+    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y, { abreast } = b.plan;
     const ahead = (i: number): number => (this.x[i] - ax) * c + (this.y[i] - ay) * n, side = (i: number): number => (this.x[i] - ax) * n - (this.y[i] - ay) * c;
     const men = b.companies.map((): number[] => []), mean = (of: number[], where: (i: number) => number): number => of.reduce((sum, i) => sum + where(i), 0) / of.length;
     for (const i of b.living) men[this.in[i]].push(i);
@@ -651,7 +661,8 @@ export class Drill {
     for (let line = 0; line * abreast < order.length; line++) order.slice(line * abreast, (line + 1) * abreast).sort((p, q) => p.side - q.side).forEach(({ m }, column) => ((m.line = line), (m.column = column)));
     for (const { m, of } of order) {
       of.sort((p, q) => ahead(q) - ahead(p));
-      this.fill(b, m, Array.from({ length: Math.ceil(of.length / files) }, (_, k) => of.slice(k * files, (k + 1) * files).sort((p, q) => side(p) - side(q))).flat());
+      let from = 0;
+      this.fill(b, m, this.places(b, of.length).flatMap((row) => of.slice(from, (from += row.length)).sort((p, q) => side(p) - side(q))));
     }
   }
 

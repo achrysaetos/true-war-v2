@@ -25,6 +25,8 @@ export interface Unit {
   men: number;
   /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
   quality?: number;
+  /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */
+  wedge?: boolean;
   /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
   group?: string;
   /** How its men are ranked. Left out, they stand in one solid block. */
