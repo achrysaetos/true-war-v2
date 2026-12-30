@@ -20,9 +20,9 @@ import { examine, type Fault, FAULTS, margin, shrink } from "./faults.ts";
 const { values: ask } = parseArgs({ options: { battles: { type: "string", default: "300" }, from: { type: "string", default: "0" }, rules: { type: "string", default: resolve(import.meta.dirname, "..") }, out: { type: "string" }, show: { type: "string", default: "20" }, battle: { type: "string" }, trials: { type: "boolean" }, case: { type: "string" } } });
 const load = (file: string) => import(pathToFileURL(resolve(ask.rules, file)).href);
 const { simulate } = (await load("rules/simulate.ts")) as { simulate: Simulate };
-const { every } = (await load("battles/all.ts")) as { every: Scenario[] };
+const { battles } = (await load("battles/all.ts")) as { battles: Scenario[] };
 /** A battle can be hunted by its id before it is offered to players. */
-const reals = ask.battle ? [((await load(`battles/${ask.battle}.ts`)) as Record<string, Scenario>)[ask.battle]] : every;
+const reals = ask.battle ? [((await load(`battles/${ask.battle}.ts`)) as Record<string, Scenario>)[ask.battle]] : battles;
 const pick = (n: number) => draw(n, reals, Boolean(ask.battle));
 
 /** Faults that look alike are counted together. */
