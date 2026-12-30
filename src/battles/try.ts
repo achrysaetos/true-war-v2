@@ -8,7 +8,7 @@ const groups: [string, RegExp][] = [
   ["all", /./],
   ["horse", /hasdrubal|numidians/],
   ["Libyans", /libyans/],
-  ["centre", /gauls|iberians/],
+  ["centre", /centre/],
 ];
 const shifts: Vec[] = [{ x: 0, y: 15 }, { x: 0, y: -15 }, { x: 15, y: 0 }, { x: -15, y: 0 }];
 const fight = (plan: Plan) => simulate(cannae, [plan, cannae.armies[1].plan]).outcome;
