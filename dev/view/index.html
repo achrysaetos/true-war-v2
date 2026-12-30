@@ -63,7 +63,7 @@
     let url = "";
     for (let k = 0; k < 2; k++) {
       field.show(recording, time);
-      if (pose) camera.jump({ ...pose, x: (pose.x - scenario.ground.width / 2) * K, y: (pose.y - scenario.ground.height / 2) * K }), stage.draw(time * K, performance.now());
+      if (pose) camera.jump({ ...pose, x: corner.x + pose.x * K, y: corner.y + pose.y * K }), stage.draw(time * K, performance.now());
       url = await picture();
     }
     return { url };

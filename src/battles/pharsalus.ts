@@ -6,9 +6,11 @@ const v = (x: number, y: number): Vec => ({ x, y });
 
 /**
  * Version 1 fought Pharsalus with a sixth of the men. Here everything is √6 as long, so that every man Caesar counted
- * stands on the field, and a metre of the rules is a metre of version 1's map, whose middle is the middle of the field.
+ * stands on the field, and a metre of the rules is a metre of version 1's map.
  */
-const SCALE = Math.sqrt(6), WIDTH = 1000, HEIGHT = 760, CORNER = v((-WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
+const SCALE = Math.sqrt(6), WIDTH = 880, HEIGHT = 680;
+/** Where on the land the field lies: Pompey's right and Caesar's left stand by the river, and beyond the open side is room to ride. */
+const MIDDLE = v(60 * SCALE, 0), CORNER = v(MIDDLE.x - (WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
 
 /** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
 const division = (side: Side, group: string, x: number, y: number, heading: number, { gap, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
@@ -54,20 +56,20 @@ export const drawnUp = plan(0, () => ({}));
 export const caesar: Plan = plan(0, (id, at) => {
   if (/front/.test(id)) return { path: [v(at.x, at.y + 180)] };
   if (/second/.test(id)) return { path: [v(at.x, at.y + 200)] };
-  if (id.startsWith("third")) return { path: [v(at.x, at.y + 220)] };
-  if (id === "horse") return { path: [v(at.x + 100, at.y - 130)] };
-  if (id === "runners") return { path: [v(610, 190)], target: "labienus-2" };
+  if (id.startsWith("third")) return { path: [v(at.x, at.y + 60)] };
+  if (id === "horse") return { path: [v(at.x + 20, at.y - 150)] };
+  if (id === "runners") return { path: [v(490, 150)], target: "labienus-2" };
   return {};
 });
 
 /** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides round their open side. */
 const ride: Record<string, Partial<Order>> = {
-  "labienus-1": { path: [v(700, 290)], target: "right-front-2" },
-  "labienus-2": { path: [v(745, 290), v(640, 215)], target: "right-second-2" },
-  "labienus-3": { path: [v(700, 330)], target: "right-front-2" },
-  "labienus-4": { path: [v(745, 330), v(640, 215)], target: "right-second-2" },
-  archers: { path: [v(710, 335)] },
-  slingers: { path: [v(710, 365)] },
+  "labienus-1": { path: [v(600, 300)], target: "right-second-2" },
+  "labienus-2": { path: [v(690, 330), v(660, 190), v(540, 170)], target: "right-second-2" },
+  "labienus-3": { path: [v(710, 380), v(680, 240), v(560, 210)], target: "right-second-2" },
+  "labienus-4": { path: [v(710, 360), v(690, 180), v(540, 150)], target: "right-second-1" },
+  archers: { path: [v(590, 295)] },
+  slingers: { path: [v(590, 325)] },
 };
 const pompey = plan(1, (id, at) => ride[id] ?? (/second|third/.test(id) ? { path: [v(at.x, at.y - (id.includes("third") ? 40 : 20))] } : {}));
 
@@ -80,10 +82,10 @@ export const pharsalus: Scenario = {
   story:
     "Romans face Romans. You are Caesar, with half as many legionaries as Pompey and one rider to his seven. All his horse stands on one wing, and it will come for your open side. Take six cohorts out of your line and have them waiting there.",
   scale: SCALE,
-  ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT),
+  ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
   armies: [
-    { name: "Caesar", general: "Caesar", strength: men(0), zone: { min: v(205, 30), max: v(960, 345) }, plan: caesar },
-    { name: "Pompey", general: "Pompey", strength: men(1), zone: { min: v(205, 415), max: v(960, 740) }, plan: pompey },
+    { name: "Caesar", general: "Caesar", strength: men(0), zone: { min: v(80, 10), max: v(840, 305) }, plan: caesar },
+    { name: "Pompey", general: "Pompey", strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey },
   ],
   units,
   groups: {
