@@ -27,6 +27,10 @@ fn hash2(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 4375
 fn seed(look: u32, k: u32) -> f32 { return hash1(look ^ (k * 0x9E3779B9u)); }
 fn smooth01(x: f32) -> f32 { let t = clamp(x, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 fn ramp(a: f32, b: f32, x: f32) -> f32 { return smooth01((x - a) / (b - a)); }
+/** What a bank of fog looks like at a distance where nothing shows through it: white, but from above it the far end of it fades into the air. */
+fn fogWhite(haze: vec3f, above: f32, d: f32) -> vec3f { return mix(haze, vec3f(0.95, 0.965, 0.98), 0.75 * (1.0 - above * (1.0 - exp(-d / 450.0)))); }
+/** Whether an eye is above a bank of fog, 0 to 1, so many metres over its upper edge. */
+fn aboveFog(over: f32) -> f32 { return smoothstep(0.0, 8.0, over); }
 fn noise2(p: vec2f) -> f32 {
   let i = floor(p); let f = p - i; let u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash2(i), hash2(i + vec2f(1, 0)), u.x), mix(hash2(i + vec2f(0, 1)), hash2(i + vec2f(1, 1)), u.x), u.y);
