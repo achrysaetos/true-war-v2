@@ -98,7 +98,7 @@ function watching(from = 0) {
   const back = element("button", { textContent: "Change the plan", onclick: planning });
   page.replaceChildren(heading(scenario.title, ""), bar(pause, element("div", { className: "line" }, ...marks, line), back));
   tick = (seconds) => {
-    if (!paused) time = Math.min(end, time + seconds);
+    if (!paused) time = Math.min(end, time + seconds * field.pace());
     line.value = String(time);
     field.show(recording, time);
     if (time >= end) ending();

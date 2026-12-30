@@ -24,6 +24,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
   return {
     toScreen,
     toGround,
+    pace: () => 1,
     look: (how) => (mode = how),
     sound: (on) => sound.on(on),
     dispose() {

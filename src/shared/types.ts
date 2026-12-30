@@ -19,7 +19,7 @@ export interface Unit {
   name: string;
   kind: Kind;
   people: string;
-  /** Men standing on the field, one figure each. */
+  /** Its strength in the rules. The field shows more: see `stands`. */
   men: number;
   /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
   quality?: number;
@@ -63,8 +63,8 @@ export interface Scenario {
   date: string;
   /** What the player reads before planning, in a sentence or two. */
   story: string;
-  /** How many real men one man on the field stands for. */
-  stands: number;
+  /** Real metres to a metre of the field, and real seconds to a second as watched from above. The rules never read it. */
+  scale: number;
   ground: Ground;
   armies: [Army, Army];
   units: Unit[];
@@ -73,11 +73,16 @@ export interface Scenario {
 export interface Army {
   name: string;
   general: string;
+  /** Real men on the field, shared out over its units by their `men`. Each of them is drawn. */
+  strength: number;
   /** Where this side may set up. */
   zone: { min: Vec; max: Vec };
   /** What history did. The enemy fights by it, and the player starts from it. */
   plan: Plan;
 }
+
+/** How many real men one man of the rules stands for. */
+export const stands = ({ armies, units }: Scenario, side: Side) => armies[side].strength / units.reduce((n, u) => n + (u.side === side ? u.men : 0), 0);
 
 /** "support" stands close behind a friend's fight, "fallBack" gives ground in order, "pursue" goes after a beaten enemy. */
 export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot" | "fallBack" | "pursue" | "rout" | "gone";
@@ -144,6 +149,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
+  /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */
+  pace(): number;
   /** Sound may start only after a click. */
   sound(on: boolean): void;
   dispose(): void;

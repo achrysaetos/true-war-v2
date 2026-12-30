@@ -47,7 +47,7 @@ export const cannae: Scenario = {
   date: "2 August 216 BC",
   story:
     "Rome has brought the largest army it ever raised, and it will come straight at your centre. You are Hannibal. You have fewer foot, better horse, and Libyan veterans to place where they hurt most.",
-  stands: 12,
+  scale: 3.6,
   ground: {
     width: 1000,
     height: 700,
@@ -57,8 +57,8 @@ export const cannae: Scenario = {
     ],
   },
   armies: [
-    { name: "Carthage", general: "Hannibal", zone: { min: v(120, 40), max: v(920, 340) }, plan: straightAhead },
-    { name: "Rome", general: "Varro", zone: { min: v(120, 420), max: v(920, 680) }, plan: varro },
+    { name: "Carthage", general: "Hannibal", strength: 50_000, zone: { min: v(120, 40), max: v(920, 340) }, plan: straightAhead },
+    { name: "Rome", general: "Varro", strength: 76_000, zone: { min: v(120, 420), max: v(920, 680) }, plan: varro },
   ],
   units,
 };

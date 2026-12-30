@@ -54,9 +54,9 @@ export function battle(name: string, pieces: Record<string, Piece>): Case {
     name,
     plans,
     scenario: {
-      id: "made-up", title: name, date: "", story: "", stands: 1, units,
+      id: "made-up", title: name, date: "", story: "", scale: 1, units,
       ground: { width: WIDTH, height: HEIGHT, areas: [] },
-      armies: [{ name: "Blue", general: "", zone, plan: plans[0] }, { name: "Red", general: "", zone, plan: plans[1] }],
+      armies: [{ name: "Blue", general: "", strength: 1000, zone, plan: plans[0] }, { name: "Red", general: "", strength: 1000, zone, plan: plans[1] }],
     },
   };
 }

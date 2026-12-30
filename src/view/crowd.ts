@@ -322,6 +322,16 @@ export class Crowd {
     });
   }
 
+  /** Takes the men of some units anew from the frame that is on the graphics chip already. */
+  replace(units: number[]): void {
+    const now = this.rec.around(0);
+    if (!now || this.pair !== now.a.tick) return;
+    for (const u of units) {
+      const { first, count } = this.rec.roster.units[u]!, { words } = now.a, at = first * WORDS * 4;
+      for (const s of new Set(this.ringAt)) this.gpu.device.queue.writeBuffer(this.samples, s * this.count * WORDS * 4 + at, words.buffer as ArrayBuffer, words.byteOffset + at, count * WORDS * 4);
+    }
+  }
+
   /** How far through a stride a man is drawn, 0 to 1: his left foot comes down at 0 and his right at 0.5. */
   step(i: number): number {
     const s = this.odo[i * 2]! + (this.odo[i * 2 + 1]! - this.odo[i * 2]!) * this.blend + this.offbeat[i]!;

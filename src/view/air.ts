@@ -131,12 +131,12 @@ export class Air {
   }
 
   private raise(out: Puffs, t: number, eye: V3, reach: number): void {
-    const U = this.rec.units, R = this.rec.roster, dry = R.scenario.ground.dust ?? 0.5;
+    const R = this.rec.roster, dry = R.scenario.ground.dust ?? 0.5;
     const now = Math.floor(t);
     for (let age = 0; age < LIFE; age++) {
-      const second = now - age, row = U[second];
+      const second = now - age, row = this.rec.bodies(second);
       if (!row) continue;
-      const before = U[second - 2];
+      const before = this.rec.bodies(second - 2);
       for (const m of row) {
         const card = R.units[m.unit]!, horse = R.kinds[card.kind]!.mounted, p = before?.[m.unit];
         const speed = p ? Math.hypot(m.x - p.x, m.y - p.y) / 2 : 0, stir = (horse ? 1.5 : 0.42) * clamp(speed / (horse ? 4 : 1.4), 0, 1.6) + (horse ? 0.5 : 0.30) * m.contact + 0.55 * clamp(m.running / Math.max(20, card.count));

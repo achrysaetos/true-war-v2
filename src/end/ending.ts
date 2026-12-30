@@ -1,6 +1,6 @@
 import "./ending.css";
 import { corners } from "../shared/formation.ts";
-import type { FieldView, Recording, Scenario, Vec } from "../shared/types.ts";
+import { stands, type FieldView, type Recording, type Scenario, type Vec } from "../shared/types.ts";
 import { type Moment, moments, tell, type Words } from "./moments.ts";
 
 export interface Ending {
@@ -42,11 +42,11 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
 
   const box = document.createElement("section");
   box.className = "ending";
-  const count = (side: 0 | 1) => (lost[side] * scenario.stands).toLocaleString("en");
+  const count = (side: 0 | 1) => (Math.round((lost[side] * stands(scenario, side)) / 100) * 100).toLocaleString("en");
   box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="ways"><button class="again">Watch this moment</button><button class="main">Change the plan</button></div></footer>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
-  find("p").textContent = `${why} ${armies[0].name} lost ${count(0)} men, ${armies[1].name} ${count(1)}.`;
+  find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
   find<HTMLButtonElement>(".main").onclick = ways.plan;
   const again = find<HTMLButtonElement>(".again");
   again.hidden = !told.length;
