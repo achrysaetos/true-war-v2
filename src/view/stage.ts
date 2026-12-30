@@ -28,10 +28,13 @@ export class BattleStage {
     });
     device.addEventListener("uncapturederror", (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
     await dressed;
-    return new BattleStage(canvas, device, rec, wardrobe, await country);
+    const { vendor, architecture, description } = adapter.info;
+    return new BattleStage(canvas, device, rec, wardrobe, await country, description || [vendor, architecture].join(" ").trim() || "unknown chip");
   }
 
   readonly camera: Camera;
+  /** The graphics chip, as far as the browser tells. */
+  readonly machine: string;
   /** Scales the picture's resolution; lowered automatically when a computer cannot keep up. */
   private scale = 1;
   readonly pace = new Pace();
@@ -57,9 +60,12 @@ export class BattleStage {
   private color!: GPUTexture;
   private depth!: GPUTexture;
   private last = performance.now();
+  /** Whether the picture before this moment was left standing, so that the time since then says nothing about speed. */
+  private rested = false;
   private sway = 0;
 
-  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe, country: Country) {
+  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe, country: Country, machine: string) {
+    this.machine = machine;
     this.canvas = canvas;
     this.device = device;
     this.rec = rec;
@@ -166,14 +172,22 @@ export class BattleStage {
     return [e.eye[0] + d[0] * k, e.eye[1] + d[1] * k];
   }
 
+  /** Leaves the last picture standing for a moment in which nothing has moved. */
+  rest(clock: number): void {
+    this.sway += Math.min(0.1, (clock - this.last) / 1000);
+    this.last = clock;
+    this.rested = true;
+  }
+
   /** Draws the battle at a second of it. False, with nothing drawn, while the men of that second are still being worked out. */
   draw(t: number, clock: number): boolean {
     const gone = clamp((clock - this.last) / 1000), dt = Math.min(gone, 0.1);
-    if (this.pace.frame(clock - this.last)) this.scale = QUALITY[this.pace.level]!.scale;
+    if (!this.rested && this.pace.frame(clock - this.last)) this.scale = QUALITY[this.pace.level]!.scale;
     this.resize();
     this.crowd.detail = QUALITY[this.pace.level]!.detail;
     this.crowd.share = QUALITY[this.pace.level]!.men;
     this.last = clock;
+    this.rested = false;
     this.sway += dt;
     const now = this.crowd.seek(t);
     if (!now) return false;
@@ -212,7 +226,7 @@ export class BattleStage {
     this.shots.update(t, e.eye);
 
     const enc = this.device.createCommandEncoder();
-    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone);
+    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone, 1 / (c.distance * pixel), f[75]!);
     this.crowd.countShadows(enc);
     this.land.prepare(enc, this.frameGroup, { eye: e.eye, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, day.sun);
     this.shadowViews.forEach((v, k) => {

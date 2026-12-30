@@ -1,4 +1,5 @@
 import type { Gpu } from "./gpu.ts";
+import type { Cut } from "./figure.ts";
 import { hash1 } from "./math.ts";
 import { caster, opaque, STAIN } from "./gpu.ts";
 import { CUTTER } from "./dress.ts";
@@ -8,7 +9,7 @@ import { CULL, FIGURE, FIGURES, MARK, SHAFT, SHAFTS } from "./wgsl/crowd.ts";
 import { POSE } from "./wgsl/pose.ts";
 
 export interface FigureFile {
-  figures: { name: string; variant: number; lods: { v: number; nv: number; i: number; ni: number }[] }[];
+  figures: { name: string; variant: number; lods: Cut[] }[];
 }
 const LODS = 5;
 const POSED = 24000;
@@ -77,6 +78,18 @@ function markMesh(mount: Mount): { v: Float32Array; i: Uint16Array } {
   return { v: new Float32Array(v), i: new Uint16Array(ix) };
 }
 
+/** What is left of a man or a horse who is hardly a point high: the back or shoulders seen from above, and one upright sheet for a slanting view. */
+function speckMesh(mount: 0 | 1): { v: Float32Array; i: Uint16Array } {
+  const [part, x0, x1, y0, y1, top] = mount ? [3, -0.22, 0.22, -0.78, 1.1, 1.3] : [1, -0.27, 0.25, -0.12, 0.31, 1.42];
+  const flat = [[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]].flatMap((p) => [...p, part, 0, 0, 1, 0]), x = mount ? 0 : x0, X = mount ? 0 : x1, y = mount ? y0 : 0.1, Y = mount ? y1 : 0.1;
+  const upright = [[x, y, 0], [X, Y, 0], [X, Y, top + 0.2], [x, y, top + 0.2]].flatMap((p) => [...p, part, 0, 0, 1, 0]);
+  return { v: new Float32Array([...flat, ...upright]), i: new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]) };
+}
+/** Points on the screen to a metre below which men and horses are drawn as specks. */
+const SPECK = 1.2;
+/** Metres above the ground from where a man's shadow has faded out. */
+const SHADELESS = 5200;
+
 /** `Blow.part` when it struck his horse. */
 const HORSE = 4;
 
@@ -115,6 +128,10 @@ export class Crowd {
   private shaftGroup!: GPUBindGroup;
   private readonly mesh: GPUBuffer;
   private readonly marks: { v: GPUBuffer; i: GPUBuffer; n: number }[];
+  /** The same for `Mount` 0 and 1 from very far off. */
+  private readonly specks: { v: GPUBuffer; i: GPUBuffer; n: number }[];
+  private specky = false;
+  private shaded = true;
   private readonly quad: GPUBuffer;
   private cullPipe!: GPUComputePipeline;
   private posePipe!: GPUComputePipeline;
@@ -254,7 +271,9 @@ export class Crowd {
     const kindBuffer = gpu.filled("kinds", kinds, U.STORAGE), lookBuffer = gpu.filled("looks", looks, U.STORAGE);
     this.slots = gpu.filled("slots", this.first, U.UNIFORM);
     this.mesh = gpu.filled("figures", new Uint8Array(bin), U.VERTEX | U.INDEX);
-    this.marks = ([0, 1, 2, 3] as const).map(markMesh).map((m) => ({ v: gpu.filled("mark", m.v, U.VERTEX), i: gpu.filled("mark", m.i, U.INDEX), n: m.i.length }));
+    const laid = (m: ReturnType<typeof markMesh>): (typeof this.marks)[number] => ({ v: gpu.filled("mark", m.v, U.VERTEX), i: gpu.filled("mark", m.i, U.INDEX), n: m.i.length });
+    this.marks = ([0, 1, 2, 3] as const).map((m) => laid(markMesh(m)));
+    this.specks = ([0, 1] as const).map((m) => laid(speckMesh(m)));
     this.quad = gpu.filled("quad", new Uint16Array([0, 1, 2, 2, 1, 3]), U.INDEX);
 
     const C = GPUShaderStage.COMPUTE, V = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
@@ -528,8 +547,10 @@ export class Crowd {
   }
 
   private parting = false;
-  /** First pass of a frame: who is where, who is seen, and every bone of those near enough to have them. */
-  prepare(enc: GPUCommandEncoder, clearing: number, dt: number): void {
+  /** First pass of a frame: who is where, who is seen, and every bone of those near enough to have them. `sharp` is how many points a metre takes on the screen where the camera looks, `up` how high the camera is. */
+  prepare(enc: GPUCommandEncoder, clearing: number, dt: number, sharp: number, up: number): void {
+    this.specky = sharp < SPECK;
+    this.shaded = up < SHADELESS;
     this.parting = clearing > 0;
     const q = this.gpu.device.queue, F = this.worn.length;
     this.first.set(this.ringAt, 0);
@@ -539,7 +560,7 @@ export class Crowd {
     reach[6] = this.share;
     reach.set([this.detail, dt / 0.45, clearing, 1 / this.interval], 8);
     q.writeBuffer(this.slots, 0, this.first as Uint32Array<ArrayBuffer>);
-    this.worn.forEach((w, f) => (this.template[(f * LODS + 4) * 5] = this.marks[w.mount]!.n));
+    this.worn.forEach((w, f) => (this.template[(f * LODS + 4) * 5] = this.mark(w).n));
     q.writeBuffer(this.args, 0, this.template as Uint32Array<ArrayBuffer>);
     q.writeBuffer(this.jobs, 0, new Uint32Array(2));
     const p = enc.beginComputePass({ label: "men" });
@@ -591,7 +612,11 @@ export class Crowd {
     p.setBindGroup(2, this.cascades[cascade]!);
     this.each(p, cascade === 0 ? 0 : 1, cascade === 0 ? 2 : 3, 1);
   }
+  private mark({ mount }: Worn): (typeof this.marks)[number] {
+    return (this.specky ? this.specks[mount] : undefined) ?? this.marks[mount]!;
+  }
   drawShade(p: GPURenderPassEncoder): void {
+    if (!this.shaded) return;
     p.setPipeline(this.shadePipe);
     p.setBindGroup(1, this.drawGroup);
     p.setIndexBuffer(this.quad, "uint16");
@@ -614,7 +639,7 @@ export class Crowd {
     p.setBindGroup(1, this.drawGroup);
     p.setPipeline(this.markPipe);
     this.worn.forEach((w, f) => {
-      const m = this.marks[w.mount]!;
+      const m = this.mark(w);
       p.setVertexBuffer(0, m.v);
       p.setIndexBuffer(m.i, "uint16");
       p.setVertexBuffer(1, this.list, (this.first[12 + f * 4]! + 4 * w.count) * 8, w.count * 8);
