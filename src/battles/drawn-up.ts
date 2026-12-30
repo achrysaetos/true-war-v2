@@ -61,6 +61,12 @@ const MEN = {
   "eastern-horse-48": { kind: "cavalry", spacing: [1.7, 3.4], quality: 1 },
   "archer-48": { kind: "skirmisher", spacing: [1.8, 2.2] },
   "slinger-48": { kind: "skirmisher", spacing: [2.6, 3] },
+  "legionary-52": { kind: "heavy", spacing: [0.95, 1.3] },
+  scorpion: { kind: "engines", spacing: [3, 3], worth: 10 },
+  "german-horse-52": { kind: "cavalry", spacing: [1.7, 3.4] },
+  "gaul-52": { kind: "light", spacing: [0.98, 1.4] },
+  "gaul-town-52": { kind: "light", spacing: [0.98, 1.4], quality: 0.85 },
+  "gaul-archer-52": { kind: "bowmen", spacing: [1.8, 2.2] },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
 } satisfies Record<string, { kind: Kind; spacing: [number, number]; quality?: number; worth?: number }>;
 export type Soldier = keyof typeof MEN;
