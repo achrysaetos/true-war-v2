@@ -126,15 +126,15 @@ function end(war: Battle, b: Body, say: Say) {
   if (b.kind.speed === 0) return say("stand", "over");
   if (b.unit.side !== war.winner) return war.time < b.yields ? say("stand", "over") : walkOff(war, b, say, "march", "over");
   const { within, pace } = RULES.follows;
-  const [j] = war.closest(b, war.sides[1 - b.unit.side], (foe) => (foe.doing === "rout" ? gapTo(foe, b.x, b.y) : Infinity));
-  if (j < 0) return say("stand", "over");
-  const foe = war.bodies[j];
-  if (b.kind.beast || gapTo(foe, b.x, b.y) > within) {
-    lookAt(b, foe);
-    return say("stand", "over");
+  let [near, least] = [-1, within];
+  for (const j of war.sides[1 - b.unit.side]) {
+    const foe = war.bodies[j], metres = foe.doing === "rout" ? gapTo(foe, b.x, b.y) : Infinity;
+    if (metres < least || (near >= 0 && metres === least && war.nearer(b, j, near))) [near, least] = [j, metres];
   }
+  if (near < 0 || b.kind.beast) return say("stand", "over");
+  const foe = war.bodies[near];
   go(war, b, foe.x, foe.y, b.kind.speed * pace);
-  return say("pursue", "over", j);
+  return say("pursue", "over", near);
 }
 
 /** Horse rides after the enemy it has broken for a few seconds, unless another strikes it. */
