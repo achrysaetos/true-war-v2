@@ -13,8 +13,8 @@ export type Orders = Readonly<Record<string, Order>>;
 /** What the hand has hold of. Everything a player can do is one of these. */
 export type Grip =
   | { on: "body"; unit: string }
-  /** The arrow by its head, or by its middle: then `rest` stays and the line is bent between the two. */
-  | { on: "arrow"; unit: string; kept: Vec[]; rest?: Vec[] }
+  /** The arrow by its head, or by its middle: then `rest` stays and the line is bent between the two. `foe` is the enemy it lies on there. */
+  | { on: "arrow"; unit: string; kept: Vec[]; rest?: Vec[]; foe?: string }
   /** The front of whoever is picked, laid out from where the hand began to where it is. */
   | { on: "front" }
   | { on: "ground"; foe?: string };
@@ -23,8 +23,13 @@ export type Sheet = { orders: Orders; picked: string[] };
 /** Units that act as one: a wing, a line, or a unit that was taken out. They share one arrow. */
 export type Piece = { units: string[]; places: Vec[]; frame: Block; path: Vec[]; target?: string };
 
+/** Metres between men who still belong to one body. */
+const CLOSE = 45;
 /** Within four degrees counts as straight. */
 const STRAIGHT = Math.PI / 45;
+
+/** Metres one line may stand before another and still be level with it. */
+const LEVEL = 3;
 
 /** Reach and slack are in screen pixels, so that they feel the same on every screen. */
 export class Hand {
@@ -37,7 +42,7 @@ export class Hand {
   private readonly field: Zone;
   /** Where each of ours may set up. */
   private readonly homes: Map<string, Zone>;
-  private readonly enemy: Orders;
+  readonly enemy: Orders;
   /** Rivers, and whatever else no foot can cross. */
   private readonly barred: Barred;
   private readonly ways: Ways | null;
@@ -187,10 +192,10 @@ export class Hand {
   }
 
   /** One frame round several units. */
-  private frame(orders: Order[]): Block {
+  private frame(orders: Order[], towards?: number): Block {
     const blocks = orders.map((o) => this.block(o));
     const sum = blocks.reduce((all, b) => add(all, heading(b.facing)), point(0, 0));
-    const facing = blocks.length === 1 || Math.hypot(sum.x, sum.y) < 1e-6 ? blocks[0].facing : angleOf(sum);
+    const facing = towards ?? (blocks.length === 1 || Math.hypot(sum.x, sum.y) < 1e-6 ? blocks[0].facing : angleOf(sum));
     const [ahead, right] = [heading(facing), rightOf(facing)];
     const span = (axis: Vec) => {
       const reach = blocks.map((b) => [dot(b.at, axis),
@@ -229,11 +234,11 @@ export class Hand {
     // On the unit itself an arrow must be right under the hand to come before it.
     // The head of somebody else's arrow does not come before the man it lies on.
     const covered = body?.off === 0 && spot && !chosen(spot.of) && !spot.of.units.includes(body.unit);
-    if (spot && !covered && spot.off <= (body?.off === 0 ? Math.min(near, 8 * this.metres) : near)) return spot.grip;
+    const foe = this.enemyAt(p)?.[0].unit, on = foe && { foe };
+    if (spot && !covered && spot.off <= (body?.off === 0 ? Math.min(near, 8 * this.metres) : near)) return { ...spot.grip, ...on };
     if (body) return { on: "body", unit: body.unit };
 
-    const foe = this.enemyAt(p)?.[0].unit;
-    let best: Grip = { on: "ground", ...(foe && { foe }) };
+    let best: Grip = { on: "ground", ...on };
     let least = near * 0.7;
     for (const piece of [...pieces].sort((a, b) => Number(chosen(b)) - Number(chosen(a)))) {
       const { units, frame, path } = piece;
@@ -249,7 +254,7 @@ export class Hand {
         while (rest.length > 1 && loose(rest[0])) rest.shift();
         // Near its head the whole arrow is meant, not a bend.
         best = apart(line.at(-1)!, spotOn) < 40 * this.metres
-          ? { on: "arrow", unit: units[0], kept: line.slice(0, -1) } : { on: "arrow", unit: units[0], kept, rest };
+          ? { on: "arrow", unit: units[0], kept: line.slice(0, -1), ...on } : { on: "arrow", unit: units[0], kept, rest, ...on };
       }
     }
     return best;
@@ -408,10 +413,56 @@ export class Hand {
   }
 
   /**
+   * The frame of men who stand close together but look different ways, as a hollow square does, and nothing for a line. Its
+   * front is where most of them look, and the first of them when as many look elsewhere. Men in a fight look at their enemy,
+   * which makes no such body of them.
+   */
+  private shape(orders: Orders, ids: string[]): Block | undefined {
+    const blocks = ids.map((id) => this.block(orders[id]));
+    const off = (a: Block, b: Block) => Math.abs(wrap(a.facing - b.facing));
+    const much = blocks.map((b) => blocks.reduce((sum, o) => sum + (off(b, o) < Math.PI / 12 ? o.width : 0), 0));
+    const front = blocks[much.findIndex((n) => n > Math.max(...much) - 1)];
+    if (blocks.every((b) => off(b, front) < Math.PI / 4) || ids.some((id) => this.isFighting(id))) return undefined;
+    const wide = blocks.map((b) => ({ ...b, width: b.width + CLOSE, depth: b.depth + CLOSE }));
+    const near = new Set([wide[0]]);
+    for (const a of near) for (const b of wide) if (!near.has(b) && parting(a, b)) near.add(b);
+    return near.size === wide.length ? this.frame(ids.map((id) => orders[id]), front.facing) : undefined;
+  }
+
+  /** The same body with its front laid elsewhere. It grows or shrinks as a whole, as far as nobody comes to stand on another. */
+  private turned(orders: Orders, ids: string[], frame: Block, from: Vec, to: Vec): Map<string, Order["start"]> {
+    const facing = this.facing(from, to), by = wrap(facing - frame.facing);
+    const at = (size: number) => {
+      const middle = add(add(from, rightOf(facing), ((this.down ? -1 : 1) * frame.width * size) / 2), heading(facing), (-frame.depth * size) / 2);
+      return new Map(ids.map((id) => {
+        const { start } = orders[id];
+        return [id, { at: add(middle, turn(minus(start.at, frame.at), by), size), facing: wrap(start.facing + by), width: start.width * size }];
+      }));
+    };
+    const limits = ids.map((id) => ({ min: this.limits(id).min / orders[id].start.width, max: this.limits(id).max / orders[id].start.width }));
+    const wanted = Math.min(...limits.map((l) => l.max), Math.max(apart(from, to) / frame.width, ...limits.map((l) => l.min)));
+    const presses = (a: Block, b: Block) => {
+      const off = parting(a, b);
+      return off ? Math.hypot(off.x, off.y) : 0;
+    };
+    const fits = (places: Map<string, Order["start"]>) => {
+      const now = ids.map((id) => this.block({ ...orders[id], start: places.get(id)! })), before = ids.map((id) => this.block(orders[id]));
+      return now.every((a, i) => now.slice(0, i).every((b, k) => presses(a, b) <= presses(before[i], before[k]) + 1));
+    };
+    for (let step = 0; step < 10; step++) {
+      const places = at(wanted + ((1 - wanted) * step) / 10);
+      if (fits(places)) return places;
+    }
+    return at(1);
+  }
+
+  /**
    * Where everyone stands when their front runs from one place towards another. They keep their order from left to right and
    * their lines behind each other. Lines that were picked together come up beside each other.
    */
   private abreast(orders: Orders, ids: string[], from: Vec, to: Vec): Map<string, Order["start"]> {
+    const shape = this.shape(orders, ids);
+    if (shape) return this.turned(orders, ids, shape, from, to);
     const all = this.frame(ids.map((id) => orders[id]));
     const facing = this.facing(from, to);
     const [ahead, right] = [heading(facing), rightOf(facing)];
@@ -467,13 +518,20 @@ export class Hand {
       backs.set(m.id, before.length ? Math.max(...before.map((o) => backs.get(o.id)! + deep(o.id) + m.behind - o.behind - o.depth)) : m.behind * wider);
     }
     const fronts = new Map<Part, number>();
-    for (const { parts } of columns) {
-      let last: { part: Part; back: number } | undefined;
-      for (const part of parts.sort((a, b) => b.front - a.front)) {
-        const front = last ? last.back + Math.max(3, last.part.front - last.part.frame.depth - part.front) : 0;
-        fronts.set(part, front);
-        last = { part, back: front + Math.max(...men.filter((m) => m.part === part).map((m) => backs.get(m.id)! + deep(m.id))) };
-      }
+    const placed: { part: Part; back: number }[] = [];
+    /** How far back a line has to stand, to be clear of those it stands behind. From the nearest of them it keeps its distance. */
+    const clear = (part: Part) => {
+      const before = placed.filter((o) => Math.min(o.part.right + o.part.shift, part.right + part.shift) - Math.max(o.part.left + o.part.shift, part.left + part.shift) > 1);
+      const gaps = before.map((o) => o.part.front - o.part.frame.depth - part.front), nearest = Math.min(...gaps);
+      return Math.max(0, ...before.map((o, i) => o.back + (gaps[i] === nearest ? Math.max(3, nearest) : 3)));
+    };
+    const waiting = parts.toSorted((a, b) => b.front - a.front);
+    while (waiting.length) {
+      // Lines that stood level stay level.
+      const rank = waiting.splice(0, waiting.filter((part) => waiting[0].front - part.front < LEVEL).length);
+      const front = Math.max(...rank.map(clear));
+      for (const part of rank) fronts.set(part, front);
+      placed.push(...rank.map((part) => ({ part, back: front + Math.max(...men.filter((m) => m.part === part).map((m) => backs.get(m.id)! + deep(m.id))) })));
     }
     return new Map(men.map((m) => {
       const back = fronts.get(m.part)! + backs.get(m.id)! + deep(m.id) / 2;
