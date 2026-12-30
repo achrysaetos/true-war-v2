@@ -57,7 +57,7 @@ export function chooser(turn: (id: string) => void): Leaf {
       h("div", { class: "fields", role: "group", "aria-label": "Field" }, ...[...GROUNDS].map(([id, { battle }]) => h("button", { "aria-pressed": id === ground, onclick: () => pick(id) }, battle.title))),
       h("div", { class: "hosts" }, army(0), army(1)),
       h("div", { class: "ways" }, h("button", { class: "main", onclick: to("own/battle") }, "Draw up my army"),
-        h("div", { class: "aside" }, h("button", { class: "across", onclick: to("own/enemy") }, enemy ? "Change where the enemy stands" : "Place the enemy first"), h("button", { class: "across", onclick: to("") }, "Back to the atlas"))),
+        h("div", { class: "aside" }, h("button", { class: "across", onclick: to("own/enemy") }, enemy ? "Change where the enemy stands" : "Place the enemy first"), h("button", { class: "across", onclick: to("friend/own") }, "Play it against a friend"), h("button", { class: "across", onclick: to("") }, "Back to the atlas"))),
     );
   }
   write();

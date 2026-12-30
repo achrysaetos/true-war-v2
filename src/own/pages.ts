@@ -1,5 +1,6 @@
 import { type Page, openBattle } from "../app/battle.ts";
 import { bar, element, find, heading } from "../app/dom.ts";
+import { ownBattle } from "../friends/desk.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { simulate } from "../rules/simulate.ts";
 import { led } from "../shared/led.ts";
@@ -15,12 +16,13 @@ const to = (address: string) => (location.hash = address);
 export async function battleOwn(): Promise<Page> {
   const general = new Worker(new URL("./general.worker.ts", import.meta.url), { type: "module" });
   try {
-    const scenario = await new Promise<Scenario>((done, fail) => {
+    const drawn = await new Promise<Scenario>((done, fail) => {
       general.onmessage = ({ data }) => done(data);
       general.onerror = fail;
       general.postMessage(kept());
     });
-    return await openBattle({ scenario, keep: "own", onward: () => [{ label: "Change the armies", go: () => to("own") }] });
+    const { scenario, send } = ownBattle(kept(), drawn);
+    return await openBattle({ scenario, keep: "own", onward: (plan, recording) => [...send(plan, recording), { label: "Change the armies", go: () => to("own") }] });
   } finally {
     general.terminate();
   }
