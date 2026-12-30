@@ -3,8 +3,12 @@ import { test } from "node:test";
 import { newcomer, win, winAt } from "./won.ts";
 
 test("a win with one's own plan is not lost to a later one with the general's", () => {
-  const kept: Record<string, string> = {};
-  Object.assign(globalThis, { localStorage: Object.assign(Object.create({ getItem: (k: string) => kept[k] ?? null, setItem(k: string, v: string) { this[k] = kept[k] = v; } })) });
+  // Like the browser's, it lists what it holds and hides its methods.
+  const localStorage: Record<string, unknown> = Object.create({
+    getItem(this: Record<string, unknown>, name: string) { return this[name] ?? null; },
+    setItem(this: Record<string, unknown>, name: string, value: string) { this[name] = value; },
+  });
+  Object.assign(globalThis, { localStorage });
   assert.equal(winAt("cannae"), undefined);
   assert.equal(newcomer(), true);
   win("cannae", "given");
@@ -13,6 +17,6 @@ test("a win with one's own plan is not lost to a later one with the general's", 
   win("cannae", "given");
   assert.equal(winAt("cannae"), "drawn");
   assert.equal(winAt("cannae-rome"), undefined);
-  localStorage.setItem("plan-cannae", "{}");
+  localStorage["plan-cannae"] = "{}";
   assert.equal(newcomer(), false);
 });
