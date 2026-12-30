@@ -53,22 +53,22 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(703, 220), v(554, 352), v(590, 551)], target: "darius" },
+  "companions-1": { path: [v(741, 247), v(545, 372), v(557, 589)], target: "darius" },
   "companions-2": { path: [v(695, 281), v(630, 461), v(574, 419)], target: "darius" },
-  lancers: { path: [v(710, 207)], target: "left-horse" },
-  "reserve-1": { path: [v(228, 215)], target: "nabarzanes-rear-1" },
-  "reserve-3": { path: [v(650, 277)], target: "cardaces-rear-1" },
-  archers: { path: [v(663, 276)], target: "bowmen" },
   "hypaspists-1": { path: [v(552, 261)], target: "cardaces-left-2" },
   "hypaspists-2": { path: [v(606, 138)], target: "cardaces-left-1" },
   "phalanx-right-1": { target: "greeks-3" },
-  "phalanx-right-2": { target: "greeks-2" },
-  "phalanx-left-1": { target: "cardaces-right" },
+  "phalanx-right-2": { path: [v(367, 229)], target: "greeks-2" },
+  "phalanx-left-1": { path: [v(271, 145)], target: "cardaces-right" },
   "phalanx-left-2": { target: "greeks-3" },
-  "reserve-2": { target: "greeks-1" },
   "thessalians-1": { path: [v(354, 25), v(230, 70), v(195, 91)], target: "nabarzanes-rear-1" },
-  "allied-horse": { target: "nabarzanes-1" },
   "thessalians-2": { path: [v(375, 40), v(185, 36), v(20, 198)] },
+  "allied-horse": { target: "nabarzanes-1" },
+  lancers: { path: [v(710, 207)], target: "left-horse" },
+  archers: { path: [v(663, 276)], target: "bowmen" },
+  "reserve-1": { path: [v(224, 177)], target: "nabarzanes-rear-1" },
+  "reserve-2": { path: [v(422, 121)], target: "greeks-1" },
+  "reserve-3": { path: [v(676, 260)], target: "cardaces-rear-1" },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
@@ -77,10 +77,11 @@ const kept = alexander.map((o): Order => (o.unit.startsWith("phalanx") ? { unit:
 
 /** Darius waits behind the bank, and his horse rides over by the sea: some round the end of the line, the rest at the flank of the pikes. */
 const sallies: Record<string, Partial<Order>> = {
-  "nabarzanes-1": { path: [v(224, 194)], target: "hypaspists-2" },
-  "nabarzanes-2": { path: [v(26, 187)], target: "thracians" },
-  "nabarzanes-rear-1": { path: [v(232, 222)] },
+  "nabarzanes-1": { path: [v(201, 165)], target: "companions-2" },
+  "nabarzanes-2": { path: [v(82, 184)], target: "thracians-rear" },
+  "nabarzanes-rear-1": { path: [v(222, 193)] },
   "nabarzanes-rear-2": { target: "thracians-rear" },
+  "left-horse": { path: [v(685, 360)] },
 };
 const darius = plan(1, (id) => sallies[id] ?? {});
 

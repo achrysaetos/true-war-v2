@@ -50,33 +50,37 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he rides off to the right behind his guards, the Persian horse beside Darius rides after him, and he turns back through the hole it leaves. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(895, 25), v(1016, 57), v(801, 46), v(635, 160), v(642, 262), v(616, 581)], target: "darius" },
+  "companions-1": { path: [v(895, 25), v(1016, 57), v(801, 46), v(635, 160), v(642, 262), v(601, 625)], target: "darius" },
   "companions-2": { path: [v(897, 30), v(930, 80), v(806, 138), v(744, 74), v(657, 168), v(572, 377), v(669, 596), v(693, 758)], target: "darius" },
-  hypaspists: { path: [v(548, 634)], target: "darius" },
-  "phalanx-right-1": { path: [v(567, 672)] },
-  "phalanx-right-2": { path: [v(575, 606)] },
+  hypaspists: { path: [v(647, 280)] },
+  "phalanx-right-1": { path: [v(536, 614)] },
+  "phalanx-right-2": { path: [v(558, 168)] },
   "phalanx-left-1": { path: [v(490, 330)] },
-  "phalanx-left-2": { path: [v(523, 330)] },
+  "phalanx-left-2": { path: [v(526, 303)] },
+  "allied-horse": { path: [v(417, 271)] },
   agrianians: { path: [v(909, 100)] },
-  "right-guard-horse": { path: [v(937, 216)] },
-  "second-line-1": { path: [v(228, 240)] },
-  "second-line-2": { path: [v(768, 227)] },
-  "second-line-3": { path: [v(826, 100)] },
+  "javelin-men": { path: [v(685, 348)] },
+  "right-guard-horse": { path: [v(913, 235)] },
+  "second-line-1": { path: [v(153, 303)] },
+  "second-line-2": { path: [v(787, 198)] },
+  "second-line-3": { path: [v(804, 172)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
 /** Against a player who leads Darius, the pikes wait by the shield-bearers and leave him an opening, while the horse of the right guard rides wide round his line. If everybody storms forward, it is behind him. */
 const waits: Record<string, Partial<Order>> = {
-  hypaspists: { path: [v(730, 250)] },
+  "companions-1": { path: [v(895, 25), v(1016, 57), v(801, 46), v(635, 160), v(642, 262), v(616, 581)], target: "darius" },
+  hypaspists: { path: [v(754, 291)] },
   "phalanx-right-1": { path: [v(658, 124)] },
   "phalanx-right-2": {},
   "phalanx-left-1": {},
   "phalanx-left-2": {},
   "thessalians-1": { path: [v(466, 243)] },
-  "thessalians-2": { path: [v(545, 163)] },
+  "thessalians-2": { path: [v(509, 207)] },
+  "allied-horse": {},
   agrianians: { path: [v(826, 184)] },
   "javelin-men": { target: "chariots-right" },
-  "right-guard-horse": { path: [v(937, 216), v(1100, 60), v(1090, 400), v(900, 640)], target: "darius" },
+  "right-guard-horse": { path: [v(937, 216), v(1100, 60), v(1105, 444), v(900, 640)], target: "darius" },
   "left-guard-foot": { path: [v(343, 125)] },
   "second-line-1": {},
   "second-line-2": { path: [v(648, 59)] },
@@ -118,7 +122,7 @@ export const gaugamela: Scenario = {
   ],
   units,
   // Whoever leads Darius has to break Alexander, not only outlast him.
-  other: { goal: { holds: 0, until: 300 }, plan: patient },
+  other: { goal: { holds: 0, until: 270 }, plan: patient },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists" } },
