@@ -3,8 +3,8 @@
  * that draws or sounds reads it.
  */
 
-import type { Drives } from "./dress.ts";
 import type { Land } from "../ground/land.ts";
+import type { Drives } from "./dress.ts";
 import type { LandName } from "../ground/lands.ts";
 
 export const NOBODY = 0xffffffff;

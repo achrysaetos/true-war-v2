@@ -29,7 +29,7 @@ export const createField: CreateField = paint;
 /** The same, with its workings within reach of `dev/view`. */
 export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; direct?: () => Director | null }> {
   // the rules and the plan have metres of their own; everything the stage draws is in real ones
-  const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, corner = cornerOf(scenario), { scenario: scenery, ground } = scene(scenario);
+  const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, corner = cornerOf(scenario), { scenario: scenery, ground } = await scene(scenario);
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
