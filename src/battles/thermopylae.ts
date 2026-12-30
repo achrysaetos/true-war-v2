@@ -5,7 +5,9 @@ import { type Division, drawUp } from "./drawn-up.ts";
  * Places are real metres on version 1's map, where the wall meets the road at 0, 0: x runs east along the road and y north
  * to the sea. `SCALE` of them make a metre of the field.
  */
-const SCALE = 1.75, CORNER: Vec = { x: -1100, y: -550 };
+const SCALE = 1.75, CORNER: Vec = { x: -800, y: -440 };
+/** The field ends soon after the last places anybody needs, so that units are large enough to take hold of. */
+const SIZE = { x: 1670, y: 1000 };
 type Place = [x: number, y: number];
 export const at = (x: number, y: number): Vec => ({ x: (x - CORNER.x) / SCALE, y: (y - CORNER.y) / SCALE });
 const all = (...points: Place[]) => points.map(([x, y]) => at(x, y));
@@ -49,10 +51,10 @@ const plan = (side: Side, way: (id: string, group: string) => Place[]): Plan =>
   placed.flatMap(({ unit, at: place, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at: place, facing, width }, path: all(...way(unit.id, unit.group!)) }] : []));
 
 /** Out in front of the wall with 1,400 men, and the allies sent home, as on the last day. It loses: finding something better is the game. */
-const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[560, 200], [900, 360], [1099, 502]] } as Record<string, Place[]>)[group] ?? []);
+const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[560, 200], [720, 262], [869, 330]] } as Record<string, Place[]>)[group] ?? []);
 
 /** Up the pass nation after nation, two blocks side by side as long as the shore is wide, then down the coast after whoever is left. */
-const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [900, 360], [1099, 502]];
+const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [720, 262], [869, 330]];
 const lanes = (north: number): Place[] => [[-300, -42 + north], [-200, -14 + north], ...PASS];
 /** The Immortals come down behind the wall meanwhile. */
 const MOUNTAIN: Place[] = [[720, -260], [860, -170], [720, -40], [630, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
@@ -63,12 +65,12 @@ export const thermopylae: Scenario = {
   title: "Thermopylae",
   date: "480 BC",
   story:
-    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening.",
+    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, five and a half minutes from now.",
   scale: SCALE,
   goal: { holds: 0, until: 330 },
   ground: {
-    width: 2200 / SCALE,
-    height: 1100 / SCALE,
+    width: SIZE.x / SCALE,
+    height: SIZE.y / SCALE,
     areas: [
       // The sea.
       { kind: "sea", outline: all([-1100, -112], [-880, -103], [-640, -62], [-520, -34], [-400, -12], [-240, 18], [-120, 27], [-40, 20], [0, 18], [30, 45], [50, 95], [90, 150], [130, 172], [240, 165], [360, 200], [520, 220], [680, 245], [760, 320], [840, 420], [1000, 460], [1100, 530], [1100, 550], [-1100, 550]) },
@@ -83,7 +85,7 @@ export const thermopylae: Scenario = {
   },
   armies: [
     { name: "The Greeks", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(480, 200) }, plan: leonidas },
-    { name: "Persia", general: "Xerxes", strength: 10700, zone: { min: at(-1000, -480), max: at(960, 200) }, plan: xerxes },
+    { name: "Persia", general: "Xerxes", strength: 10700, zone: { min: at(-790, -430), max: at(860, 200) }, plan: xerxes },
   ],
   units: placed.map((p) => p.unit),
   groups: {
