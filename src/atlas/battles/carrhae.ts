@@ -5,6 +5,7 @@ export default {
   ...spot(39.03, 36.86),
   id: "carrhae",
   where: "Upper Mesopotamia, on the open plain",
+  lure: "Ten thousand riders against forty thousand men on foot.",
   sheets: ["carrhae", "carrhae-near"],
   look: spot(37.2, 35.7),
   span: 13,

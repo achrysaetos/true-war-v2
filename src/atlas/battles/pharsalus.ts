@@ -5,6 +5,7 @@ export default {
   ...spot(22.34, 39.35),
   id: "pharsalus",
   where: "The plain of the Enipeus, Thessaly",
+  lure: "Romans against Romans, and seven horsemen to your one.",
   osm: true,
   sheets: ["pharsalus", "pharsalus-near"],
   look: spot(20.6, 40.0),

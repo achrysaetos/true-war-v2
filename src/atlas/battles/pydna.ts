@@ -5,6 +5,7 @@ export default {
   ...spot(22.606, 40.372),
   id: "pydna",
   where: "The coast of Macedonia, below Mount Olympus",
+  lure: "Nothing stops the pikes from the front. Find another way in.",
   sheets: ["pydna", "pydna-near"],
   look: spot(22.25, 40.2),
   span: 5,

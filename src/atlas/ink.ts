@@ -24,6 +24,9 @@ interface Road {
 export type Box = [number, number, number, number];
 export const crosses = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 const INKS = { madder: "#b23a2e", woad: "#2c4f93" };
+/** Whether one box lies in the other. */
+export const inside = (a: Box, b: Box) => a[0] > b[0] && a[1] > b[1] && a[2] < b[2] && a[3] < b[3];
+export const around = (x: number, y: number, by: number): Box => [x - by, y - by, x + by, y + by];
 /** Guessed: the width of a letter in the small names. */
 const LETTER = 7.4;
 /** Guessed: the same for the note that goes with the army, and the places beside the army where it can stand, best first. */
@@ -35,6 +38,8 @@ export class Ink {
   readonly el = svg("svg", { class: "atlas-ink", "aria-hidden": "true" });
   /** Where the stops of the march are named, whether the army has come there yet or not. */
   labels: Box[] = [];
+  /** Where the letters of seas and countries stand. */
+  letters: Box[] = [];
   private note: Box | null = null;
   private beside = BESIDE[0];
   private names: { name: Name; path?: SVGElement; text: SVGElement; dot?: SVGElement }[] = [];
@@ -60,18 +65,21 @@ export class Ink {
     this.el.append(writing, this.marching, this.when);
   }
 
-  show(place: BattlePlace) {
-    this.roads = place.marches.map(road);
+  /** A battle on the way that has a name of its own on the map, one of `known`, is not written twice. */
+  show(place: BattlePlace, known: Spot[]) {
+    const twice = (s: Stop) => s.fought && known.some((k) => Math.hypot(k.x - s.x, k.y - s.y) < 0.4);
+    this.roads = place.marches.map((m) => road({ ...m, stops: m.stops.map((s) => (twice(s) ? { ...s, name: undefined, fought: false } : s)) }));
     this.marching.replaceChildren(...this.roads.flatMap((r) => [r.halo, r.guess, r.sure, r.column, ...r.stops.flatMap((s) => [s.mark, s.label])]));
   }
 
-  /** `drawn` is how much of the marches has happened, `strength` fades them out on the way down, and towns give way to the `words` that stand on the map already. */
-  draw(v: View, l: Lens, w: number, h: number, drawn: number, strength: number, words: Box[]) {
+  /** `drawn` is how much of the marches has happened, `strength` fades them out on the way down, and towns give way to the `words` that stand on the map already. `room` is the part of the map that nothing covers. */
+  draw(v: View, l: Lens, w: number, h: number, drawn: number, strength: number, words: Box[], room: Box) {
     this.el.setAttribute("viewBox", `0 0 ${w} ${h}`);
     const at = (p: Spot): [number, number] => {
       const q = project(l, v, p) ?? [-9, -9];
       return [q[0] * w, q[1] * h];
     };
+    this.letters = [];
     const taken = this.note ? [...words, this.note] : words;
     for (const n of this.names) this.write(n, v, at, w, taken);
     this.labels = [];
@@ -83,15 +91,18 @@ export class Ink {
       for (const s of r.stops) {
         const here = smooth(s.t - 0.002, s.t + 0.03, t) * (s.stop.name || s.stop.fought ? 1 : 0);
         s.mark.setAttribute("opacity", String(here));
-        s.label.setAttribute("opacity", String(here * (1 - smooth(30, 60, v.span))));
         const [x, y] = at(s.stop);
         const side = s.stop.side ?? "right";
+        // A name that the edge would cut is left out.
+        let whole = true;
         if (s.stop.name && strength) {
           const long = s.stop.name.length * LETTER;
           const from = x + (side === "left" ? -11 - long : side === "right" ? 11 : -long / 2);
           const foot = y + (side === "above" ? -8 : side === "below" ? 27 : 9);
-          this.labels.push([from, foot - 17, from + long, foot]);
+          whole = from > 0 && from + long < w;
+          if (whole) this.labels.push([from, foot - 17, from + long, foot]);
         }
+        s.label.setAttribute("opacity", String(whole ? here * (1 - smooth(30, 60, v.span)) : 0));
         if (!here) continue;
         s.mark.setAttribute("transform", `translate(${x} ${y})`);
         s.label.setAttribute("x", String(x + (side === "left" ? -11 : side === "right" ? 11 : 0)));
@@ -108,10 +119,16 @@ export class Ink {
       const [x, y] = latest.at;
       const long = latest.text.length * NOTE;
       const box = ([dx, dy]: [number, number]): Box => [x + dx - (dx < 0 ? long : 0), y + dy - 15, x + dx + (dx < 0 ? 0 : long), y + dy + 5];
-      const free = (b: Box) => b[0] > 0 && b[2] < w && ![...words, ...this.labels].some((o) => crosses(o, [b[0] - 6, b[1], b[2] + 6, b[3]]));
+      // The map fades towards the text, and a note there could not be read.
+      const clear: Box = [room[0] && room[0] + 90, ...(room.slice(1) as [number, number, number])];
+      const free = (b: Box) => inside(b, clear) && ![...words, ...this.labels].some((o) => crosses(o, [b[0] - 6, b[1], b[2] + 6, b[3]]));
       // It stays on its side of the army for as long as it can.
-      if (!free(box(this.beside))) this.beside = BESIDE.find((d) => free(box(d))) ?? this.beside;
+      if (!free(box(this.beside))) {
+        const places = BESIDE.filter((d) => free(box(d)));
+        this.beside = places.find((d) => !this.letters.some((o) => crosses(o, box(d)))) ?? places[0] ?? this.beside;
+      }
       this.note = box(this.beside);
+      if (!free(this.note)) this.when.setAttribute("opacity", "0");
       this.when.setAttribute("x", String(this.note[0]));
       this.when.setAttribute("y", String(this.note[3] - 5));
     } else this.note = null;
@@ -119,14 +136,15 @@ export class Ink {
 
   private write(n: Ink["names"][number], v: View, at: (p: Spot) => [number, number], w: number, words: Box[]) {
     const [wide, narrow] = n.name.spans;
-    const seen = (1 - smooth(wide * 0.8, wide, v.span)) * smooth(narrow, narrow * 1.5, v.span);
+    const points = n.name.at.map(at);
+    const away = points.every(([x]) => x < -300 || x > w + 300);
+    const seen = away ? 0 : (1 - smooth(wide * 0.8, wide, v.span)) * smooth(narrow, narrow * 1.5, v.span);
     n.text.setAttribute("opacity", seen.toFixed(3));
     n.dot?.setAttribute("opacity", seen.toFixed(3));
     if (!seen) return;
-    const points = n.name.at.map(at);
-    if (points.every(([x]) => x < -300 || x > w + 300)) return;
     if (n.path) {
       n.path.setAttribute("d", curve(points));
+      for (const [i, [x, y]] of points.slice(0, -1).entries()) for (let k = 0; k <= 8; k++) this.letters.push(around(x + ((points[i + 1][0] - x) * k) / 8, y + ((points[i + 1][1] - y) * k) / 8, 9));
       const length = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
       // Letters open out to fill their curve, as engravers spaced them.
       const room = (length * 0.97) / n.name.text.length;
@@ -138,7 +156,8 @@ export class Ink {
       const [x, y] = points[0];
       n.dot!.setAttribute("cx", String(x));
       n.dot!.setAttribute("cy", String(y));
-      if (words.some((b) => crosses(b, [x - 3, y - 8, x + 7 + n.name.text.length * LETTER, y + 8]))) {
+      const long = n.name.text.length * LETTER;
+      if (x + 7 + long > w || words.some((b) => crosses(b, [x - 3, y - 8, x + 7 + long, y + 8]))) {
         n.text.setAttribute("opacity", "0");
         n.dot!.setAttribute("opacity", "0");
       }
