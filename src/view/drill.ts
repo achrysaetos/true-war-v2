@@ -53,6 +53,8 @@ const INTO = 5, FRONT = 2.5;
 const SWEPT = 0.5;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
 const STRAY = [0.1, 0.12];
+/** Battle seconds in which a marching column becomes a line: as long as the rules hold it for ragged. Its companies set off one after another, at so many times their walk. */
+const FORMING = 6, AFTER = 0.5, BRISK = 1.6;
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 
 /** One of the bodies of men a unit is drawn up in. Its men are numbered one after another. */
@@ -95,6 +97,8 @@ interface Body {
   /** Second until which it cheers. */
   cheers: number;
   slotted: number;
+  /** Second at which it began to form a line out of its column. */
+  formed: number;
   /** Everybody stands in his place, so there is nothing to work out until the body moves. */
   settled: boolean;
   /** Its men lie in wait. */
@@ -199,7 +203,7 @@ export class Drill {
     this.bodies = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
       const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
-      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, low: false, beside: [-1, -1] };
+      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, formed: -Infinity, settled: false, low: false, beside: [-1, -1] };
     });
     this.scenario = scenario;
     this.dry = new Dry(scenario);
@@ -264,6 +268,7 @@ export class Drill {
       b.broke = b.left = Infinity;
       b.cheers = -1;
       b.slotted = t;
+      b.formed = -Infinity;
       b.settled = false;
       b.companies.forEach((c) => ((c.living = b.each), (c.ahead = 0)));
       for (let i = b.first; i < b.first + b.count; i++) {
@@ -576,6 +581,8 @@ export class Drill {
       this.dress(u, now, HEAVE * this.dt);
       if (b.settled && same && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
       b.low = low;
+      // the rules have the whole column in line at once, and the men need time to get there
+      if (b.unit.column && s.width > before[u].width * 1.2 && t > b.formed + FORMING * this.scale) b.formed = t;
       if (this.draw(b, s)) this.reform(b, s, t);
       this.keep(b, u, now[u], vx, vy, t, this.out(u, now));
       if (!same) b.settled = false;
@@ -653,11 +660,12 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. */
   private keep(b: Body, u: number, s: UnitState, ux: number, uy: number, t: number, out: number): void {
-    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, haste = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), cheers = b.cheers > t;
+    const { manner: m } = b, fighting = fights(s.doing), pace = Math.hypot(ux, uy), foot = Math.PI / 2 - s.facing, run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scale, cheers = b.cheers > t;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     let astray = 0, worst = 0;
     for (const i of b.living) {
+      const haste = forming && !this.hot[i] ? (t < b.formed + this.in[i] * AFTER ? 0 : m.walk * BRISK) : run;
       const [tx, ty] = this.post(b, s, i, out), dx = tx - this.x[i], dy = ty - this.y[i], off = Math.sqrt(dx * dx + dy * dy);
       astray += off;
       if (off > worst) worst = off;

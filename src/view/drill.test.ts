@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alesia } from "../battles/alesia.ts";
 import { cannae } from "../battles/cannae.ts";
+import { teutoburg } from "../battles/teutoburg.ts";
 import { thermopylae } from "../battles/thermopylae.ts";
 import { simulate } from "../rules/simulate.ts";
 import { moment } from "../shared/moment.ts";
@@ -71,4 +72,21 @@ test("the crews of scorpions stay beside them while they shoot", () => {
   const were = where();
   for (let k = 0; k * STEP < 40 * RATE; k++) men.step(STEP);
   where().forEach(([x, y], k) => assert.ok(Math.hypot(x - were[k][0], y - were[k][1]) < 3, `man ${k}`));
+});
+
+test("a marching column takes its time to become a line, and is there when the rules hold it for formed", () => {
+  const course = simulate(teutoburg, [teutoburg.armies[0].plan, teutoburg.armies[1].plan]), unit = teutoburg.units.findIndex((u) => u.id === "eighteen-2"), forms = course.frames.findIndex((f, k) => k > 0 && f[unit].width > course.frames[k - 1][unit].width * 2);
+  const men = new Drill(teutoburg), page = new Uint32Array(men.people * WORDS), at = new Float32Array(page.buffer), { first, count } = musterRoll(teutoburg)[unit], start = forms * course.step * teutoburg.scale;
+  const where = () => (men.write(page), Array.from({ length: count }, (_, k): [number, number] => [at[(first + k) * WORDS], at[(first + k) * WORDS + 1]]));
+  const gap = (a: [number, number][], b: [number, number][]) => a.reduce((n, [x, y], k) => n + Math.hypot(x - b[k][0], y - b[k][1]), 0) / count;
+  const until = (second: number) => {
+    while (men.tick / RATE < second) men.step(STEP);
+    return where();
+  };
+  men.take(course);
+  men.raise(start - 1);
+  const [soon, half, done, later] = [1, 4, 11, 13].map((s) => until(start + s));
+  assert.ok(gap(half, done) > 2, `${gap(half, done)} m still to go after 4 s`);
+  assert.ok(gap(soon, half) < 4 * 2.5, `${gap(soon, half)} m in 3 s`);
+  assert.ok(gap(done, later) < 0.5, `${gap(done, later)} m after they were formed`);
 });
