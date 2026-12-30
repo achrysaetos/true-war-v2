@@ -64,7 +64,7 @@ export function tidings({ armies, units }: Scenario, course: Course, rec: Chroni
     }
   }
   const { winner, time } = course.outcome;
-  if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} has broken`);
+  if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
   return found.sort((a, b) => a.tick - b.tick);
 
   function loose(unit: number): boolean {
