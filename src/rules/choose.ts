@@ -2,7 +2,7 @@ import type { Cause, Doing } from "../shared/types.ts";
 import { attack, freeFace, nextEnemy, stops } from "./attack.ts";
 import type { Battle, Claim, Say } from "./battle.ts";
 import { type Body, gap, gapTo, lapOf, normal, overlap } from "./body.ts";
-import { formUp } from "./column.ts";
+import { closedUp, formUp } from "./column.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave } from "./rout.ts";
@@ -79,7 +79,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   if (b.unit.column && !b.formed) {
     if (formUp(war, b, say)) return;
     // Nobody marches on through friends who had to halt and fight.
-    if (war.halted[b.unit.side] && !b.hunts && !war.calls(b)) return say("stand", "halts");
+    if (war.halted[b.unit.side] && !b.hunts && !war.calls(b) && closedUp(war, i, b)) return say("stand", "halts");
   }
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
   if ((b.missiles > 0 || b.kind.carries) && (!war.calls(b) || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {

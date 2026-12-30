@@ -32,3 +32,14 @@ export function formUp(war: Battle, b: Body, say: Say): boolean {
   say("stand", "forms", threat);
   return true;
 }
+
+/** Whether a column that halted has closed up to those before it who fight or halted too. */
+export function closedUp(war: Battle, i: number, b: Body) {
+  const list = war.beside[i];
+  for (let at = 1; at <= list[0]; at++) {
+    const f = war.bodies[list[at]];
+    if (f.unit.side !== b.unit.side || f.fled >= 0 || (!f.formed && f.because !== "halts") || (f.x - b.x) * b.fx + (f.y - b.y) * b.fy <= 0) continue;
+    if (gap(b, f, RULES.closeUp * (b.because === "halts" ? 2 : 1)) < Infinity) return true;
+  }
+  return false;
+}

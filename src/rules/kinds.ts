@@ -154,6 +154,8 @@ export const RULES = {
   rough: 0.7,
   /** Once all enemies have fought for this many seconds, whoever is free goes for them. */
   helps: 10,
+  /** How near a halted column closes up to the friends before it, in metres. */
+  closeUp: 5,
   /** Seconds a unit keeps to a choice in a fight: the enemy before its front, or no longer to stand behind a friend. */
   minds: 2.5,
   /** Behind a friend on the same way a unit keeps to this share of its pace until he is clear of it. */
