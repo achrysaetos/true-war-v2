@@ -53,7 +53,7 @@ export const lasting = (paint: Paint): CreateField => async (host, scenario) => 
     get flat() {
       return view.flat;
     },
-    show: (recording, time) => void (away || view.show(recording, time)),
+    show: (recording, time, times) => void (away || view.show(recording, time, times)),
     shown: () => view.shown?.() ?? Promise.resolve(),
     look(how) {
       mode = how;

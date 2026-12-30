@@ -30,7 +30,7 @@ try {
         const tick = time * scenario.scale * field.muster.roster.ticks_per_second;
         field.look("plan");
         do {
-          field.muster.watch(recording, tick, true);
+          field.muster.watch(recording, tick, 20);
           await new Promise((r) => setTimeout(r, 20));
         } while (!field.muster.around(tick));
         // the first picture after a jump can come out empty, and the camera is still flying up to the map

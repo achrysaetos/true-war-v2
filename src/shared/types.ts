@@ -237,8 +237,8 @@ export interface Part { left: number; top: number; right: number; bottom: number
 export interface FieldView {
   /** Why each unit is a block and not its men: this browser can't draw them, or it stopped while it did. */
   readonly flat?: "cannot" | "stopped";
-  /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. */
-  show(recording: Recording, time: number): void;
+  /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. `times` says how many times faster than `pace` the battle runs. */
+  show(recording: Recording, time: number, times?: number): void;
   /** Waits until the last picture is really on the page. The first one takes longest, and may be covered until then. */
   shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */

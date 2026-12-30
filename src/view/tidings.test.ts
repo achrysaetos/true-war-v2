@@ -16,7 +16,7 @@ Object.assign(globalThis, { Worker: class { postMessage(): void {} terminate(): 
 /** Everything there is to tell of a battle fought by the commanders' own plans. */
 const newsOf = async (battle: Scenario): Promise<string[]> => {
   const { scenario, ground } = await scene(battle), muster = new Muster(battle, scenario, ground), course = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
-  muster.watch(course, 0, false);
+  muster.watch(course, 0);
   const titles = tidings(battle, course, new Chronicle(battle, course, muster)).map((n) => n.title);
   muster.dispose();
   return titles;

@@ -44,12 +44,19 @@ async function show() {
   }
 }
 
+/** The buttons that keys press while a battle is watched. */
+const KEYS: Record<string, string> = { Space: ".pause", Enter: ".result", Digit1: ".slower", Digit2: ".faster" };
 addEventListener("keydown", (e) => {
-  // A button pressed with the mouse keeps the focus, but whoever then presses Space means the battle.
-  if (e.code !== "Space" || (e.target instanceof HTMLButtonElement && e.target.matches(":focus-visible"))) return;
-  const pause = find("page").querySelector<HTMLButtonElement>(".pause");
-  if (pause) (e.preventDefault(), pause.click());
+  // A button pressed with the mouse keeps the focus, but whoever then presses Space or Enter means the battle.
+  if (!(e.code in KEYS) || e.ctrlKey || e.metaKey || e.altKey || (!e.code.startsWith("Digit") && e.target instanceof HTMLButtonElement && e.target.matches(":focus-visible"))) return;
+  const button = find("page").querySelector<HTMLButtonElement>(KEYS[e.code]);
+  if (!button) return;
+  e.preventDefault();
+  // a key still held from the screen before means nothing here
+  if (!e.repeat) button.click();
 });
+// Without this, Space after a press on Faster would press Faster again.
+addEventListener("click", (e) => e.detail && e.target instanceof HTMLElement && e.target.matches(".pause, .faster, .slower") && e.target.blur());
 
 /** Sound wakes at the first press by itself. The choice to go without it is kept. */
 let sound = true;
