@@ -1,4 +1,4 @@
-import { createEnding } from "../end/ending.ts";
+import { createEnding, type Onward } from "../end/ending.ts";
 import { createPlanner } from "../plan/planner.ts";
 import { simulate } from "../rules/simulate.ts";
 import { duration } from "../shared/moment.ts";
@@ -7,7 +7,17 @@ import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
 
-export interface OpenBattle {
+/** A battle about to be opened, whoever made it: the atlas, a challenge, the player's own hand or a war. */
+export interface Match {
+  /** As the player leads it, see `led`. The plans in it are the enemy's and the one the player starts from. */
+  scenario: Scenario;
+  /** The name its drawn plan is kept under. */
+  keep: string;
+  /** Further ways on from the ending, each a button beside "Change the plan". */
+  onward?: (plan: Plan, recording: Recording) => Onward[];
+}
+
+export interface Page {
   /** Draws the next picture. */
   tick(seconds: number): void;
   sound(on: boolean): void;
@@ -15,7 +25,7 @@ export interface OpenBattle {
 }
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
+export async function openBattle({ scenario, keep: name, onward }: Match): Promise<Page> {
   const field = await createField(find("field"), scenario);
   const page = find("page");
   for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
@@ -37,14 +47,14 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
   /** The drawn plan survives a reload, until the battle's own armies change. */
   function keep() {
     try {
-      localStorage.setItem(`plan-${scenario.id}`, JSON.stringify({ made: JSON.stringify(scenario), plan }));
+      localStorage.setItem(`plan-${name}`, JSON.stringify({ made: JSON.stringify(scenario), plan }));
     } catch {
       // A page without storage still plays.
     }
   }
   function kept(): Plan | null {
     try {
-      const { made, plan } = JSON.parse(localStorage.getItem(`plan-${scenario.id}`) ?? "{}");
+      const { made, plan } = JSON.parse(localStorage.getItem(`plan-${name}`) ?? "{}");
       return made === JSON.stringify(scenario) ? plan : null;
     } catch {
       return null;
@@ -80,7 +90,7 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
       watching();
     };
     const go = element("button", { className: "main", textContent: "Fight", onclick: start });
-    page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.story), bar(go));
+    page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story), bar(go));
     tick = () => {
       if (fought !== plan && !asked) foresight.postMessage({ plan: (asked = plan) });
       field.show(recording, 0);
@@ -122,7 +132,7 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
 
   function ending() {
     page.replaceChildren();
-    const shown = createEnding(page, field, scenario, recording, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)) });
+    const shown = createEnding(page, field, scenario, recording, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)), onward: onward?.(plan, recording) });
     clear = () => shown.dispose();
     tick = shown.tick;
   }

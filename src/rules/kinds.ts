@@ -49,10 +49,10 @@ export const KINDS: Record<Kind, Strength> = {
   horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.024, lasts: 90 }, guard: 1, cover: 1, refill: 8, carries: false, counts: true },
   lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.085, stay: 1.7, mass: 2, charge: 1, ring: 60, shy: false, missile: null, guard: 1, cover: 0.35, refill: 0, carries: false, counts: true },
   camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: true, counts: false },
-  bowmen: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.04, stay: 0.9, mass: 0.8, charge: 0.1, ring: 45, shy: false, missile: { range: 80, attack: 0.004, lasts: 60 }, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
-  pikes: { mounted: false, speed: 2.4, turn: 0.25, attack: 0.06, stay: 1.1, mass: 1.6, charge: 0.1, ring: 30, shy: false, missile: null, guard: 0.35, cover: 0.8, refill: 0, carries: false, counts: true, sides: 1.3 },
-  chariots: { mounted: true, speed: 11, turn: 0.5, attack: 0.02, stay: 0.6, mass: 1, charge: 1.6, ring: 0, shy: false, missile: null, guard: 1, cover: 2.5, refill: 0, carries: false, counts: false, once: true },
-  elephants: { mounted: false, speed: 4.5, turn: 0.4, attack: 0.09, stay: 1.2, mass: 4, charge: 0.8, ring: 0, shy: false, missile: null, guard: 0.7, cover: 2, refill: 0, carries: false, counts: false, beast: true },
+  bowmen: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.03, stay: 1.3, mass: 0.8, charge: 0.2, ring: 45, shy: false, missile: { range: 80, attack: 0.006, lasts: 60 }, guard: 0.65, cover: 1, refill: 0, carries: false, counts: true },
+  pikes: { mounted: false, speed: 2.4, turn: 0.3, attack: 0.055, stay: 1.2, mass: 1.6, charge: 0.1, ring: 30, shy: false, missile: null, guard: 0.35, cover: 0.7, refill: 0, carries: false, counts: true, sides: 1.5 },
+  chariots: { mounted: true, speed: 11, turn: 0.5, attack: 0.02, stay: 4, mass: 1, charge: 1.6, ring: 0, shy: false, missile: null, guard: 1, cover: 3, refill: 0, carries: false, counts: false, once: true },
+  elephants: { mounted: false, speed: 4.5, turn: 0.4, attack: 0.09, stay: 8, mass: 4, charge: 0.8, ring: 0, shy: false, missile: null, guard: 0.7, cover: 2, refill: 0, carries: false, counts: false, beast: true },
   engines: { mounted: false, speed: 0, turn: 0.3, attack: 0, stay: 0.8, mass: 0.5, charge: 0, ring: 0, shy: false, missile: { range: 220, attack: 0.02, lasts: 600 }, guard: 1, cover: 0.5, refill: 0, carries: false, counts: false },
   baggage: { mounted: false, speed: 1.6, turn: 0.5, attack: 0, stay: 0.6, mass: 0.5, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
 };
@@ -117,8 +117,8 @@ export const RULES = {
   dread: 30,
   /** Harm a second by every metre of a beast that runs wild, to whoever is in its way. */
   tramples: 0.35,
-  /** At a wedge's point this many ranks strike together, where another charge has two. */
-  wedge: 6,
+  /** A wedge charges and strikes this many times as hard. */
+  wedge: 1.5,
   /** Share of a unit's men down when its morale is gone. */
   fallen: 0.35,
   /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */
@@ -132,11 +132,9 @@ export const RULES = {
   armyBreaks: 0.5,
   /** Once the unit its general rides with has broken, this share is enough. */
   leaderless: 0.35,
-  /** And everyone in his army loses this share of his morale at once. */
-  mourning: 0.15,
   /** Ground on which foot keeps no more than this share of its pace breaks close order: woods, fords and marsh, not a hill. */
   rough: 0.7,
-  /** After this many seconds without a fight or a march, the horn sends everyone forward. */
+  /** After this many seconds without a fight or a march, the horn sends forward everyone who has to win. */
   quiet: 5,
   /** Evening, in seconds. */
   evening: 420,

@@ -52,7 +52,7 @@ function shares(war: Battle, b: Body, range: number): [number, number][] | null 
 export function stalk(war: Battle, b: Body, j: number, shot: number, say: Say) {
   const foe = war.bodies[j];
   const range = b.kind.missile!.range;
-  const because = war.horn ? "horn" : b.quarry === j ? "target" : "next";
+  const because = war.horn[b.unit.side] ? "horn" : b.quarry === j ? "target" : "next";
   // Whoever screens him comes first, from where he can be reached.
   if (shot < 0 && gapTo(foe, b.x, b.y) > range * (b.doing === "shoot" ? 1 : RULES.stalk)) {
     go(war, b, foe.x, foe.y, b.kind.speed);

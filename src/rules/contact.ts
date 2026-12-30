@@ -130,12 +130,13 @@ function strike(war: Battle, i: number, j: number) {
     const poor = f === 0 ? (barred ? RULES.horseOnFront : 1) * (b.ragged > war.time ? 1 : b.kind.guard) * wall : (b.kind.sides ?? 1);
     harm += on[f] * each * HARM[f] * poor;
   }
+  if (a.unit.wedge) harm *= RULES.wedge;
   let done = harm * a.kind.attack * TICK;
   if ((a.gives && a.struck) || (b.gives && b.struck)) done *= RULES.givingGround;
   if (!a.fighting && a.run >= RULES.run && a.kind.charge > 0) {
     const stopped = face === 0 && barred;
     if (!stopped) {
-      done += harm * a.kind.charge * (a.unit.wedge ? RULES.wedge / 2 : 1);
+      done += harm * a.kind.charge;
       a.landed = true;
       war.tell("charge", i, j);
     }

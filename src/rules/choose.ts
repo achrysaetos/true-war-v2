@@ -72,7 +72,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     return;
   }
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
-  if ((b.missiles > 0 || b.kind.carries) && (!war.horn || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
+  if ((b.missiles > 0 || b.kind.carries) && (!war.horn[b.unit.side] || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
     aim(war, i, b);
     return;
   }
@@ -146,11 +146,11 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     b.quarry = -1;
     b.hunts = true;
   }
-  if ((war.horn || b.hunts) && b.kind.attack > 0) {
+  if ((war.horn[b.unit.side] || b.hunts) && b.kind.attack > 0) {
     const near = nextEnemy(war, i, b, before);
     // Light horse looks for an enemy who is busy, and otherwise keeps to its missiles.
     if (near >= 0 && b.kind.shy && b.kind.counts) return stalk(war, b, near, shot, say);
-    if (near >= 0 && (war.horn || b.missiles <= 0 || before[near].pinned) && (war.horn || !stops(war, b, near, before))) return attack(war, i, b, near, war.horn ? "horn" : "next", before);
+    if (near >= 0 && (war.horn[b.unit.side] || b.missiles <= 0 || before[near].pinned) && (war.horn[b.unit.side] || !stops(war, b, near, before))) return attack(war, i, b, near, war.horn[b.unit.side] ? "horn" : "next", before);
     b.prey = -1;
   }
   hold(war, i, b, shot, before, say);
@@ -163,7 +163,7 @@ function hold(war: Battle, i: number, b: Body, shot: number, before: Claim[], sa
   const list = war.foes[i];
   const [close, closest] = war.closest(b, list.subarray(1, list[0] + 1), (foe) => gap(b, foe, 80));
   const chance = close >= 0 && closest <= b.kind.ring && before[close].pinned;
-  if (shot >= 0 && !chance && !war.horn && b.because !== "returns") {
+  if (shot >= 0 && !chance && !war.horn[b.unit.side] && b.because !== "returns") {
     lookAt(war, b, war.bodies[shot]);
     return say("shoot", "hold", shot);
   }

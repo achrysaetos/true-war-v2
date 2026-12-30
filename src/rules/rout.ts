@@ -52,13 +52,10 @@ export function settle(war: Battle) {
   for (const i of broke) rout(war, i, "broken");
   for (const i of broke) {
     const b = war.bodies[i];
-    const led = war.generals.has(war.bodies[i].unit.id);
     for (const j of war.sides[b.unit.side]) {
       const f = war.bodies[j];
-      if (f.fled >= 0) continue;
-      const near = gap(b, f, RULES.fright.within) < Infinity;
-      const loss = trim(f.fresh * ((near ? (RULES.fright.share * b.unit.men) / RULES.fright.men : 0) + (led ? RULES.mourning : 0)));
-      if (!loss) continue;
+      if (f.fled >= 0 || gap(b, f, RULES.fright.within) === Infinity) continue;
+      const loss = trim((f.fresh * RULES.fright.share * b.unit.men) / RULES.fright.men);
       war.frights[j] += loss;
       war.harmBy[j * war.bodies.length + j] += loss;
     }
@@ -77,8 +74,8 @@ export function settle(war: Battle) {
     return all ? gone / all : 1;
   });
   const name = (side: number) => war.scenario.armies[side].name;
-  // An army whose general's own unit has broken gives up sooner.
-  const fallen = war.sides.map((side) => side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
+  // An army whose general's own unit has broken gives up sooner, unless it is there to hold out to the last.
+  const fallen = war.sides.map((side, of) => of !== war.scenario.goal?.holds && side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
   const bears = fallen.map((gone) => (gone ? RULES.leaderless : RULES.armyBreaks));
   const beaten = broken.map((share, side) => share >= bears[side]);
   if (beaten[0] || beaten[1]) {
@@ -90,10 +87,11 @@ export function settle(war: Battle) {
     return;
   }
   const { goal } = war.scenario;
-  // Only a unit that began on its own side of the field can get past the enemy, and marching off the way it came is no way past him.
-  const past = ({ x, y, left, unit, order }: Body) => {
-    const { at } = order.start;
-    return left && unit.side !== goal?.holds && ((x - at.x) * war.home.x + (y - at.y) * war.home.y) * (unit.side === 0 ? 1 : -1) < 0;
+  // Only a unit that began before the enemy can get past him, and marching off the way it came is no way past.
+  const past = ({ x, y, left, unit: { side }, came }: Body) => {
+    const toHome = (ax: number, ay: number, bx: number, by: number) => ((ax - bx) * war.home.x + (ay - by) * war.home.y) * (side === 0 ? 1 : -1);
+    const foe = war.middles[1 - side];
+    return left && side !== goal?.holds && toHome(came.x, came.y, foe.x, foe.y) > 0 && toHome(x, y, came.x, came.y) < 0;
   };
   if (goal?.past && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(goal.holds)} was still standing.`);
@@ -109,7 +107,8 @@ export function settle(war: Battle) {
   }
   const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
   war.still = busy ? 0 : war.still + TICK;
-  if (war.still >= RULES.quiet) war.horn = true;
+  // Whoever only has to hold out keeps his orders.
+  if (war.still >= RULES.quiet) war.horn = [goal?.holds !== 0, goal?.holds !== 1];
 }
 
 export function rout(war: Battle, i: number, because: Cause) {

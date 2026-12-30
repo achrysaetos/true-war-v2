@@ -66,14 +66,22 @@ export const thermopylae: Scenario = {
   id: "thermopylae",
   title: "Thermopylae",
   date: "480 BC",
-  story:
-    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 6:20 from now.",
   scale: SCALE,
-  goal: { holds: 0, until: 380 },
+  goal: { holds: 0, until: 380, past: true },
   ground: groundOf("thermopylae", SCALE, SIZE.x / SCALE, SIZE.y / SCALE),
   armies: [
-    { name: "Greece", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas },
-    { name: "Persia", general: "Xerxes", strength: 10700, zone: { min: at(-790, -430), max: at(860, 200) }, plan: xerxes },
+    {
+      name: "Greece", general: "Leonidas",
+      story:
+        "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 6:20 from now.",
+      strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas,
+    },
+    {
+      name: "Persia", general: "Xerxes",
+      story:
+        "You are Xerxes, on the third day at the Hot Gates. A few thousand Greeks still hold a road as narrow as a street. A path over the mountain takes your Immortals round behind them. Clear the pass before evening, 6:20 from now.",
+      strength: 10700, zone: { min: at(-790, -430), max: at(860, 200) }, plan: xerxes,
+    },
   ],
   units: placed.map((p) => p.unit),
   groups: {
