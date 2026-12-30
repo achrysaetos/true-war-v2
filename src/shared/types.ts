@@ -103,10 +103,18 @@ export interface Scenario {
   ground: Ground;
   armies: [Army, Army];
   units: Unit[];
-  /** One side only has to hold out until this second. The other wins by breaking it, or once a unit has marched off past it. */
-  goal?: { holds: Side; until: number };
+  goal?: Goal;
+  /** What differs when the player leads the other army, see `led`. Without it the same goal and the same enemy plan would make no puzzle. */
+  other?: { goal?: Goal; plan?: Plan };
   /** The wings and lines that units belong to, by `Unit.group`. */
   groups?: Record<string, Group>;
+}
+
+/** One side only has to hold out until this second. The other wins by breaking it, or with `past` once a unit has marched off behind it. */
+export interface Goal {
+  holds: Side;
+  until: number;
+  past?: true;
 }
 
 export interface Group {

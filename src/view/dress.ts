@@ -200,7 +200,7 @@ DRESS["gaul-archer-52"] = { ...DRESS["macedonian-archer"]!, shield: "#3f63a6", c
 /** The same gear on other men: what they had behind them differs, not how they look. */
 const SAME: Record<string, string> = {
   "persian-490": "persian", "mede-490": "mede", "cissian-490": "cissian", "saka-490": "saka",
-  "persian-479": "persian", "picked-479": "immortal", "mede-479": "mede", "saka-479": "saka", "indian-479": "indian-archer", "persian-horse-479": "persian-horse-490", "theban-horse-479": "theban-horse-371",
+  "helot-479": "helot", "persian-479": "persian", "picked-479": "immortal", "mede-479": "mede", "saka-479": "saka", "indian-479": "indian-archer", "persian-horse-479": "persian-horse-490", "theban-horse-479": "theban-horse-371",
   "legionary-168": "legionary-53", "triarius-168": "triarius", "veles-168": "veles", "roman-horse-168": "roman-horse", "gaul-168": "gaul",
   "legionary-52": "legionary-53", "gaul-52": "gaul", "gaul-town-52": "gaul", "gallic-horse-48": "gallic-horse-53",
 };
