@@ -92,7 +92,7 @@ export const pharsalus: Scenario = {
   groups: {
     left: { name: "Eighth and Ninth legions", leader: { name: "Antony", with: "left-front-1" } },
     centre: { name: "Legions of the centre", leader: { name: "Calvinus", with: "centre-front-1" } },
-    right: { name: "Tenth legion", leader: { name: "Caesar", with: "right-second-1" } },
+    right: { name: "Tenth legion", leader: { name: "Caesar", with: "third-3" } },
     third: { name: "Third line" },
     fourth: { name: "Fourth line" },
     horse: { name: "Gallic and German horse" },
