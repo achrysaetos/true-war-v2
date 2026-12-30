@@ -1,0 +1,116 @@
+import { groundOf } from "../ground/land.ts";
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import { type Division, drawUp } from "./drawn-up.ts";
+
+/**
+ * Version 1 drew Plataea at half the real distances and a quarter of the men. Here both are whole: a company has twice the files and
+ * twice the ranks, so that every line looks as it did. Places below are on version 1's map, up is north, and `CORNER` is the field's lower left.
+ */
+const HALF = 2, SCALE = 8, SIZE = { x: 2400, y: 2000 }, CORNER: Vec = { x: -1350, y: -1400 };
+type Place = [x: number, y: number];
+export const at = (x: number, y: number): Vec => ({ x: ((x - CORNER.x) * HALF) / SCALE, y: ((y - CORNER.y) * HALF) / SCALE });
+
+/** A line of version 1. `facing` is in its degrees, clockwise from north. */
+const line = (side: Side, group: string, x: number, y: number, facing: number, { files, ranks, gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
+  side, group, at: { x: x * HALF, y: y * HALF }, facing: ((90 - facing) * Math.PI) / 180, files: files * HALF, ranks: ranks * HALF, gap: gap * HALF, back: back * HALF, ...rest,
+});
+const SPEARS = { files: 16, ranks: 8, gap: 1 }, SHIELDS = { files: 10, ranks: 12, gap: 1 };
+const armies: Division[] = [
+  line(0, "tegeans", 490, -1120, 0, { ...SPEARS, of: ["hoplite"], abreast: 3, units: [{ id: "tegeans", name: "Tegeans", abreast: 3 }] }),
+  line(0, "spartans", 593, -1120, 0, { ...SPEARS, of: ["perioikos-479"], abreast: 10, units: [{ id: "perioikoi", name: "Lacedaemonians of the towns", abreast: 10 }] }),
+  line(0, "spartans", 735, -1120, 0, { ...SPEARS, of: ["spartan"], abreast: 8, units: [{ id: "spartans", name: "Spartans", abreast: 8 }] }),
+  line(0, "amompharetus", 735, -950, 180, { ...SPEARS, of: ["spartan"], abreast: 2, units: [{ id: "amompharetus", name: "Men of Amompharetus", abreast: 2 }] }),
+  line(0, "helots", 640, -1154, 0, { of: ["helot-479"], abreast: 10, files: 16, ranks: 8, gap: 2, lines: 2, back: 24, units: [{ id: "helots-west", name: "Helots on the left", abreast: 5 }, { id: "helots-east", name: "Helots on the right", abreast: 5 }] }),
+  line(0, "athenians", -406.4, -556.3, 30, { ...SPEARS, of: ["plataean-490", ...Array(16).fill("athenian-490")], abreast: 17, units: [{ id: "athenians-left", name: "Plataeans and Athenians", abreast: 9 }, { id: "athenians-right", name: "Athenians", abreast: 8 }] }),
+  line(0, "athenians", -424, -602, 30, { of: ["athenian-archer-479"], abreast: 2, files: 20, ranks: 5, gap: 3, units: [{ id: "archers", name: "Archers of Athens", abreast: 2 }] }),
+  line(0, "corinthians", -960, -1150, 60, { ...SPEARS, of: ["hoplite"], abreast: 22, units: [{ id: "corinthians-left", name: "Men of Sicyon and Corinth", abreast: 11 }, { id: "corinthians-right", name: "Men of Corinth and Epidaurus", abreast: 11 }] }),
+  line(0, "megarians", -1130, -960, 60, { ...SPEARS, of: ["hoplite"], abreast: 14, units: [{ id: "megarians", name: "Men of Megara and Phlius", abreast: 14 }] }),
+  line(1, "persians", 505, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-west", name: "Persians, right half", abreast: 20 }] }),
+  line(1, "persians", 628, -400, 180, { files: 12, ranks: 10, gap: 1, of: ["picked-479"], abreast: 2, units: [{ id: "picked", name: "The thousand around Mardonius", abreast: 2 }] }),
+  line(1, "persians", 751, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-east", name: "Persians, left half", abreast: 20 }] }),
+  line(1, "horse", 650, -640, 180, { files: 10, ranks: 5, gap: 5, of: ["persian-horse-479"], abreast: 10, units: [{ id: "persian-horse", name: "Persian horse", abreast: 10 }] }),
+  line(1, "horse", 650, -606, 180, { files: 10, ranks: 5, gap: 5, of: ["saka-horse-479"], abreast: 6, units: [{ id: "saka-horse", name: "Saka horse", abreast: 6 }] }),
+  line(1, "medes", 330, 60, 180, { files: 10, ranks: 10, gap: 2, of: ["mede-479"], abreast: 24, units: [{ id: "medes-left", name: "Medes on the left", abreast: 12 }, { id: "medes-right", name: "Medes on the right", abreast: 12 }] }),
+  line(1, "artabazus", 420, 480, 180, { files: 10, ranks: 10, gap: 3, of: ["bactrian-479", "indian-479", "saka-479"], abreast: 24, units: [{ id: "artabazus", name: "Army of Artabazus", abreast: 24 }] }),
+  line(1, "thebans", -240, -50, 210, { ...SPEARS, of: ["theban-479"], abreast: 15, units: [{ id: "thebans-left", name: "Boeotians", abreast: 7 }, { id: "thebans-right", name: "Thebans", abreast: 8 }] }),
+  line(1, "northerners", -430, 110, 210, { ...SPEARS, of: ["thessalian-479"], abreast: 8, units: [{ id: "northerners", name: "Thessalians and Locrians", abreast: 8 }] }),
+  line(1, "theban-horse", -660, 40, 210, { files: 10, ranks: 5, gap: 5, of: ["theban-horse-479"], abreast: 7, units: [{ id: "theban-horse", name: "Horse of Thebes", abreast: 7 }] }),
+];
+const placed = armies.flatMap((d) => drawUp(d, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF }));
+
+/** Everyone where he stands, sent along the path of his unit. */
+const plan = (side: Side, ways: Record<string, Place[]>): Plan =>
+  placed.flatMap(({ unit, at: place, facing, width }): Order[] =>
+    unit.side === side ? [{ unit: unit.id, start: { at: place, facing, width }, path: ways[unit.id].map((p) => at(...p)) }] : []);
+
+/** The Spartans stand under the arrows until the Persians are close, and the other half of the army marches to join them. */
+const pausanias = plan(0, {
+  tegeans: [],
+  perioikoi: [],
+  spartans: [],
+  amompharetus: [[814, -1120]],
+  "helots-west": [],
+  "helots-east": [],
+  "athenians-left": [[300, -1080]],
+  "athenians-right": [[380, -1080]],
+  archers: [[340, -1140]],
+  "corinthians-left": [[100, -1190], [360, -1000]],
+  "corinthians-right": [[200, -1190], [450, -1000]],
+  megarians: [[-420, -760], [-300, -500]],
+});
+/** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. */
+const mardonius = plan(1, {
+  "persians-west": [[505, -1010]],
+  picked: [[628, -1010]],
+  "persians-east": [[751, -1010]],
+  "persian-horse": [[770, -790], [960, -900]],
+  "saka-horse": [[700, -760], [900, -800]],
+  "medes-left": [[470, -900]],
+  "medes-right": [[330, -900]],
+  artabazus: [[330, 120]],
+  "thebans-left": [[-250, -520], [100, -800]],
+  "thebans-right": [[-330, -520], [0, -850]],
+  northerners: [[-360, -230]],
+  "theban-horse": [[-560, -300], [-800, -700]],
+});
+
+export const plataea: Scenario = {
+  id: "plataea",
+  title: "Plataea",
+  date: "479 BC",
+  scale: SCALE,
+  ground: groundOf("plataea", SCALE, (SIZE.x * HALF) / SCALE, (SIZE.y * HALF) / SCALE, { x: (CORNER.x + SIZE.x / 2) * HALF, y: (CORNER.y + SIZE.y / 2) * HALF }),
+  armies: [
+    {
+      name: "The Greeks", general: "Pausanias",
+      story:
+        "You are Pausanias, regent of Sparta. Your army moved in the night to find water and is scattered over a mile of ground at sunrise. The Persians think you are running away. They come at the Spartans with bows and wicker shields, and the Athenians are cut off by Greeks who fight for the King.",
+      strength: 49952,
+      zone: { min: at(-1340, -1390), max: at(1040, -480) }, plan: pausanias,
+    },
+    {
+      name: "Persia", general: "Mardonius",
+      story:
+        "You are Mardonius, cousin of the Great King. For ten days the Greeks would not come down from the hills, and this morning they are gone. They are strung out below the mountain, the Spartans alone in front of you. Your whole army is coming, a people at a time.",
+      strength: 55736,
+      zone: { min: at(-1340, -640), max: at(1040, 590) }, plan: mardonius,
+    },
+  ],
+  units: placed.map((p) => p.unit),
+  groups: {
+    tegeans: { name: "Tegeans" },
+    spartans: { name: "Lacedaemonians", leader: { name: "Pausanias", with: "spartans" } },
+    amompharetus: { name: "Men of Amompharetus", leader: { name: "Amompharetus", with: "amompharetus" } },
+    helots: { name: "Helots" },
+    athenians: { name: "Athenians", leader: { name: "Aristides", with: "athenians-right" } },
+    corinthians: { name: "Corinth and its neighbors" },
+    megarians: { name: "Megara and its neighbors" },
+    persians: { name: "Persians", leader: { name: "Mardonius", with: "picked" } },
+    horse: { name: "Persian and Saka horse" },
+    medes: { name: "Medes" },
+    artabazus: { name: "Army of Artabazus", leader: { name: "Artabazus", with: "artabazus" } },
+    thebans: { name: "Thebans and Boeotians" },
+    northerners: { name: "Greeks of the north" },
+    "theban-horse": { name: "Horse of Thebes", leader: { name: "Asopodorus", with: "theban-horse" } },
+  },
+};
