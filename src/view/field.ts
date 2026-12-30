@@ -49,6 +49,8 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
   let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = -Infinity, touched = -Infinity, began = 0;
   /** The recording whose first moment the men stand in, and whether the ground is being worn by the one on show. */
   let lined: Recording | null = null, worn = false;
+  /** The tick on show. */
+  let moment = 0;
   /** When the plan was last drawn and from where, and whether the men of the asked moment are still being worked out. */
   let drawn = { at: -Infinity, view: "" }, waits = false;
   const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }), scenario);
@@ -94,6 +96,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
       const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
       last = now;
       let still = false;
+      moment = time * K * muster.roster.ticks_per_second;
       if (recording !== shown) (shown = recording), (director = null), (worn = false);
       if (mode === "plan" && time === 0) {
         const moved = lined === recording ? [] : muster.lineUp(recording);
@@ -104,7 +107,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
         still = moved?.length === 0;
       } else {
         lined = null;
-        if (muster.watch(recording, time * K * muster.roster.ticks_per_second, mode === "plan")) stage.restart();
+        if (muster.watch(recording, moment, mode === "plan")) stage.restart();
         if (!worn) (worn = true), stage.forget();
       }
       if (mode === "plan" && time === 0) camera.jump(map());
@@ -150,6 +153,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
       const at = stage.ground(p.x, p.y);
       return at ? { x: (at[0] - corner.x) / K, y: (at[1] - corner.y) / K } : { x: -1e4, y: -1e4 };
     },
+    unitAt: (p) => (shown ? muster.nearest(moment, stage.sight(), p) : -1),
     zoom(at, factor, to) {
       if (mode !== "plan") return;
       closer.zoom(at, factor, to);
