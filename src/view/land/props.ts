@@ -1,7 +1,7 @@
 import type { Gpu } from "../gpu.ts";
 import { caster, opaque } from "../gpu.ts";
 import { hash, smooth, type V3 } from "../math.ts";
-import type { Recording } from "../recording.ts";
+import type { Footage } from "../footage.ts";
 import { PROP } from "../wgsl/prop.ts";
 import type { At, Plant } from "./place.ts";
 import { CORNER, FORMS, MODELS, type Cut, type Model } from "./shapes.ts";
@@ -15,7 +15,7 @@ export interface Thing { model: Model; shape: number; x: number; y: number; z: n
 export interface Paint { w: number; h: number; data: Uint8Array<ArrayBuffer> }
 
 /** Decides what stands where. Everything keeps clear of the ground the armies need, since no rule knows it is there. */
-export function furnish(s: Survey, rec: Recording): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
+export function furnish(s: Survey, rec: Footage): { things: Thing[]; paint: Paint; fires: At[]; springs: At[] } {
   const things: Thing[] = [], P = s.place, scale = 2048 / Math.max(...s.sheet), w = Math.round(s.sheet[0] * scale), h = Math.round(s.sheet[1] * scale), paint: Paint = { w, h, data: new Uint8Array(w * h * 4) };
   const { posts } = rec.roster.scenario;
   const clear = (x: number, y: number, room: number): boolean => posts.every(([a, b]) => Math.hypot(x - a, y - b) > room) && !(posts.length && Math.abs(x) < 230 && Math.abs(y) < 260);

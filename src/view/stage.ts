@@ -6,7 +6,7 @@ import { COLOR, DEPTH, Gpu, SAMPLES } from "./gpu.ts";
 import { Land } from "./land.ts";
 import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math.ts";
 import { Pace, QUALITY } from "./pace.ts";
-import { NOBODY, type Recording } from "./recording.ts";
+import { NOBODY, type Footage } from "./footage.ts";
 import { Shots } from "./shots.ts";
 import { Wardrobe } from "./wardrobe.ts";
 import { PRINT } from "./wgsl/print.ts";
@@ -16,7 +16,7 @@ const SHADOW = 2048, FRAME = 480;
 /** Draws one battle on one canvas: the men a `Muster` makes, on their ground, from wherever the camera stands. */
 export class BattleStage {
   /** Null when this browser has no WebGPU. */
-  static async create(canvas: HTMLCanvasElement, rec: Recording): Promise<BattleStage | null> {
+  static async create(canvas: HTMLCanvasElement, rec: Footage): Promise<BattleStage | null> {
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter) return null;
     const device = await adapter.requestDevice({
@@ -40,7 +40,7 @@ export class BattleStage {
   private eyeWas: V3 = [0, 0, 0];
   readonly canvas: HTMLCanvasElement;
   readonly device: GPUDevice;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
   private readonly gpu: Gpu;
   private readonly ctx: GPUCanvasContext;
   private readonly frame: GPUBuffer;
@@ -56,7 +56,7 @@ export class BattleStage {
   private last = performance.now();
   private sway = 0;
 
-  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Recording, wardrobe: Wardrobe) {
+  private constructor(canvas: HTMLCanvasElement, device: GPUDevice, rec: Footage, wardrobe: Wardrobe) {
     this.canvas = canvas;
     this.device = device;
     this.rec = rec;

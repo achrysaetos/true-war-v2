@@ -3,7 +3,7 @@ import type { At } from "./land/place.ts";
 import { OVER, opaque } from "./gpu.ts";
 import type { Land } from "./land.ts";
 import { clamp, hash, smooth, type V3 } from "./math.ts";
-import type { Recording } from "./recording.ts";
+import type { Footage } from "./footage.ts";
 import { DUST } from "./wgsl/air.ts";
 
 const PUFFS = 5000, LIFE = 26, FARTHEST = 1e5, MANY = 2 ** 20;
@@ -60,10 +60,10 @@ export class Air {
   private group?: GPUBindGroup;
 
   private readonly gpu: Gpu;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
   private readonly land: Land;
 
-  constructor(gpu: Gpu, rec: Recording, land: Land) {
+  constructor(gpu: Gpu, rec: Footage, land: Land) {
     this.gpu = gpu;
     this.rec = rec;
     this.land = land;

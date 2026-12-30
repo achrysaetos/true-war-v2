@@ -2,11 +2,11 @@ import { mounted as rides } from "../shared/formation.ts";
 import type { Happening, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 
 /** How a blow landed. "near" is a battle in which nobody broke: the unit that came closest to it. "unseen" is known only from the rules, which say who hurt the unit most. */
-export type Blow = "rear" | "flank" | "charge" | "volley" | "contact" | "unseen" | "near";
+export type Cause = "rear" | "flank" | "charge" | "volley" | "contact" | "unseen" | "near";
 
 /** A blow that decided the battle, with everyone who broke because of it. Numbers are indexes in `scenario.units`. */
 export interface Moment {
-  blow: Blow;
+  blow: Cause;
   /** When the picture says most. */
   time: number;
   /** When the blow began to be struck. */
@@ -20,7 +20,7 @@ export interface Moment {
 }
 
 /** What a moment under each blow counts for when a unit's end is laid to one of its enemies. */
-const WEIGHS: Record<Blow, number> = { rear: 5, flank: 3, charge: 1, contact: 1, volley: 0.4, unseen: 0, near: 0 };
+const WEIGHS: Record<Cause, number> = { rear: 5, flank: 3, charge: 1, contact: 1, volley: 0.4, unseen: 0, near: 0 };
 /** Beating skirmishers, or being beaten by them, decides less. */
 const SKIRMISHER = 0.3;
 const share = (u: Unit) => (u.kind === "skirmisher" ? SKIRMISHER : 1);
@@ -38,7 +38,7 @@ const IMPACT = 2;
 const TOGETHER = { seconds: 45, metres: 220 };
 /** The fight of the horse on a wing is told apart from what befalls the foot beside it. */
 const mounted = (u: Unit) => rides(u.kind);
-const round = (blow: Blow) => blow === "rear" || blow === "flank";
+const round = (blow: Cause) => blow === "rear" || blow === "flank";
 /** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. Skirmishers are too light to carry others with them. */
 const PANIC = { seconds: 12, metres: 90 };
 /** A second moment has to explain at least this share of what the first one does. */
@@ -120,7 +120,7 @@ function pose(m: Moment, { frames, step }: Recording) {
 function cause({ units }: Scenario, { frames, step, happenings }: Recording, { unit, time, foe }: Pick<Happening, "unit" | "time" | "foe">) {
   const end = Math.min(frames.length - 1, Math.round(time / step));
   const from = Math.max(0, end - Math.round(LAST / step));
-  const blow = (striker: number, f: number): Blow | null => {
+  const blow = (striker: number, f: number): Cause | null => {
     const s = frames[f][striker];
     if (s.foe !== unit) return null;
     if (s.doing === "shoot") return "volley";
@@ -131,10 +131,10 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
     const from = sideOf(frames[f][unit], s.at);
     return from === "contact" ? "charge" : from;
   };
-  let best: { striker: number; blow: Blow; score: number; last: number } | null = null;
+  let best: { striker: number; blow: Cause; score: number; last: number } | null = null;
   units.forEach((u, striker) => {
     if (u.side === units[unit].side) return;
-    const sum = new Map<Blow, { seconds: number; last: number }>();
+    const sum = new Map<Cause, { seconds: number; last: number }>();
     for (let f = from; f <= end; f++) {
       const kind = blow(striker, f);
       if (kind) sum.set(kind, { seconds: Math.min(ENOUGH, (sum.get(kind)?.seconds ?? 0) + step), last: f });
@@ -151,7 +151,7 @@ function cause({ units }: Scenario, { frames, step, happenings }: Recording, { u
     const kind = (["rear", "flank", "charge", "contact", "volley"] as const).find((k) => news.some((h) => h.kind === k));
     return { striker: foe, blow: kind ?? ("unseen" as const), began: kind ? news.find((h) => h.kind === kind)!.time : time };
   }
-  const { striker, blow: kind, last } = best as { striker: number; blow: Blow; last: number };
+  const { striker, blow: kind, last } = best as { striker: number; blow: Cause; last: number };
   let first = last;
   for (let f = last; f >= 0 && (first - f) * step <= PAUSE; f--) if (blow(striker, f) === kind) first = f;
   const began = first * step;
@@ -197,7 +197,7 @@ export function tell(scenario: Scenario, moment: Moment): { what: Words; then: W
     const [first, second, ...more] = list.filter((u, i) => list.findIndex((o) => scenario.units[o].name === scenario.units[u].name) === i);
     return second === undefined ? [first] : more.length ? [first, ` and ${list.length - 1} other units`] : [first, " and ", second];
   };
-  const done: Record<Blow, [string, string]> = {
+  const done: Record<Cause, [string, string]> = {
     rear: [" struck ", " from behind."],
     flank: [" struck ", " in the flank."],
     charge: [" charged ", " head on."],

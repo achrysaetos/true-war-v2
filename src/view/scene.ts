@@ -1,7 +1,7 @@
 import { heightsOf } from "../ground/land.ts";
 import { LANDS } from "../ground/lands.ts";
 import type { Scenario } from "../shared/types.ts";
-import type { Point, Roster } from "./recording.ts";
+import type { Point, Roster } from "./footage.ts";
 
 /** Metres between two heights the painter gets. */
 const CELL = 10;

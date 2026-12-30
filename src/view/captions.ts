@@ -1,7 +1,7 @@
 import type { Chronicle } from "./chronicle.ts";
 import type { Director } from "./director.ts";
 import { clamp } from "./math.ts";
-import type { UnitMoment } from "./recording.ts";
+import type { UnitMoment } from "./footage.ts";
 import type { BattleStage } from "./stage.ts";
 import type { Tiding } from "./tidings.ts";
 

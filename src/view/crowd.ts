@@ -3,7 +3,7 @@ import { hash1 } from "./math.ts";
 import { caster, opaque, STAIN } from "./gpu.ts";
 import { CUTTER } from "./dress.ts";
 import { dressOf, guise, mountOf, LOOK_BYTES, writeLook } from "./looks.ts";
-import { ALOFT, Action, isMissile, NOBODY, Result, WORDS, type Blow, type Frame, type Recording } from "./recording.ts";
+import { ALOFT, Action, isMissile, NOBODY, Result, WORDS, type Blow, type Frame, type Footage } from "./footage.ts";
 import { CULL, FIGURE, FIGURES, MARK, SHAFT, SHAFTS } from "./wgsl/crowd.ts";
 import { POSE } from "./wgsl/pose.ts";
 
@@ -137,15 +137,15 @@ export class Crowd {
   detail = 1;
   /** How far the wounds and lost horses have been told, in entries of the recording's lists, and which list that was. */
   private known = { tick: 0, harm: 0, horse: 0 };
-  private told?: Recording["harm"];
+  private told?: Footage["harm"];
   /** Share of the far men who are drawn. */
   share = 1;
   private ringAt = [0, 1, 2, 3];
 
   private readonly gpu: Gpu;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
 
-  constructor(gpu: Gpu, rec: Recording, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView) {
+  constructor(gpu: Gpu, rec: Footage, file: FigureFile, bin: ArrayBuffer, frame: GPUBuffer, heights: GPUTextureView) {
     this.gpu = gpu;
     this.rec = rec;
     const r = rec.roster, n = (this.count = r.people), d = gpu.device;
