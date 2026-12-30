@@ -13,6 +13,7 @@ import type { Plan, Planner, Recording, Scenario, Simulate, UnitState } from "..
 import { createField } from "../view/field.ts";
 import { inksOf } from "../view/inks.ts";
 import { bar, element, find, heading } from "./dom.ts";
+import { win } from "./won.ts";
 
 /** A battle about to be opened, whoever made it: the atlas, a challenge, the player's own hand or a war. */
 export interface Match {
@@ -22,6 +23,8 @@ export interface Match {
   keep: string;
   /** What the plan is called that the player starts from, when it is not the commander's own. */
   opening?: string;
+  /** A way back to where the battle was put together, offered while planning. */
+  back?: Onward;
   /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
   onward?: (plan: Plan, recording: Recording) => Onward[];
   /** Said at the ending about this plan. */
@@ -44,7 +47,7 @@ export interface Page {
 }
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario: given, keep: name, opening, onward, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, opening, back: away, onward, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
   const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const field = await createField(find("field"), scenario);
@@ -132,7 +135,8 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       return { plan, turns: [] };
     };
     const texts = heading(`${scenario.title}, ${scenario.date}`, scenario.armies[0].story);
-    if (!note && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
+    if ((!note || seal) && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
+    if (away) texts.append(element("button", { className: "back", textContent: away.label, onclick: away.go }));
     if (flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
     drawing(scenario, attempts.draft, orders, fight({ plan: attempts.draft, turns: [] }), texts, [unfold(null, 0)]);
   }
@@ -165,6 +169,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
   function unfold(current: Attempt | null, time: number | (() => number)) {
     const now = () => (typeof time === "number" ? time : time());
     return tries(scenario, attempts.all, current, {
+      opening,
       recording: recordingOf,
       open: (attempt) => watching(attempt, now(), true),
       compare: (other) => current && comparing(current, other),
@@ -221,6 +226,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       attempt.seen = true;
       attempts.keep();
     }
+    if (recording.outcome.winner === 0) win(name, !attempt.turns.length && isOwn(attempt.plan) ? "given" : "drawn");
     const at = attempts.all.indexOf(attempt);
     // The first try came from no other, so it is laid beside the newest.
     const last = attempts.all[stem(attempts.all, at)?.from ?? attempts.all.findLastIndex((a) => a !== attempt)];
@@ -233,7 +239,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),
       ...(last && { compare: () => comparing(attempt, last) }),
       // They speak of a plan alone, and with new orders in the middle it was another battle.
-      ...(!attempt.turns.length && { onward: onward?.(attempt.plan, recording) }),
+      ...(!attempt.turns.length && { onward: seal ? [{ label: seal.label, go: () => seal.go(attempt.plan) }] : onward?.(attempt.plan, recording) }),
       note: note ? (attempt.turns.length ? undefined : note(attempt.plan, recording)) : [measured(attempt, recording), stake?.(recording, !!attempt.turns.length)].filter(Boolean).join(" "),
     });
     clear = () => shown.dispose();
@@ -243,7 +249,7 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
   function comparing(one: Attempt, two: Attempt) {
     clear();
     page.replaceChildren();
-    const side = (attempt: Attempt) => ({ attempt, recording: recordingOf(attempt), name: called(scenario, attempts.all, attempts.all.indexOf(attempt)) });
+    const side = (attempt: Attempt) => ({ attempt, recording: recordingOf(attempt), name: called(scenario, attempts.all, attempts.all.indexOf(attempt), opening) });
     const shown = compare(page, field, scenario, [side(one), side(two)], (attempt, time) => watching(attempt, time, true));
     clear = () => shown.dispose();
     tick = shown.tick;

@@ -122,7 +122,7 @@ export interface Turning {
 const TOLD = 0.8, DECISIVE = 0.9;
 /** What the first blows of the largest clash so far weigh: with what they are worth beyond their weight they come before men on the march. Guessed: the share of a division that has to strike for it to have met the enemy. */
 const CLASH = 0.94, CLASHED = 0.25;
-const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : 0);
+const press = (m: Turning): number => m.weight + (m.clash ? 0.03 : m.first !== undefined ? 0.08 : 0);
 /** From this weight on it is about a whole army. */
 const WHOLE = 0.95;
 /** From this weight on it does not wait until the men themselves have been seen for a while: the fall of a commander, or a surprise. Men who arrive where nobody expects them press too. */
@@ -410,6 +410,8 @@ export class Director {
     if (over && over.tick !== tick && this.last > over.tick / this.tps) return true;
     // once the fight has moved on to blows of its own, nobody needs to hear that it began
     if (m?.whole && this.last > tick / this.tps + BEGUN && !this.holds(m)) return true;
+    // men who have broken far from the picture are not spoken of over somebody else
+    if (m?.lasts && !m.fell && !m.presents && this.waiting.has(tick) && !this.holds(m) && !this.coming(tick)) return true;
     if (!m || m.whole || m.lasts || m.weight >= PRESSES) return false;
     const asked = this.asked.get(tick) ?? this.filmed;
     this.asked.set(tick, asked);
@@ -597,10 +599,14 @@ export class Director {
     if (m.weight >= 1) return [this.above(m)];
     // where a general strikes in the midst of a great clash, it is seen whole first and then from beside him
     const led = m.clash ? this.turnings.find((o) => o.first !== undefined && Math.abs(o.tick - m.tick) < 45 * this.tps) : undefined, among = led && this.closest(led, led.first);
+    if (led && this.beasts(led) && led.tick < m.tick + 15 * this.tps) return this.keep(led);
     if (led && among !== undefined) {
       this.kept = Math.max(this.kept, led.tick);
       return [{ ...this.above(m), stay: 2, until: at + 4 }, { ...this.beside(among), of: led.tick, yields: false, stay: 6, until: at + 12 }];
     }
+    // beasts and chariots are seen from beside them as they come on, and from above as they strike
+    const beast = this.beasts(m) ? this.closest(m, m.first) : undefined;
+    if (beast !== undefined) return [{ ...this.beside(beast), of: m.tick, yields: false, stay: 5, until: at + 3, spent: () => false }, { ...this.above(m), stay: 5, until: at + 20 }, ...this.nearer(m)];
     // a surprise is seen from among those who spring it: they lie there, and then they are up
     const hidden = this.springs(m) ? this.closest(m) : undefined;
     if (hidden !== undefined) return [{ ...this.beside(hidden), of: m.tick, yields: false, until: at + 5 }, { ...this.above(m), until: at + 12 }];
@@ -620,6 +626,11 @@ export class Director {
     if (m.weight < WHOLE && next && next.tick / this.tps < at + 90) above.until = at + 6;
     if (this.aloof) return [above];
     return [above, ...this.nearer(m)];
+  }
+  /** Whether a turning point tells of the first charge of elephants or chariots. */
+  private beasts(m: Turning): boolean {
+    const { divisions, units, kinds } = this.rec.roster;
+    return m.first !== undefined && !!kinds[units[divisions[m.first]!.first]!.kind]!.drives;
   }
   /** The division whose arrival a turning point tells of. */
   private arriving(m: Turning): number | undefined {
@@ -771,8 +782,14 @@ export class Director {
       },
     };
   }
-  /** The body of an army that has come apart by which it stands or falls: the largest, but above all one that still fights. */
-  private together(units: readonly UnitMoment[]): UnitMoment[] {
+  /** The unit whose end is the end of its army: its general's, if he falls as it gives up, or else the last to break before that. */
+  private deciding(m: Turning): number | undefined {
+    const at = m.tick / this.tps, of = (unit: number): boolean => this.rec.roster.units[unit]!.side === m.side;
+    const fell = this.turnings.find((o) => o.fell && o.side === m.side && this.bereft(o) && Math.abs(o.tick / this.tps - at) < CLOSING / 2);
+    return fell?.man ?? this.rec.events.findLast((e) => e.what === "broke" && of(e.unit) && e.tick <= m.tick)?.unit;
+  }
+  /** The body of an army that has come apart by which it stands or falls: the one with the unit that decides it, or else the largest, but above all one that still fights. */
+  private together(units: readonly UnitMoment[], decides?: number): UnitMoment[] {
     const weight = (g: readonly UnitMoment[]): number => g.reduce((n, u) => n + u.standing * (u.contact > 0 ? 30 : 1), 0);
     let kept: UnitMoment[] = [];
     let left = [...units];
@@ -783,6 +800,7 @@ export class Director {
         group.push(...left.filter(near));
         left = left.filter((o) => !near(o));
       }
+      if (group.some((u) => u.unit === decides)) return group;
       if (weight(group) > weight(kept)) kept = group;
     }
     return kept;
@@ -791,12 +809,13 @@ export class Director {
   /** The body of men a turning point is about, all of it, with whoever is around it. */
   private above(m: Turning): Spot {
     const at = m.tick / this.tps, whole = (m.whole || m.weight >= WHOLE) && this.arriving(m) === undefined, one = !whole && m.man !== undefined, heading = clamp(turn(0, this.camera.now.heading), -0.5, 0.5);
+    const decides = m.weight >= 1 ? this.deciding(m) : undefined;
     let last: [number, number, number] = [m.x, m.y, 0];
     const box = (t: number, x: number, y: number): [number, number, number] => {
       let [n, sx, sy, sxx, syy] = [0, 0, 0, 0, 0];
       // a battle that is over is seen in those who won it and those who leave, together
       // an army that is about to give up is seen together with whoever stands around it
-      const doomed = whole && m.weight >= 1 && t < at ? this.together(this.foot(t, m.side)) : [], around = Math.min(AROUND, 60 + Math.max(0, ...doomed.map((u) => Math.hypot(u.x - doomed[0]!.x, u.y - doomed[0]!.y)))), beaten = doomed.length ? this.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < around)) : [];
+      const foot = this.foot(t, m.side), doomed = whole && m.weight >= 1 && t < at ? this.together([...foot, ...this.row(t).filter((u) => u.unit === decides && !u.broken && !foot.includes(u))], decides) : [], around = Math.min(AROUND, 60 + Math.max(0, ...doomed.map((u) => Math.hypot(u.x - doomed[0]!.x, u.y - doomed[0]!.y)))), beaten = doomed.length ? this.row(t).filter((u) => !u.broken && u.standing >= 12 && !this.rec.roster.kinds[this.rec.roster.units[u.unit]!.kind]!.loose && doomed.some((o) => Math.hypot(u.x - o.x, u.y - o.y) < around)) : [];
       if (beaten.length) {
         const reach = (of: "x" | "y"): [number, number] => {
           const ends = beaten.flatMap((u) => [u[of] - Math.max(u.width, u.depth) / 2, u[of] + Math.max(u.width, u.depth) / 2]);

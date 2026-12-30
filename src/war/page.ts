@@ -1,7 +1,8 @@
 import "./page.css";
 import type { Match } from "../app/battle.ts";
 import type { Leaf } from "../atlas/atlas.ts";
-import { h, svg } from "../atlas/dom.ts";
+import { svg } from "../app/dom.ts";
+import { h } from "../atlas/dom.ts";
 import { PLAIN } from "./deeds.ts";
 import { type Chapter, count, field, marchOn, MOST_MARKS, muster, survivors, type Progress, type Row, rollBefore, spelled, after, type War } from "./war.ts";
 
@@ -44,8 +45,10 @@ export function matchOf(war: War, at: number): Match {
   const progress = kept(war);
   const { rows } = muster(war, chapter, rollBefore(progress, at), progress.filled[at] ?? []);
   const scenario = field(war, chapter, rows);
+  const back = { label: "Back to the army", go: go(address(war, at)) };
   return {
     scenario,
+    back,
     keep: `${war.id}-${at + 1}`,
     stake: ({ outcome }, turned) => {
       if (outcome.winner !== 0) return "Your army is as it was before the battle.";
@@ -53,8 +56,7 @@ export function matchOf(war: War, at: number): Match {
       return at + 1 < war.chapters.length ? `Those you lost will be missing at ${inside(war.chapters[at + 1].battle.title)}.` : "";
     },
     onward: (_, recording) => {
-      const army = { label: "Back to the army", go: go(address(war, at)) };
-      if (recording.outcome.winner !== 0) return [army];
+      if (recording.outcome.winner !== 0) return [back];
       const again = progress.rolls.length > at + 1;
       const march = () => {
         keep(war, marchOn(progress, at, after(rollBefore(progress, at), chapter, rows, scenario, recording)));
