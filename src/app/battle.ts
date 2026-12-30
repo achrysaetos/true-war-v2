@@ -111,9 +111,12 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       planner.clearOf({ x: Math.max(...story.map((p) => p.right)), y: Math.max(...story.map((p) => p.bottom)) });
     });
     words.observe(texts);
+    // The line of advice lies between the buttons at the left and these.
+    const buttons = new ResizeObserver(([{ target }]) => find("plan").style.setProperty("--bar", `${innerWidth - Math.min(...[...target.querySelectorAll("button")].map((b) => b.getBoundingClientRect().left))}px`));
     clear = () => {
       touched.abort();
       words.disconnect();
+      buttons.disconnect();
       planner.dispose();
     };
     const start = () => {
@@ -121,9 +124,11 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       if (fought === drawn && !asked) known.set(attempt, recording);
       watching(attempt, midway?.time);
     };
-    page.replaceChildren(texts, bar(...others, ...(seal && !midway
+    const below = bar(...others, ...(seal && !midway
       ? [element("button", { textContent: "Try it first", onclick: start }), element("button", { className: "main", textContent: seal.label, onclick: () => seal.go(drawn.plan) })]
-      : [element("button", { className: "main", textContent: "Fight", onclick: start })])));
+      : [element("button", { className: "main", textContent: "Fight", onclick: start })]));
+    page.replaceChildren(texts, below);
+    buttons.observe(below);
     tick = () => {
       if (fought !== drawn && !asked) foresight.postMessage({ asked: ++questions, ...(asked = drawn) });
       // From a moment on the men stay as they stood: only the marks over them change.

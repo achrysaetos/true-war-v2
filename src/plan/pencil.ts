@@ -123,7 +123,8 @@ export class Pencil {
         return Array.from({ length: steps }, (_, k) => spotted(add(line[i], minus(p, line[i]), (k + 1) / steps), 9));
       });
     });
-    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
+    // The italic joins s and p like an old long s, which reads as a misprint. Letters set apart by a hair are not joined.
+    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px", textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
     for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
       const name = hand.called(units);
       const own = bodies[side][i], most = together(own);
@@ -293,7 +294,7 @@ export class Pencil {
       on.stroke();
     }
     const words = clock(seconds);
-    Object.assign(on, { font: `500 14px ${LOOK.figures}`, textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
+    Object.assign(on, { font: `500 14px ${LOOK.figures}`, letterSpacing: "0px", textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
     on.strokeText(words, x + 12, y);
     on.fillText(words, x + 12, y);
   }
