@@ -1,4 +1,5 @@
-import type { Side, Vec } from "../shared/types.ts";
+import { groundOf } from "../ground/land.ts";
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
 import { type Division, drawUp } from "./drawn-up.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
@@ -37,4 +38,76 @@ const armies: Division[] = [
   division(1, "camp", 600, 400, 90, { of: ["indian-elephant"], abreast: 1, files: 8, ranks: 2, gap: 14, units: cut("camp-elephants", "Elephants at the ford", 1) }),
   division(1, "camp", 570, 400, 90, { of: ["indian-foot", "indian-archer"], abreast: 4, files: 32, ranks: 16, gap: 8, units: cut("camp-foot", "Foot at the ford", 4) }),
 ];
-export const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const units = placed.map((p) => p.unit);
+
+const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+
+/** The bodies as version 1 drew them up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Alexander's plan: he goes for the horse on the Indian left himself, Coenus rides round behind it, the foot waits for the elephants with javelins before it, and Craterus wades over behind Porus. */
+const orders: Record<string, Partial<Order>> = {
+  dahae: { target: "horse-left-1" },
+  "companions-1": { path: [v(1400, 400)], target: "horse-left-2" },
+  "companions-2": { path: [v(1450, 450)], target: "horse-left-1" },
+  "eastern-horse-1": { path: [v(1250, 420)], target: "chariots-left" },
+  "eastern-horse-2": { path: [v(1300, 420)], target: "chariots-left" },
+  coenus: { path: [v(620, 110), v(1000, 100), v(1500, 250), v(1530, 600), v(1450, 800)], target: "horse-left-1" },
+  archers: { path: [v(1080, 330)], target: "elephants-left" },
+  agrianians: { path: [v(810, 330)], target: "elephants-centre" },
+  "craterus-1": { path: [v(1500, 1030), v(1300, 900)] },
+  "craterus-2": { path: [v(1500, 1060), v(1200, 900)] },
+  "craterus-horse": { path: [v(1560, 1000)], target: "camp-elephants" },
+  "taxilans-1": { path: [v(1560, 1040)], target: "camp-foot" },
+  "taxilans-2": { path: [v(1560, 1040), v(1300, 1000)] },
+};
+export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
+
+/** The elephants go forward in one long line with the foot behind them. The horse of the left goes for Alexander, and that of the right rides over to help it. */
+const sallies = (id: string, at: Vec): Partial<Order> => {
+  if (id.startsWith("elephants")) return { path: [v(at.x, at.y - 330)] };
+  if (id.startsWith("foot") || id.startsWith("archers")) return { path: [v(at.x, at.y - 330)] };
+  if (id === "horse-left-1") return { target: "companions-2" };
+  if (id === "horse-left-2") return { target: "companions-1" };
+  if (id === "chariots-left") return { target: "dahae" };
+  if (id === "chariots-right") return { target: "agrianians" };
+  if (id === "horse-right-1") return { path: [v(500, 850), v(1150, 850)], target: "companions-2" };
+  if (id === "horse-right-2") return { path: [v(450, 890), v(1150, 890)], target: "companions-1" };
+  return {};
+};
+const porus = plan(1, sallies);
+
+const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
+
+export const hydaspes: Scenario = {
+  id: "hydaspes",
+  title: "The Hydaspes",
+  date: "May, 326 BC",
+  story:
+    "You are Alexander. In the night you crossed the river upstream in a thunderstorm, and now Porus turns to meet you with his elephants in one long line. Horses will not face them. He has left a few at the ford, because Craterus still waits on the far side.",
+  scale: SCALE,
+  ground: groundOf("hydaspes", SCALE, WIDTH, HEIGHT),
+  armies: [
+    { name: "Macedon", general: "Alexander", strength: men(0), zone: { min: v(180, 40), max: v(1780, 1240) }, plan: alexander },
+    { name: "India", general: "Porus", strength: men(1), zone: { min: v(180, 560), max: v(1560, 1200) }, plan: porus },
+  ],
+  units,
+  groups: {
+    companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
+    dahae: { name: "Dahan horse archers" },
+    "eastern-horse": { name: "Horse of Bactria and Scythia" },
+    coenus: { name: "Horse of Coenus", leader: { name: "Coenus", with: "coenus" } },
+    "shield-bearers": { name: "Shield-bearers", leader: { name: "Seleucus", with: "shield-bearers-1" } },
+    phalanx: { name: "Pikes of Clitus and Coenus" },
+    light: { name: "Archers and javelin-men" },
+    craterus: { name: "Craterus beyond the river", leader: { name: "Craterus", with: "craterus-horse" } },
+    elephants: { name: "Elephants", leader: { name: "Porus", with: "elephants-centre" } },
+    "foot-left": { name: "Foot of the left" },
+    "foot-centre": { name: "Foot of the centre" },
+    "foot-right": { name: "Foot of the right" },
+    "horse-left": { name: "Horse of the left" },
+    "horse-right": { name: "Horse of the right" },
+    camp: { name: "Camp at the ford" },
+  },
+};

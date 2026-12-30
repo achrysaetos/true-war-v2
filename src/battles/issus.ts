@@ -47,3 +47,74 @@ const armies: Division[] = [
 ];
 const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
 const units = placed.map((p) => p.unit);
+
+const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+
+/** The bodies as version 1 drew them up, before anybody has an order. */
+export const drawnUp = plan(0, () => ({}));
+
+/** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
+const orders: Record<string, Partial<Order>> = {
+  "companions-1": { path: [v(660, 270), v(665, 370), v(600, 440)], target: "darius" },
+  "companions-2": { path: [v(700, 270), v(710, 390), v(620, 460)], target: "darius" },
+  lancers: { path: [v(640, 260)], target: "left-horse" },
+  agrianians: { path: [] },
+  "hypaspists-1": { path: [v(475, 260)], target: "cardaces-left-2" },
+  "hypaspists-2": { path: [v(511, 260)], target: "cardaces-left-1" },
+  "phalanx-right-1": { target: "greeks-2" },
+  "phalanx-right-2": { target: "greeks-1" },
+  "phalanx-left-1": { target: "cardaces-right" },
+  "phalanx-left-2": { target: "greeks-3" },
+  "thessalians-1": { path: [v(400, 50), v(230, 70), v(170, 140)] },
+  "thessalians-2": { path: [v(420, 40), v(230, 50), v(110, 130)] },
+};
+export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
+
+/** Darius waits behind the bank, and his horse rides over by the sea. */
+const sallies: Record<string, Partial<Order>> = {
+  "nabarzanes-1": { path: [v(180, 250)], target: "allied-horse" },
+  "nabarzanes-2": { path: [v(120, 250)], target: "thracians" },
+  "nabarzanes-rear-1": { path: [v(180, 300)], target: "phalanx-left-1" },
+  "nabarzanes-rear-2": { path: [v(110, 300)], target: "thracians-rear" },
+};
+const darius = plan(1, (id) => sallies[id] ?? {});
+
+const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
+
+export const issus: Scenario = {
+  id: "issus",
+  title: "Issus",
+  date: "November, 333 BC",
+  story:
+    "Darius has come over the mountains behind you and stands between you and home. But the plain he has chosen is narrow, and most of his army cannot reach you, so he waits behind a river with steep banks. You are Alexander. His best horse is by the sea, and it will not wait.",
+  scale: SCALE,
+  goal: { holds: 1, until: 330 },
+  ground: groundOf("issus", SCALE, WIDTH, HEIGHT),
+  armies: [
+    { name: "Macedon", general: "Alexander", strength: men(0), zone: { min: v(60, 20), max: v(840, 250) }, plan: alexander },
+    { name: "Persia", general: "Darius", strength: men(1), zone: { min: v(60, 140), max: v(980, 540) }, plan: darius },
+  ],
+  units,
+  groups: {
+    companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
+    hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists-1" } },
+    "phalanx-right": { name: "Right pikes", leader: { name: "Coenus", with: "phalanx-right-1" } },
+    "phalanx-left": { name: "Left pikes", leader: { name: "Craterus", with: "phalanx-left-1" } },
+    thessalians: { name: "Thessalian horse" },
+    "allied-horse": { name: "Allied Greek horse", leader: { name: "Parmenio", with: "allied-horse" } },
+    thracians: { name: "Thracians and Cretan archers", leader: { name: "Sitalces", with: "thracians" } },
+    lancers: { name: "Lancers and Paeonians", leader: { name: "Protomachus", with: "lancers" } },
+    archers: { name: "Archers", leader: { name: "Antiochus", with: "archers" } },
+    agrianians: { name: "Guard against the mountain", leader: { name: "Attalus", with: "agrianians" } },
+    reserve: { name: "Hired and allied Greeks" },
+    nabarzanes: { name: "Persian horse by the sea", leader: { name: "Nabarzanes", with: "nabarzanes-1" } },
+    "cardaces-right": { name: "Right Cardacians" },
+    greeks: { name: "Hired Greeks of the king", leader: { name: "Thymondas", with: "greeks-1" } },
+    "cardaces-left": { name: "Left Cardacians", leader: { name: "Aristomedes", with: "cardaces-left-1" } },
+    bowmen: { name: "Archers and slingers" },
+    "left-horse": { name: "Medes and Hyrcanians on horseback" },
+    darius: { name: "The king and his guards", leader: { name: "Darius", with: "darius" } },
+    levies: { name: "Levies of many peoples" },
+    mountain: { name: "Men on the mountain" },
+  },
+};

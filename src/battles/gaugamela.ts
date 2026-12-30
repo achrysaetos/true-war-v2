@@ -58,16 +58,16 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he rides off to the right behind his guards, the Persian horse beside Darius rides after him, and he turns back through the hole it leaves. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(820, 80), v(930, 60), v(880, 40), v(760, 50), v(660, 130), v(630, 350), v(610, 640)], target: "darius" },
-  "companions-2": { path: [v(860, 90), v(930, 80), v(860, 60), v(760, 70), v(690, 130), v(670, 350), v(720, 700), v(720, 770)], target: "darius" },
-  hypaspists: { path: [v(600, 520)], target: "darius" },
+  "companions-1": { path: [v(845, 75), v(930, 60), v(880, 40), v(775, 45), v(660, 130), v(660, 285), v(610, 640)], target: "darius" },
+  "companions-2": { path: [v(860, 90), v(930, 80), v(860, 60), v(760, 70), v(690, 130), v(670, 350), v(695, 660), v(720, 790)], target: "darius" },
+  hypaspists: { path: [v(605, 510)], target: "darius" },
   "phalanx-right-1": { path: [v(553, 560)] },
   "phalanx-right-2": { path: [v(583, 560)] },
-  "right-guard-horse": { path: [v(960, 160)] },
+  "right-guard-horse": { path: [v(965, 150)] },
   "right-guard-foot": { path: [v(880, 180)] },
-  "second-line-3": { path: [v(810, 180)] },
-  "second-line-2": { path: [v(740, 160)] },
-  "second-line-1": { path: [v(400, 130)] },
+  "second-line-1": { path: [v(385, 210)] },
+  "second-line-2": { path: [v(730, 150)] },
+  "second-line-3": { path: [v(820, 170)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
