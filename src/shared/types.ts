@@ -25,6 +25,8 @@ export interface Unit {
   men: number;
   /** Fixed differences from others of its kind, such as veterans. 1 when left out. */
   quality?: number;
+  /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */
+  wedge?: boolean;
   /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
   group?: string;
   /** How its men are ranked. Left out, they stand in one solid block. */
@@ -207,8 +209,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
-  /** While planning, draws the map this many times larger or smaller round a place on the page, never smaller than the whole field. `look` starts from the whole field again. */
-  zoom(at: Vec, factor: number): void;
+  /** While planning, draws the map this many times larger or smaller, never smaller than the whole field, and moves what was at one place of the page to another, or keeps it there. `look` starts from the whole field again. */
+  zoom(at: Vec, factor: number, to?: Vec): void;
   /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */
   pace(): number;
   /** Sound may start only after a click. */
@@ -230,4 +232,6 @@ export type CreatePlanner = (
   plan: Plan,
   /** Called with a new plan at every step of a drag. The old one is left as it was. */
   change: (plan: Plan) => void,
+  /** In the middle of a battle: when, and how everyone stands. Both plans in the scenario then start from there. */
+  midway?: { time: number; states: UnitState[] },
 ) => Planner;
