@@ -107,7 +107,7 @@ export class Air {
         for (let k = 0; k < 5; k++) {
           const run = a * 1.5, along = (k - 2) * 9 + (hash(key + k) - 0.5) * 8, side = (hash(key + k + 20) - 0.5) * 9, ux = this.wind[0] / blow, uy = this.wind[1] / blow;
           const x = (i + hash(key + 7)) * cell + this.wind[0] * run + ux * along - uy * side, y = (j + hash(key + 8)) * cell + this.wind[1] * run + uy * along + ux * side, size = 6 + a * 0.7 + 4 * hash(key + k + 40);
-          if (this.land.survey.read(this.land.survey.shape, 2, x, y) < 4) continue;
+          if (this.land.survey.wet(x, y)) continue;
           out.add(Math.hypot(x - eye[0], y - eye[1]), x, y, this.land.height(x, y) + size * 0.16, size, 0.26 * strength * smooth(0, 4, a) * (1 - smooth(last * 0.5, last, a)), hash(key + k) * 6 + a * 0.03, hash(key + k + 60), 0);
         }
       }

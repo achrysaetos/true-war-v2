@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { battles } from "../battles/all.ts";
 import { cannae } from "../battles/cannae.ts";
 import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 import { RULES } from "./kinds.ts";
@@ -305,7 +306,8 @@ test("however wild the plans, hardly a battle lasts until evening, nobody marche
   // An army sent to all corners of the field may still have a few units fighting then.
   let late = 0;
   for (let seed = 1; seed <= 25; seed++) {
-    const { frames, step, outcome } = simulate(cannae, [wild(seed), cannae.armies[1].plan]);
+    const both: [Plan, Plan] = [wild(seed), cannae.armies[1].plan];
+    const { frames, step, outcome } = simulate(cannae, both);
     if (outcome.time >= RULES.evening) late++;
     cannae.units.forEach((unit, i) => {
       let still = 0;
@@ -315,7 +317,7 @@ test("however wild the plans, hardly a battle lasts until evening, nobody marche
         const moved = Math.hypot(is.at.x - was.at.x, is.at.y - was.at.y) + Math.abs(sin((is.facing - was.facing) / 2));
         still = (is.doing === "march" || is.doing === "charge") && moved < 0.01 ? still + step : 0;
         assert.ok(still < 5, `${unit.id} marches on the spot at ${f * step} in plan ${seed}`);
-        assert.ok(why(cannae, is).endsWith("."));
+        assert.ok(why(cannae, both[unit.side], i, is).endsWith("."));
       }
     });
   }
@@ -544,4 +546,22 @@ test("whoever fights before a gate does not press his whole front through the wa
   // Wherever it lies across the wall, it has given up most of what does not fit through the gate of 12 m, and a few metres still go as it narrows.
   for (const [k, s] of comes.entries()) if (s.doing !== "rout" && s.at.y - s.depth / 2 < 299 && s.at.y + s.depth / 2 > 304) assert.ok(s.width <= 12 / RULES.gate + 3, `${s.width} m wide in the wall, at frame ${k}`);
   assert.ok(comes.some((s) => s.doing === "fight") && comes.at(-1)!.at.y < 290);
+});
+
+test("a unit that waits says whether it had an arrow, and only the player is told of his own orders", () => {
+  const { recording, scenario } = field({ id: "waits", side: 0, at: v(100, 100) }, { id: "came", side: 0, at: v(300, 100), path: [v(300, 120)] }, { id: "red", side: 1, at: v(100, 580) });
+  const says = (i: number) => why(scenario, scenario.armies[scenario.units[i].side].plan, i, recording.frames[20][i]);
+  assert.equal(says(0), "You drew no arrow for it, so it holds its place.");
+  assert.equal(says(1), "It has come to the end of its arrow and waits there.");
+  assert.equal(says(2), "Holding its place, as ordered.");
+});
+
+test("in no battle does a unit that has gone for the next enemy ride back to the end of its arrow", () => {
+  for (const battle of battles) {
+    const { frames } = simulate(battle, [battle.armies[0].plan, battle.armies[1].plan]);
+    battle.units.forEach(({ id }, i) => {
+      const went = frames.findIndex((f) => f[i].because === "next");
+      assert.ok(went < 0 || frames.slice(went).every((f) => f[i].because !== "returns"), `${id} at ${battle.id}`);
+    });
+  }
 });

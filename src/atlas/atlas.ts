@@ -1,6 +1,7 @@
 import "./atlas.css";
 import { addressOf } from "../shared/led.ts";
 import type { Ground, Scenario } from "../shared/types.ts";
+import { begins, drawnUp } from "../view/closer.ts";
 import { h } from "./dom.ts";
 import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
 import { around, crosses, Ink, inside, type Box } from "./ink.ts";
@@ -16,8 +17,6 @@ const RISE = 3;
 const FADE = 0.7;
 /** Milliseconds a pointer rests on a name before the atlas turns to that battle. */
 const DWELL = 140;
-/** Pixels that `src/view/field.ts` keeps free round the map of a plan. */
-const FREE = { wide: 32, high: 160 };
 
 /** Pixels at the left that something laid on the atlas covers. */
 const LAID = 880;
@@ -174,8 +173,11 @@ export class Atlas {
   /** The resting view of a battle: the country around it, with the war that led there. */
   private over(p: Site): View {
     const span = Math.min(p.span, (56 * innerHeight) / innerWidth);
-    // What is laid on the map covers its left side, so the battle stands in the middle of the rest.
-    if (this.laid && !upright.matches) return { ...p.look, x: p.x - ((Math.min((LAID + innerWidth) / 2, innerWidth - 130) - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
+    if (this.laid && !upright.matches) {
+      // What is laid on the map covers its left side, so the battle stands in the middle of the rest, with room for the longest name at its right.
+      const stands = Math.max(Math.min((LAID + innerWidth) / 2, innerWidth - 215), Math.min(LAID + 50, innerWidth - 130));
+      return { ...p.look, x: p.x - ((stands - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
+    }
     // On a tall screen the text lies below, so the map is centred on the battle above it.
     if (upright.matches) return { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 };
     // Beside the text the battle and its name must have room, however the window is cut.
@@ -186,10 +188,12 @@ export class Atlas {
   }
 
   /** The plan of the battlefield, as `src/view/field.ts` lays it on the screen. */
-  private field({ scenario: { ground, scale }, ...p }: Site, { width, height: high } = this.part ?? ground): View {
-    const [w, height] = [width * scale, high * scale];
-    const tall = innerHeight / Math.min((innerWidth - FREE.wide) / w, (innerHeight - FREE.high) / height);
-    return { x: p.x, y: p.y, span: tall / metres(p.y), heading: (p.top * Math.PI) / 180, tilt: 0 };
+  private field({ scenario, ...p }: Site, part = this.part): View {
+    const page = { x: innerWidth, y: innerHeight }, { width: x, height: y } = part ?? scenario.ground;
+    const { scale, middle } = begins(page, { x, y }, part ? [] : drawnUp(scenario)), heading = (p.top * Math.PI) / 180;
+    // How far the middle of the page lies from the middle of the field, in degrees to the right and up.
+    const degrees = scenario.scale / scale / metres(p.y), [right, up] = [(page.x / 2 - middle.x) * degrees, (middle.y - page.y / 2) * degrees], [s, c] = [Math.sin(heading), Math.cos(heading)];
+    return { x: p.x + right * c + up * s, y: p.y - right * s + up * c, span: page.y * degrees, heading, tilt: 0 };
   }
 
   private choose(p: Site, atOnce = false, travels = true) {
@@ -370,7 +374,7 @@ export class Atlas {
   private name(l: Lens, v: View, w: number, height: number) {
     const dots = [...this.pins].flatMap(([p, pin]) => {
       const at = project(l, v, p);
-      pin.hidden = !at || at[0] < -0.1 || at[0] > 1.1 || !(this.laid?.places.includes(p.id) ?? true);
+      pin.hidden = !at || at[0] < 0 || at[0] > 1 || !(this.laid?.places.includes(p.id) ?? true);
       return at && !pin.hidden ? [{ p, pin, x: at[0] * w, y: at[1] * height }] : [];
     });
     for (const { p, pin } of dots) if (!this.wide.has(p)) this.wide.set(p, pin.offsetWidth - 20);

@@ -245,8 +245,10 @@ function dry(ways: Ways, b: Body, [x, y]: [number, number]): [number, number] {
 function mayPush(war: Battle, b: Body, f: Body, x: number, y: number): [number, number] {
   const back = -(x * b.fx + y * b.fy);
   // Two who fight or wait on the same ground make room sideways, each to the hand on which it stands already.
+  // So does whoever waits, for all but the friend he waits behind, or he would be kept from following him.
+  const alike = (b.doing === f.doing && (b.doing === "fight" || b.doing === "support")) || (b.doing === "support" && f.doing === "fight" && war.bodies[b.behind] !== f);
   const aside = (b.x - f.x) * b.fy - (b.y - f.y) * b.fx;
-  if (Math.abs(back) > 0.5 && Math.abs(aside) > 2 && b.doing === f.doing && (b.doing === "fight" || b.doing === "support")) {
+  if (Math.abs(back) > 0.5 && Math.abs(aside) > 2 && alike) {
     const slide = Math.sign(aside) * Math.abs(back);
     return [x + back * b.fx + slide * b.fy, y + back * b.fy - slide * b.fx];
   }

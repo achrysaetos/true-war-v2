@@ -27,7 +27,7 @@ export const trials: Trial[] = [
   { name: "All the triarii swing round the right", wins: true, plan: draw({ "triarii-left": { at: place(-240, 230), path: [place(-230, 20), place(-110, 20)] } }) },
   { name: "Both lines of horse come back together behind the veterans", wins: true, plan: draw({ laelius: { path: [place(250, -190), place(250, -330), place(60, -330), place(40, 70)] }, "masinissa-1": { path: [place(-345, -215), place(-300, -330), place(-60, -330), place(-40, 40)] } }) },
   { name: "The legions go to meet the first line", wins: null, plan: draw(each(five("legions"), (i) => ({ path: [place([-165, -77, 0, 77, 172][i], [30, 70, 70, 70, 30][i])] }))) },
-  { name: "Lanes, but the horse guards the ends of the line", wins: false, plan: draw(each(horse, () => ({ path: [] }))) },
+  { name: "Lanes, but the horse guards the ends of the line", wins: null, plan: draw(each(horse, () => ({ path: [] }))) },
   { name: "No lanes: the legions stand shoulder to shoulder", wins: false, plan: draw(closed) },
   { name: "No lanes, and everyone straight ahead", wins: false, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { ...closed[unit], path: [v((closed[unit]?.at ?? at).x, at.y - 300)] }]))) },
   { name: "Lanes, and everyone attacks at once", wins: null, plan: fresh(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y - 300)] }]))) },

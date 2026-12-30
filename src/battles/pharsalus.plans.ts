@@ -44,7 +44,7 @@ export const others: Trial[] = [
   { name: "Two lines ride round behind Caesar's third line", wins: true, plan: his({ "labienus-1": at("horse"), "labienus-2": at("fourth"), "labienus-3": at("third-3", v(780, 330), v(770, 100), v(500, 90)), "labienus-4": at("third-2", v(800, 330), v(790, 80), v(400, 80)) }) },
   { name: "All the horse goes straight for the Tenth", wins: false, plan: his({ labienus: at("right-front-2"), "labienus-1": at("right-second-2"), "labienus-2": at("right-second-2") }) },
   { name: "The horse waits beside the line", wins: false, plan: his({ labienus: stay }) },
-  { name: "The legions go to meet Caesar's", wins: false, plan: his({ "pompey-": on(90), scipio: on(90) }) },
+  { name: "The legions go to meet Caesar's", wins: false, plan: his({ "pompey-": on(80), scipio: on(80) }) },
   { name: "Everyone straight ahead", wins: false, plan: his({ "": on(190) }) },
   { name: "Nobody moves", wins: false, plan: his({ "": stay }) },
 ];

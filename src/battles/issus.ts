@@ -61,11 +61,11 @@ const orders: Record<string, Partial<Order>> = {
   archers: { path: [v(663, 276)], target: "bowmen" },
   "hypaspists-1": { path: [v(552, 261)], target: "cardaces-left-2" },
   "hypaspists-2": { path: [v(606, 138)], target: "cardaces-left-1" },
-  "phalanx-right-1": { target: "greeks-2" },
-  "phalanx-right-2": { target: "greeks-1" },
+  "phalanx-right-1": { target: "greeks-3" },
+  "phalanx-right-2": { target: "greeks-2" },
   "phalanx-left-1": { target: "cardaces-right" },
   "phalanx-left-2": { target: "greeks-3" },
-  "reserve-2": { target: "greeks-2" },
+  "reserve-2": { target: "greeks-1" },
   "thessalians-1": { path: [v(354, 25), v(230, 70), v(195, 91)], target: "nabarzanes-rear-1" },
   "allied-horse": { target: "nabarzanes-1" },
   "thessalians-2": { path: [v(375, 40), v(185, 36), v(20, 198)] },
@@ -82,6 +82,9 @@ const sallies: Record<string, Partial<Order>> = {
 const darius = plan(1, (id) => sallies[id] ?? {});
 
 const ground = groundOf("issus", SCALE, WIDTH, HEIGHT);
+
+/** Darius stands behind the river. Only some of his light men wait on the mountain beyond it. */
+const NORTH = { min: v(60, 320), max: v(980, 540) }, HEIGHTS = { min: v(840, 140), max: v(980, 320) };
 
 export const issus: Scenario = {
   id: "issus",
@@ -109,15 +112,15 @@ export const issus: Scenario = {
     archers: { name: "Archers", leader: { name: "Antiochus", with: "archers" } },
     agrianians: { name: "Guard against the mountain", leader: { name: "Attalus", with: "agrianians" } },
     reserve: { name: "Hired and allied Greeks" },
-    nabarzanes: { name: "Persian horse by the sea", leader: { name: "Nabarzanes", with: "nabarzanes-1" } },
-    "cardaces-right": { name: "Right Cardacians" },
-    greeks: { name: "Hired Greeks of the king", leader: { name: "Thymondas", with: "greeks-1" } },
-    "cardaces-left": { name: "Left Cardacians", leader: { name: "Aristomedes", with: "cardaces-left-1" } },
-    bowmen: { name: "Archers and slingers" },
-    "left-horse": { name: "Medes and Hyrcanians on horseback" },
-    darius: { name: "The king and his guards", leader: { name: "Darius", with: "darius" } },
-    kinsmen: { name: "Royal kinsmen" },
-    levies: { name: "Levies of many peoples" },
-    mountain: { name: "Men on the mountain" },
+    nabarzanes: { name: "Persian horse by the sea", leader: { name: "Nabarzanes", with: "nabarzanes-1" }, zone: NORTH },
+    "cardaces-right": { name: "Right Cardacians", zone: NORTH },
+    greeks: { name: "Hired Greeks of the king", leader: { name: "Thymondas", with: "greeks-1" }, zone: NORTH },
+    "cardaces-left": { name: "Left Cardacians", leader: { name: "Aristomedes", with: "cardaces-left-1" }, zone: NORTH },
+    bowmen: { name: "Archers and slingers", zone: NORTH },
+    "left-horse": { name: "Medes and Hyrcanians on horseback", zone: NORTH },
+    darius: { name: "The king and his guards", leader: { name: "Darius", with: "darius" }, zone: NORTH },
+    kinsmen: { name: "Royal kinsmen", zone: NORTH },
+    levies: { name: "Levies of many peoples", zone: NORTH },
+    mountain: { name: "Men on the mountain", zone: HEIGHTS },
   },
 };

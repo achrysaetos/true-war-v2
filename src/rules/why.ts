@@ -1,17 +1,16 @@
-import type { Cause, Scenario, UnitState } from "../shared/types.ts";
+import type { Cause, Plan, Scenario, UnitState } from "../shared/types.ts";
 
-/** Each order and reflex in one plain sentence. `foe` is the other unit's name, or "the enemy". */
-const SAYS: Record<Cause, (foe: string) => string> = {
-  hold: () => "Holding its place, as you ordered.",
+/** Each order and reflex in one plain sentence. `foe` is the other unit's name, or "the enemy". `ordered` tells whose orders they are. */
+const SAYS: Record<Exclude<Cause, "hold">, (foe: string, ordered: string) => string> = {
   path: () => "Following its arrow.",
-  target: (foe) => `Going for ${foe}, as you ordered.`,
+  target: (foe, ordered) => `Going for ${foe}, ${ordered}.`,
   meets: (foe) => `Fighting ${foe}, who stood in its way.`,
   faces: (foe) => `Facing ${foe}, who struck it from the side or behind.`,
   strikes: (foe) => `Striking ${foe}, who came within reach of its place.`,
   returns: () => "Going back to its place.",
-  next: (foe) => `It has done what you ordered, so it goes for the nearest enemy, ${foe}.`,
+  next: (foe) => `It has done what it was ordered, so it goes for the nearest enemy, ${foe}.`,
   supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
-  gives: (foe) => `Giving ground slowly before ${foe}, as you ordered.`,
+  gives: (foe, ordered) => `Giving ground slowly before ${foe}, ${ordered}.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,
   refills: () => "Out of arrows, so it rides to the camels for more.",
   forms: (foe) => `${foe} came near, so the column became a line where it stood.`,
@@ -25,12 +24,17 @@ const SAYS: Record<Cause, (foe: string) => string> = {
   over: () => "The battle is decided.",
 };
 
-/** What a unit is doing and why, in a sentence or two, for every screen that has to say it. */
-export function why(scenario: Scenario, state: UnitState): string {
+/** What a unit is doing and why, in a sentence or two, for every screen that has to say it. `plan` is the plan of its own side. */
+export function why(scenario: Scenario, plan: Plan, i: number, state: UnitState): string {
+  const { id, side } = scenario.units[i];
+  const ordered = side === 0 ? "as you ordered" : "as ordered";
   const foe = scenario.units[state.foe]?.name ?? "the enemy";
-  if (state.because === "hold" && state.foe >= 0) {
-    return state.doing === "shoot" ? `Shooting at ${foe} from its place.` : `Holding its place, ready for ${foe}.`;
+  if (state.because === "hold") {
+    if (state.doing === "shoot") return `Shooting at ${foe} from its place.`;
+    const waits = plan.find((o) => o.unit === id)?.path.length ? "It has come to the end of its arrow and waits there" : side === 0 ? "You drew no arrow for it, so it holds its place" : "Holding its place, as ordered";
+    return `${waits}${state.foe >= 0 ? `, ready for ${foe}` : ""}.`;
   }
+  if (state.because === "gives" && state.doing === "stand") return `Waiting for the enemy. Then it gives ground slowly, ${ordered}.`;
   if (state.because === "faces" && state.doing === "march") return `Turning to meet ${foe}, who is coming at it.`;
   if (state.because === "path" && state.doing === "shoot") return `Stopped on its way to shoot at ${foe}.`;
   if (state.because === "path" && state.foe >= 0) return `Following its arrow, and shooting at ${foe} on the way.`;
@@ -38,5 +42,5 @@ export function why(scenario: Scenario, state: UnitState): string {
   const held = state.doing === "fight" && state.because !== "faces";
   if (held && state.hit === "flank") return `Fighting ${foe}, and pinned: it cannot turn to the enemy on its flank.`;
   if (held && state.hit === "rear") return `Fighting ${foe}, and pinned: it cannot turn to the enemy behind it.`;
-  return SAYS[state.because](foe);
+  return SAYS[state.because](foe, ordered);
 }
