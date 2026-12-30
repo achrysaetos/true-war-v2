@@ -1,0 +1,29 @@
+import { at, marathon, MIDDLE } from "./marathon.ts";
+import { type Change, drawer, type Trial } from "./trials.ts";
+
+const draw = drawer(marathon);
+type Place = [x: number, y: number];
+const way = (...places: Place[]) => places.map(([x, y]) => at(x, y));
+
+/** Real metres along the line at which version 1 put each unit. */
+const LINE = { plataeans: -560, "outer-left": -387, "inner-left": -167, leontis: 53, antiochis: 273, "inner-right": 493, "outer-right": 713 };
+type Id = keyof typeof LINE;
+const wings: Id[] = ["plataeans", "outer-left", "inner-left", "inner-right", "outer-right"], middle: Id[] = ["leontis", "antiochis"], everyone = [...wings, ...middle];
+const each = (ids: Id[], change: (x: number) => Change) => Object.fromEntries(ids.map((id) => [id, change(LINE[id])]));
+const inLine = (path: (x: number) => Place[]) => (x: number): Change => ({ at: at(x, -1655), path: way(...path(x)) });
+const straight = inLine((x) => [[x, -170]]), stays = inLine(() => []);
+
+export const groups: [string, RegExp][] = [["all", /./], ["left wing", /left|plataeans/], ["middle", /leontis|antiochis/], ["right wing", /right/]];
+
+export const trials: Trial[] = [
+  { name: "Miltiades's plan", wins: true, plan: draw({}) },
+  { name: "The Plataeans go round the end, the middle comes late", wins: null, plan: draw({ ...each(wings, straight), plataeans: { at: at(-560, -1655), path: way([-740, -500], [-740, -130], [-560, -130]) }, "outer-left": { path: way([-440, -500], [-440, -170]) }, "inner-left": { path: way([-195, -600], [-195, -170]) }, "inner-right": { path: way([521, -600], [521, -170]) } }) },
+  { name: "Everybody at the inland wing", wins: null, plan: draw(each(everyone, inLine((x) => [[x, -1300], [(x - 794) * 0.45, -500], [(x - 794) * 0.45, -170]]))) },
+  { name: "The wings go far ahead", wins: null, plan: draw(each(wings, (x) => ({ at: at(x, -1400) }))) },
+  { name: "Straight ahead in one line", wins: false, plan: draw(each(everyone, straight)) },
+  { name: "The middle stays at home", wins: false, plan: draw(each(middle, stays)) },
+  { name: "The middle stands first and gives ground", wins: null, plan: draw(each(middle, (x) => ({ at: at(x, -1100), path: way([x, -1500]) }))) },
+  { name: "Only the right wing goes", wins: false, plan: draw({ ...each(everyone, stays), ...each(["inner-right", "outer-right"], straight) }) },
+  { name: "Everybody at the Persians in the middle", wins: false, plan: draw(each(everyone, inLine((x) => [[x, -900], [MIDDLE + (x - MIDDLE) * 0.5, -170]]))) },
+  { name: "Nobody moves", wins: false, plan: draw(each(everyone, stays)) },
+];

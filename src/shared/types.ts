@@ -13,7 +13,7 @@ export interface Vec {
 export type Side = 0 | 1;
 
 /** What the rules know a unit by. Who its men are is `people`, which only changes how they look. */
-export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels";
+export type Kind = "heavy" | "light" | "spears" | "skirmisher" | "cavalry" | "lightCavalry" | "horseArcher" | "lancer" | "camels" | "bowmen";
 
 export interface Unit {
   id: string;

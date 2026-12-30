@@ -72,7 +72,7 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     return;
   }
   const waits = b.next >= b.route.length && war.time - b.fought > 3 && b.because !== "strikes" && b.because !== "next" && b.because !== "target";
-  if ((b.missiles > 0 || b.kind.carries) && (!war.horn || b.kind.carries) && (b.kind.shy || waits) && evade(war, b, before, say)) {
+  if ((b.missiles > 0 || b.kind.carries) && (!war.horn || b.kind.carries) && (b.kind.shy || (waits && b.kind.mounted)) && evade(war, b, before, say)) {
     aim(war, i, b);
     return;
   }
