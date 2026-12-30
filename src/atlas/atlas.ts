@@ -129,7 +129,7 @@ export class Atlas {
       const pin = this.button(p, false, { class: "pin" }, h("b", {}, p.scenario.title), h("i", {}, when(p.scenario)));
       this.pins.set(p, pin);
       this.marks.append(pin);
-      this.lines.set(p, this.button(p, true, {}, p.scenario.title, h("small", {}, when(p.scenario))));
+      this.lines.set(p, this.button(p, true, {}, p.scenario.title.replace(/^(The|Lake) | Forest$/g, ""), h("small", {}, when(p.scenario))));
     }
     this.leaf.append(h("h1", {}, "True War"), this.page, h("nav", { "aria-label": "Battles", class: this.sites.length > 5 ? "many" : "", style: `--rows: ${Math.ceil(this.sites.length / 2)}` }, ...this.lines.values()));
     if (doors.length) this.leaf.append(h("nav", { class: "doors", "aria-label": "More" }, ...doors.map(({ label, address }) => h("button", { onclick: () => open(address) }, label))));
