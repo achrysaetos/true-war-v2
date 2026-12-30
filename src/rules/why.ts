@@ -1,4 +1,5 @@
 import type { Cause, Plan, Scenario, UnitState } from "../shared/types.ts";
+import { givesWay } from "./body.ts";
 
 /** Each order and reflex in one plain sentence. `foe` is the other unit's name, or "the enemy". `ordered` tells whose orders they are. */
 const SAYS: Record<Exclude<Cause, "hold">, (foe: string, ordered: string) => string> = {
@@ -36,8 +37,11 @@ export function why(scenario: Scenario, plan: Plan, i: number, state: UnitState)
   if (state.because === "hold") {
     if (state.doing === "shoot") return `Shooting at ${foe} from its place.`;
     const order = plan.find((o) => o.unit === id);
-    // Only whoever has a backwards arrow stands with a part of it before him.
-    if (order && state.passed < order.path.length) return `Waiting for the enemy. Then it gives ground slowly, ${ordered}.`;
+    if (order && state.passed < order.path.length) {
+      const { at, facing } = order.start;
+      return givesWay(order, { ...at, fx: Math.cos(facing), fy: Math.sin(facing) }) ? `Waiting for the enemy. Then it gives ground slowly, ${ordered}.` : "About to follow its arrow.";
+    }
+    if (order?.target && !order.path.length && Math.hypot(state.at.x - order.start.at.x, state.at.y - order.start.at.y) < 1) return `About to go for ${scenario.units.find((u) => u.id === order.target)?.name ?? "the enemy"}, ${ordered}.`;
     const [end = order?.start.at] = order?.path.slice(-1) ?? [];
     const waits = end && Math.hypot(state.at.x - end.x, state.at.y - end.y) > STRAYED
       ? kind === "skirmisher" ? "Keeping away from the enemy has brought it here, where it waits" : column ? "It met the enemy on the march, so it stays here in line" : "It has done what it was ordered, and waits here"
