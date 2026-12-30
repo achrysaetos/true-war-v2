@@ -1,6 +1,7 @@
 import { layout, SPACING, type Layout } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
-import { heads, type Recording, type Scenario, type Unit, type UnitState } from "../shared/types.ts";
+import { heads, type Recording, type Scenario, type Unit, type UnitState, type Vec } from "../shared/types.ts";
+import { cornerOf } from "./corner.ts";
 import { Dry } from "./dry.ts";
 import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
@@ -164,6 +165,7 @@ export class Drill {
   /** The field in real metres. */
   private readonly width: number;
   private readonly height: number;
+  private readonly corner: Vec;
   private readonly dry: Dry;
   private course!: Recording;
 
@@ -171,13 +173,14 @@ export class Drill {
     const k = (this.scale = scenario.scale), roll = musterRoll(scenario);
     this.width = scenario.ground.width * k;
     this.height = scenario.ground.height * k;
+    this.corner = cornerOf(scenario);
     this.bodies = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
       const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
       return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, beside: [-1, -1] };
     });
     this.scenario = scenario;
-    this.dry = new Dry(scenario.ground, k);
+    this.dry = new Dry(scenario);
     this.staff = new Staff(scenario);
     const n = this.bodies.reduce((sum, b) => sum + b.count, 0), noise = (a: number, b: number): Float32Array => Float32Array.from({ length: n }, (_, i) => hash(i * a + b));
     this.people = n + this.staff.leaders.length;
@@ -443,7 +446,7 @@ export class Drill {
   /** The unit at a real second, between the frames of the rules, in real metres from the middle of the field. */
   private at(unit: number, time: number): UnitState {
     const { frames, step } = this.course, K = this.scale, f = clamp(time / K / step, 0, frames.length - 1), i = Math.floor(f), a = frames[i][unit], b = frames[Math.min(i + 1, frames.length - 1)][unit], k = f - i, mix = (p: number, q: number): number => p + (q - p) * k;
-    return { ...a, at: { x: mix(a.at.x, b.at.x) * K - this.width / 2, y: mix(a.at.y, b.at.y) * K - this.height / 2 }, facing: a.facing + turn(a.facing, b.facing) * k, width: mix(a.width, b.width) * K, depth: mix(a.depth, b.depth) * K, men: mix(a.men, b.men), morale: mix(a.morale, b.morale) };
+    return { ...a, at: { x: mix(a.at.x, b.at.x) * K + this.corner.x, y: mix(a.at.y, b.at.y) * K + this.corner.y }, facing: a.facing + turn(a.facing, b.facing) * k, width: mix(a.width, b.width) * K, depth: mix(a.depth, b.depth) * K, men: mix(a.men, b.men), morale: mix(a.morale, b.morale) };
   }
 
   /** The unit where its men are drawn: its companies go out to meet the enemy. */
@@ -545,7 +548,7 @@ export class Drill {
     });
   }
   private square(x: number, y: number): number {
-    const c = Math.floor(x / CELL) + (this.cols >> 1), r = Math.floor(y / CELL) + (this.rows >> 1);
+    const c = Math.floor((x - this.corner.x + this.width / 2) / CELL), r = Math.floor((y - this.corner.y + this.height / 2) / CELL);
     return c < 1 || r < 1 || c >= this.cols - 1 || r >= this.rows - 1 ? -1 : r * this.cols + c;
   }
 
@@ -823,7 +826,7 @@ export class Drill {
         if (!this.alive[i]) {
           life = LIFE.Dead;
           if (act === Action.Fall && this.tick > this.since[i] + 12) (this.action[i] = act = Action.Lie), (this.since[i] += 12);
-        } else if (out || Math.abs(x) > this.width * 0.75 || Math.abs(y) > this.height * 0.75) life = LIFE.Gone;
+        } else if (out || Math.abs(x - this.corner.x - this.width / 2) > this.width * 0.75 || Math.abs(y - this.corner.y - this.height / 2) > this.height * 0.75) life = LIFE.Gone;
         F[w] = x;
         F[w + 1] = y;
         words[w + 2] = (Math.round(((this.yaw[i] + (act < 2 ? 0.55 : 0.3) * this.slant[i]) / (2 * Math.PI)) * 256) & 255) | (act << 8) | (this.detail[i] << 16) | (life << 24);
