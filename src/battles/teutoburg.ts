@@ -23,7 +23,7 @@ const BAND = { files: 24, ranks: 12, gap: 4, lines: 2, back: 16 }, CENTURIES = {
 const legion = (x: number, id: string, name: string) => [0, 1, 2].map((n) => marching(x + n * 60, "legionary-9", id, `${id}-${n + 1}`, name, CENTURIES));
 
 const armies: Division[] = [
-  bands(0, -86, "german-noble", "companions", "Arminius and his companions", { ...BAND, ranks: 10 }, 2),
+  bands(0, -86, "german-noble", "companions", "Arminius's companions", { ...BAND, ranks: 10 }, 2),
   bands(-128, -80, "german", "cherusci-west", "Western Cherusci", BAND, 4, 3),
   bands(128, -80, "german", "cherusci-east", "Eastern Cherusci", BAND, 3, 4),
   bands(0, -52, "german-youth", "youths", "Young javelin men", { files: 17, ranks: 5, gap: 4, lines: 2, back: 9 }, 6, 6),
@@ -92,7 +92,7 @@ export const teutoburg: Scenario = {
   ],
   units,
   groups: {
-    companions: { name: "Arminius and his companions", leader: { name: "Arminius", with: "companions" } },
+    companions: { name: "Arminius's companions", leader: { name: "Arminius", with: "companions" } },
     "cherusci-west": { name: "Western Cherusci" },
     "cherusci-east": { name: "Eastern Cherusci", leader: { name: "Segimer", with: "cherusci-east-1" } },
     youths: { name: "Young javelin men" },

@@ -56,7 +56,7 @@ export const caesar: Plan = plan(0, (id, at) => {
   if (id.startsWith("labienus")) return { path: [v(at.x, at.y + 20)] };
   if (id in GAPS) return { path: [v(GAPS[id], 350), v(GAPS[id], 315)] };
   if (id === "horse-1") return { path: [v(250, 860), v(500, 870)], target: "third-second-2" };
-  if (id === "horse-2") return { path: [v(250, 800)], target: "third-front-4" };
+  if (id === "horse-2") return { path: [v(250, 800), v(480, 850)], target: "third-front-4" };
   return {};
 });
 
