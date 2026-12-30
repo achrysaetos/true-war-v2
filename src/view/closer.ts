@@ -27,11 +27,12 @@ export class Closer {
     const { x, y } = this.size(), inside = (at: number, long: number) => Math.min(0, Math.max(long * (1 - this.times), at));
     return { x: inside(this.x, x), y: inside(this.y, y) };
   }
-  zoom(at: Vec, factor: number): void {
+  /** What is drawn at one place grows and goes to another, the same one when left out. */
+  zoom(at: Vec, factor: number, to = at): void {
     const times = Math.min(MOST, Math.max(1, this.times * factor)), { x, y } = this.shift, k = times / this.times;
     this.times = times;
-    this.x = at.x - (at.x - x) * k;
-    this.y = at.y - (at.y - y) * k;
+    this.x = to.x - (at.x - x) * k;
+    this.y = to.y - (at.y - y) * k;
   }
   whole(): void {
     this.times = 1;
