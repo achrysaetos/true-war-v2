@@ -28,7 +28,7 @@ const armies: Division[] = [
     division(0, where, x, -125, 0, { ...CAESAR, of: [...of], abreast: 4, gap: 9.3, units: cut(`${where}-second`, `${name}, second line`, 2, 2) }),
   ]),
   division(0, "third", -98, -161, 0, { ...CAESAR, of: [OLD, OLD, NEW, OLD, OLD, OLD], abreast: 6, gap: 44, units: cut("third", "Third line", 2, 2, 2) }),
-  division(0, "fourth", 153, -147, 25, { ...CAESAR, of: [OLD], abreast: 5, gap: 2, units: cut("fourth", "Fourth line", 5) }),
+  division(0, "fourth", 153, -165, 25, { ...CAESAR, of: [OLD], abreast: 5, gap: 2, units: cut("fourth", "Fourth line", 5) }),
   division(0, "horse", 179, -89, 8, { of: ["gallic-horse-48"], abreast: 3, files: 27, ranks: 12, gap: 9, units: cut("horse", "Gallic and German horse", 3) }),
   division(0, "horse", 175, -114, 8, { of: ["runner-48"], abreast: 1, files: 54, ranks: 7, gap: 0, units: cut("runners", "Runners among the horse", 1) }),
   ...([["pompey-right", "Right wing", -221, [HIS, TRUE]], ["scipio", "Centre", -98, [HIS, TRUE, TRUE]], ["pompey-left", "Left wing", 25, [TRUE, TRUE, HIS]]] as const).flatMap(([where, name, x, of]) => [
@@ -56,20 +56,20 @@ export const drawnUp = plan(0, () => ({}));
 export const caesar: Plan = plan(0, (id, at) => {
   if (/front/.test(id)) return { path: [v(at.x, at.y + 180)] };
   if (/second/.test(id)) return { path: [v(at.x, at.y + 200)] };
-  if (id.startsWith("third")) return { path: [v(at.x, at.y + 60)] };
-  if (id === "horse") return { path: [v(at.x + 20, at.y - 150)] };
+  if (id.startsWith("third")) return { path: [v(at.x, at.y + 220)] };
+  if (id === "horse") return { path: [v(at.x - 10, at.y - 150)] };
   if (id === "runners") return { path: [v(490, 150)], target: "labienus-2" };
   return {};
 });
 
-/** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides round their open side. */
+/** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides at their open side: half of it round the end, half through the gap beside the Tenth. */
 const ride: Record<string, Partial<Order>> = {
   "labienus-1": { path: [v(600, 300)], target: "right-second-2" },
   "labienus-2": { path: [v(690, 330), v(660, 190), v(540, 170)], target: "right-second-2" },
-  "labienus-3": { path: [v(710, 380), v(680, 240), v(560, 210)], target: "right-second-2" },
-  "labienus-4": { path: [v(710, 360), v(690, 180), v(540, 150)], target: "right-second-1" },
+  "labienus-3": { path: [v(560, 380), v(480, 280)], target: "third-3" },
+  "labienus-4": { path: [v(560, 400), v(500, 330)], target: "right-second-2" },
   archers: { path: [v(590, 295)] },
-  slingers: { path: [v(590, 325)] },
+  slingers: { path: [v(590, 345)] },
 };
 const pompey = plan(1, (id, at) => ride[id] ?? (/second|third/.test(id) ? { path: [v(at.x, at.y - (id.includes("third") ? 40 : 20))] } : {}));
 
@@ -81,6 +81,7 @@ export const pharsalus: Scenario = {
   date: "9 August, 48 BC",
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
+  goal: { holds: 1, until: 330 },
   armies: [
     {
       name: "Caesar", general: "Caesar",
