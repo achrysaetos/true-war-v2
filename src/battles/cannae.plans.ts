@@ -80,7 +80,7 @@ export const trials: Trial[] = [
     wins: true,
     plan: draw({
       ...round,
-      ...hold(line),
+      ...hold([...line, "numidians-1", "numidians-2"]),
       "libyans-1": { path: [v(325, 330), v(420, 400)] },
       "libyans-2": { path: [v(358, 300), v(420, 360)] },
       "libyans-3": { at: v(325, 170), path: [v(325, 300), v(420, 440)] },
@@ -117,4 +117,12 @@ export const trials: Trial[] = [
 export function nudge(plan: Plan, ids: (id: string) => boolean, by: Vec): Plan {
   const move = (p: Vec) => v(p.x + by.x, p.y + by.y);
   return plan.map((o) => (ids(o.unit) ? { ...o, start: { ...o.start, at: move(o.start.at) }, path: o.path.map(move) } : o));
+}
+
+/** The same plan as a hand would copy it: every point off by up to this many metres. The same seed always gives the same copy. */
+export function redraw(plan: Plan, seed: number, off: number): Plan {
+  let s = seed * 7919 + 17;
+  const next = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const near = (p: Vec) => v(p.x + (next() * 2 - 1) * off, p.y + (next() * 2 - 1) * off);
+  return plan.map((o) => ({ ...o, start: { ...o.start, at: near(o.start.at) }, path: o.path.map(near) }));
 }
