@@ -42,6 +42,7 @@ export function decide(war: Battle) {
     b.fighting = b.metres > 0;
     choose(war, i, b, before);
     if (b.doing !== "march" && b.doing !== "charge") b.run = 0;
+    if (was === "supports" && b.because !== was) b.alone = war.time + RULES.minds;
     if (b.because !== was) reflex(war, i, b);
   });
 }
@@ -91,6 +92,12 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
     return;
   }
 
+  if (b.frontFoe >= 0 && b.lastFoe >= 0 && b.frontFoe !== b.lastFoe) {
+    // Two before its front take turns to reach it as it moves. It keeps to the one it chose for a while.
+    const kept = war.bodies[b.lastFoe];
+    if (war.time - b.chose < RULES.minds && kept.fled < 0 && gap(b, kept, RULES.letGo) < Infinity) [b.frontFoe, b.frontFace] = [b.lastFoe, b.lastFace];
+    else b.chose = war.time;
+  }
   b.held = b.metres >= RULES.pinned || (b.metres > 0 && (b.held || b.striker === b.frontFoe));
   const lately = war.time - b.fought;
   // Struck by another it lets go of him sooner, but not at once, or it would turn to and fro between them.

@@ -8,6 +8,7 @@ import { go } from "./walk.ts";
 
 /** A friend in the way who is fighting, or waiting behind one who is. */
 export function friendAhead(war: Battle, i: number, b: Body, before: Claim[]): number {
+  if (war.time < b.alone) return -1;
   let best = -1;
   const list = war.beside[i];
   for (let at = 1; at <= list[0]; at++) {
