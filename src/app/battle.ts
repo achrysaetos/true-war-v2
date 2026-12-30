@@ -125,7 +125,8 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       planner.preview(recording);
     };
     const words = new ResizeObserver(() => planner.clearOf(end("p, .back")));
-    words.observe(texts);
+    // Each paragraph too: its width changes when its letters arrive, though the heading may stay as tall as it was.
+    for (const e of [texts, ...texts.querySelectorAll("p")]) words.observe(e);
     // The line of advice lies between the buttons at the left and these.
     const buttons = new ResizeObserver(([{ target }]) => find("plan").style.setProperty("--bar", `${innerWidth - Math.min(...[...target.querySelectorAll("button")].map((b) => b.getBoundingClientRect().left))}px`));
     clear = () => {

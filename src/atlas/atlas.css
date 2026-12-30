@@ -68,7 +68,7 @@
 .laid .leaf { width: min(700px, calc(100vw - 40px)); }
 .laid .margin { width: 960px; background: linear-gradient(90deg, #f7f3ea 680px, #f7f3ead0 780px, #f7f3ea00); }
 @media (hover: none) {
-  .leaf nav button, .ways .across { min-height: 44px; }
+  .leaf nav button, .leaf .ways .across { min-height: 44px; }
   .pin::after { content: ""; position: absolute; inset: -9px; }
 }
 /* A phone held upright: the text lies under the map. `atlas.ts` has the same rule. */

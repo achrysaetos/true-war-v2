@@ -173,8 +173,11 @@ export class Atlas {
   /** The resting view of a battle: the country around it, with the war that led there. */
   private over(p: Site): View {
     const span = Math.min(p.span, (56 * innerHeight) / innerWidth);
-    // What is laid on the map covers its left side, so the battle stands in the middle of the rest.
-    if (this.laid && !upright.matches) return { ...p.look, x: p.x - ((Math.min((LAID + innerWidth) / 2, innerWidth - 130) - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
+    if (this.laid && !upright.matches) {
+      // What is laid on the map covers its left side, so the battle stands in the middle of the rest, with room for the longest name at its right.
+      const stands = Math.max(Math.min((LAID + innerWidth) / 2, innerWidth - 215), Math.min(LAID + 50, innerWidth - 130));
+      return { ...p.look, x: p.x - ((stands - innerWidth / 2) / innerHeight) * span, span, heading: 0, tilt: 0.14 };
+    }
     // On a tall screen the text lies below, so the map is centred on the battle above it.
     if (upright.matches) return { x: p.x - p.span * 0.12, y: p.y - p.span * 0.36, span: p.span * 1.25, heading: 0, tilt: 0.1 };
     // Beside the text the battle and its name must have room, however the window is cut.
@@ -371,7 +374,7 @@ export class Atlas {
   private name(l: Lens, v: View, w: number, height: number) {
     const dots = [...this.pins].flatMap(([p, pin]) => {
       const at = project(l, v, p);
-      pin.hidden = !at || at[0] < -0.1 || at[0] > 1.1 || !(this.laid?.places.includes(p.id) ?? true);
+      pin.hidden = !at || at[0] < 0 || at[0] > 1 || !(this.laid?.places.includes(p.id) ?? true);
       return at && !pin.hidden ? [{ p, pin, x: at[0] * w, y: at[1] * height }] : [];
     });
     for (const { p, pin } of dots) if (!this.wide.has(p)) this.wide.set(p, pin.offsetWidth - 20);
