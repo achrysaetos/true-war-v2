@@ -41,7 +41,7 @@ export const others: Trial[] = [
   { name: "The triarii watch the thorns", wins: null, plan: rome(watch) },
   { name: "The horse stands back beside the triarii", wins: null, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
   { name: "The horse stands back, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
-  { name: "All the horse on the right wing, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ at: place(290, 240) }), ...watch }) },
+  { name: "All the horse on the right wing, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ at: place(290, 262) }), ...watch }) },
   { name: "The army waits by the river, its horse behind it", wins: null, plan: rome({ "": stay, "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
   { name: "The left horse searches the thorns, the triarii watch them", wins: true, plan: rome({ "horse-left": () => ({ target: "mago-horse" }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
   { name: "The horse goes for Mago together", wins: null, plan: rome({ "horse-left": () => ({ target: "mago-horse" }), "horse-right": () => ({ target: "mago-horse" }) }) },
