@@ -16,7 +16,7 @@ const all = (...points: Place[]) => points.map(([x, y]) => at(x, y));
 const EAST = 0, WEST = Math.PI;
 
 /**
- * Both armies as version 1 drew them up for the last day. A division is played as blocks of its companies: `wide` says how
+ * Both armies as version 1 drew them up for the last day. Only the Immortals start 25 m farther down their path. A division is played as blocks of its companies: `wide` says how
  * many companies of a line each block takes, from its left to its right, and `deep` how many lines, from the front.
  */
 type Lines = Omit<Division, "side" | "group" | "units" | "at" | "lines"> & { name: string; at: Place; wide?: number[]; deep?: number[] };
@@ -44,7 +44,7 @@ const divisions: Division[] = [
   ...cut(1, "cissians", { name: "Cissians", of: ["cissian"], at: [-450, -52], abreast: 5, wide: [3, 2], deep: [2, 2], ...NATION }),
   ...cut(1, "persians", { name: "Persians", of: ["persian"], at: [-580, -95], abreast: 6, wide: [3, 3], deep: [2, 2], ...NATION }),
   ...cut(1, "sacae", { name: "Sacae", of: ["saka"], at: [-720, -130], abreast: 6, wide: [3, 3], deep: [2, 1], ...NATION }),
-  ...cut(1, "immortals", { name: "Immortals", of: ["immortal"], at: [820, -300], abreast: 5, wide: [3, 2], deep: [2, 3], ...NATION, facing: Math.PI / 2 }),
+  ...cut(1, "immortals", { name: "Immortals", of: ["immortal"], at: [815, -275], abreast: 5, wide: [3, 2], deep: [2, 3], ...NATION, facing: Math.PI / 2 }),
 ];
 const { units, plan } = deploy(divisions, SCALE, CORNER);
 
@@ -59,7 +59,7 @@ export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = 
   spartans: { at: at(18, 12), facing: WEST, path: [] },
   "thespians-1": { at: at(45, 35), facing: WEST, path: [] },
   "thespians-2": { at: at(60, 85), facing: WEST, path: [] },
-  thebans: { at: at(45, 100) },
+  thebans: { at: at(45, 112) },
 };
 const gate = leonidas.map(({ start, path, ...o }): Order => {
   const { path: way = path, ...stands } = GATE[o.unit] ?? {};
