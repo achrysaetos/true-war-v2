@@ -44,11 +44,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   /** Who acts together with this unit, by name and number. */
   const who = (id: string): Name => {
     const orders = id in enemy ? enemy : sheet.orders;
-    const { name, group, side } = unitOf(id);
     const together = hand.together(orders, id);
     const all = sheet.picked.includes(id) ? together.filter((one) => sheet.picked.includes(one)) : together;
     const men = all.reduce((sum, one) => sum + heads(scenario, unitOf(one)), 0);
-    return { side, name: all.length > 1 && group ? scenario.groups?.[group]?.name ?? name : name, men: men.toLocaleString("en") };
+    return { side: unitOf(id).side, name: hand.called(all), men: men.toLocaleString("en") };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** Who ends their way before they get where their arrow leads. */

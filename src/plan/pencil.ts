@@ -66,6 +66,7 @@ export class Pencil {
       }
     }
     for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), this.inks[1], 2.5, strong ? 1 : 0.55);
+    if (!s.held) this.names(orders);
     if (s.seconds > s.foresight.from) for (const move of s.foresight.moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
@@ -87,6 +88,30 @@ export class Pencil {
     }
     if (s.box) this.boxed(...s.box);
     on.globalAlpha = 1;
+  }
+
+  /** Names every line beside it, behind if there is room, and leaves out a name that would lie on anybody. */
+  private names(orders: Orders) {
+    const { on, hand } = this;
+    const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
+    const armies = [hand.pieces(orders), hand.enemies];
+    const taken = armies.flatMap((pieces, side) => pieces.flatMap(({ units }) => units.map((id) => onPage(side ? hand.foe(id) : hand.block(orders[id])))));
+    Object.assign(on, { font: `500 14px ${LOOK.figures}`, textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
+    for (const [side, pieces] of armies.entries()) for (const { units, frame } of pieces) {
+      const name = hand.called(units);
+      const room = onPage(frame);
+      const [x, y] = [(room.l + room.r) / 2, (room.t + room.b) / 2];
+      const half = on.measureText(name).width / 2 + 4;
+      const [below, above] = [{ x, y: room.b + 13 }, { x, y: room.t - 13 }];
+      const spots = [...(Math.sin(frame.facing) > 0 ? [below, above] : [above, below]), { x: room.l - half - 6, y }, { x: room.r + half + 6, y }];
+      const lies = (p: Vec): Room => ({ l: p.x - half, r: p.x + half, t: p.y - 9, b: p.y + 9 });
+      const spot = spots.find((p) => taken.every((other) => !touches(lies(p), other)));
+      if (!spot) continue;
+      taken.push(lies(spot));
+      Object.assign(on, { fillStyle: this.inks[side], globalAlpha: 0.95 });
+      on.strokeText(name, spot.x, spot.y);
+      on.fillText(name, spot.x, spot.y);
+    }
   }
 
   /** Marks that would cover each other become one, for the first of them to happen. */
@@ -246,6 +271,13 @@ export class Pencil {
     this.on.strokeRect(p.x, p.y, size.x, size.y);
   }
 }
+
+/** A rectangle of the page. */
+type Room = { l: number; r: number; t: number; b: number };
+const roomOf = (points: Vec[]): Room => ({
+  l: Math.min(...points.map((p) => p.x)), r: Math.max(...points.map((p) => p.x)), t: Math.min(...points.map((p) => p.y)), b: Math.max(...points.map((p) => p.y)),
+});
+const touches = (a: Room, b: Room) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
 /** The stroke starts at the edge of the body, so that it does not cover the men. */
 const leaving = (body: Block, path: Vec[]): Vec[] => {

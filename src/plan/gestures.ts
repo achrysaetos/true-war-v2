@@ -33,6 +33,7 @@ export class Hand {
   /** A finger needs more room than a mouse. */
   touch = false;
   private readonly units: Map<string, Unit>;
+  private readonly groups: Scenario["groups"];
   private readonly field: Area;
   readonly ours: Area;
   private readonly enemy: Orders;
@@ -44,6 +45,7 @@ export class Hand {
     this.metres = metres;
     this.now = midway && new Map(scenario.units.map((u, i) => [u.id, midway[i]]));
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
+    this.groups = scenario.groups;
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
     this.ours = midway ? this.field : scenario.armies[0].zone;
     this.barred = { outlines: scenario.ground.areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
@@ -60,6 +62,12 @@ export class Hand {
 
   foe(id: string) {
     return this.block(this.enemy[id]);
+  }
+
+  /** What units that act together are called. */
+  called(units: string[]): string {
+    const { name, group } = this.units.get(units[0])!;
+    return units.length > 1 && group ? this.groups?.[group]?.name ?? name : name;
   }
 
   /** Whoever stands nearest the middle of a piece. */

@@ -291,3 +291,9 @@ test("whatever a hand does, nobody ends outside our ground or on a friend", () =
     }
   }
 });
+
+test("a line goes by its own name, and a unit taken out of it by his", () => {
+  const named = new Hand({ ...drawnUp, groups: { line: { name: "The line" } } }, 1);
+  assert.equal(named.called(line), "The line");
+  assert.equal(named.called(["front-0"]), "front-0");
+});
