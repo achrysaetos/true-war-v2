@@ -52,7 +52,10 @@ const prey: Record<string, string> = {
   companions: "seventeen-3", "cherusci-west-1": "seventeen-1", "cherusci-west-2": "seventeen-2", "cherusci-east-1": "eighteen-1", "cherusci-east-2": "eighteen-2",
   "youths-1": "seventeen-2", "youths-2": "eighteen-1", "chatti-1": "horse", "chatti-2": "cohort", "bructeri-1": "eighteen-3", "bructeri-2": "baggage", "marsi-1": "nineteen-1", "marsi-2": "nineteen-2",
 };
-export const arminius: Plan = plan(0, (id) => ({ target: prey[id] }));
+export const arminius: Plan = plan(0, (id, at) => {
+  const to = placed.find((p) => p.unit.id === prey[id])!.at;
+  return { path: [v(at.x + (to.x - at.x) * 0.7, at.y + (to.y - at.y) * 0.7)], target: prey[id] };
+});
 
 /** Every step along the road is a step toward the Rhine. */
 const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));

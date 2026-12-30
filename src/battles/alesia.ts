@@ -61,8 +61,8 @@ export const caesar: Plan = plan(0, (id, at) => {
 });
 
 const vercingetorix = plan(1, (id, at) => {
-  const inner = id.startsWith("besieged"), far = inner ? 170 : { first: 160, second: 225, third: 290 }[id.split("-")[0]]!;
-  return { path: [v(at.x, at.y + (inner ? far : -far))] };
+  // Everyone's arrow ends behind the guards he goes for, or he would stop before the rampart.
+  return { path: [v(at.x, id.startsWith("besieged") ? 320 : 440)] };
 });
 
 const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);

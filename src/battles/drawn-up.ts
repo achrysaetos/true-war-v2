@@ -67,7 +67,7 @@ export const MEN = {
   "gaul-52": { kind: "light", spacing: [0.98, 1.4], quality: 1.05 },
   "gaul-town-52": { kind: "light", spacing: [0.98, 1.4], quality: 0.95 },
   "gaul-archer-52": { kind: "bowmen", spacing: [1.8, 2.2] },
-  "legionary-9": { kind: "heavy", spacing: [0.95, 1.3], quality: 1.09 },
+  "legionary-9": { kind: "heavy", spacing: [0.95, 1.3], quality: 1.12 },
   "auxiliary-9": { kind: "heavy", spacing: [0.95, 1.35], quality: 0.9 },
   "auxiliary-horse-9": { kind: "cavalry", spacing: [1.7, 3.4] },
   "pack-mule": { kind: "baggage", spacing: [2.4, 4.2] },
