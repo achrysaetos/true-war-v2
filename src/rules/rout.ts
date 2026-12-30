@@ -109,16 +109,23 @@ export function settle(war: Battle) {
   // Once every enemy still standing has been fighting for a while, whoever has done what he was told goes and helps.
   war.sides.forEach((side, of) => {
     const foes = war.sides[1 - of].filter((i) => war.bodies[i].fled < 0 && !war.bodies[i].hidden && war.bodies[i].kind.counts);
-    war.fixed[of] = foes.length && foes.every((i) => war.before[i].pinned || war.before[i].doing === "support") ? war.fixed[of] + TICK : 0;
+    war.fixed[of] = foes.length && foes.every((i) => busy(war, i)) && foes.some((i) => war.before[i].pinned) ? war.fixed[of] + TICK : 0;
     if (war.fixed[of] >= RULES.helps && goal?.holds !== of) for (const i of side) war.bodies[i].hunts = true;
     if (goal?.holds !== of) for (const i of side) if (watches(war, war.bodies[i])) war.bodies[i].hunts = true;
   });
-  const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
-  war.still = busy ? 0 : war.still + TICK;
+  const stirs = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
+  war.still = stirs ? 0 : war.still + TICK;
   if (war.still < RULES.quiet) return;
   // Whoever has to win and never came has let the day go by. No horn does his work for him.
   if (goal && !war.harmBy.some((harm) => harm > 0)) return finish(war, goal.holds, `${name(1 - goal.holds)} never attacked, and by evening ${name(goal.holds)} was still standing.`);
   war.horn = true;
+}
+
+/** Whether an enemy keeps nobody at home: he fights or backs up a friend, or he is an engine or light troops who only stand there. */
+function busy(war: Battle, j: number) {
+  const { pinned, doing } = war.before[j];
+  const { kind } = war.bodies[j];
+  return pinned || doing === "support" || kind.speed === 0 || (kind.shy && !kind.mounted && doing === "stand");
 }
 
 /** Whether a unit at the end of its arrow has long enough watched a friend fight close by, with no other enemy near. */
@@ -128,8 +135,8 @@ function watches(war: Battle, b: Body) {
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];
     if (foe.fled >= 0 || foe.hidden || !foe.kind.counts || gapTo(foe, b.x, b.y) > RULES.near) continue;
-    if (!war.before[j].pinned && war.before[j].doing !== "support") return (b.watches = 0) > 0;
-    friend = true;
+    if (!busy(war, j)) return (b.watches = 0) > 0;
+    friend ||= war.before[j].pinned;
   }
   b.watches = friend ? b.watches + TICK : 0;
   return b.watches >= RULES.helps;
