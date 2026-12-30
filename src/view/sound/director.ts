@@ -21,7 +21,7 @@ export interface Heard {
 
 export const LANES = [-0.9, -0.45, 0, 0.45, 0.9] as const;
 /** How loud each bed may grow. */
-const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.13, rout: 0.16, hoovesNear: 0.26, hoovesFar: 0.26, murmur: 0.05 } as const satisfies Partial<Record<LoopName, number>>;
+const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.13, rout: 0.16, hoovesNear: 0.32, hoovesFar: 0.3, murmur: 0.05 } as const satisfies Partial<Record<LoopName, number>>;
 export type BedName = keyof typeof BEDS;
 export const BED_NAMES = Object.keys(BEDS) as BedName[];
 /** Loops with one place. They sound on when the battle is still. */
@@ -120,6 +120,8 @@ export class Director {
   private rate = 1;
   /** Real seconds, in all and since the picture last moved or the plan last changed. */
   private clock = 0;
+  /** Seconds listened to while the battle moved. Feet and blows keep time by it, so they never slow down with the picture. */
+  private heard = 0;
   private still = 0;
   private duckUntil = 0;
   private slots = new Map<string, { until: number; rank: number }>();
@@ -191,7 +193,9 @@ export class Director {
       if (!paused) this.surf(recording, near, score);
       return;
     }
-    if (elapsed > 0) this.rate = clamp(step / elapsed, 1, 16);
+    if (elapsed > 0) this.rate = clamp(step / elapsed, 0.1, 16);
+    const before = this.heard;
+    this.heard += Math.min(elapsed, LEAP);
     this.surf(recording, near, score);
 
     const { units } = this.scenario;
@@ -201,9 +205,9 @@ export class Director {
     const { winner, time: decided } = recording.outcome, over = Math.min(decided, end);
     if (last < over && time >= over) cues.push(...endCues(scene(over), winner));
     this.sound(cues, near, time, score);
-    this.volleys(scene(time), last, near, score);
-    if (this.rate < 2.5) this.feet(scene(time), last, near, score);
-    if (near.near > 0.01) this.blows(scene(time), last, near, score);
+    this.volleys(scene(time), before, near, score);
+    if (this.rate < 2.5) this.feet(scene(time), before, near, score);
+    if (near.near > 0.01) this.blows(scene(time), before, near, score);
   }
 
   /** The unbroken sound of everything at once. */
@@ -275,26 +279,26 @@ export class Director {
         if (place.d < bank) [bank, pan] = [place.d, place.pan];
       });
     }
-    return { wind: { gain: 0.1 + 0.08 * smooth(near.reference, 15, 300), pan: 0 }, river: { gain: bank === Infinity ? 0 : (0.3 * 70) / (70 + bank), pan }, pencil: { gain: 0, pan: 0 } };
+    return { wind: { gain: 0.05 + 0.05 * smooth(near.reference, 15, 300), pan: 0 }, river: { gain: bank === Infinity ? 0 : (0.2 * 70) / (70 + bank), pan }, pencil: { gain: 0, pan: 0 } };
   }
 
   /** Shooting goes on after the first volley, for as long as a unit is seen to shoot. */
   private volleys(scene: Scene, last: number, near: Hearing, score: Score) {
     scene.states.forEach((s, unit) => {
       const turn = (t: number) => Math.floor(t / 2.4 + chance(unit, 0, 1));
-      if (s.doing !== "shoot" || turn(this.time) === turn(last)) return;
+      if (s.doing !== "shoot" || turn(this.heard) === turn(last)) return;
       this.sound(CUES.volley({ kind: "volley", time: this.time, unit, foe: s.foe, at: s.at }, scene).map((c) => ({ ...c, loud: c.loud * 0.7 })), near, this.time, score);
     });
   }
 
-  /** Foot near at hand is heard step by step, about two a second at a march and three in a charge. */
+  /** Foot near at hand is heard step by step, about two a second at a march and three in a charge. All keep one beat, or it blurs into surf. */
   private feet({ units, states }: Scene, last: number, near: Hearing, score: Score) {
     states.forEach((s, unit) => {
       if (ridden(units[unit].kind) || (s.doing !== "march" && s.doing !== "charge")) return;
       const place = near.from(s.at), beats = s.doing === "charge" ? 2.9 : 2;
-      const step = (t: number) => Math.floor(t * beats + chance(unit, 0, 2));
-      if (place.d > 220 || step(this.time) === step(last)) return;
-      this.sound([{ sound: units[unit].kind === "heavy" ? "tramp.tight" : "tramp.loose", voice: "small", side: units[unit].side, at: s.at, loud: 0.38 * smooth(place.d, 220, 30), rank: 0 }], near, step(this.time), score);
+      const step = (t: number) => Math.floor(t * beats + 0.12 * chance(unit, 0, 2));
+      if (place.d > 220 || step(this.heard) === step(last)) return;
+      this.sound([{ sound: units[unit].kind === "heavy" ? "tramp.tight" : "tramp.loose", voice: "small", side: units[unit].side, at: s.at, loud: 0.38 * smooth(place.d, 220, 30), rank: 0 }], near, step(this.heard), score);
     });
   }
 
@@ -302,7 +306,7 @@ export class Director {
   private blows({ units, states }: Scene, last: number, near: Hearing, score: Score) {
     const SLOT = 0.09;
     const cues: Cue[] = [];
-    for (let slot = Math.max(Math.floor(last / SLOT) + 1, Math.floor(this.time / SLOT) - 3); slot * SLOT <= this.time; slot++) states.forEach((s, unit) => {
+    for (let slot = Math.max(Math.floor(last / SLOT) + 1, Math.floor(this.heard / SLOT) - 3); slot * SLOT <= this.heard; slot++) states.forEach((s, unit) => {
       if (s.doing !== "fight" || chance(unit, slot, 3) > 0.3) return;
       const along = (chance(unit, slot, 4) - 0.5) * s.width, ahead = s.depth / 2, c = Math.cos(s.facing), n = Math.sin(s.facing);
       const at = { x: s.at.x + c * ahead - n * along, y: s.at.y + n * ahead + c * along };
@@ -312,7 +316,7 @@ export class Director {
         : roll < 0.7 ? ["mail", 0.4] : roll < 0.76 ? ["flesh", 0.5] : roll < 0.84 ? [horse ? "hoof" : "hurt", 0.4] : ["grunt", 0.42];
       cues.push({ sound, voice: "small", side: units[unit].side, at, loud: 0.65 * loud * near.near, rank: 0, rate: 0.92 + 0.16 * chance(unit, slot, 6), delay: SLOT * chance(unit, slot, 7) });
     });
-    this.sound(cues, near, Math.floor(this.time / SLOT), score);
+    this.sound(cues, near, Math.floor(this.heard / SLOT), score);
   }
 
   /** Turns cues into shots, the weightiest first, as far as there is room. `moment` chooses the variant. */

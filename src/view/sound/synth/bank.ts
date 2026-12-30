@@ -79,15 +79,16 @@ const CROWD: Record<v.CryStyle, { men: number; ragged: number; length: number }>
 const HORN_PLAYERS: Record<HornName, number> = { carnyx: 3, cornu: 2, tuba: 2, clayHorn: 2, longTrumpet: 2 };
 const CALL_NAMES: readonly Call[] = ["advance", "charge", "halt", "withdraw", "rally"];
 
+/** Three beats and a breath, twice a second. A few horses gallop; the same hooves by the dozen sound like a helicopter. */
 function gallop(r: Rng, hooves: readonly Float32Array[], dur: number, horses: number) {
   const out = seconds(dur);
   for (let h = 0; h < horses; h++) {
-    const strides = Math.round(dur * between(r, 1.9, 2.3)), off = r(), g = between(r, 0.2, 1), rate = between(r, 0.85, 1.15);
+    const strides = Math.round(dur * between(r, 1.88, 2.12)), off = r(), g = between(r, 0.25, 1), rate = between(r, 0.85, 1.15);
     for (let s = 0; s < strides; s++) {
-      const late = gauss(r) * 0.05, near = 0.65 + 0.35 * Math.sin((2 * Math.PI * s) / strides + off * 9);
-      for (const [beat, weight] of [[0, 0.7], [0.13, 1], [0.24, 0.9], [0.38, 0.6]]) {
-        const t = ((s + off + late + beat + gauss(r) * 0.01) * dur) / strides;
-        mix(out, pick(r, hooves), Math.max(0, t), g * near * weight * Math.exp(gauss(r) * 0.4), rate * between(r, 0.92, 1.08), true);
+      const late = gauss(r) * 0.02;
+      for (const [beat, weight] of [[0, 0.6], [0.17, 1], [0.34, 0.8]]) {
+        const t = ((s + off + beat) * dur) / strides + late + gauss(r) * 0.006;
+        mix(out, pick(r, hooves), Math.max(0, t), g * weight * Math.exp(gauss(r) * 0.3), rate * between(r, 0.93, 1.07), true);
       }
     }
   }
@@ -142,14 +143,19 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     roarMine: roar(armies[0], 1, 1.25, (b) => filterLoop(b, "high", 350)),
     roarTheirs: roar(armies[1], 0.74, 0.94, (b) => filterLoop(b, "low", 1800)),
     alarm: loop(0.13, (r, hurt, shout, wail, pant) => scatter(r, 9, 30, [[hurt, 45], [shout, 25], [wail, 25], [pant, 10]], { uneven: 0.7, swell: 0.35, low: 0.98, high: 1.28 }), ["hurt", "shout", "wail", "pant"]),
-    march: loop(0.12, (r, geared, light) => filterLoop(scatter(r, 9, 50, [[geared, 80], [light, 20]], { uneven: 0.3, swell: 0.4 }), "high", 110), ["footGeared", "footLight"]),
+// Without a shared beat many feet wash together like the sea. Eighteen steps in nine seconds, two a second.
+    march: loop(0.1, (r, geared, light) => {
+      const out = seconds(9);
+      for (let step = 0; step < 18; step++) for (let man = 0; man < 26; man++) mix(out, choose(r, [[geared, 80], [light, 20]]), 0.2 + step / 2 + gauss(r) * 0.035, between(r, 0.3, 1), between(r, 0.8, 1.05), true);
+      return filterLoop(filterLoop(out, "high", 110), "low", 3500);
+    }, ["footGeared", "footLight"]),
     rout: loop(0.12, (r, light, geared, pant, hurt, body) => {
       const out = scatter(r, 9, 170, [[light, 70], [geared, 30]], { uneven: 0.4, low: 1, high: 1.25 });
       mix(out, scatter(r, 9, 16, [[pant, 60], [hurt, 12], [body, 4]], { uneven: 0.7 }), 0, 0.8, 1, true);
       return out;
     }, ["footLight", "footGeared", "pant", "hurt", "body"]),
-    hoovesNear: loop(0.13, (r, hoof) => gallop(r, hoof, 7, 9), ["hoof"]),
-    hoovesFar: loop(0.13, (r, hoof) => filterLoop(gallop(r, hoof, 9, 46), "high", 90), ["hoof"]),
+    hoovesNear: loop(0.09, (r, hoof) => gallop(r, hoof, 7, 2), ["hoof"]),
+    hoovesFar: loop(0.09, (r, hoof) => filterLoop(gallop(r, hoof, 9, 3), "high", 90), ["hoof"]),
     murmur: loop(0.1, (r, mutter, mail, snort) => scatter(r, 8, 15, [[mutter, 86], [mail, 4], [snort, 1]], { low: 0.85 }), ["mutter", "mail", "snort"]),
 
     "tramp.tight": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.022), ["footGeared"]),

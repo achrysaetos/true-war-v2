@@ -59,7 +59,7 @@ export function createPlayer(context: BaseAudioContext, buffers: Buffers): Playe
       },
     };
   }
-  const beds = Object.fromEntries(BED_NAMES.map((name, b) => [name, LANES.map((_, i) => loop(name, 2.31 * i + 0.77 * b, name.endsWith("Near") ? 0.08 : 0.15))])) as Record<BedName, ReturnType<typeof loop>[]>;
+  const beds = Object.fromEntries(BED_NAMES.map((name, b) => [name, LANES.map((_, i) => loop(name, 2 * i + 0.77 * b, name.endsWith("Near") ? 0.08 : 0.15))])) as Record<BedName, ReturnType<typeof loop>[]>;
   const land = LAND.map((name, i) => [name, loop(name, 1.7 * i, 0)] as const);
 
   interface Playing { node: AudioBufferSourceNode; out: GainNode; gain: number; slot?: string }

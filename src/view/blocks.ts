@@ -1,10 +1,13 @@
 import { corners } from "../shared/formation.ts";
 import { moment } from "../shared/moment.ts";
 import type { CreateField, Vec } from "../shared/types.ts";
+import { createSound } from "./sound/index.ts";
 
 /** What a browser without WebGPU gets: the field from straight above, with a block for each unit. */
 export const createBlocks: CreateField = async (host, scenario) => {
   const canvas = host.appendChild(document.createElement("canvas"));
+  const sound = createSound(scenario);
+  let mode: "plan" | "watch" = "plan";
   const ink = canvas.getContext("2d")!;
   const { width, height, areas } = scenario.ground;
   const scale = () => Math.min(host.clientWidth / width, host.clientHeight / height);
@@ -21,9 +24,12 @@ export const createBlocks: CreateField = async (host, scenario) => {
   return {
     toScreen,
     toGround,
-    look() {},
-    sound() {},
-    dispose: () => canvas.remove(),
+    look: (how) => (mode = how),
+    sound: (on) => sound.on(on),
+    dispose() {
+      sound.dispose();
+      canvas.remove();
+    },
     show(recording, time) {
       const sharp = devicePixelRatio;
       canvas.width = host.clientWidth * sharp;
@@ -36,6 +42,7 @@ export const createBlocks: CreateField = async (host, scenario) => {
         fill(corners(u, u.depth), scenario.units[i].side === 0 ? "#2c4f93" : "#b23a2e");
         ink.globalAlpha = 1;
       });
+      sound.update({ recording, time, mode, ear: { x: width / 2, y: height / 2, height, right: 0 } });
     },
   };
 };
