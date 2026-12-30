@@ -6,6 +6,7 @@ import { hands } from "./hands.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { Signs } from "./signs.ts";
+import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
 
 /** Pixels kept free for the title and the buttons, above and below the map. */
@@ -22,7 +23,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
-  const signs = new Signs(scenario);
+  const signs = new Signs(scenario), sound = createSound(scenario);
   host.append(canvas, signs.canvas);
 
   const { camera } = stage;
@@ -62,12 +63,14 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       const drawn = stage.draw(time, now);
       if (mode === "plan") signs.clear();
       else if (drawn) signs.draw(recording, time, camera.now.distance, stage.sight());
+      const { x, y, distance, pitch, heading } = camera.now;
+      sound.update({ recording, time, mode, ear: { x: x + width / 2, y: y + height / 2, height: distance * Math.sin(pitch), right: -heading } });
     },
     look(how) {
       mode = how;
       touched = -Infinity;
     },
-    sound() {},
+    sound: (on) => sound.on(on),
     toScreen(p: Vec) {
       const at = stage.project(p.x - width / 2, p.y - height / 2);
       return at ? { x: at[0], y: at[1] } : { x: -1e4, y: -1e4 };
@@ -78,6 +81,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     },
     dispose() {
       letGo();
+      sound.dispose();
       stage.destroy();
       canvas.remove();
       signs.canvas.remove();
