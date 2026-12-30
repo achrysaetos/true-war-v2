@@ -7,6 +7,7 @@ import { Land } from "./land.ts";
 import { add, box, clamp, cross, dot, mat, mul, norm, perspective, smooth, view, type V3 } from "./math.ts";
 import { Pace, QUALITY } from "./pace.ts";
 import { NOBODY, type Footage } from "./footage.ts";
+import { Rain } from "./rain.ts";
 import { Shots } from "./shots.ts";
 import { Wardrobe } from "./wardrobe.ts";
 import { PRINT } from "./wgsl/print.ts";
@@ -36,6 +37,7 @@ export class BattleStage {
   private readonly land: Land;
   private readonly air: Air;
   private readonly shots: Shots;
+  private readonly rain: Rain;
   /** Where the view was last drawn from. */
   private eyeWas: V3 = [0, 0, 0];
   readonly canvas: HTMLCanvasElement;
@@ -75,6 +77,7 @@ export class BattleStage {
     this.crowd = new Crowd(gpu, rec, figures, bin, this.frame, this.land.heights, (x, y) => this.land.height(x, y));
     this.air = new Air(gpu, rec, this.land);
     this.shots = new Shots(gpu, rec, this.land);
+    this.rain = new Rain(gpu, this.land.survey.place.rain, this.land.survey.wind);
     const [w, h] = this.land.field;
     this.camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, (x, y) => this.land.height(x, y), { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
     const plain = device.createSampler({ magFilter: "linear", minFilter: "linear" });
@@ -182,7 +185,9 @@ export class BattleStage {
     const leapt = Math.hypot(...e.eye.map((v, i) => v - this.eyeWas[i]!)) > Math.max(6, c.distance * 0.5);
     this.eyeWas = e.eye;
     const near = clamp(c.distance * 0.06, 0.12, 12), vp = mat(perspective(e.focal, aspect, near), view(e.eye, e.right, e.up, e.forward));
-    const day = daylight(this.rec.roster.scenario.starts + t / 60, this.rec.roster.scenario.ground);
+    const day = daylight(this.rec.roster.scenario.starts + t / 60, this.rec.roster.scenario.ground, this.land.survey.place.rain);
+    // the watcher sees a third farther in fog than the men, because he has to follow what they cannot
+    const { ground } = this.rec.roster.scenario, thick = ground.fog ? 2.2 / ground.fog.sight : 0;
     const f = new Float32Array(FRAME / 4), u = new Uint32Array(f.buffer);
     f.set(vp, 0);
     const span0 = clamp(c.distance * 1.15, 7, 170), span1 = span0 * 4.6, ahead: V3 = norm([e.forward[0], e.forward[1], 0.0001]);
@@ -198,7 +203,7 @@ export class BattleStage {
     f.set([...day.sky, e.eye[2] - this.land.height(e.eye[0], e.eye[1])], 72);
     f.set([...day.haze, 620 + c.distance * 2.6], 76);
     f.set([...this.land.sheet, longest, this.land.contour], 80);
-    f.set(texel, 84);
+    f.set([texel[0]!, texel[1]!, thick, this.land.survey.place.mist], 84);
     f.set([c.distance, 17 * (1 - smooth(6, 26, c.distance)), 5.5, near], 88);
     f.set([W, H, 1], 92);
     u[95] = NOBODY;
@@ -231,6 +236,7 @@ export class BattleStage {
     this.crowd.drawShade(main);
     this.crowd.draw(main);
     this.shots.draw(main);
+    this.rain.draw(main);
     main.end();
     const air = enc.beginRenderPass({ label: "air", colorAttachments: [{ view: this.colorMs.createView(), resolveTarget: this.color.createView(), loadOp: "load", storeOp: "discard" }] });
     air.setBindGroup(0, this.frameGroup);

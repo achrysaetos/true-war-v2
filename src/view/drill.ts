@@ -91,6 +91,8 @@ interface Body {
   slotted: number;
   /** Everybody stands in his place, so there is nothing to work out until the body moves. */
   settled: boolean;
+  /** Its men lie in wait. */
+  low: boolean;
   /** The units that carried on its line at the start, on its left and its right, or -1. */
   beside: [number, number];
 }
@@ -184,7 +186,7 @@ export class Drill {
     this.bodies = scenario.units.map((u, unit) => {
       const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
       const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0 }));
-      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, beside: [-1, -1] };
+      return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, cheers: -1, slotted: 0, settled: false, low: false, beside: [-1, -1] };
     });
     this.scenario = scenario;
     this.dry = new Dry(scenario.ground, k);
@@ -523,8 +525,9 @@ export class Drill {
         now[u] = { ...s, at: { x: s.at.x + vx * (t - b.left), y: s.at.y + vy * (t - b.left) } };
       }
       if (b.broke < Infinity) return this.run(b, s, vx, vy, t);
-      const same = before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
+      const low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
       if (b.settled && same && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
+      b.low = low;
       this.dress(u, now, HEAVE * this.dt);
       if (this.draw(b, s)) this.reform(b, s, t);
       this.keep(b, u, now[u], vx, vy, t, this.out(u, now));
@@ -640,6 +643,8 @@ export class Drill {
       } else if (s.doing === "shoot" && this.deep[i] < 2 && s.foe >= 0) this.shoot(b, i, s, out, t);
       else if (m.volley && s.foe >= 0 && fighting && this.deep[i] < 2 && foe === NOBODY) this.volley(b, i, s, t);
       if (b.fire >= 0 && foe === NOBODY && act !== Action.Guard && this.deep[i] < 4 && !m.mounted && hash(i * 5 + Math.floor(t / 4)) < 0.6) act = Action.Pinned;
+      // foot that lies in wait keeps low until it moves; a rider stays in the saddle
+      if (b.low && act === Action.Stand && pace < 0.3 && off < 1) act = Action.Crouch;
       if (s.doing === "charge" && foe === NOBODY && hash(i * 3 + Math.floor(t / 2)) < 0.3) act = Action.Shout;
       if (cheers && foe === NOBODY && hash(i * 3 + Math.floor(t)) < 0.7) act = Action.Shout;
       this.go(i, wx, wy, haste, m, off > 2.5 && pace < 0.5 ? null : face, act, t);
@@ -884,4 +889,4 @@ const reachOf = (b: Body): number => RANGE[b.manner.throws ?? Means.Javelin]!;
 const hands = (dropped: boolean, { drives }: Manner): number => (drives ? (dropped ? 1 : 0) : dropped ? 0 : 3);
 const flightOf = (far: number, means: number): number => Math.max(4, Math.round((far / FLIES[means]!) * RATE));
 /** Whether everyone has come to rest. */
-const atRest = (action: Uint8Array, men: number[]): boolean => men.every((i) => action[i] === Action.Stand);
+const atRest = (action: Uint8Array, men: number[]): boolean => men.every((i) => action[i] === Action.Stand || action[i] === Action.Crouch);

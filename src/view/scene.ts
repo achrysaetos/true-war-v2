@@ -14,7 +14,7 @@ export function scene({ id, ground, scale, armies }: Scenario): Pick<Roster, "sc
   return {
     scenario: {
       id, starts, longest: 7 * scale, posts: armies.flatMap((a) => a.plan.map(({ start: { at } }): Point => [(at.x - width / 2) * scale, (at.y - height / 2) * scale])),
-      ground: { size, land: name, river, sea, walls, north, dust, wet, latitude, season, wind },
+      ground: { size, land: name, river, sea, walls, north, dust, wet, latitude, season, wind, fog: ground.fog && { sight: ground.fog.sight * scale } },
     },
     ground: { cell: CELL, cols, rows, height: Float32Array.from({ length: cols * rows }, (_, i) => high((i % cols) * CELL - size[0] / 2, Math.floor(i / cols) * CELL - size[1] / 2)) },
   };

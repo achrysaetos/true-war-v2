@@ -38,6 +38,8 @@ const ENOUGH = [300, 450] as const, ENDLESS = [2700, 3900] as const, BEHIND = 60
 const PRESSING = 420, SURGE = 1.6;
 /** Seconds of film that the day opens on both armies, whatever happens; battle seconds after which the view may close in on a fight though the main lines have not met; and how much later than the rest of its army a body that stood back strikes. */
 const OPENING = 9, OPENS = 600, HELD_BACK = 300;
+/** Guessed: seconds of film that news which stays true waits for its picture. */
+const LATEST = 10;
 /** Below this height the men in the picture are taken for those the words tell of, and the most seconds of film that a leader's name waits for a picture of his own men. */
 const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 /** Guessed: battle seconds after which news is no longer news, and the seconds of film it has in any case. */
@@ -96,6 +98,8 @@ export interface Turning {
   /** The leader it is about, and how much the story of the whole day needs it: more for the men whom the story turns on. */
   man?: number;
   tale?: number;
+  /** It stays true, so that it is told in any case, with its picture or a little later without. */
+  lasts?: boolean;
   /** The division it tells of, when that comes up fresh to a fight it had stood back from. */
   fresh?: number;
   /** The body among which the commander of an army fights has broken. */
@@ -282,6 +286,10 @@ export class Director {
   private get hurry(): number {
     return smooth(0, BEHIND, this.late);
   }
+  /** The share of its usual time that it gives to a look among the men. */
+  private get brief(): number {
+    return lerp(1, 0.5, this.hurry);
+  }
   /** The fastest it runs from above while nothing special is on. */
   private get quick(): number {
     return Math.min(lerp(MARCHING, 20, this.hurry) + 12 * this.pressed, this.telling);
@@ -301,7 +309,7 @@ export class Director {
   }
   /** Whether to stay above for now: a film in a hurry goes down to the men less often. */
   private get aloof(): boolean {
-    return this.hurry > 0.5 && this.filmed - this.lowAt < REST * (1 + this.pressed + this.sated);
+    return this.hurry > 0.3 && this.filmed - this.lowAt < REST * (1 + this.pressed + this.sated);
   }
   /** What news must weigh to be gone to see. */
   private get told(): number {
@@ -371,6 +379,8 @@ export class Director {
   /** Whether what is told at a tick should wait a moment, because the camera is on its way there or still with somebody else. */
   coming(tick: number): boolean {
     const m = this.names.find((o) => o.tick === tick), news = this.great.filter((o) => o.tick === tick), elsewhere = news.some((o) => !this.holds(o));
+    // how it ended is told as it happens
+    if (news.some((o) => o.weight >= 1)) return false;
     // where it happened, the men of the other army stand too, and nobody takes it for theirs
     const there = !elsewhere && news.some((o) => o.weight >= DECISIVE);
     if (this.spot.of === tick && !elsewhere) return this.flown < 0.75;
@@ -379,12 +389,12 @@ export class Director {
     if (!elsewhere && !(m && this.strangers(m.side))) return false;
     const since = this.waiting.get(tick) ?? this.filmed;
     this.waiting.set(tick, since);
-    return this.filmed - since < (m?.presents ? PATIENT : elsewhere ? SOUGHT : PATIENT / 6);
+    return this.filmed - since < (m?.presents ? PATIENT : elsewhere && news.some((o) => o.lasts) ? LATEST : elsewhere ? SOUGHT : PATIENT / 6);
   }
   /** Whether news has waited too long to be told: its picture never came, or it is old by now. What befell a whole army or its commander is always told. */
   stale(tick: number): boolean {
     const m = this.great.find((o) => o.tick === tick) ?? this.names.find((o) => o.tick === tick);
-    if (!m || m.whole || m.weight >= PRESSES) return false;
+    if (!m || m.whole || m.lasts || m.weight >= PRESSES) return false;
     const asked = this.asked.get(tick) ?? this.filmed;
     this.asked.set(tick, asked);
     // a film that races through a calm makes old news of everything, so the words get their time in the film too
@@ -1177,7 +1187,7 @@ export class Director {
     const deserted = this.deserted();
     return {
       why: fresh ? "the clash" : "the fight",
-      stay: fresh ? 10 : 7,
+      stay: (fresh ? 10 : 7) * this.brief,
       spent: () => deserted(x, y, close / 4),
       pose: (t, held, dt) => {
         // until they meet, both are in the picture, and the ground between them shrinks
@@ -1261,7 +1271,7 @@ export class Director {
     return [
       {
         why: "a man met before",
-        stay: first.up ? 10 : 6,
+        stay: (first.up ? 10 : 6) * this.brief,
         spent: () => !last || (this.held > 4 && this.heat(this.last, last.x, last.y, AMONG, 6) < BUSY / 4),
         pose: (t, held, dt) => {
           const s = this.witness.sight(he, t);
@@ -1330,7 +1340,7 @@ export class Director {
     return [
       {
         why: "the men",
-        stay: 12 + 4 * far,
+        stay: (12 + 4 * far) * this.brief,
         spent: () => misses > 2,
         pose: (t, held, dt) => {
           const c = middle(t), meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * (ends ? 0.5 : 1.3), pitch: 0.2 };

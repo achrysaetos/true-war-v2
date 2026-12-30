@@ -97,11 +97,11 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
     if (empty >= 0 && once(`empty ${d.side}`)) add(empty, spot(empty, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "ride")} back to the camels for more arrows`, { about: i, tale: 0.4 });
     if (bent >= 0 && once(`bent ${d.side}`)) add(bent, spot(bent, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, 0.8, `${called(d.name)} ${verb(d.name, "give")} ground, step by step`, { about: i, tale: 0.4 });
     const s = rec.breaks(i);
-    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, loose(d.first) ? 0.5 : RUN, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5 });
+    if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, loose(d.first) ? 0.5 : RUN, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
   });
   for (const { name, unit, second } of rec.falls) {
     const { side, division } = cards[unit], general = armies[side].general === name;
-    add(second, spot(second, (u) => u.unit === unit), side, general ? COMMANDER : FALL, `${name} is struck down`, { about: division, fell: true, man: unit, tale: general ? 0.9 : 0.5 });
+    add(second, spot(second, (u) => u.unit === unit), side, general ? COMMANDER : FALL, `${name} is struck down`, { about: division, fell: true, lasts: true, man: unit, tale: general ? 0.9 : 0.5 });
   }
   for (let s = 0; s < rec.units.length; s += 5) {
     const row = rec.units[s], fighting = [0, 1].map((side) => row.reduce((n, u, i) => n + (cards[i].side === side && foot(i) && u.contact > 0 ? cards[i].count : 0), 0));
