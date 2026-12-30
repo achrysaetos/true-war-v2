@@ -4,6 +4,9 @@ import type { Recording, UnitState } from "./types.ts";
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 export const duration = (r: Recording) => (r.frames.length - 1) * r.step;
 
+/** A unit that left the field in order, as its arrow led it or with nothing left to throw, and was not driven off. */
+export const wentHome = ({ doing, because }: UnitState) => doing === "gone" && (because === "path" || because === "spent");
+
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 

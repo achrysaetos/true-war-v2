@@ -1,6 +1,6 @@
 import { corners as around } from "../shared/formation.ts";
 import { clock, moment } from "../shared/moment.ts";
-import type { FieldView, Recording, Vec } from "../shared/types.ts";
+import type { FieldView, Recording, Vec, Zone } from "../shared/types.ts";
 import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
 import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
@@ -22,6 +22,8 @@ export class Pencil {
   private readonly hand: Hand;
   /** The ink of each army. */
   private readonly inks: [string, string];
+  /** Where the words that fill the upper left corner of the page end. */
+  words: Vec = { x: 0, y: 0 };
   constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string]) {
     this.inks = inks;
     this.on = on;
@@ -32,7 +34,7 @@ export class Pencil {
   draw(s: Scene) {
     const { on, hand } = this;
     const grip = s.held ?? s.hover;
-    if (s.held?.on === "body" && !s.first) this.edge();
+    if (s.held?.on === "body" && !s.first) for (const zone of new Set(s.sheet.picked.map((id) => hand.home(id)))) this.edge(zone);
     const { orders, picked } = s.sheet;
     const pieces = hand.pieces(orders);
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
@@ -104,21 +106,23 @@ export class Pencil {
     }
   }
 
-  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody or leave the page. */
+  /** Names every line beside it, behind if there is room and clear of the story, arrows and crosses if it can be. It leaves out a name that would lie on anybody or leave the page. */
   private names(orders: Orders, crosses: Foresight["meetings"]) {
     const { on, hand } = this;
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
     const armies = [hand.pieces(orders), hand.enemies];
     const bodies = armies.map((pieces, side) => pieces.map(({ units }) => units.map((id) => onPage(side ? hand.foe(id) : hand.block(orders[id])))));
     const taken = bodies.flat(2);
+    const story: Room = { l: 0, r: this.words.x, t: 0, b: this.words.y };
     const spotted = (p: Vec, right: number): Room => ({ l: p.x - 9, r: p.x + right, t: p.y - 9, b: p.y + 9 });
-    const drawn = [...this.sparse(crosses).map(({ at }) => spotted(this.field.toScreen(at), 44)), ...armies[0].flatMap(({ frame, path }) => {
+    const marks = this.sparse(crosses).map(({ at }) => spotted(this.field.toScreen(at), 44));
+    const arrows = armies[0].flatMap(({ frame, path }) => {
       const line = (path.length ? leaving(frame, path) : []).map((p) => this.field.toScreen(p));
       return line.slice(1).flatMap((p, i) => {
         const steps = Math.ceil(apart(line[i], p) / 14);
         return Array.from({ length: steps }, (_, k) => spotted(add(line[i], minus(p, line[i]), (k + 1) / steps), 9));
       });
-    })];
+    });
     Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
     for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
       const name = hand.called(units);
@@ -128,7 +132,7 @@ export class Pencil {
       const [near, far] = [half + 14, Math.max(half + 14, (room.r - room.l) / 4)];
       const { clientWidth: wide, clientHeight: high } = on.canvas;
       const inner = Math.max(half + 4, Math.min(wide - half - 4, x));
-      const row = (y: number) => [x, inner, x - near, x + near, x - far, x + far].map((at) => ({ x: at, y }));
+      const row = (y: number) => [x, inner, x - near, x + near, x - far, x + far, x - half * 0.85, x + half * 0.85].map((at) => ({ x: at, y }));
       const [below, above] = [row(room.b + 13), row(room.t - 13)];
       const spots = [...(Math.sin(frame.facing) > 0 ? [...below, ...above] : [...above, ...below]), { x: room.l - half - 6, y }, { x: room.r + half + 6, y }];
       const lies = (p: Vec): Room => ({ l: p.x - half, r: p.x + half, t: p.y - 9, b: p.y + 9 });
@@ -137,7 +141,9 @@ export class Pencil {
       const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
       const shown = ({ l, r, t, b }: Room) => l >= 4 && r <= wide - 4 && t >= 4 && b <= high - 4;
       const free = spots.filter((p) => shown(lies(p)) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
-      const spot = free.find((p) => drawn.every((other) => !touches(lies(p), other))) ?? free[0];
+      const over = (p: Vec, all: Room[]) => all.filter((other) => touches(lies(p), other)).length;
+      const hidden = (p: Vec) => over(p, [story]) * 1000 + over(p, marks) * 100 + over(p, arrows);
+      const [spot] = free.sort((a, b) => hidden(a) - hidden(b));
       if (!spot) continue;
       taken.push(lies(spot));
       Object.assign(on, { fillStyle: this.inks[side], globalAlpha: 0.95 });
@@ -153,9 +159,8 @@ export class Pencil {
     return kept;
   }
 
-  /** How far forward we may set up. Past it, a drag becomes a march. */
-  private edge() {
-    const { min, max } = this.hand.ours;
+  /** Where those in hand may set up. Past it, a drag becomes a march. */
+  private edge({ min, max }: Zone) {
     this.path([{ x: min.x, y: min.y }, { x: min.x, y: max.y }, { x: max.x, y: max.y }, { x: max.x, y: min.y }], true);
     Object.assign(this.on, { strokeStyle: LOOK.ink, fillStyle: LOOK.ink, lineWidth: 1, globalAlpha: 0.05 });
     this.on.fill();

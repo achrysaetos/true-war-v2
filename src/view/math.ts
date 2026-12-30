@@ -42,3 +42,17 @@ export function hash1(n: number): number {
   x = Math.imul((x >>> ((x >>> 28) + 4)) ^ x, 277803737) >>> 0;
   return (((x >>> 22) ^ x) >>> 0) / 4294967295;
 }
+/** Value noise, 0 to 1. */
+export function cloud(x: number, y: number): number {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, F = f * f * (3 - 2 * f), G = g * g * (3 - 2 * g), at = (a: number, b: number): number => hash(a * 7349 + b * 91387);
+  return lerp(lerp(at(i, j), at(i + 1, j), F), lerp(at(i, j + 1), at(i + 1, j + 1), F), G);
+}
+/** Whether a point lies inside a closed outline. */
+export function inside(edge: [number, number][], x: number, y: number): boolean {
+  let within = false;
+  edge.forEach((a, k) => {
+    const b = edge[(k + 1) % edge.length]!;
+    if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) within = !within;
+  });
+  return within;
+}

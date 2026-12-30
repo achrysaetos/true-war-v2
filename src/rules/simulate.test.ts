@@ -419,10 +419,18 @@ test("an army gives up sooner once its general has fallen, unless it fights to t
 });
 
 test("whoever only has to hold out keeps his place when the horn sounds", () => {
-  const { scenario } = field({ id: "a", side: 0, at: v(400, 100) }, { id: "b", side: 1, at: v(400, 400) });
-  const { frames } = simulate({ ...scenario, goal: { holds: 1, until: 40 } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
-  assert.ok(frames.slice(0, 60).some(([a]) => a.because === "horn"));
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 100) }, { id: "b", side: 1, at: v(400, 400) }, { id: "slingers", side: 0, kind: "skirmisher", at: v(400, 360) });
+  const { frames } = simulate({ ...scenario, goal: { holds: 1, until: 150 } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
+  assert.ok(frames.some(([a]) => a.because === "horn"));
   assert.ok(frames.every(([, b]) => b.because !== "horn"));
+});
+
+test("whoever has to win and never attacks has lost, and no horn sends him forward", () => {
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 100) }, { id: "b", side: 1, at: v(400, 400) });
+  const { frames, outcome } = simulate({ ...scenario, goal: { holds: 1, until: 150 } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
+  assert.equal(outcome.winner, 1);
+  assert.match(outcome.why, /never attacked/);
+  assert.ok(frames.every(([a]) => a.because !== "horn"));
 });
 
 test("a target means nothing to a unit that cannot strike", () => {

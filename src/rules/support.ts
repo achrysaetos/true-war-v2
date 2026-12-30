@@ -1,6 +1,7 @@
-import { type Battle, type Claim, clamp } from "./battle.ts";
+import { type Battle, type Claim, clamp, type Say } from "./battle.ts";
 import { type Body, gap } from "./body.ts";
 import { RULES } from "./kinds.ts";
+import { length } from "./trig.ts";
 import { go } from "./walk.ts";
 
 /** Standing in line behind a friend who fights. */
@@ -74,4 +75,42 @@ function settleBehind(war: Battle, b: Body, j: number) {
   b.doing = "support";
   b.because = "supports";
   b.foe = war.before[j].foe;
+}
+
+/** Whether a friend who fights stands between a unit and an enemy, so that it would have to run through him. */
+export function screened(war: Battle, i: number, b: Body, j: number, before: Claim[]): boolean {
+  const foe = war.bodies[j];
+  const far = length(foe.x - b.x, foe.y - b.y) || 1;
+  const [nx, ny] = [(foe.x - b.x) / far, (foe.y - b.y) / far];
+  return war.sides[b.unit.side].some((k) => {
+    const f = war.bodies[k];
+    if (k === i || f.fled >= 0 || f.kind.shy || !before[k].pinned) return false;
+    const [dx, dy] = [f.x - b.x, f.y - b.y];
+    const along = dx * nx + dy * ny;
+    return along > 1 && along < far && Math.abs(dy * nx - dx * ny) < RULES.screen * (b.halfWidth + f.halfWidth);
+  });
+}
+
+/** The nearest foot fighting before a unit that waits behind it, and not backed up by another yet. */
+export function fightingAhead(war: Battle, i: number, b: Body, before: Claim[]): number {
+  const [best] = war.closest(b, war.sides[b.unit.side], (f, j) => {
+    if (j === i || f.kind.shy || f.kind.mounted || !before[j].pinned || f.fx * b.fx + f.fy * b.fy < 0.6) return Infinity;
+    if (war.sides[b.unit.side].some((k) => k !== i && war.bodies[k].fled < 0 && war.bodies[k].mate === j && war.bodies[k].because === "supports")) return Infinity;
+    const [dx, dy] = [f.x - b.x, f.y - b.y];
+    const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
+    const room = dx * f.fx + dy * f.fy;
+    return room > 1 && beside > 0.6 * Math.min(b.halfWidth, f.halfWidth) ? room : Infinity;
+  }, RULES.reserve);
+  return best;
+}
+
+/** Comes up from behind to back up a friend. */
+export function joinUp(war: Battle, i: number, b: Body, j: number, before: Claim[], say: Say) {
+  const near = friendAhead(war, i, b, before);
+  if (near >= 0) return backUp(war, i, b, near);
+  const f = war.bodies[j];
+  const back = f.halfDepth + b.halfDepth + 2;
+  go(war, b, f.x - f.fx * back, f.y - f.fy * back, b.kind.speed);
+  b.mate = j;
+  say("march", "supports", before[j].foe);
 }

@@ -1,5 +1,5 @@
 import { type Battle, clamp, TICK } from "./battle.ts";
-import { type Face, lapOf, overlap, trim } from "./body.ts";
+import { type Body, type Face, lapOf, overlap, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 
 /** Who is near whom, who touches whom, and the harm done hand to hand. */
@@ -74,7 +74,7 @@ export function touch(war: Battle) {
       const b = war.bodies[j];
       if (b.unit.side === 0) continue;
       const o = overlap(a, b, RULES.lap * 1.5);
-      if (!o) continue;
+      if (!o || covered(war, a, b) || covered(war, b, a)) continue;
       const touching = !a.kind.shy && !b.kind.shy && o.deep > RULES.lap * 1.5 - 1.5;
       if (touching && (a.touch < 0 || war.nearer(a, j, a.touch))) a.touch = j;
       if (touching && (b.touch < 0 || war.nearer(b, i, b.touch))) b.touch = i;
@@ -82,6 +82,15 @@ export function touch(war: Battle) {
       strike(war, j, i);
     }
   }
+}
+
+/** Whether a friend before it keeps an enemy off a unit that backs him up, even when he is driven back into it. */
+function covered(war: Battle, a: Body, b: Body) {
+  if (a.doing !== "support" || a.behind < 0) return false;
+  const f = war.bodies[a.behind];
+  if (f.fled >= 0) return false;
+  const beside = Math.abs((a.y - f.y) * f.fx - (a.x - f.x) * f.fy);
+  return (b.x - f.x) * f.fx + (b.y - f.y) * f.fy > f.halfDepth && beside < f.halfWidth;
 }
 
 function strike(war: Battle, i: number, j: number) {

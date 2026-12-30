@@ -26,7 +26,7 @@ export const trials: Trial[] = [
   { name: "The middle stands first and gives ground", wins: false, plan: draw(each(middle, (x) => ({ at: at(x, -1100), path: way([x, -1500]) }))) },
   { name: "Only the right wing goes", wins: false, plan: draw({ ...each(everyone, stays), ...each(["inner-right", "outer-right"], straight) }) },
   { name: "Everybody at the Persians in the middle", wins: false, plan: draw(each(everyone, inLine((x) => [[x, -900], [MIDDLE + (x - MIDDLE) * 0.5, -170]]))) },
-  { name: "Nobody moves", wins: null, plan: draw(each(everyone, stays)) },
+  { name: "Nobody moves", wins: false, plan: draw(each(everyone, stays)) },
 ];
 
 const persia = redrawn(marathon);
