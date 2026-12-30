@@ -66,12 +66,12 @@ export const thermopylae: Scenario = {
   title: "Thermopylae",
   date: "480 BC",
   story:
-    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 5:50 from now.",
+    "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you. Hold the pass until evening, 6:20 from now.",
   scale: SCALE,
-  goal: { holds: 0, until: 350 },
+  goal: { holds: 0, until: 380 },
   ground: groundOf("thermopylae", SCALE, SIZE.x / SCALE, SIZE.y / SCALE),
   armies: [
-    { name: "The Greeks", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(480, 200) }, plan: leonidas },
+    { name: "The Greeks", general: "Leonidas", strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas },
     { name: "Persia", general: "Xerxes", strength: 10700, zone: { min: at(-790, -430), max: at(860, 200) }, plan: xerxes },
   ],
   units: placed.map((p) => p.unit),
