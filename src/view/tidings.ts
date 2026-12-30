@@ -75,7 +75,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     }
     if (h.kind === "general" && generals.has(h.unit) && !rec.falls.some((f) => f.name === generals.get(h.unit) && Math.abs(f.second - s) < SOON)) add(s, at, me.side, COMMANDER, `${generals.get(h.unit)} takes flight, and his army loses heart`, { about: me.division, tale: 0.9, lasts: true });
     // beasts and chariots strike once, and that is what everyone waits for
-    if (h.kind === "contact" && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
+    if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
       const mine = divisions[one.division];
       if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, at, one.side, SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
     }

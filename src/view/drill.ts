@@ -3,6 +3,7 @@ import { duration } from "../shared/moment.ts";
 import { heads, type Recording, type Scenario, type Unit, type UnitState, type Vec } from "../shared/types.ts";
 import { cornerOf } from "./corner.ts";
 import { Dry } from "./dry.ts";
+import { Trunks } from "./trunks.ts";
 import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
 import { FOOT, HORSE, mannerOf, RANGE, type Manner } from "./people.ts";
@@ -179,9 +180,12 @@ export class Drill {
   private readonly height: number;
   private readonly corner: Vec;
   private readonly dry: Dry;
+  private readonly trunks: Trunks;
   private course!: Recording;
 
-  constructor(scenario: Scenario) {
+  /** `trees` as in `Scenery`. */
+  constructor(scenario: Scenario, trees: Float32Array = new Float32Array()) {
+    this.trunks = new Trunks(trees);
     const k = (this.scale = scenario.scale), roll = musterRoll(scenario);
     this.width = scenario.ground.width * k;
     this.height = scenario.ground.height * k;
@@ -490,7 +494,7 @@ export class Drill {
     const goes = m.line === 0 && deep < 2 ? out * (0.9 + 0.1 * this.strayX[i]) : 0;
     const side = this.aside(b, m) + this.along[i] + this.strayX[i] * STRAY[0] * fray * b.file, ahead = m.ahead + goes + s.depth / 2 - m.line * b.plan.back - deep * b.rank - Math.min(b.rank / 2, FRONT) + this.strayY[i] * STRAY[1] * fray * b.rank;
     const c = Math.cos(s.facing), n = Math.sin(s.facing);
-    return [s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side];
+    return this.trunks.beside(s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side, roomOf(b.manner));
   }
 
   /** Goes on to the next frame and says what happened on the way. */
@@ -713,6 +717,7 @@ export class Drill {
         const free = ASIDE.find((a) => [0.4, 1].every((k) => this.dry.at(wasX + ((wx * Math.cos(a) - wy * Math.sin(a)) / v) * AHEAD * k, wasY + ((wy * Math.cos(a) + wx * Math.sin(a)) / v) * AHEAD * k))) ?? Math.PI;
         if (free) [wx, wy] = [wx * Math.cos(free) - wy * Math.sin(free), wy * Math.cos(free) + wx * Math.sin(free)];
       }
+      [wx, wy] = this.trunks.round(wasX, wasY, wx, wy, roomOf(m));
       this.go(i, wx * wake, wy * wake, m.run * 1.25, m, null, wake > 0 ? (m.drives ? Action.Rampage : Action.Flee) : Action.Backstep, t);
       // nobody is carried over the edge by his own speed
       if (this.dry.at(wasX, wasY) && !this.dry.at(this.x[i], this.y[i])) (this.x[i] = wasX), (this.y[i] = wasY), (this.vx[i] = this.vy[i] = 0);
@@ -737,6 +742,7 @@ export class Drill {
     if (v < 0.12) this.vx[i] = this.vy[i] = v = 0;
     this.x[i] += this.vx[i] * this.dt;
     this.y[i] += this.vy[i] * this.dt;
+    if (this.trunks.any) [this.x[i], this.y[i]] = this.trunks.out(this.x[i], this.y[i], roomOf(m));
     // a horse goes where it looks, a man may side-step
     const look = face === null || (rides && v > 2 && act !== Action.Guard) ? (v > 0.6 ? Math.atan2(this.vx[i], this.vy[i]) : this.yaw[i]) : face;
     let by = look - this.yaw[i];
@@ -882,12 +888,14 @@ export class Drill {
         words[w + 5] = this.since[i];
       }
     });
-    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), this.fates);
+    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), this.fates, this.trunks);
   }
 }
 
 /** Metres from which a unit lets its missiles go. */
 const reachOf = (b: Body): number => RANGE[b.manner.throws ?? Means.Javelin]!;
+/** Metres from the middle of a man, or of his horse, to a trunk he passes. */
+const roomOf = ({ mounted }: Manner): number => (mounted ? 0.7 : 0.35);
 /** Whether a man still has his shield, or whether an elephant has lost its driver, as the shaders read it. */
 const hands = (dropped: boolean, { drives }: Manner): number => (drives ? (dropped ? 1 : 0) : dropped ? 0 : 3);
 const flightOf = (far: number, means: number): number => Math.max(4, Math.round((far / FLIES[means]!) * RATE));
