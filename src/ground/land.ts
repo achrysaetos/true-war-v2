@@ -9,6 +9,8 @@ export type Point = [number, number];
  */
 export interface Land {
   size: Point;
+  /** How many times as long and high as in version 1. What stands there by the hectare, and all that lies beyond the map, is told in metres of version 1. */
+  grown: number;
   /** Metres between two heights, metres to a unit of `heights`, and the heights row by row from the bottom left. */
   cell: number;
   unit: number;

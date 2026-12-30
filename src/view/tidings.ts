@@ -1,3 +1,4 @@
+import { called, capital } from "../shared/called.ts";
 import type { Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle } from "./chronicle.ts";
 import type { Turning } from "./director.ts";
@@ -99,7 +100,6 @@ export function tidings({ armies, units }: Scenario, course: Recording, rec: Chr
   }
 }
 
-const capital = (t: string): string => t[0].toUpperCase() + t.slice(1);
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */

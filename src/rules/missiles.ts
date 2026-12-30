@@ -69,7 +69,7 @@ export function stalk(war: Battle, i: number, b: Body, j: number, shot: number, 
     }
     const perch = war.perch[i];
     const off = perch ? length(perch.x - b.x, perch.y - b.y) : 0;
-    if (perch && off > (b.doing === "march" ? 4 : 6)) {
+    if (perch && off > (b.doing === "march" ? 4 : shot < 0 ? 6 : 10)) {
       // The last steps it takes sideways, with its front to the enemy.
       const aside = off < RULES.perch.aside;
       go(war, b, perch.x, perch.y, aside ? b.kind.speed / 3 : b.kind.speed, !aside);
@@ -221,8 +221,8 @@ export function evade(war: Battle, b: Body, before: Claim[], say: Say): boolean 
     return true;
   }
   go(war, b, b.x + nx * 20, b.y + ny * 20, b.kind.speed);
-  // Where it stops is its new place. Going back would only bring it before the same enemy again. Riders come back once he is gone.
-  if (!perches(b)) b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
+  // Where foot stops is its new place. Horse is quick enough to come back and throw again once he has turned round.
+  if (!b.kind.mounted) b.post = { x: b.x, y: b.y, fx: -nx, fy: -ny };
   say("fallBack", "evades", close);
   return true;
 }

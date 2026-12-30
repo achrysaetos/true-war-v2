@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Kind, Order, Scenario, Side, Vec } from "../shared/types.ts";
+import { parting } from "./geometry.ts";
 import { byUnit, givesGround, Hand, type Sheet } from "./gestures.ts";
 
 const UP = Math.PI / 2;
@@ -253,4 +254,61 @@ test("an arrow counts as walked only up to whoever meets them first, unless they
   assert.equal(hand.walked(piece, sent.orders.c, move), 200);
   assert.equal(hand.walked(piece, { ...sent.orders.c, target: "foe" }, move), undefined);
   assert.equal(hand.walked(piece, sent.orders.c, { ...move, foe: undefined }), undefined);
+});
+
+test("a unit placed beyond the start of its march still marches forward", () => {
+  const sent = drag(fresh, tip(fresh, "a"), v(200, 240), v(320, 270), v(320, 600));
+  const { a } = drag({ ...sent, picked: [] }, v(200, 200), v(320, 290)).orders;
+  assert.ok(!givesGround(a.start, a.path));
+  near(a.path.at(-1)!, v(320, 600));
+  const near1 = drag(fresh, tip(fresh, "a"), v(200, 250));
+  const past = drag({ ...near1, picked: [] }, v(200, 200), v(400, 290)).orders.a;
+  assert.ok(!givesGround(past.start, past.path), "a march left wholly behind goes along");
+});
+
+test("whatever a hand does, nobody ends outside our ground or on a friend", () => {
+  let seed = 5;
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let round = 0; round < 40; round++) {
+    let sheet = start;
+    for (let k = 0; k < 6; k++) {
+      const handles = general.handles(sheet);
+      const spots = [...Object.values(sheet.orders).map((o) => o.start.at), ...(handles ? [handles.left, handles.right, handles.middle ?? handles.left] : [])];
+      const way = [spots[Math.floor(chance() * spots.length)]];
+      for (let i = 0; i < 12; i++) way.push(v(way[i].x + (chance() - 0.5) * 120, way[i].y + (chance() - 0.5) * 120));
+      const grip = general.feel(sheet, way[0]);
+      sheet = general.drag(general.press(sheet, grip), grip, way);
+      const all = Object.values(sheet.orders);
+      const { min, max } = drawnUp.armies[0].zone;
+      for (const [i, one] of all.entries()) {
+        const { x, y } = one.start.at;
+        assert.ok(x >= min.x - 0.1 && x <= max.x + 0.1 && y >= min.y - 0.1 && y <= max.y + 0.1, `${one.unit} at ${x}, ${y}`);
+        for (const other of all.slice(0, i)) {
+          const off = parting(general.block(one), general.block(other));
+          assert.ok(!off || Math.hypot(off.x, off.y) < 1.6, `${one.unit} stands on ${other.unit}`);
+        }
+      }
+    }
+  }
+});
+
+test("a line goes by its own name, and a unit taken out of it by his", () => {
+  const named = new Hand({ ...drawnUp, groups: { line: { name: "The line" } } }, 1);
+  assert.equal(named.called(line), "The line");
+  assert.equal(named.called(["front-0"]), "front-0");
+});
+
+test("engines are placed but never sent, alone or among others", () => {
+  const one = new Hand({ ...scenario, units: scenario.units.map((u) => (u.id === "a" ? { ...u, kind: "engines" as const } : u)) }, 1);
+  const pullOne = (sheet: Sheet, ...way: Vec[]) => {
+    const grip = one.feel(sheet, way[0]);
+    return one.drag(one.press(sheet, grip), grip, way);
+  };
+  const edge = pullOne(fresh, v(200, 200), v(200, 500)).orders.a;
+  assert.deepEqual(edge.path, []);
+  near(edge.start.at, v(200, 300), 1);
+  assert.notEqual(one.feel(fresh, tip(fresh, "a", one)).on, "arrow");
+  const both = { ...fresh, picked: ["a", "b"] };
+  const { a, b } = pullOne(both, v(300, 200), v(300, 500)).orders;
+  assert.deepEqual([a.path, b.path.length], [[], 1]);
 });
