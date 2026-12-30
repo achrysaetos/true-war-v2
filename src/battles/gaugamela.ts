@@ -87,7 +87,7 @@ const sallies: Record<string, Partial<Order>> = {
   "mazaeus-3": { target: "left-guard-foot" },
   "cappadocians-1": { path: [v(270, 400)], target: "left-guard-horse" },
   "cappadocians-2": { path: [v(200, 400), v(190, 180)], target: "left-guard-foot" },
-  "right-foot-1": { path: [v(512, 500)] },
+  "right-foot-1": { path: [v(512, 500)], target: "phalanx-right-1" },
   "right-foot-2": { path: [v(438, 500)], target: "phalanx-left-1" },
 };
 const darius = plan(1, (id) => sallies[id] ?? {});
