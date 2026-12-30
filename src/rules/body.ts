@@ -1,0 +1,164 @@
+import { ranks } from "../shared/formation.ts";
+import type { Cause, Doing, Order, Unit, Vec } from "../shared/types.ts";
+import { KINDS, type Strength } from "./kinds.ts";
+import { cos, length, sin } from "./trig.ts";
+
+export const FACES = ["front", "left", "right", "rear"] as const;
+export type Face = 0 | 1 | 2 | 3;
+
+/** Everything the rules keep about one unit while the battle runs. */
+export interface Body {
+  unit: Unit;
+  kind: Strength;
+  quality: number;
+  x: number;
+  y: number;
+  /** The way it faces, as a vector of length 1. */
+  fx: number;
+  fy: number;
+  halfWidth: number;
+  halfDepth: number;
+  /** Radius of the circle round the body. */
+  round: number;
+  men: number;
+  health: number;
+  fresh: number;
+  order: Order;
+  route: Vec[];
+  next: number;
+  /** Its arrow was drawn backwards: it stands until struck, then gives ground along it. */
+  gives: boolean;
+  struck: boolean;
+  /** Where it holds once its path is done. */
+  post: { x: number; y: number; fx: number; fy: number };
+  /** Seconds of missiles left. */
+  missiles: number;
+  /** It has broken an enemy, or the horn has sounded, so it looks for the next one when its path is done. */
+  hunts: boolean;
+  /** Metres run since it last fought or stood. */
+  run: number;
+  /** Seconds it has marched without getting anywhere. */
+  stuck: number;
+  doing: Doing;
+  because: Cause;
+  foe: number;
+  /** The enemy and the side of it that this unit is going for, and since when. */
+  prey: number;
+  face: Face;
+  since: number;
+  /** The friend it stands behind, or -1. */
+  behind: number;
+  /** Seconds since it broke, or -1. */
+  fled: number;
+  wavered: boolean;
+  /** Found afresh at every tick. */
+  metres: number;
+  frontFoe: number;
+  frontFace: Face;
+  hit: 0 | 1 | 2 | 3;
+  striker: number;
+  strike: number;
+  touch: number;
+  harm: number;
+  weight: number;
+  fighting: boolean;
+  /** An enemy holds its front, so it cannot turn. */
+  held: boolean;
+  /** When its front last reached an enemy. */
+  fought: number;
+  vx: number;
+  vy: number;
+  wx: number;
+  wy: number;
+  rate: number;
+}
+
+export function resize(b: Body, width: number) {
+  b.halfWidth = width / 2;
+  b.halfDepth = ranks(b.unit.kind, b.unit.men, width).depth / 2;
+  b.round = length(b.halfWidth, b.halfDepth);
+}
+
+export function muster(unit: Unit, order: Order): Body {
+  const kind = KINDS[unit.kind];
+  const quality = unit.quality ?? 1;
+  const { at, facing, width } = order.start;
+  const [fx, fy] = [cos(facing), sin(facing)];
+  const first = order.path[0];
+  const [dx, dy] = first ? [first.x - at.x, first.y - at.y] : [0, 0];
+  const health = unit.men * kind.stay * quality;
+  const body: Body = {
+    unit, kind, quality, x: at.x, y: at.y, fx, fy, halfWidth: 0, halfDepth: 0, round: 0,
+    men: unit.men, health, fresh: health,
+    order, route: order.path, next: 0,
+    gives: !order.target && dx * fx + dy * fy < -0.5 * length(dx, dy), struck: false,
+    post: { x: at.x, y: at.y, fx, fy },
+    missiles: kind.missile?.lasts ?? 0, hunts: false, run: 0, stuck: 0,
+    doing: "stand", because: "hold", foe: -1, prey: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false,
+    metres: 0, frontFoe: -1, frontFace: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
+    vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
+  };
+  resize(body, width);
+  return body;
+}
+
+/** How far a point is from a body: 0 inside it. */
+export function gapTo(b: Body, x: number, y: number): number {
+  const dx = x - b.x;
+  const dy = y - b.y;
+  const ahead = Math.abs(dx * b.fx + dy * b.fy) - b.halfDepth;
+  const aside = Math.abs(dy * b.fx - dx * b.fy) - b.halfWidth;
+  if (ahead <= 0) return aside <= 0 ? 0 : aside;
+  return aside <= 0 ? ahead : length(ahead, aside);
+}
+
+function cornerGap(a: Body, b: Body): number {
+  const ux = a.fx * a.halfDepth;
+  const uy = a.fy * a.halfDepth;
+  const vx = -a.fy * a.halfWidth;
+  const vy = a.fx * a.halfWidth;
+  return Math.min(gapTo(b, a.x + ux + vx, a.y + uy + vy), gapTo(b, a.x + ux - vx, a.y + uy - vy), gapTo(b, a.x - ux + vx, a.y - uy + vy), gapTo(b, a.x - ux - vx, a.y - uy - vy));
+}
+
+/** Whether the circles round two bodies come within `room` of each other. Everything finer asks this first. */
+export function near(a: Body, b: Body, room: number): boolean {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const far = a.round + b.round + room;
+  return dx * dx + dy * dy <= far * far;
+}
+
+/** How far apart two bodies are, or Infinity once that is more than `within`. */
+export function gap(a: Body, b: Body, within: number): number {
+  if (!near(a, b, within)) return Infinity;
+  const g = Math.min(cornerGap(a, b), cornerGap(b, a));
+  return g > within ? Infinity : g;
+}
+
+/** The shortest push that parts two bodies, pointing from `b` to `a`, or null when they are apart. */
+export function overlap(a: Body, b: Body, room = 0): { x: number; y: number; deep: number } | null {
+  if (!near(a, b, room)) return null;
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const along = Math.abs(a.fx * b.fx + a.fy * b.fy);
+  const across = Math.abs(a.fx * b.fy - a.fy * b.fx);
+  let x = 0;
+  let y = 0;
+  let deep = Infinity;
+  for (let k = 0; k < 4; k++) {
+    const one = k < 2 ? a : b;
+    const two = k < 2 ? b : a;
+    const ahead = k % 2 === 0;
+    const nx = ahead ? one.fx : -one.fy;
+    const ny = ahead ? one.fy : one.fx;
+    const size = room + (ahead ? one.halfDepth + two.halfDepth * along + two.halfWidth * across : one.halfWidth + two.halfWidth * along + two.halfDepth * across);
+    const d = dx * nx + dy * ny;
+    const into = size - Math.abs(d);
+    if (into <= 0) return null;
+    if (into >= deep - 1e-6) continue;
+    deep = into;
+    x = d < 0 ? -nx : nx;
+    y = d < 0 ? -ny : ny;
+  }
+  return { x, y, deep };
+}

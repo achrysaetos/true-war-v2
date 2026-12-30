@@ -1,0 +1,27 @@
+// Stills of the battle without a graphics chip. `npx vite --port 5199` first, then
+//   node dev/view/shot.mjs OUT_DIR [--plan=N] [--size=1280x800] plan@0 watch@60 watch@90:x,y,distance,heading,pitch
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const args = process.argv.slice(2), out = args.shift(), option = (name, or) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? or;
+const [width, height] = option("size", "1280x800").split("x").map(Number);
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface", "--disable-gpu-watchdog"],
+});
+try {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 1500)));
+  page.on("pageerror", (e) => console.log("page", e.message));
+  await page.goto(`http://localhost:${option("port", "5199")}/dev/view/index.html?plan=${option("plan", "")}`);
+  await page.waitForFunction("window.ready", null, { timeout: 40000 });
+  for (const a of args.filter((a) => !a.startsWith("--"))) {
+    const [when, where] = a.split(":"), [mode, time] = when.split("@"), n = where?.split(",").map(Number);
+    const pose = n && { x: n[0], y: n[1], distance: n[2], heading: n[3] ?? 0, pitch: n[4] ?? 0.9, lift: 0 };
+    const url = await page.evaluate(([m, t, p]) => window.shoot(m, t, p), [mode, Number(time), pose]), file = `${out}/${a.replace(/[:,]/g, "_")}.png`;
+    writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
+    console.log(file, Math.round(await page.evaluate("window.took")), "ms");
+  }
+} finally {
+  await browser.close();
+}
