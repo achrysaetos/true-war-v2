@@ -77,6 +77,9 @@ const sallies = (id: string, at: Vec): Partial<Order> => {
 };
 const porus = plan(1, sallies);
 
+/** The bank Alexander has reached in the night, and the far one, where Craterus waits. */
+const BANK = { min: v(180, 40), max: v(1780, 550) }, FAR = { min: v(1590, 800), max: v(1780, 1240) };
+
 export const hydaspes: Scenario = {
   id: "hydaspes",
   title: "The Hydaspes",
@@ -91,14 +94,14 @@ export const hydaspes: Scenario = {
   // Every hour brings more of Alexander's men over the river, so whoever leads Porus has to break him and not only stand.
   other: { goal: { holds: 0, until: 300 } },
   groups: {
-    companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
-    dahae: { name: "Dahan horse archers" },
-    "eastern-horse": { name: "Horse of Bactria and Scythia" },
-    coenus: { name: "Horse of Coenus", leader: { name: "Coenus", with: "coenus" } },
-    "shield-bearers": { name: "Shield-bearers", leader: { name: "Seleucus", with: "shield-bearers-1" } },
-    phalanx: { name: "Pikes of Clitus and Coenus" },
-    light: { name: "Archers and javelin-men" },
-    craterus: { name: "Craterus beyond the river", leader: { name: "Craterus", with: "craterus-horse" } },
+    companions: { name: "Companion cavalry", zone: BANK, leader: { name: "Alexander", with: "companions-1" } },
+    dahae: { name: "Dahan horse archers", zone: BANK },
+    "eastern-horse": { name: "Horse of Bactria and Scythia", zone: BANK },
+    coenus: { name: "Horse of Coenus", zone: BANK, leader: { name: "Coenus", with: "coenus" } },
+    "shield-bearers": { name: "Shield-bearers", zone: BANK, leader: { name: "Seleucus", with: "shield-bearers-1" } },
+    phalanx: { name: "Pikes of Clitus and Coenus", zone: BANK },
+    light: { name: "Archers and javelin-men", zone: BANK },
+    craterus: { name: "Craterus beyond the river", zone: FAR, leader: { name: "Craterus", with: "craterus-horse" } },
     elephants: { name: "Elephants", leader: { name: "Porus", with: "elephants-centre" } },
     "foot-left": { name: "Foot of the left" },
     "foot-centre": { name: "Foot of the centre" },
