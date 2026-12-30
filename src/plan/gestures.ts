@@ -161,8 +161,8 @@ export class Hand {
     const steps = able[0].path.length;
     const path = able.every((o) => o.path.length === steps)
       ? all[0].path.map((_, i) => middle(able.map((o) => o.path[i])))
-      // Someone had to go round something: the arrow is that of whoever stands nearest the middle.
-      : able.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) ? b : a)).path;
+      // Someone had to go round something: the arrow is that of whoever stands nearest the middle, and of the first when two stand as near.
+      : able.reduce((a, b) => (apart(b.start.at, frame.at) < apart(a.start.at, frame.at) - 1 ? b : a)).path;
     return { units: all.map((o) => o.unit), places: all.map((o) => o.start.at), frame, path };
   }
 
