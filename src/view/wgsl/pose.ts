@@ -566,7 +566,7 @@ fn poseMan(i: u32, slot: u32) {
     if (abs(a) < 1.9) { p.look.x = mix(p.look.x, clamp(a + p.twist * 0.3, -1.3, 1.3), 0.75); }
   }
   if (w == PIKE && P.act.z < 0.5 && P.fallen < 0.0) {     // those who have an enemy before them level it, the rest hold it slanting
-    let near = P.on != NONE && distance(placed[min(P.on, F.count - 1u)].pos, P.pos) < 9.0;
+    let near = P.on != NONE && distance(placed[min(P.on, F.count - 1u)].pos, P.pos) < 14.0;
     p = piked(p, P.act.x * select(0.45 + 0.12 * s0, 1.0, near), s0);
   }
   if (aboard && P.fallen < 0.0) {                        // standing in the car behind the team, knees loose, reins and goad out in front

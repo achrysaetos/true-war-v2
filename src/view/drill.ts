@@ -25,6 +25,8 @@ const WOUNDS = 4, SHAFTS = 5;
 const AFOOT = 5;
 /** Metres from the middle of an elephant or a chariot to its edge. */
 const BULK = 1.6;
+/** Seconds in which a body that has broken becomes a loose crowd. */
+const SCATTER = 12;
 /** Metres ahead that a fleeing man looks for water and walls, and how far he turns from his way to keep clear of them. */
 const AHEAD = 9, ASIDE = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 /** Metres across which arrows that miss come down around their mark. */
@@ -37,6 +39,8 @@ const CLOSE = [36, 50];
 const OUT = 60;
 /** Metres between two fronts that fight, and how many metres a second a company's front moves to get there. */
 const MEET = 1.4, HEAVE = 2.2;
+/** The same before a front of pikes, the ranks that level theirs, metres within which these pick out an enemy, and the share of men who slip in between the points. */
+const POINTS = 4.2, LEVEL = 5, PICK = 13, INSIDE = 0.15;
 /** Metres that elephants and chariots press on into the ranks before them, and most metres from the front of a body to the middle of its first rank. */
 const INTO = 5, FRONT = 2.5;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
@@ -263,7 +267,7 @@ export class Drill {
       const s = now[u];
       const flies = b.broke < Infinity, since = flies ? t - b.broke : 0, spread = Math.max(s.width, s.depth) / 2 + 6 + since * 1.6;
       for (const i of b.living) {
-        const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / 12) : 0;
+        const [x, y] = this.post(b, s, i, 0), a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = flies ? clamp(since / SCATTER) : 0;
         this.x[i] = x + (s.at.x + Math.cos(a) * r - x) * loose;
         this.y[i] = y + (s.at.y + Math.sin(a) * r - y) * loose;
         if (flies) this.land(i, s.at.x, s.at.y);
@@ -301,6 +305,11 @@ export class Drill {
   }
   private manner(i: number): Manner {
     return this.bodies[this.of[i]].manner;
+  }
+  /** Metres at which a man stands from an enemy he fights. */
+  private keeps(i: number, foe: number, m: Manner): number {
+    const { drives, pike } = this.manner(foe);
+    return drives ? m.reach + BULK : pike && !m.pike && hash(i * 83) > INSIDE ? POINTS : m.reach;
   }
   /** Throws a man off his feet or his stride from a tick on. */
   private jolt(i: number, action: number, tick: number, seconds: number): void {
@@ -437,7 +446,7 @@ export class Drill {
           if (gap < -thick * 0.6 || gap >= least) continue;
           least = gap;
           const both = fights(o.doing) && co * c + so * n < -0.5;
-          want = m.ahead + (gap - (b.manner.drives || e.manner.drives ? -INTO : MEET)) * (both ? 0.5 : 1);
+          want = m.ahead + (gap - (b.manner.drives || e.manner.drives ? -INTO : b.manner.pike || e.manner.pike ? POINTS : MEET)) * (both ? 0.5 : 1);
         }
       }
       const step = clamp(want - m.ahead, -most, most);
@@ -592,22 +601,27 @@ export class Drill {
       const [tx, ty] = this.post(b, s, i, out), dx = tx - this.x[i], dy = ty - this.y[i], off = Math.sqrt(dx * dx + dy * dy);
       astray += off;
       if (off > worst) worst = off;
+      const watched = this.foe[i];
       let wx = ux + dx * pull, wy = uy + dy * pull, face = foot, act: number = Action.Stand, foe = NOBODY;
       if (this.hot[i]) {
         foe = this.look(i, b.side, m.room);
         const { px, py } = this;
         wx += px * 2.5;
         wy += py * 2.5;
-        if (foe !== NOBODY && (fighting || this.gap[i] < m.reach + 0.6 + (this.manner(foe).drives ? BULK : 0)) && off < 9) {
+        if (foe !== NOBODY && (fighting || this.gap[i] < this.keeps(i, foe, m) + 0.6) && off < 9) {
           // up to him and no farther, each at his own moment, so that the line heaves and never stands still
-          const ex = this.x[foe] - this.x[i], ey = this.y[foe] - this.y[i], d = this.gap[i] || 1, want = m.reach + (this.manner(foe).drives ? BULK : 0) + 0.25 * Math.sin(t * 1.9 + this.slant[i] * 40), k = clamp((d - want) * 1.6, -1.4, m.mounted ? 4 : 2.4);
+          const ex = this.x[foe] - this.x[i], ey = this.y[foe] - this.y[i], d = this.gap[i] || 1, want = this.keeps(i, foe, m) + 0.25 * Math.sin(t * 1.9 + this.slant[i] * 40), k = clamp((d - want) * 1.6, -1.4, m.mounted ? 4 : 2.4);
           wx = wx * 0.35 + (ex / d) * k + px * 2;
           wy = wy * 0.35 + (ey / d) * k + py * 2;
           face = Math.atan2(ex, ey);
           act = Action.Guard;
-          if (d < m.reach + 0.7 + (this.manner(foe).drives ? BULK : 0)) this.strike(b, i, foe, t);
+          if (d < this.keeps(i, foe, m) + 0.7) this.strike(b, i, foe, t);
         }
       } else if (this.foe[i] !== NOBODY) (this.foe[i] = NOBODY), (this.gap[i] = 1e9);
+      if (m.pike && act === Action.Stand && s.foe >= 0 && (fighting || s.doing === "charge")) {
+        act = Action.Guard;
+        if (this.deep[i] < LEVEL && foe === NOBODY) this.foe[i] = watched !== NOBODY && this.alive[watched] && Math.hypot(this.x[watched] - this.x[i], this.y[watched] - this.y[i]) < PICK ? watched : this.target(i, s.foe, PICK);
+      }
       if (act === Action.Stand && fighting && this.deep[i] < 3) act = Action.Guard;
       if (s.doing === "shoot" && s.foe >= 0 && m.throws === Means.Arrow) {
         this.loose(i, s.foe, t);
@@ -656,7 +670,12 @@ export class Drill {
       const wake = clamp((since - hash(i * 11) * 5) / 0.7), own = lead * (0.72 + 0.6 * hash(i * 11 + 1)), way = (hash(i * 11 + 2) - 0.5) * 1.1 + 0.35 * Math.sin(t * 0.7 + this.slant[i] * 9), cw = Math.cos(way), sw = Math.sin(way);
       let wx = (c * cw - n * sw) * own, wy = (n * cw + c * sw) * own;
       const dx = ax - this.x[i], dy = ay - this.y[i], far = Math.sqrt(dx * dx + dy * dy);
-      if (!gone && far > spread) (wx += (dx / far) * (far - spread) * 0.25), (wy += (dy / far) * (far - spread) * 0.25);
+      if (!gone) {
+        // each drifts to a place of his own in the crowd, or they would all end up along its edge
+        const a = hash(i * 11 + 4) * 2 * Math.PI, r = spread * Math.sqrt(hash(i * 11 + 5)), loose = clamp(since / SCATTER), pull = Math.min(0.25, (m.run * 0.4) / (far + r + 1));
+        wx += (ux + (dx + Math.cos(a) * r) * pull - wx) * loose * 0.8;
+        wy += (uy + (dy + Math.sin(a) * r) * pull - wy) * loose * 0.8;
+      }
       if (this.hot[i]) {
         const foe = this.look(i, b.side, m.room);
         wx += this.px * 2;
