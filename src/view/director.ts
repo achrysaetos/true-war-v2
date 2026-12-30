@@ -807,8 +807,10 @@ export class Director {
     };
     // those who have yet to come are met where they are, not awaited on empty ground
     const comes = this.closest(m), place = (t: number, then: number, x: number, y: number): [number, number, number] => {
-      const there = box(then, x, y), u = comes === undefined ? undefined : this.lookout.unit(t, comes);
-      return !u || m.weight >= 1 || t >= at - 2 || this.lookout.row(t).some((o) => o.standing >= 12 && Math.hypot(o.x - there[0], o.y - there[1]) < 40 + Math.max(o.width, o.depth) / 2) ? there : [u.x, u.y, Math.max(u.width, u.depth)];
+      const there = box(then, x, y), gap = (o: UnitMoment): number => Math.hypot(o.x - there[0], o.y - there[1]) - Math.max(o.width, o.depth) / 2, up = m.weight >= 1 ? [] : this.lookout.row(t).filter((o) => o.standing >= 12);
+      if (!up.length || up.some((o) => gap(o) < 40)) return there;
+      const u = (comes === undefined || t >= at - 2 ? undefined : this.lookout.unit(t, comes)) ?? up.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      return [u.x, u.y, Math.max(u.width, u.depth)];
     };
     let [x, y, across] = place(this.last, m.weight >= 1 ? Math.min(at, Math.max(this.last, this.ending!.from)) : at, m.x, m.y);
     return {
@@ -1056,7 +1058,8 @@ export class Director {
     if (!ends) return undefined;
     const s0 = hash(++this.count), side = s0 > 0.5 ? 1 : -1, behindShooters = this.lookout.men(at, ...ends.from) * (0.4 + hash(this.count + 11)) > this.lookout.men(at, ...ends.to) * 0.9;
     const near = [...(behindShooters ? ends.from : ends.to)] as [number, number], far = [...(behindShooters ? ends.to : ends.from)] as [number, number];
-    let heading: number | undefined;
+    let heading: number | undefined, looked = -1, there = { x: 0, y: 0 };
+    const off = { x: 0, y: 0 };
     return {
       why,
       stay,
@@ -1069,7 +1072,16 @@ export class Director {
         heading = heading === undefined ? way : heading + turn(heading, way) * ease(dt, 0.5);
         // from far apart the nearer body fills the foreground and the other stands beyond
         const share = Math.min(0.4, 12 / gap), distance = clamp(gap * share + 30, 42, 60) * (1 - 0.010 * Math.min(held, 14));
-        return { x: lerp(near[0], far[0], share), y: lerp(near[1], far[1], share), lift: 0, distance, heading: heading + side * (0.2 + 0.012 * held), pitch: 0.125 };
+        const x = lerp(near[0], far[0], share), y = lerp(near[1], far[1], share);
+        // before the first shot falls they are still on their way there
+        if (Math.floor(t) !== looked) {
+          looked = Math.floor(t);
+          const man = this.peopled({ x, y });
+          there = { x: man.x - x, y: man.y - y };
+        }
+        const beside = Math.hypot(there.x, there.y) > AMONG ? 1 : 0, first = dt === 0 ? 1 : k;
+        (off.x = lerp(off.x, there.x * beside, first)), (off.y = lerp(off.y, there.y * beside, first));
+        return { x: x + off.x, y: y + off.y, lift: 0, distance, heading: heading + side * (0.2 + 0.012 * held), pitch: 0.125 };
       },
     };
   }
