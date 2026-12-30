@@ -14,14 +14,14 @@ export type Point = [number, number];
 
 /** Codes the shaders know by number. */
 export const Action = {
-  Stand: 0, Walk: 1, Run: 2, Guard: 3, Strike: 4, Block: 5, Recoil: 6, Stagger: 7, Throw: 8, Shoot: 9, Backstep: 10, Flee: 11, Pinned: 12, Fall: 13, Lie: 14, Shout: 15, Signal: 16, Yield: 17, Parry: 18, LeanBack: 19, SideStep: 20, Rise: 21, Refuse: 22, Rear: 23, HorseFall: 24, Crouch: 25, Climb: 30, Hew: 31, Rampage: 32,
+  Stand: 0, Walk: 1, Run: 2, Guard: 3, Strike: 4, Block: 5, Recoil: 6, Stagger: 7, Throw: 8, Shoot: 9, Backstep: 10, Flee: 11, Pinned: 12, Fall: 13, Lie: 14, Shout: 15, Signal: 16, Yield: 17, Parry: 18, LeanBack: 19, SideStep: 20, Rise: 21, Refuse: 22, Rear: 23, HorseFall: 24, Crouch: 25,
 } as const;
-export const Result = { Missed: 0, Shield: 1, Armour: 2, Wound: 3, Kill: 4, LeanedBack: 5, SideStepped: 6, Parried: 7, Moved: 8, Knocked: 9, Fenced: 10 } as const;
-export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Trample: 7, Overhand: 8, Shove: 9, Stake: 10, Bolt: 11, Tusk: 12 } as const;
+export const Result = { Missed: 0, Shield: 1, Armour: 2, Wound: 3, Kill: 4, LeanedBack: 5, SideStepped: 6, Parried: 7, Moved: 8, Knocked: 9 } as const;
+export const Means = { Thrust: 0, Cut: 1, Spear: 2, Lance: 3, Javelin: 4, Arrow: 5, Stone: 6, Overhand: 8 } as const;
 /** Seconds for which the longest shot may fly. */
 export const ALOFT = 8;
 /** Hand blows also carry a flight: the time from the start of the swing to its landing. */
-export const isMissile = (means: number): boolean => means >= Means.Javelin && means <= Means.Stone || means === Means.Bolt;
+export const isMissile = (means: number): boolean => means >= Means.Javelin && means <= Means.Stone;
 
 export interface Roster {
   people: number;
@@ -29,8 +29,8 @@ export interface Roster {
   scenario: Scenery;
   kinds: Kind[];
   units: UnitCard[];
-  /** Heights in metres, row by row from the bottom left; the grid is centred on the origin. `trunks` holds four numbers a tree: x, y, radius in metres, and which entry of `cover` it belongs to. */
-  ground: { cell: number; cols: number; rows: number; height: ArrayLike<number>; trunks?: number[] };
+  /** Heights in metres, row by row from the bottom left; the grid is centred on the origin. */
+  ground: { cell: number; cols: number; rows: number; height: ArrayLike<number> };
   /** Four numbers a man: look, unit + kind << 16, file + rank << 16, side + role << 8. */
   men: Uint32Array;
   names: { role: string[] };
@@ -62,12 +62,10 @@ export interface Scenery {
     /** Everything lower than this is sea. */
     sea?: number;
     walls: { line: Point[]; thick: number; height: number }[];
-    cover?: { kind: "wood" | "scrub" | "reeds" | "crop"; edge: Point[]; height: number; dense: number; trees?: { spacing: number; trunk: number } | null }[];
     north?: number;
     /** How dusty the soil is, and how much water stands in it, 0 to 1. */
     dust?: number;
     wet?: number;
-    fog?: { sight: number; top: number; lifts: Point } | null;
     latitude?: number | null;
     season?: number | null;
     /** Metres a second toward x and y. */

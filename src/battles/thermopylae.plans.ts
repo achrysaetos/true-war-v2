@@ -23,7 +23,7 @@ const narrows = {
 const gate = { ...column(["spartans"], [18, 12], WEST, 0), "thespians-1": { at: at(45, 35), facing: WEST, path: [] }, "thespians-2": { at: at(60, 85), facing: WEST, path: [] }, thebans: { at: at(70, 60) } };
 /** The allies stay where they stand, across the coast road by which the Immortals come. */
 const stay = Object.fromEntries(allies.map((id) => [id, { path: [] }]));
-const home = way([560, 192], [650, 226], [720, 262], [869, 330]);
+const home = way([620, 208], [700, 220], [869, 330]);
 const back = way([-30, 9], [20, 9], [70, 75], [160, 120]);
 
 export const groups: [string, RegExp][] = [["all", /./], ["the pass", /spartans|thespians|thebans/], ["allies", /allies/]];
