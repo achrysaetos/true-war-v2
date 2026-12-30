@@ -1,13 +1,13 @@
-/** Tells one trial battle in words. `npm run tell -- "Hannibal's trap" [seconds between tables]` */
+/** Tells one trial battle in words. `npm run tell -- cannae "Hannibal's trap" [seconds between tables]` */
 import { simulate } from "../rules/simulate.ts";
-import { cannae } from "./cannae.ts";
-import { trials } from "./cannae.plans.ts";
+import { trialsOf } from "./trials.ts";
 
-const [wanted = "", every = "0"] = process.argv.slice(2);
+const [battle = "cannae", wanted = "", every = "0"] = process.argv.slice(2);
+const { scenario, trials } = await trialsOf(battle);
 const trial = trials.find((t) => t.name.toLowerCase().includes(wanted.toLowerCase()));
 if (!trial) throw new Error(`No trial like "${wanted}". There are: ${trials.map((t) => t.name).join("; ")}`);
-const { frames, step, happenings, outcome } = simulate(cannae, [trial.plan, cannae.armies[1].plan]);
-const id = (i: number) => cannae.units[i]?.id ?? "";
+const { frames, step, happenings, outcome } = simulate(scenario, [trial.plan, scenario.armies[1].plan]);
+const id = (i: number) => scenario.units[i]?.id ?? "";
 const lines = happenings.map((h) => ({ time: h.time, text: `${h.kind.padEnd(9)} ${id(h.unit).padEnd(15)} ${(h.what ?? "").padEnd(24)} ${id(h.foe)}` }));
 if (+every)
   for (let t = 0; t < frames.length * step; t += +every)
