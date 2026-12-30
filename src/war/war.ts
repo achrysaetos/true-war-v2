@@ -108,7 +108,7 @@ export function field(war: War, { battle, units }: Chapter, rows: Row[]): Scenar
       quality: (u.quality ?? 1) * (1 + mean((row) => row.marks) * MARK),
       ...(group && { group }),
       ...(u.companies && { companies: { ...u.companies, ranks: Math.max(1, Math.round(u.companies.ranks * share)) } }),
-      worth: one ? worth(one) : mixed.map(({ row }) => `${row.name} with ${spelled(row.marks)}`).join(", "),
+      worth: one ? [spelled(one.marks)] : mixed.map(({ row }) => `${row.name} with ${spelled(row.marks)}`),
     };
   });
   const [ours, theirs] = scenario.armies;
@@ -119,7 +119,6 @@ export function field(war: War, { battle, units }: Chapter, rows: Row[]): Scenar
 
 export const count = (n: number) => n.toLocaleString("en-US");
 export const spelled = (marks: number) => ["no mark", "one mark", "two marks", "three marks"][marks];
-const worth = ({ old, fresh, places, marks }: Row) => `${count(old + fresh)}${old + fresh < places ? ` of ${count(places)}` : ""} men, ${spelled(marks)}`;
 
 /** The army after a battle. Bodies that were not there stay as they were. */
 export function after(roll: Roll, { battle, units }: Chapter, rows: Row[], scenario: Scenario, recording: Recording): Roll {
@@ -151,6 +150,13 @@ export interface Progress {
 }
 
 export const rollBefore = ({ rolls }: Progress, chapter: number): Roll => (chapter ? rolls[chapter - 1] : {});
+
+/** Every body once the war is over, each counted as it was at the last battle it came to. */
+export const survivors = (war: War, progress: Progress): Row[] =>
+  Object.keys(war.bodies).flatMap((id) => {
+    const last = war.chapters.findLast((c) => id in c.units);
+    return last ? muster(war, last, rollBefore(progress, war.chapters.length), []).rows.filter((r) => r.id === id) : [];
+  });
 
 /** Marches on from a battle won. Later battles were fought by an army that is no more, so they are forgotten. */
 export const marchOn = ({ rolls, filled }: Progress, chapter: number, roll: Roll): Progress => ({ rolls: [...rolls.slice(0, chapter), roll], filled: filled.slice(0, chapter + 1) });

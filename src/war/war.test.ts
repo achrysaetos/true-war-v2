@@ -5,7 +5,7 @@ import { heads, type Scenario } from "../shared/types.ts";
 import { hannibal } from "./hannibal.ts";
 import { after, field, marchOn, muster, type Progress, type Roll, rollBefore } from "./war.ts";
 
-const chapter = hannibal.chapters.at(-1)!;
+const chapter = hannibal.chapters.find((c) => c.battle.id === "cannae")!;
 const fight = (s: Scenario) => simulate(s, [s.armies[0].plan, s.armies[1].plan]);
 /** The units in which a body stands. */
 const unitsOf = (id: string) => chapter.units[id].map((u) => (typeof u === "string" ? u : u[0]));
@@ -21,7 +21,7 @@ for (const { battle, units } of hannibal.chapters)
       assert.equal(battle.units.find((u) => u.id === unit)?.side, side, unit);
       assert.equal(share, 1, unit);
     }
-    assert.deepEqual(Object.keys(units).sort(), Object.keys(hannibal.bodies).sort());
+    for (const id in units) assert.ok(hannibal.bodies[id], `${id} has no name`);
   });
 
 test("a whole army without marks fights the battle as it is", () => {

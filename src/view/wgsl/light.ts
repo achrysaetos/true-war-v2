@@ -28,18 +28,35 @@ fn sunlight(world: vec3f, n: vec3f) -> f32 {
       lit = mix(lit, far, smoothstep(0.80, 0.96, e0));
     } else { lit = mix(lit, 1.0, smoothstep(0.80, 0.96, e0)); }
   }
-  return lit * smoothstep(0.0, 1.0, hill);
+  return sunThroughFog(world, lit * smoothstep(0.0, 1.0, hill));
 }
+/** In fog the sun's light comes from all around: the more of it lies on the way up to the sun, the less a shadow is darker than the ground beside it. */
+fn sunThroughFog(world: vec3f, lit: f32) -> f32 { return mix(0.68, lit, straightSun(world)); }
+fn straightSun(world: vec3f) -> f32 { return exp(-F.shadowSize.z * max(F.shadowSize.w - world.z, 0.0) / max(F.sun.z, 0.05)); }
 fn cloudShade(p: vec2f) -> f32 {
   let q = p / 900.0 + vec2f(F.time * 0.0035, F.time * 0.0012);
   let c = noise2(q) * 0.62 + noise2(q * 2.3 + 7.0) * 0.38;
   return 1.0 - 0.16 * smoothstep(0.50, 0.72, c);
 }
 fn tone(c: vec3f) -> vec3f { return pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2)); }
-/** The haze that lies between the eye and what is far off. */
-fn aerial(c: vec3f, world: vec3f) -> vec3f {
+fn aerial(c: vec3f, world: vec3f) -> vec3f { return aerialAt(c, world, 0.0); }
+/** The same for men, to whom fog leaves at least a share of their colour, so that it stays plain who is who. */
+fn aerialAt(c: vec3f, world: vec3f, least: f32) -> vec3f {
   let d = distance(world, F.eye);
   let f = 1.0 - exp(-pow(max(d - F.haze.w * 0.35, 0.0) / F.haze.w, 1.25));
-  return mix(c, F.haze.rgb, clamp(f, 0.0, 1.0));
+  let far = mix(c, F.haze.rgb, clamp(f, 0.0, 1.0)); let clear = max(throughFog(world, d), least);
+  return mix(mix(F.haze.rgb, vec3f(0.95, 0.965, 0.98), 0.75), far, clear);
+}
+/** How far men are lost in fog, 0 to 1: so much sooner do they settle into the pigment of their people. */
+fn veiled(world: vec3f) -> f32 { return smoothstep(0.0, 0.4, 1.0 - throughFog(world, distance(world, F.eye))) * mix(0.5, 1.0, smoothstep(4.0, 24.0, F.height)); }
+/** The share of their colour that fog leaves to men: most of it from above, some of it to those near by on the ground. */
+fn kept(world: vec3f) -> f32 { return mix(0.55 * exp(-distance(world, F.eye) / 120.0), 0.74, smoothstep(4.0, 24.0, F.height)); }
+/** Share of light that comes through a bank of fog on low ground: thin seen from above, white seen along the ground. */
+fn throughFog(world: vec3f, d: f32) -> f32 {
+  let thick = F.shadowSize.z; if (thick <= 0.0) { return 1.0; }
+  let drift = world.xy + vec2f(F.time * 0.5, F.time * 0.3); let uneven = noise2(drift / 130.0) * 0.65 + noise2(drift / 47.0 + 9.0) * 0.35;
+  let top = F.shadowSize.w + (uneven - 0.5) * 6.0; let low = min(world.z, F.eye.z); let high = max(world.z, F.eye.z);
+  let within = clamp((top - low) / max(high - low, 0.01), 0.0, 1.0);
+  return exp(-d * within * thick * (0.55 + 0.9 * uneven));
 }
 `;

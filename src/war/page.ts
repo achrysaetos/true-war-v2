@@ -1,7 +1,7 @@
 import "./page.css";
 import type { Match, Page } from "../app/battle.ts";
 import { h, svg } from "../atlas/dom.ts";
-import { type Chapter, count, field, marchOn, MOST_MARKS, muster, type Progress, type Row, rollBefore, spelled, after, type War } from "./war.ts";
+import { type Chapter, count, field, marchOn, MOST_MARKS, muster, survivors, type Progress, type Row, rollBefore, spelled, after, type War } from "./war.ts";
 
 /** Marks to a line in the drawing of a body, and lines from its first rank to its last. */
 const FILES = 40;
@@ -74,8 +74,7 @@ export function openArmy(war: War, at: number): Page {
 
   function draw() {
     const filled = progress.filled[at] ?? [];
-    const shown = chapter ?? war.chapters.at(-1)!;
-    const { rows, left } = muster(war, shown, rollBefore(progress, at), filled);
+    const { rows, left } = chapter ? muster(war, chapter, rollBefore(progress, at), filled) : { rows: survivors(war, progress), left: 0 };
     const joined = chapter?.joined;
     const fill = (id: string) => () => {
       progress.filled[at] = filled.includes(id) ? filled.filter((f) => f !== id) : [...filled, id];
@@ -84,13 +83,13 @@ export function openArmy(war: War, at: number): Page {
       el.querySelector<HTMLButtonElement>(`[data-body="${id}"] button`)?.focus();
     };
     el.replaceChildren(
-      h("header", {}, nav, h("h1", {}, chapter ? chapter.battle.title : "The war is won", chapter && h("span", {}, chapter.battle.date)), h("p", {}, chapter ? chapter.story : war.end)),
+      h("header", {}, nav, h("h1", {}, chapter ? chapter.battle.title : "The war is won", chapter && " ", chapter && h("span", {}, chapter.battle.date)), h("p", {}, chapter ? chapter.story : war.end)),
       ...(chapter && at ? [h("p", { class: "since" }, `What they did at ${inside(war.chapters[at - 1].battle.title)}, and who is left`)] : []),
       h("ol", { class: "roll" }, ...rows.map((row) => line(row, !chapter, !!joined, left, filled.includes(row.id), fill(row.id)))),
       h(
         "footer",
         {},
-        h("p", {}, ...(joined ? advice(joined, left, rows) : [chapter ? MARKS : `They have ${count(rows.reduce((n, r) => n + r.old, 0))} men left.`])),
+        h("p", {}, ...(joined ? advice(joined, left, rows) : [chapter ? MARKS : `A body that was not at the last battle is shown as it stood after its own last one.`])),
         chapter ? h("button", { class: "main", onclick: go(address(war, at, "battle")) }, `Lead them to ${inside(chapter.battle.title)}`) : null,
       ),
     );

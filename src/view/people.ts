@@ -19,6 +19,8 @@ export interface Manner {
   reach: number;
   strikes: [number, number];
   throws?: number;
+  /** Holds a long pike, levelled in the first ranks and slanting over their heads from behind, on whose points the enemy stops. */
+  pike?: boolean;
   /** The front ranks throw their javelins on the way in. */
   volley?: boolean;
 }
@@ -37,7 +39,7 @@ const DRIVEN: Record<Drives, Manner> = {
 export function mannerOf(u: Pick<Unit, "kind" | "people">): Manner {
   const { drives, horse, weapon, bow, missile, figures: [figure] } = DRESS[dressFor(u)], open = u.kind === "skirmisher" || u.kind === "lightCavalry" || u.kind === "horseArcher";
   const throws = !missile ? undefined : bow || figure === "horse_archer" ? Means.Arrow : weapon === SLING ? Means.Stone : Means.Javelin;
-  const own: Partial<Manner> = weapon === PIKE ? { reach: 4.6, strikes: [Means.Spear, Means.Spear] } : weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
+  const own: Partial<Manner> = weapon === PIKE ? { pike: true, loose: 0.3, reach: 4.6, strikes: [Means.Spear, Means.Spear] } : weapon === LANCE ? { reach: 3, strikes: [Means.Lance, Means.Lance] } : weapon === SPEAR ? { strikes: [Means.Spear, Means.Overhand], ...(horse === undefined && { reach: 1.7 }) } : weapon === CUTTER ? { strikes: [Means.Cut, Means.Thrust], loose: figure === "gaul" ? 0.85 : 0.7 } : {};
   if (drives) return { ...DRIVEN[drives], throws };
   if (horse !== undefined) return { ...HORSE, ...own, throws, ...(open && { loose: 0.9, room: 1.8 }) };
   return { ...FOOT, ...own, throws, ...(open ? { run: 6, loose: 0.9, room: 1 } : { volley: throws === Means.Javelin }) };

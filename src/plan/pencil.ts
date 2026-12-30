@@ -1,16 +1,19 @@
 import { corners as around } from "../shared/formation.ts";
-import { moment } from "../shared/moment.ts";
+import { clock, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec } from "../shared/types.ts";
 import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
-import { givesGround, type Grip, type Hand, type Sheet } from "./gestures.ts";
+import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
 
-const LOOK = { ink: "#2e2622", paper: "#f7f3ea", figures: '"Alegreya Sans", sans-serif' } as const;
+const LOOK = { ink: "#2e2622", paper: "#f7f3ea", figures: '"Alegreya Sans", sans-serif', letters: '"Libre Caslon Text", Caslon, Georgia, serif' } as const;
 const corners = (b: Block) => around(b, b.depth);
+
 
 type Scene = {
   sheet: Sheet; hover: Grip; held?: Grip; box?: [Vec, Vec];
   recording: Recording; foresight: Foresight; seconds: number;
+  /** The orders as they were, when drawing in the middle of a battle. */
+  first?: Orders;
 };
 
 export class Pencil {
@@ -29,30 +32,52 @@ export class Pencil {
   draw(s: Scene) {
     const { on, hand } = this;
     const grip = s.held ?? s.hover;
-    if (s.held?.on === "body") this.edge();
+    if (s.held?.on === "body" && !s.first) this.edge();
     const { orders, picked } = s.sheet;
     const pieces = hand.pieces(orders);
     const own = grip.on === "body" || grip.on === "arrow" ? hand.together(orders, grip.unit) : [];
     // One dotted way for each line, that of the unit nearest its middle.
     const guides = new Set([...pieces, ...hand.enemies].map((piece) => hand.guide(piece)));
-    for (const move of s.foresight.moves) if (guides.has(move.id)) this.track(move.track, this.inks[move.side], move.side ? 0.45 : 0.5);
+    const foe = grip.on === "ground" && !s.held && grip.foe ? hand.enemies.find(({ units }) => units.includes(grip.foe!))?.units ?? [] : [];
+    for (const move of s.foresight.moves) if (guides.has(move.id) || foe.includes(move.id)) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
     const foes = new Map<string, boolean>();
+    /** Where arrows are cut short, marked at all times and not only when the preview gets there. */
+    const cuts: Foresight["meetings"] = [];
     for (const piece of pieces) {
+      this.behind(pieces.filter((p) => p !== piece).flatMap(({ units }) => units).map((id) => hand.block(orders[id])));
       const strong = piece.units.some((id) => picked.includes(id) || own.includes(id));
-      if (piece.path.length) this.arrow(leaving(piece.frame, piece.path), this.inks[0], strong ? 0.92 : 0.6, strong ? 10 : 7, givesGround(piece.frame, piece.path));
-      else this.stub(piece.frame, hand.tip(piece), strong);
+      if (piece.path.length) {
+        const [line, alpha, thick] = [leaving(piece.frame, piece.path), strong ? 0.92 : 0.6, strong ? 10 : 7];
+        const guide = hand.guide(piece);
+        const walked = hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!);
+        const hollow = hand.givesGround(piece);
+        if (walked === undefined) this.arrow(line, this.inks[0], alpha, thick, hollow);
+        else {
+          // What they will not get to walk is only a shadow of their arrow.
+          this.arrow(line, this.inks[0], alpha * 0.45, thick);
+          const { track, until } = s.foresight.moves.find((m) => m.id === guide)!;
+          cuts.push({ at: track.at(-1)!, seconds: until });
+          this.arrow(line, this.inks[0], alpha, thick, false, walked / hand.metres - apart(piece.frame.at, line[0]) / hand.metres);
+        }
+      }
+      else if (piece.units.some((id) => hand.moves(id))) this.stub(piece.frame, hand.tip(piece), strong);
       for (const id of piece.units) {
         const { target } = orders[id];
         if (target) foes.set(target, foes.get(target) || strong);
       }
+      on.restore();
     }
     for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), this.inks[1], 2.5, strong ? 1 : 0.55);
-    if (s.seconds > 0) for (const move of s.foresight.moves) {
+    if (!s.held) this.names(orders, [...cuts, ...s.foresight.meetings.filter((m) => m.seconds <= s.foresight.until)]);
+    if (s.seconds > s.foresight.from) for (const move of s.foresight.moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
     }
-    for (const { at, seconds } of this.sparse(s.foresight.meetings)) if (s.seconds >= seconds) this.clash(at, seconds);
+    for (const { at, seconds } of this.sparse([...cuts, ...s.foresight.meetings.filter((m) => s.seconds >= m.seconds)])) this.clash(at, seconds);
 
+    // The men stand where they are, so a new front is drawn beside them.
+    if (s.first) for (const [id, o] of Object.entries(orders)) if (o.start !== s.first[id].start) this.ghost(hand.block(o), this.inks[0]);
+    for (const id of foe) this.outline(this.grown(hand.foe(id), 3), this.inks[1], 1.5, 0.9);
     const near = grip.on === "body" && !picked.includes(grip.unit) ? own : [];
     const held = [...picked, ...near].map((id) => orders[id]);
     this.rings(held.filter((o) => !o.path.length).map((o) => [hand.block(o), hand.ring(o)]));
@@ -65,6 +90,57 @@ export class Pencil {
     }
     if (s.box) this.boxed(...s.box);
     on.globalAlpha = 1;
+  }
+
+  /** Until the next `restore`, what is drawn passes behind these, so that nobody takes an arrow that crosses him for his own. */
+  private behind(blocks: Block[]) {
+    this.on.save();
+    for (const block of blocks) {
+      const way = new Path2D();
+      way.rect(0, 0, this.on.canvas.clientWidth, this.on.canvas.clientHeight);
+      corners(this.grown(block, 2)).map((p) => this.field.toScreen(p)).forEach(({ x, y }, i) => (i ? way.lineTo(x, y) : way.moveTo(x, y)));
+      way.closePath();
+      this.on.clip(way, "evenodd");
+    }
+  }
+
+  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody. */
+  private names(orders: Orders, crosses: Foresight["meetings"]) {
+    const { on, hand } = this;
+    const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
+    const armies = [hand.pieces(orders), hand.enemies];
+    const bodies = armies.map((pieces, side) => pieces.map(({ units }) => units.map((id) => onPage(side ? hand.foe(id) : hand.block(orders[id])))));
+    const taken = bodies.flat(2);
+    const spotted = (p: Vec, right: number): Room => ({ l: p.x - 9, r: p.x + right, t: p.y - 9, b: p.y + 9 });
+    const drawn = [...this.sparse(crosses).map(({ at }) => spotted(this.field.toScreen(at), 44)), ...armies[0].flatMap(({ frame, path }) => {
+      const line = (path.length ? leaving(frame, path) : []).map((p) => this.field.toScreen(p));
+      return line.slice(1).flatMap((p, i) => {
+        const steps = Math.ceil(apart(line[i], p) / 14);
+        return Array.from({ length: steps }, (_, k) => spotted(add(line[i], minus(p, line[i]), (k + 1) / steps), 9));
+      });
+    })];
+    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
+    for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
+      const name = hand.called(units);
+      const room = onPage(frame);
+      const [x, y] = [(room.l + room.r) / 2, (room.t + room.b) / 2];
+      const half = on.measureText(name).width / 2 + 4;
+      const [near, far] = [half + 14, Math.max(half + 14, (room.r - room.l) / 4)];
+      const row = (y: number) => [x, x - near, x + near, x - far, x + far].map((at) => ({ x: at, y }));
+      const [below, above] = [row(room.b + 13), row(room.t - 13)];
+      const spots = [...(Math.sin(frame.facing) > 0 ? [...below, ...above] : [...above, ...below]), { x: room.l - half - 6, y }, { x: room.r + half + 6, y }];
+      const lies = (p: Vec): Room => ({ l: p.x - half, r: p.x + half, t: p.y - 9, b: p.y + 9 });
+      const own = bodies[side][i];
+      const others = bodies.flat().filter((all) => all !== own).flat();
+      const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
+      const free = spots.filter((p) => taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
+      const spot = free.find((p) => drawn.every((other) => !touches(lies(p), other))) ?? free[0];
+      if (!spot) continue;
+      taken.push(lies(spot));
+      Object.assign(on, { fillStyle: this.inks[side], globalAlpha: 0.95 });
+      on.strokeText(name, spot.x, spot.y);
+      on.fillText(name, spot.x, spot.y);
+    }
   }
 
   /** Marks that would cover each other become one, for the first of them to happen. */
@@ -123,7 +199,7 @@ export class Pencil {
   }
 
   /** A brush stroke that swells towards the head, as on an old campaign map. */
-  private arrow(line: Vec[], ink: string, alpha: number, thick: number, hollow = false) {
+  private arrow(line: Vec[], ink: string, alpha: number, thick: number, hollow = false, walked = Infinity) {
     const { on } = this;
     const pts = rounded(line.map((p) => this.field.toScreen(p)));
     const far = [0];
@@ -143,6 +219,14 @@ export class Pencil {
       return { x: p.x - w.y * half * side, y: p.y + w.x * half * side };
     });
     const [left, right] = [edge(1), edge(-1)];
+    if (walked < total - head) {
+      const part = neck.filter((_, i) => far[i] <= walked).length;
+      if (part < 2) return;
+      on.beginPath();
+      for (const p of [...left.slice(0, part), ...right.slice(0, part).reverse()]) on.lineTo(p.x, p.y);
+      Object.assign(on, { fillStyle: ink, globalAlpha: alpha });
+      return on.fill();
+    }
     const base = neck.at(-1)!;
     const tip = pts.at(-1)!;
     const size = Math.hypot(tip.x - base.x, tip.y - base.y) || 1;
@@ -200,7 +284,7 @@ export class Pencil {
       on.moveTo(x + r, y - r); on.lineTo(x - r, y + r);
       on.stroke();
     }
-    const words = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+    const words = clock(seconds);
     Object.assign(on, { font: `500 14px ${LOOK.figures}`, textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
     on.strokeText(words, x + 12, y);
     on.fillText(words, x + 12, y);
@@ -216,6 +300,14 @@ export class Pencil {
     this.on.strokeRect(p.x, p.y, size.x, size.y);
   }
 }
+
+/** A rectangle of the page. */
+type Room = { l: number; r: number; t: number; b: number };
+const roomOf = (points: Vec[]): Room => ({
+  l: Math.min(...points.map((p) => p.x)), r: Math.max(...points.map((p) => p.x)), t: Math.min(...points.map((p) => p.y)), b: Math.max(...points.map((p) => p.y)),
+});
+const between = (a: Room, b: Room) => Math.hypot(Math.max(0, a.l - b.r, b.l - a.r), Math.max(0, a.t - b.b, b.t - a.b));
+const touches = (a: Room, b: Room) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
 /** The stroke starts at the edge of the body, so that it does not cover the men. */
 const leaving = (body: Block, path: Vec[]): Vec[] => {

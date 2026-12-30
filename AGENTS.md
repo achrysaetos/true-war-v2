@@ -12,11 +12,13 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/app` | The page, the loop from plan to battle and back, the common style | Build the first playable battle |
 | `src/atlas` | `Atlas`: the map a battle is chosen from, and the way down to its field and back. A battle needs `battles/ID.ts` here and its two sheets, both ready for sixteen battles in version 1 | Bring back the atlas |
 | `src/rules` | `simulate`: movement, reflexes, combat, morale | Make armies fight predictably |
-| `src/ground` | The country each battle was fought in: heights, water and walls from version 1 in real metres, and the areas the rules read. `groundOf` cuts a battle's field from its middle. Files in `lands` are written by `npm run carry`; how a land looks is in `src/view/land/places` | Bring back the original battlefields |
+| `src/ground` | The country each of the sixteen battles was fought in, from version 1 in real metres: heights, water, walls, field works, woods, springs and fog, and the areas the rules read. `groundOf` cuts a battle's field from it, round any place. Files in `lands` are written by `npm run carry`; how a land looks is in `src/view/land/places` | Bring back the original battlefields |
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |
 | `src/end` | `createEnding`: who won, and the moments that decided it, drawn over the field | Show why a battle was won |
+| `src/replay` | Rewind and branching: every attempt at a battle and how it grew from another, new orders from a moment (`standing`, `newOrders`), the tree of tries, two attempts laid over each other. A `Turn` in `src/shared` holds orders given in the middle of a battle | Bring back replay tools |
+| `src/friends` | Challenges and sealed plans between two players, all of it in links. `plans.ts` and `letters.ts` pack a plan into the 128 characters that an address inside claude.ai hands on. `build.ts` puts the rules and battles of each build into `rules/NAME.js`, which the published page must keep for ever: an old link is fought by its old file | Challenge a friend |
 | `src/hunt` | `npm run hunt`: fights many plans, reports units that behave oddly and saves a small case of each | Hunt for armies behaving oddly |
 | `src/war` | One army led through several battles: what its bodies keep, the screen between two battles, and `hannibal.ts`, which names the units each body fights as | Lead one army through a war |
 | `src/battles` | One file per battle: ground, armies, both plans. `all.ts` lists the ones that can be played; the address opens one by its id, as in `#cannae` | Make Cannae a battle worth winning |

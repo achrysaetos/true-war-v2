@@ -1,4 +1,4 @@
-import { called } from "../view/tidings.ts";
+import { called } from "../shared/called.ts";
 import { moments } from "../end/moments.ts";
 import type { Doing, Recording, Scenario } from "../shared/types.ts";
 

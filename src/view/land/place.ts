@@ -1,12 +1,13 @@
 import type { V3 } from "../math.ts";
 
 /** What grows, by the name of its paper model. */
-export type Plant = "willow" | "poplar" | "olive" | "oak" | "pine" | "cypress" | "scrub" | "thorn" | "reed";
+export type Plant = "willow" | "poplar" | "olive" | "oak" | "pine" | "cypress" | "scrub" | "thorn" | "reed" | "fern" | "highOak" | "beech" | "alder" | "birch";
 export type At = [number, number];
 
 /**
  * How a country looks, for the parts the rules of battle do not know about. Colors are as painted, 0 to 1.
- * Places are written as shares of half the field, so [1, 1] is its top right corner at any size of battle.
+ * Places are written as shares of half the land, so [1, 1] is its top right corner. Where a function asks for metres, they
+ * are those of version 1, from before the land grew.
  */
 export interface Place {
   paper: V3;
@@ -24,7 +25,7 @@ export interface Place {
   grassy: number;
   stony: number;
   sandy: number;
-  /** Height of the far country above or below the field's edge, in metres, `d` metres beyond it. */
+  /** Height of the far country above or below the edge of the land, `d` metres beyond it. */
   beyond: (x: number, y: number, d: number) => number;
   /** Metres from the plain down to a river's summer water, on top of what the battle's own heights already show. */
   fall: number;
@@ -32,14 +33,22 @@ export interface Place {
   banks: [Plant, number][];
   slopes: [Plant, number][];
   level: [Plant, number][];
+  /** Which trees make up a wood at a place in metres, with their shares. */
+  woods: (x: number, y: number) => [Plant, number][];
+  /** Whether banks have a steep front of turf, laid in courses. */
+  faced: boolean;
   farms: At[];
   /** A small town: its middle, its houses, and whether it lies in ruins. */
   town?: { at: At; houses: number; ruined: boolean };
+  /** Ships drawn up side by side with their sterns to the shore, from one end of the row to the other, and which way the sea lies. */
+  ships?: { row: [At, At]; sea: At; count: number };
   camps: { at: At; side: number; toward: At; across: number }[];
   roads: At[][];
   /** Hot springs, which steam. */
   springs: At[];
   wind: At;
+  /** How hard it rains, 0 to 1. The rules know only how wet the ground is. */
+  rain: number;
 }
 
 export const ridge = (x: number, y: number, long: number, seed: number): number =>
@@ -66,9 +75,12 @@ export const PLAIN: Place = {
   banks: [["willow", 14], ["reed", 90]],
   slopes: [["scrub", 14]],
   level: [["oak", 0.05], ["scrub", 0.2]],
+  woods: () => [["highOak", 1]],
+  faced: false,
   farms: [],
   camps: [],
   roads: [],
+  rain: 0,
   springs: [],
   wind: [1.4, 0.6],
 };
