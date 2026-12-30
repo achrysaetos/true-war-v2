@@ -4,19 +4,25 @@ const PLAIN = [
   "Allied",
   "Allies",
   "Archers",
+  "Auxiliary",
+  "Baggage",
   "Camels",
+  "Camp",
   "Cataphracts",
   "Centre",
   "Chariots",
+  "Citizens",
   "Cohorts",
   "Elephants",
   "Foot",
   "Front",
   "Guards?",
+  "Hired",
   "Hoplites",
   "Horse",
   "Inland(?= wing)",
   "Inner",
+  "Javelin(?= men)",
   "Lancers",
   "Left",
   "Legionaries",
@@ -28,15 +34,19 @@ const PLAIN = [
   "Outer",
   "Phalanx",
   "Picked",
+  "Pikes(?= )",
   "Rear",
   "Right",
   "Royal",
+  "Scorpions",
   "Scythed",
   "Sea(?= wing)",
   "Second",
+  "Shield-bearers",
   "Slingers",
   "Triarii",
   "Tribe",
+  "Young",
   "Velites",
 ];
 const BEGINS = new RegExp(`^(${PLAIN.join("|")})\\b`);
@@ -45,8 +55,8 @@ const BEGINS = new RegExp(`^(${PLAIN.join("|")})\\b`);
 export function called(name: string): string {
   if (/^The /.test(name)) return name.replace(/^The /, "the ");
   const [body, place] = name.split(", "), plain = body.replace(BEGINS, (w) => w.toLowerCase());
-  const where = place?.endsWith(" wing") || place === "left" || place === "right" ? ` on the ${place}` : place === "centre" ? " in the centre" : place ? `, ${place}` : "";
-  return `${/^\w+'s /.test(plain) ? "" : "the "}${plain}${where}`;
+  const where = place?.endsWith(" wing") || place === "left" || place === "right" ? ` on the ${place}` : place === "centre" || place === "east" || place === "west" ? ` in the ${place}` : place ? `, ${place}` : "";
+  return `${/^\w+('s | and his )/.test(plain) ? "" : "the "}${plain}${where}`;
 }
 
 /** The same words at the start of a sentence. */

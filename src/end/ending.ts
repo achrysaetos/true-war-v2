@@ -217,7 +217,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
       const kept = places.map(({ x, y }) => ({ x: Math.max(half + 12, Math.min(width - half - 12, x)), y: Math.max(head - slide, Math.min(foot - slide, y)) }));
       const box = ({ x, y }: Vec): Box => ({ left: x - half - 4, right: x + half + 4, top: y - 16, bottom: y + 6 });
       const under = (list: Vec[], b: Box) => list.filter((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom).length;
-      const harm = (b: Box) => under(men, b) + (under(inked, b) || taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 1000 : 0);
+      const harm = (b: Box) => under(men, b) + (under(inked, b) ? 1000 : 0) + (taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 2000 : 0);
       const best = kept.reduce((a, b) => (harm(box(b)) < harm(box(a)) ? b : a));
       set(label, best);
       taken.push(box(best));

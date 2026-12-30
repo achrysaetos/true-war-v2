@@ -61,7 +61,7 @@ const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.comp
 
 export const teutoburg: Scenario = {
   id: "teutoburg",
-  title: "Teutoburg Forest",
+  title: "The Teutoburg Forest",
   date: "September, AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
@@ -70,7 +70,7 @@ export const teutoburg: Scenario = {
   other: { plan: arminius.map((o) => (/(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] } : o)) },
   armies: [
     {
-      name: "The Germans", general: "Arminius",
+      name: "Germania", general: "Arminius",
       story:
         "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another.",
       strength: men(0), zone: { min: v(10, 10), max: v(1290, 255) }, plan: arminius,
