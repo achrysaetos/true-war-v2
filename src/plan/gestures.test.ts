@@ -312,3 +312,18 @@ test("engines are placed but never sent, alone or among others", () => {
   const { a, b } = pullOne(both, v(300, 200), v(300, 500)).orders;
   assert.deepEqual([a.path, b.path.length], [[], 1]);
 });
+
+test("a group with ground of its own stays on it, and is sent to the ground of its army by an arrow", () => {
+  const own = { min: v(0, 600), max: v(1000, 700) };
+  const apart = { ...drawnUp, groups: { line: { name: "The line", zone: own } }, armies: drawnUp.armies.map((a, side) => (side ? { ...a, plan: [] } : { ...a, plan: a.plan.map((o) => (line.includes(o.unit) ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y + 450) } } : o)) })) as Scenario["armies"] };
+  const general = new Hand(apart, 1), begin = { orders: byUnit(apart.armies[0].plan), picked: [] as string[] };
+  const pull = (unit: string, to: Vec) => {
+    const from = begin.orders[unit].start.at, grip = { on: "body", unit } as const;
+    return general.drag(general.press(begin, grip), grip, [from, to]).orders[unit];
+  };
+  const { at } = begin.orders[line[0]].start;
+  const moved = pull(line[0], v(at.x + 60, at.y + 5));
+  assert.ok(moved.start.at.x > at.x + 50 && !moved.path.length);
+  const sent = pull(line[0], v(at.x, 200));
+  assert.ok(sent.path.length > 0 && sent.start.at.y >= own.min.y);
+});

@@ -44,11 +44,11 @@ const epaminondas = plan(0, {
 /** For a player who leads Sparta: the Boeotians beside the column come on with it, so that whoever only stands is beaten along his whole right. */
 const together = plan(0, {
   horse: [[250, -20], [430, 60]],
-  thebans: [[300, -190]],
-  band: [[347, -190]],
-  near: [[192, -63]],
+  thebans: [[307, -190]],
+  band: [[334, -190]],
+  near: [[177, -40]],
   far: [],
-}, { band: [338, 134], near: [171, 165], far: [18, 205] });
+}, { band: [338, 134], near: [171, 167], far: [18, 207] });
 
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = plan(1, {

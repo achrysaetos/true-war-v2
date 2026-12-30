@@ -384,7 +384,7 @@ test("chariots charge once, foot in front too, and then go home", () => {
 });
 
 test("horse will not go near elephants", () => {
-  const { track, recording } = field({ id: "horse", side: 0, kind: "cavalry", at: v(400, 200) }, { id: "beast", side: 1, kind: "elephants", men: 40, at: v(400, 380), path: [v(400, 100)] });
+  const { track, recording } = field({ id: "horse", side: 0, kind: "cavalry", at: v(400, 200) }, { id: "beast", side: 1, kind: "elephants", men: 20, at: v(400, 380), path: [v(400, 100)] });
   assert.ok(track("horse").some((s) => s.because === "shies"));
   const [a, b] = [track("horse"), track("beast")];
   const close = a.filter((s, i) => i * recording.step < 40 && Math.hypot(s.at.x - b[i].at.x, s.at.y - b[i].at.y) < 25);
@@ -392,7 +392,7 @@ test("horse will not go near elephants", () => {
 });
 
 test("broken elephants trample the friends behind them", () => {
-  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 3, width: 6, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 3000 }, { id: "far", side: 1, at: v(780, 580), men: 20 });
+  const { recording, when, track } = field({ id: "beast", side: 0, kind: "elephants", men: 20, at: v(400, 200), path: [v(400, 330)] }, { id: "friend", side: 0, at: v(400, 120) }, { id: "foe", side: 1, at: v(400, 340), men: 900 });
   const broke = when("beast", "break");
   assert.ok(at(recording, track("friend"), broke + 1).morale - at(recording, track("friend"), broke + 25).morale > 0.03);
 });

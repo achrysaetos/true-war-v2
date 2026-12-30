@@ -20,6 +20,7 @@ export function formUp(war: Battle, b: Body, say: Say): boolean {
     b.full = Math.max(min, Math.min(max, b.halfDepth * 2));
   } else {
     if (ahead < 0) [b.fx, b.fy] = [-b.fx, -b.fy];
+    if (ahead > 0) b.quarry = threat; // whoever bars the road is what it marches against
     while (b.full < max && b.full < layout(b.unit, b.full).depth * 2) b.full = Math.min(max, b.full + 4);
   }
   resize(b, b.full);
