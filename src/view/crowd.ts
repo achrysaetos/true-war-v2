@@ -85,6 +85,10 @@ function speckMesh(mount: 0 | 1): { v: Float32Array; i: Uint16Array } {
   const upright = [[x, y, 0], [X, Y, 0], [X, Y, top + 0.2], [x, y, top + 0.2]].flatMap((p) => [...p, part, 0, 0, 1, 0]);
   return { v: new Float32Array([...flat, ...upright]), i: new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]) };
 }
+/** Safari 26 mixes up the counts of draws that read them from one buffer (WebKit bug 321876), so there each draw gets a buffer of its own. */
+const APART = typeof navigator !== "undefined" && navigator.vendor.startsWith("Apple");
+/** Pixels a man must be high on the screen to be drawn as a figure and not as a mark; `nearness` in the shader has the same. */
+const FIGURED = 13;
 /** Points on the screen to a metre below which men and horses are drawn as specks. */
 const SPECK = 1.2;
 /** Metres above the ground from where a man's shadow has faded out. */
@@ -132,6 +136,8 @@ export class Crowd {
   private readonly specks: { v: GPUBuffer; i: GPUBuffer; n: number }[];
   private specky = false;
   private shaded = true;
+  /** Whether anybody can be near enough to be a figure. */
+  private figured = true;
   private readonly quad: GPUBuffer;
   private cullPipe!: GPUComputePipeline;
   private posePipe!: GPUComputePipeline;
@@ -264,7 +270,7 @@ export class Crowd {
     this.placed = gpu.buffer("placed", n * 2 * PLACED_BYTES, U.STORAGE);
     this.list = gpu.buffer("drawn", at * 8, U.STORAGE | U.VERTEX);
     this.args = gpu.buffer("draw counts", this.template.byteLength, U.STORAGE | U.INDIRECT | U.COPY_SRC);
-    this.shadeArgs = gpu.buffer("shade counts", F * 20, U.INDIRECT);
+    this.shadeArgs = gpu.buffer("shade counts", F * 20, U.INDIRECT | U.COPY_SRC);
     this.jobs = gpu.buffer("pose jobs", (POSED + 1) * 8, U.STORAGE | U.COPY_SRC);
     this.shaftArgs = gpu.filled("shaft counts", new Uint32Array([SHAFTS * 6, 0, 0, 0]), U.INDIRECT);
     const bones = gpu.buffer("bones", POSED * 60 * 16, U.STORAGE);
@@ -531,8 +537,12 @@ export class Crowd {
         if (b.result === Result.Kill && b.part !== HORSE) this.kill(b, way);
       }
     }
-    for (const c of dirty) {
-      const at = c * 512 * 32, size = Math.min(512 * 32, this.gave.byteLength - at);
+    // neighbours go in one piece, since every write costs something whatever its size
+    const sorted = [...dirty].sort((p, q) => p - q);
+    for (let k = 0, from = 0; k < sorted.length; k++) {
+      if (sorted[k + 1]! <= sorted[k]! + 4) continue;
+      const at = sorted[from]! * 512 * 32, size = Math.min((sorted[k]! + 1) * 512 * 32, this.gave.byteLength) - at;
+      from = k + 1;
       this.gpu.device.queue.writeBuffer(this.gaveBuffer, at, this.gave.buffer as ArrayBuffer, at, size);
       this.gpu.device.queue.writeBuffer(this.tookBuffer, at, this.took.buffer as ArrayBuffer, at, size);
     }
@@ -547,10 +557,11 @@ export class Crowd {
   }
 
   private parting = false;
-  /** First pass of a frame: who is where, who is seen, and every bone of those near enough to have them. `sharp` is how many points a metre takes on the screen where the camera looks, `up` how high the camera is. */
-  prepare(enc: GPUCommandEncoder, clearing: number, dt: number, sharp: number, up: number): void {
+  /** First pass of a frame: who is where, who is seen, and every bone of those near enough to have them. `sharp` is how many points a metre takes on the screen where the camera looks, `up` how high the camera is above whatever stands highest. */
+  prepare(enc: GPUCommandEncoder, clearing: number, dt: number, sharp: number, up: number, focal: number): void {
     this.specky = sharp < SPECK;
     this.shaded = up < SHADELESS;
+    this.figured = up < (focal * 1.8 * this.detail) / FIGURED;
     this.parting = clearing > 0;
     const q = this.gpu.device.queue, F = this.worn.length;
     this.first.set(this.ringAt, 0);
@@ -576,16 +587,29 @@ export class Crowd {
     for (let f = 0; f < F; f++) shade.set([6, 0, 0, 0, 0], f * 5);
     q.writeBuffer(this.shadeArgs, 0, shade);
     for (let f = 0; f < F; f++) enc.copyBufferToBuffer(this.args, ((f * LODS + 4) * 5 + 1) * 4, this.shadeArgs, (f * 5 + 1) * 4, 4);
+    if (APART) for (const [from, n] of [[this.args, F * LODS], [this.shadeArgs, F]] as const) for (let k = 0; k < n; k++) enc.copyBufferToBuffer(from, k * 20, this.ownCounts(from, k), 0, 20);
+  }
+  private readonly apart = new Map<GPUBuffer, GPUBuffer[]>();
+  private ownCounts(of: GPUBuffer, k: number): GPUBuffer {
+    const all = this.apart.get(of) ?? [];
+    this.apart.set(of, all);
+    return (all[k] ??= this.gpu.buffer("counts of one draw", 20, GPUBufferUsage.INDIRECT));
+  }
+  /** Draws as many as the `k`th counts of a buffer say. */
+  private counted(p: GPURenderPassEncoder, by: GPUBuffer, k: number): void {
+    if (APART) p.drawIndexedIndirect(this.ownCounts(by, k), 0);
+    else p.drawIndexedIndirect(by, k * 20);
   }
 
   private each(p: GPURenderPassEncoder, from: number, to: number, coarser: number): void {
+    if (!this.figured) return;
     this.worn.forEach((w, f) => {
       for (let l = from; l <= to; l++) {
         const m = this.figures.figures[w.model]!.lods[Math.min(l + coarser, 3)]!;
         p.setVertexBuffer(0, this.mesh, m.v, m.nv * 20);
         p.setIndexBuffer(this.mesh, "uint16", m.i, Math.ceil((m.ni * 2) / 4) * 4);
         p.setVertexBuffer(1, this.list, (this.first[12 + f * 4]! + l * w.count) * 8, w.count * 8);
-        if (coarser === 0) p.drawIndexedIndirect(this.args, (f * LODS + l) * 20);
+        if (coarser === 0) this.counted(p, this.args, f * LODS + l);
         else p.drawIndexedIndirect(this.castArgs(f, l, m.ni), 0);
       }
     });
@@ -602,6 +626,7 @@ export class Crowd {
   }
   /** Shadows use the next coarser model, with the same count of men. */
   countShadows(enc: GPUCommandEncoder): void {
+    if (!this.figured) return;
     this.worn.forEach((w, f) => {
       for (let l = 0; l < 4; l++) enc.copyBufferToBuffer(this.args, ((f * LODS + l) * 5 + 1) * 4, this.castArgs(f, l, this.figures.figures[w.model]!.lods[Math.min(l + 1, 3)]!.ni), 4, 4);
     });
@@ -622,7 +647,7 @@ export class Crowd {
     p.setIndexBuffer(this.quad, "uint16");
     this.worn.forEach((w, f) => {
       p.setVertexBuffer(0, this.list, (this.first[12 + f * 4]! + 4 * w.count) * 8, w.count * 8);
-      p.drawIndexedIndirect(this.shadeArgs, f * 20);
+      this.counted(p, this.shadeArgs, f);
     });
   }
   draw(p: GPURenderPassEncoder): void {
@@ -643,7 +668,7 @@ export class Crowd {
       p.setVertexBuffer(0, m.v);
       p.setIndexBuffer(m.i, "uint16");
       p.setVertexBuffer(1, this.list, (this.first[12 + f * 4]! + 4 * w.count) * 8, w.count * 8);
-      p.drawIndexedIndirect(this.args, (f * LODS + 4) * 20);
+      this.counted(p, this.args, f * LODS + 4);
     });
   }
 }

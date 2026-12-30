@@ -226,7 +226,7 @@ export class BattleStage {
     this.shots.update(t, e.eye);
 
     const enc = this.device.createCommandEncoder();
-    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone, 1 / (c.distance * pixel), f[75]!);
+    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone, 1 / (c.distance * pixel), f[75]! - this.land.survey.relief, f[63]!);
     this.crowd.countShadows(enc);
     this.land.prepare(enc, this.frameGroup, { eye: e.eye, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, day.sun);
     this.shadowViews.forEach((v, k) => {
