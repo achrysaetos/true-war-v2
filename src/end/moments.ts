@@ -1,3 +1,4 @@
+import { apart } from "../plan/geometry.ts";
 import { KINDS, RULES } from "../rules/kinds.ts";
 import { mounted as rides } from "../shared/formation.ts";
 import { type Happening, heads, type Recording, type Scenario, type Side, type Unit, type UnitState, type Vec } from "../shared/types.ts";
@@ -50,7 +51,6 @@ const SHAKEN = 0.5;
 /** A second moment has to explain at least this share of what the first one does. */
 const SECOND = 0.35;
 
-const apart = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const add = (list: number[], n: number) => void (list.includes(n) || list.push(n));
 
 /** The one or two moments that decided a battle, in the order they happened. */

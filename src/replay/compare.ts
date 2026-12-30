@@ -7,7 +7,7 @@ import { clock, duration, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Scenario, UnitState, Vec } from "../shared/types.ts";
 import { type Attempt, names, parting } from "./attempts.ts";
 import { differences } from "./difference.ts";
-import { line, make, svg } from "./dom.ts";
+import { element, line, svg } from "../app/dom.ts";
 import { result } from "./tries.ts";
 
 export interface Side { attempt: Attempt; recording: Recording; name: string }
@@ -36,27 +36,27 @@ export function compare(host: HTMLElement, field: FieldView, scenario: Scenario,
   const later = Math.round(pair[0].recording.outcome.time - pair[1].recording.outcome.time);
   const title = results[0] === results[1] ? `${results[0]} both times${Math.abs(later) < 5 ? "" : `, ${Math.abs(later)} seconds ${later > 0 ? "later" : "sooner"} here`}` : `${results[0]} here, ${results[1].toLowerCase()} there`;
   const same = `${part.time ? `The same battle until ${clock(part.time)}. Then new orders for ` : "Different from the start: "}${names(scenario, part.units)}.`;
-  const range = make("input", { type: "range", min: "0", max: String(end), step: "0.1", oninput: () => (time = Number(range.value)), onpointerdown: () => (dragged = true), onpointerup: () => (dragged = false), onpointercancel: () => (dragged = false) });
+  const range = element("input", { type: "range", min: "0", max: String(end), step: "0.1", oninput: () => (time = Number(range.value)), onpointerdown: () => (dragged = true), onpointerup: () => (dragged = false), onpointercancel: () => (dragged = false) });
   range.setAttribute("aria-label", "Time");
-  const forked = make("i", { className: "forked", title: "Here they part" });
+  const forked = element("i", { className: "forked", title: "Here they part" });
   forked.style.left = `${(part.time / end) * 100}%`;
-  const at = make("span", { className: "clock" });
-  const pause = make("button", { className: "pause", onclick: () => play(paused) });
+  const at = element("span", { className: "clock" });
+  const pause = element("button", { className: "pause", onclick: () => play(paused) });
   function play(on: boolean) {
     if (on && time >= end) time = start;
     paused = !on;
     pause.textContent = on ? "Pause" : "Play";
   }
   const tabs = pair.map((p, i) => {
-    const words = make("strong");
+    const words = element("strong");
     const { what } = decided[i] ? tell(scenario, decided[i]!) : { what: [p.recording.outcome.why] };
     words.append(...spoken(scenario, what));
-    return make("button", { className: "tab", onclick: () => turn(i as 0 | 1, true) }, make("span", { textContent: `${results[i]} at ${clock(p.recording.outcome.time)}. ${p.name}` }), words);
+    return element("button", { className: "tab", onclick: () => turn(i as 0 | 1, true) }, element("span", { textContent: `${results[i]} at ${clock(p.recording.outcome.time)}. ${p.name}` }), words);
   });
-  const legend = make("p", { className: "legend" });
-  const box = make("section", { className: "compare" },
-    make("header", {}, make("h1", { textContent: title }), make("p", { textContent: same }), legend),
-    make("footer", {}, make("div", { className: "tabs" }, ...tabs), make("div", { className: "bar" }, pause, at, make("div", { className: "line" }, forked, range), make("button", { textContent: "Stop comparing", onclick: () => done(pair[full].attempt, time) }))));
+  const legend = element("p", { className: "legend" });
+  const box = element("section", { className: "compare" },
+    element("header", {}, element("h1", { textContent: title }), element("p", { textContent: same }), legend),
+    element("footer", {}, element("div", { className: "tabs" }, ...tabs), element("div", { className: "bar" }, pause, at, element("div", { className: "line" }, forked, range), element("button", { textContent: "Stop comparing", onclick: () => done(pair[full].attempt, time) }))));
 
   function turn(to: 0 | 1, jump: boolean) {
     full = to;

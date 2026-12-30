@@ -2,14 +2,11 @@
 //   node dev/end/shot.mjs OUT_DIR [--size=1280x800] [--battle=cannae] [--other] PLAN...
 // PLAN is the number of a trial in NAME.plans.ts, or of one for the other side after --other. About two minutes each.
 import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { chromium, soft } from "../browser.mjs";
 const args = process.argv.slice(2), out = args.shift(), size = args.find((a) => a.startsWith("--size="))?.slice(7) ?? "1280x800", battle = args.find((a) => a.startsWith("--battle="))?.slice(9) ?? "cannae", other = args.includes("--other") ? "&other" : "";
 const [width, height] = size.split("x").map(Number);
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({
-  args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface", "--disable-gpu-watchdog"],
-});
+const browser = await chromium.launch({ args: soft });
 try {
   for (const plan of args.filter((a) => !a.startsWith("--"))) {
     const page = await browser.newPage({ viewport: { width, height } });

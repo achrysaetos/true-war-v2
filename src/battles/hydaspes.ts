@@ -1,17 +1,12 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
-import { type Division, drawUp } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import type { Order, Plan, Scenario, Vec } from "../shared/types.ts";
+import { byItsNumbers, cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought the Hydaspes with a quarter of the men. Here everything is twice as long, so that all of them stand on the field, and a metre of the rules is a metre of version 1's map. */
 const SCALE = 2, WIDTH = 1800, HEIGHT = 1240, CORNER = v((-WIDTH / 2) * SCALE, (-HEIGHT / 2) * SCALE);
 
 /** A division by version 1's numbers: `x`, `y`, `gap` and `back` in its metres, `heading` in its degrees, clockwise from map up. */
-const division = (side: Side, group: string, x: number, y: number, heading: number, { gap, back = 0, ...rest }: Omit<Division, "side" | "group" | "at" | "facing">): Division => ({
-  side, group, at: v(x * SCALE, y * SCALE), facing: ((90 - heading) * Math.PI) / 180, gap: gap * SCALE, back: back * SCALE, ...rest,
-});
-const cut = (id: string, name: string, ...abreast: number[]) => abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n }));
+const division = byItsNumbers(SCALE);
 
 const PIKES = { of: ["phalangite" as const], abreast: 4, files: 48, ranks: 16, gap: 1 };
 const armies: Division[] = [
@@ -38,10 +33,7 @@ const armies: Division[] = [
   division(1, "camp", 600, 400, 90, { of: ["indian-elephant"], abreast: 1, files: 8, ranks: 2, gap: 14, units: cut("camp-elephants", "Elephants at the ford", 1) }),
   division(1, "camp", 570, 400, 90, { of: ["indian-foot", "indian-archer"], abreast: 4, files: 32, ranks: 16, gap: 8, units: cut("camp-foot", "Foot at the ford", 4) }),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
-const units = placed.map((p) => p.unit);
-
-const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
+const { units, plan, men } = deploy(armies, SCALE, CORNER);
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -81,8 +73,6 @@ const sallies = (id: string, at: Vec): Partial<Order> => {
   return {};
 };
 const porus = plan(1, sallies);
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 export const hydaspes: Scenario = {
   id: "hydaspes",
