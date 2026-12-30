@@ -72,17 +72,14 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
-/** Against a player who leads Darius, most of the hired Greeks stay behind and leave him an opening. */
-const kept = alexander.map((o): Order => {
-  if (o.unit === "reserve-2") return { ...o, path: [v(400, 150)] };
-  return o.unit.startsWith("reserve") ? { unit: o.unit, start: o.start, path: [] } : o;
-});
+/** Against a player who leads Darius, the pikes wait on their own bank and leave him an opening. */
+const kept = alexander.map((o): Order => (o.unit.startsWith("phalanx") ? { unit: o.unit, start: o.start, path: [] } : o));
 
-/** Darius waits behind the bank, and his horse rides over by the sea. */
+/** Darius waits behind the bank, and his horse rides over by the sea: some round the end of the line, the rest at the flank of the pikes. */
 const sallies: Record<string, Partial<Order>> = {
-  "nabarzanes-1": { path: [v(180, 250)], target: "allied-horse" },
-  "nabarzanes-2": { path: [v(120, 250)], target: "thracians" },
-  "nabarzanes-rear-1": { target: "phalanx-left-1" },
+  "nabarzanes-1": { path: [v(224, 194)], target: "hypaspists-2" },
+  "nabarzanes-2": { path: [v(26, 187)], target: "thracians" },
+  "nabarzanes-rear-1": { path: [v(232, 222)] },
   "nabarzanes-rear-2": { target: "thracians-rear" },
 };
 const darius = plan(1, (id) => sallies[id] ?? {});

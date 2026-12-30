@@ -43,7 +43,7 @@ export const others: Trial[] = [
   { name: "The Persians on foot fill the hole beside the king", wins: true, plan: persia(wedge) },
   { name: "The hole filled, the horse beside the king stays with him", wins: null, plan: persia({ ...wedge, "left-horse": stay, kinsmen: stay }) },
   { name: "The horse beside the king stays with him", wins: null, plan: persia({ "left-horse": stay, kinsmen: stay }) },
-  { name: "Every man straight ahead", wins: true, plan: persia({ "": on(600) }) },
+  { name: "Every man straight ahead", wins: false, plan: persia({ "": on(600) }) },
   { name: "The king goes forward too", wins: true, plan: persia({ darius: on(450), mardians: on(450) }) },
   { name: "Only the wings attack", wins: null, plan: persia({ "left-horse": stay, kinsmen: stay, "right-foot": stay, chariots: stay }) },
   { name: "Mazaeus rides for Alexander", wins: null, plan: persia({ mazaeus: to("companions-1", v(420, 500), v(600, 420)) }) },

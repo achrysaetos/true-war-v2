@@ -65,8 +65,24 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
-/** Against a player who leads Darius, the pikes wait where they stand and leave him an opening. */
-const kept = alexander.map((o): Order => (o.unit.startsWith("phalanx") ? { unit: o.unit, start: o.start, path: [] } : o));
+/** Against a player who leads Darius, the pikes wait by the shield-bearers and leave him an opening, while the horse of the right guard rides wide round his line. If everybody storms forward, it is behind him. */
+const waits: Record<string, Partial<Order>> = {
+  hypaspists: { path: [v(730, 250)] },
+  "phalanx-right-1": { path: [v(658, 124)] },
+  "phalanx-right-2": {},
+  "phalanx-left-1": {},
+  "phalanx-left-2": {},
+  "thessalians-1": { path: [v(466, 243)] },
+  "thessalians-2": { path: [v(545, 163)] },
+  agrianians: { path: [v(826, 184)] },
+  "javelin-men": { target: "chariots-right" },
+  "right-guard-horse": { path: [v(937, 216), v(1100, 60), v(1090, 400), v(900, 640)], target: "darius" },
+  "left-guard-foot": { path: [v(343, 125)] },
+  "second-line-1": {},
+  "second-line-2": { path: [v(648, 59)] },
+  "second-line-3": { path: [v(828, 189)] },
+};
+const patient: Plan = drawnUp.map((o) => ({ ...o, ...(waits[o.unit] ?? orders[o.unit]) }));
 
 /** The chariots drive straight at the line. The horse beside Darius goes for Alexander wherever he rides and the king's kinsmen follow it, Bessus and Mazaeus ride round both ends, and the foot comes on behind. */
 const sallies: Record<string, Partial<Order>> = {
@@ -102,7 +118,7 @@ export const gaugamela: Scenario = {
   ],
   units,
   // Whoever leads Darius has to break Alexander, not only outlast him.
-  other: { goal: { holds: 0, until: 420 }, plan: kept },
+  other: { goal: { holds: 0, until: 300 }, plan: patient },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists" } },

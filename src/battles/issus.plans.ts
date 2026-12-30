@@ -19,7 +19,7 @@ export const groups: [string, RegExp][] = [
 export const trials: Trial[] = [
   { name: "Alexander's plan", wins: true, plan: alexander },
   { name: "Nobody moves", wins: false, plan: drawnUp },
-  { name: "Everyone straight ahead", wins: null, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
+  { name: "Everyone straight ahead", wins: false, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
   { name: "The Thessalians stay on the right", wins: null, plan: ride(each(["thessalians-1", "thessalians-2"], () => ({ path: [] }))) },
   { name: "Alexander stays with the line", wins: null, plan: ride(each(["companions-1", "companions-2"], () => ({ path: [] }))) },
   { name: "Alexander straight at Darius", wins: false, plan: draw(each(["companions-1", "companions-2"], () => ({ path: [], target: "darius" }))) },
@@ -27,7 +27,7 @@ export const trials: Trial[] = [
   { name: "The hired Greeks stay behind", wins: null, plan: without(/reserve/) },
   { name: "The hired Greeks help only against the horse", wins: true, plan: without(/reserve-3/) },
   { name: "Shield-bearers follow Alexander to the king", wins: true, plan: ride({ "hypaspists-2": { path: [v(620, 240), v(640, 380), v(580, 440)], target: "darius" } }) },
-  { name: "Half the Thessalians stay on the right", wins: true, plan: without(/thessalians-2/) },
+  { name: "Half the Thessalians stay on the right", wins: null, plan: without(/thessalians-2/) },
   { name: "Half the Companions ride along the sea", wins: null, plan: ride({ "companions-2": { path: [v(420, 30), v(230, 40), v(60, 140), v(60, 300), v(300, 430)], target: "darius" } }) },
   { name: "Only the left fights, against the horse", wins: false, plan: without(/phalanx|hyp|comp|lanc|arch|reserve-3/) },
 ];
