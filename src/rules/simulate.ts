@@ -1084,6 +1084,9 @@ class Battle {
       for (const i of this.sides[loser]) if (this.bodies[i].fled < 0) this.break(i, "over");
       return;
     }
+    const { goal } = this.scenario;
+    if (goal && this.bodies.some((b) => b.left && b.unit.side !== goal.holds)) return this.end(goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} is through the pass.`);
+    if (goal && this.time >= goal.until) return this.end(goal.holds, `Evening came, and ${name(goal.holds)} still held the pass.`);
     if (this.time >= RULES.evening) {
       const left = this.sides.map((side) => {
         let [all, now] = [0, 0];
