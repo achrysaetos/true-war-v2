@@ -109,7 +109,7 @@ export function settle(war: Battle) {
   // Once every enemy still standing has been fighting for a while, whoever has done what he was told goes and helps.
   war.sides.forEach((side, of) => {
     const foes = war.sides[1 - of].filter((i) => war.bodies[i].fled < 0 && !war.bodies[i].hidden && war.bodies[i].kind.counts);
-    war.fixed[of] = foes.length && foes.every((i) => war.before[i].pinned) ? war.fixed[of] + TICK : 0;
+    war.fixed[of] = foes.length && foes.every((i) => war.before[i].pinned || war.before[i].doing === "support") ? war.fixed[of] + TICK : 0;
     if (war.fixed[of] >= RULES.helps && goal?.holds !== of) for (const i of side) war.bodies[i].hunts = true;
   });
   const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));

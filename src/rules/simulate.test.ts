@@ -9,13 +9,13 @@ import { why } from "./why.ts";
 
 const UP = Math.PI / 2;
 const v = (x: number, y: number): Vec => ({ x, y });
-type Put = { id: string; side: Side; at: Vec; kind?: Kind; men?: number; width?: number; ambush?: boolean; facing?: number; path?: Vec[]; end?: Order["end"]; target?: string };
+type Put = { id: string; side: Side; at: Vec; kind?: Kind; men?: number; width?: number; ambush?: boolean; column?: boolean; facing?: number; path?: Vec[]; end?: Order["end"]; target?: string };
 
 /** Fights on an empty field, 800 m by 600 m, with side 0 below. */
 const field = (...put: Put[]) => battle([], ...put);
 
 function battle(areas: Area[], ...put: Put[]) {
-  const units: Unit[] = put.map(({ id, side, kind = "heavy", men = 400, ambush }) => ({ id, side, name: id, kind, people: "gaul", men, ambush }));
+  const units: Unit[] = put.map(({ id, side, kind = "heavy", men = 400, ambush, column }) => ({ id, side, name: id, kind, people: "gaul", men, ambush, column }));
   const plans: [Plan, Plan] = [[], []];
   for (const { id, side, at, width = 40, facing = side ? -UP : UP, path = [], end, target } of put) {
     plans[side].push({ unit: id, start: { at, facing, width }, path, ...(end && { end }), ...(target && { target }) });
@@ -474,4 +474,19 @@ test("nobody goes for men in the woods before he is close, and in fog nobody see
   const { scenario } = field(...put);
   const plans = scenario.armies.map((a) => a.plan) as [Plan, Plan];
   assert.ok(simulate({ ...scenario, ground: { ...scenario.ground, fog: { sight: 40 } } }, plans).frames.slice(0, 10).every(([bows]) => bows.doing !== "shoot"));
+});
+
+test("a marching column struck from the side becomes a line that faces its enemy, without moving", () => {
+  const { track, when } = field({ id: "column", side: 0, at: v(400, 200), facing: 0, width: 12, men: 600, column: true, path: [v(700, 200)] }, { id: "foe", side: 1, at: v(440, 330), path: [v(440, 150)] }, far);
+  const formed = track("column").findIndex((s, i, all) => i > 0 && s.width > all[i - 1].width + 20);
+  const [before, after] = [track("column")[formed - 1], track("column")[formed]];
+  near(Math.hypot(before.at.x - after.at.x, before.at.y - after.at.y), 0, 1.5, "moved");
+  near(after.facing, UP, 0.01, "faces him");
+  near(after.width, before.depth, 1, "as wide as it was long");
+  assert.ok(formed * 0.4 < when("column", "contact"));
+});
+
+test("a marching column that meets an enemy ahead widens before him", () => {
+  const { track } = field({ id: "column", side: 0, at: v(400, 100), width: 12, men: 600, column: true, path: [v(400, 500)] }, { id: "foe", side: 1, at: v(400, 380), path: [v(400, 100)] });
+  assert.ok(track("column").some((s) => s.doing === "fight" && s.width > 30 && Math.abs(s.facing - UP) < 0.1));
 });
