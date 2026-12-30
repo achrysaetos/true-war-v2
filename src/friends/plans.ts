@@ -1,5 +1,5 @@
 import { widths } from "../shared/formation.ts";
-import type { Order, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import { type Order, type Plan, type Scenario, type Side, type Unit, type Vec, zoneOf } from "../shared/types.ts";
 import { below, type Pen, whole } from "./bits.ts";
 
 /** Steps to a metre, to a radian and to a full front. */
@@ -30,8 +30,8 @@ const fit = (n: number, from: number, step: number, low: number, high: number) =
 const half = (turn: number) => turn - Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
 
 /** Where a unit's steps lead. Steps come from other people too, so whatever leaves the ground a side may use is cut short. */
-function order({ ground, armies, units }: Scenario, side: Side, unit: Unit, first: Order, { by, turned, wider, path, aim }: Steps): Order {
-  const { min, max } = armies[side].zone;
+function order(scenario: Scenario, unit: Unit, first: Order, { by, turned, wider, path, aim }: Steps): Order {
+  const { ground, units } = scenario, { min, max } = zoneOf(scenario, unit);
   const { at, facing, width } = first.start;
   const limits = widths(unit);
   const go = (p: Vec, [dx, dy]: number[], low: Vec, high: Vec) => ({ x: p.x + fit(dx, p.x, 1 / METRE, low.x - EDGE, high.x + EDGE) / METRE, y: p.y + fit(dy, p.y, 1 / METRE, low.y - EDGE, high.y + EDGE) / METRE });
@@ -48,7 +48,7 @@ function order({ ground, armies, units }: Scenario, side: Side, unit: Unit, firs
 }
 
 /** The steps that come nearest to a drawn order. */
-function steps(scenario: Scenario, side: Side, unit: Unit, first: Order, drawn: Order): Steps {
+function steps(scenario: Scenario, unit: Unit, first: Order, drawn: Order): Steps {
   const { at, facing, width } = drawn.start;
   const apart = (a: Vec, b: Vec) => [Math.round((a.x - b.x) * METRE), Math.round((a.y - b.y) * METRE)];
   const found: Steps = {
@@ -59,10 +59,10 @@ function steps(scenario: Scenario, side: Side, unit: Unit, first: Order, drawn: 
     aim: drawn.target === first.target ? 0 : drawn.target ? scenario.units.findIndex((u) => u.id === drawn.target) + 2 : 1,
   };
   if (same(drawn.path, first.path)) return found;
-  let spot = order(scenario, side, unit, first, found).start.at;
+  let spot = order(scenario, unit, first, found).start.at;
   found.path = drawn.path.map((p) => {
     const step = apart(p, spot);
-    spot = order(scenario, side, unit, { ...first, start: { ...first.start, at: spot } }, { ...STILL, path: [step] }).path[0];
+    spot = order(scenario, unit, { ...first, start: { ...first.start, at: spot } }, { ...STILL, path: [step] }).path[0];
     return step;
   });
   return found;
@@ -95,15 +95,15 @@ export function passPlan(pen: Pen, scenario: Scenario, side: Side, plan?: Plan):
   return firsts(scenario, side).map(({ first, unit }) => {
     const drawn = plan?.find((o) => o.unit === unit.id);
     const wing = unit.group ?? unit.id;
-    const found = pass(pen, scenario.units.length, drawn ? steps(scenario, side, unit, first, drawn) : STILL, last.get(wing) ?? STILL);
+    const found = pass(pen, scenario.units.length, drawn ? steps(scenario, unit, first, drawn) : STILL, last.get(wing) ?? STILL);
     last.set(wing, found);
-    return order(scenario, side, unit, first, found);
+    return order(scenario, unit, first, found);
   });
 }
 
 /** The plan as a link carries it, every place to half a metre. Only such plans are fought, so a link never tells of another battle. */
-export const plain = (plan: Plan, scenario: Scenario): Plan =>
-  firsts(scenario, 0).map(({ first, unit }) => {
+export const plain = (plan: Plan, scenario: Scenario, side: Side = 0): Plan =>
+  firsts(scenario, side).map(({ first, unit }) => {
     const drawn = plan.find((o) => o.unit === unit.id)!;
-    return { ...order(scenario, 0, unit, first, steps(scenario, 0, unit, first, drawn)), ...(drawn.group && { group: drawn.group }) };
+    return { ...order(scenario, unit, first, steps(scenario, unit, first, drawn)), ...(drawn.group && { group: drawn.group }) };
   });

@@ -1,10 +1,11 @@
+import type { Named } from "./fields.ts";
 import type { Plan, Side } from "../shared/types.ts";
 
 /** A plan that somebody here has sealed, or has given in answer to a seal. */
 export interface Kept {
   /** The rules it was made under. */
   rules: string;
-  battle: string;
+  battle: Named;
   side: Side;
   seal: string;
   plan: Plan;

@@ -1,7 +1,7 @@
 // Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, and "idle" the seconds of a near shot in which nobody fights there though others fight.
-import { battles } from "../../src/battles/all.ts";
+import { every } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
@@ -11,7 +11,7 @@ import type { BattleStage } from "../../src/view/stage.ts";
 import { Muster } from "../../src/view/muster.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
-const [name = "cannae", number] = process.argv.slice(2), scenario = battles.find((b) => b.id === name)!;
+const [name = "cannae", number] = process.argv.slice(2), scenario = every.find((b) => b.id === name)!;
 const plan = number ? (await import(`../../src/battles/${name}.plans.ts`)).trials[Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.6, y: h * 0.6, far: Math.max(w, h) * 4 });

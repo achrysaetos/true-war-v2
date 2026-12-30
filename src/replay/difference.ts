@@ -1,8 +1,9 @@
+import { wentHome } from "../shared/moment.ts";
 import type { UnitState } from "../shared/types.ts";
 
 /** Metres of the field by which a unit must be elsewhere to count. */
 const ELSEWHERE = 25;
-const beaten = ({ doing }: UnitState) => doing === "rout" || doing === "gone";
+const beaten = (s: UnitState) => s.doing === "rout" || (s.doing === "gone" && !wentHome(s));
 
 /** A unit that fares otherwise in one attempt than in the other. `fate` says in which of the two it still fights, when only in one. */
 export interface Difference { unit: number; here: UnitState; there: UnitState; fate: "here" | "there" | null }

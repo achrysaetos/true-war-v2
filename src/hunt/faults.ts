@@ -1,6 +1,6 @@
 import { corners, forward } from "../shared/formation.ts";
 import { KINDS } from "../rules/kinds.ts";
-import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec } from "../shared/types.ts";
+import type { Army, Formation, Kind, Plan, Recording, Scenario, Simulate, UnitState, Vec, Zone } from "../shared/types.ts";
 import { type Case, MADE_UP } from "./cases.ts";
 
 /** What would make a player ask "why is my army doing this?". */
@@ -273,11 +273,13 @@ const swapped = <T>([a, b]: [T, T]): [T, T] => [b, a];
 function place(c: Case, point: (p: Vec) => Vec, angle: (a: number) => number): Case {
   const plan = (p: Plan): Plan => p.map((o) => ({ ...o, start: { ...o.start, at: point(o.start.at), facing: angle(o.start.facing) }, path: o.path.map(point), ...(o.end && { end: { ...o.end, facing: angle(o.end.facing) } }) }));
   const { scenario } = c;
-  const army = (a: Army): Army => {
-    const [p, q] = [point(a.zone.min), point(a.zone.max)];
-    return { ...a, plan: plan(a.plan), zone: { min: { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y) }, max: { x: Math.max(p.x, q.x), y: Math.max(p.y, q.y) } } };
+  const zone = ({ min, max }: Zone): Zone => {
+    const [p, q] = [point(min), point(max)];
+    return { min: { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y) }, max: { x: Math.max(p.x, q.x), y: Math.max(p.y, q.y) } };
   };
-  return { ...c, plans: [plan(c.plans[0]), plan(c.plans[1])], scenario: { ...scenario, armies: [army(scenario.armies[0]), army(scenario.armies[1])], ground: { ...scenario.ground, areas: scenario.ground.areas.map((a) => ({ ...a, outline: a.outline.map(point) })) } } };
+  const army = (a: Army): Army => ({ ...a, plan: plan(a.plan), zone: zone(a.zone) });
+  const groups = Object.fromEntries(Object.entries(scenario.groups ?? {}).map(([id, g]) => [id, { ...g, ...(g.zone && { zone: zone(g.zone) }) }]));
+  return { ...c, plans: [plan(c.plans[0]), plan(c.plans[1])], scenario: { ...scenario, groups, armies: [army(scenario.armies[0]), army(scenario.armies[1])], ground: { ...scenario.ground, areas: scenario.ground.areas.map((a) => ({ ...a, outline: a.outline.map(point) })) } } };
 }
 
 /** The far edge of the field, to the millimetre that the rules round to. Half a step off, a crowded battle takes another course. */

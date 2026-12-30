@@ -3,7 +3,7 @@ import { createBlocks } from "./blocks.ts";
 import { DOWN, FASTEST, FOV, speedAt } from "./camera.ts";
 import { Captions } from "./captions.ts";
 import { Chronicle } from "./chronicle.ts";
-import { Closer, whole } from "./closer.ts";
+import { Closer } from "./closer.ts";
 import { cornerOf } from "./corner.ts";
 import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
@@ -11,6 +11,7 @@ import { inksOf } from "./inks.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
+import { placeOf } from "./land/places.ts";
 import { createSound } from "./sound/index.ts";
 import { BattleStage } from "./stage.ts";
 import { tidings } from "./tidings.ts";
@@ -18,33 +19,42 @@ import { tidings } from "./tidings.ts";
 /** Seconds after the last drag before the camera goes back to filming by itself. */
 const RETURNS = 14;
 
+/** While planning nobody moves and only the light and the smoke change, so the picture is drawn anew this many milliseconds apart. */
+const STILL = 60;
+/** Milliseconds that count as the start of a battle. */
+const FIRST = 3000;
+
 /** The battle as living figures on a paper atlas. */
 export const createField: CreateField = paint;
 
 /** The same, with its workings within reach of `dev/view`. */
 export async function paint(host: HTMLElement, scenario: Scenario): Promise<FieldView & { muster?: Muster; stage?: BattleStage; direct?: () => Director | null }> {
   // the rules and the plan have metres of their own; everything the stage draws is in real ones
-  const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, corner = cornerOf(scenario), { scenario: scenery, ground } = scene(scenario);
+  const { scale: K } = scenario, width = scenario.ground.width * K, height = scenario.ground.height * K, corner = cornerOf(scenario), { scenario: scenery, ground } = await scene(scenario);
   const muster = new Muster(scenario, scenery, ground), canvas = document.createElement("canvas");
   const stage = await BattleStage.create(canvas, muster);
   if (!stage) return createBlocks(host, scenario);
+  // the flight down from the atlas gets a picture in between, before the page goes on to fight the battle
+  await new Promise((r) => setTimeout(r));
   host.append(canvas);
-  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario);
+  const captions = new Captions(host, inksOf(scenario)), sound = createSound(scenario, placeOf(scenario.ground.land).rain);
 
   const { camera } = stage;
-  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = performance.now(), touched = -Infinity;
+  let mode: "plan" | "watch" = "plan", shown: Recording | null = null, director: Director | null = null, takes = false, last = -Infinity, touched = -Infinity, began = 0;
   /** The recording whose first moment the men stand in, and whether the ground is being worn by the one on show. */
   let lined: Recording | null = null, worn = false;
-  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }));
+  /** When the plan was last drawn and from where, and whether the men of the asked moment are still being worked out. */
+  let drawn = { at: -Infinity, view: "" }, waits = false;
+  const closer = new Closer(() => ({ x: host.clientWidth, y: host.clientHeight }), scenario);
   /** Straight down and still, the whole field between the title and the buttons, or closer when the player looks closer. */
   const map = (): { x: number; y: number; distance: number; pitch: number; heading: number; lift: number } => {
-    const w = host.clientWidth, h = host.clientHeight, { scale, middle: at } = whole({ x: w, y: h }, { x: width, y: height }), tall = h / scale;
+    const w = host.clientWidth, h = host.clientHeight, { scale: drawn, middle: at } = closer.fit, scale = drawn / K, tall = h / scale;
     const middle = closer.back({ x: w / 2, y: h / 2 }), distance = tall / 2 / Math.tan(FOV / 2) * Math.min(1, Math.max(w / h, 0.4)) / closer.times;
     // looking back while a battle is watched may end nearer than this
     camera.limits.far = Math.max(camera.limits.far, distance);
-    return { x: corner.x + width / 2 + (middle.x - w / 2) / scale, y: corner.y + height / 2 + (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
+    return { x: corner.x + width / 2 + (middle.x - at.x) / scale, y: corner.y + height / 2 + (at.y - middle.y) / scale, distance, pitch: DOWN, heading: 0, lift: 0 };
   };
-  const speed = speedometer(host, () => stage.pace);
+  const speed = speedometer(host, () => stage.pace, () => `${stage.machine}, ${canvas.width} by ${canvas.height}, ${navigator.userAgent.match(/(Firefox|Edg|Chrome|Version)\/[\d.]+/)?.[0] ?? "unknown browser"}`);
   const letGo = hands(camera, host, () => mode === "watch", () => (touched = performance.now()));
 
   /** The camera and the words for a battle that is about to be watched. */
@@ -66,6 +76,8 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
       const along = ((i + 0.5) / n - 0.5) * s.width;
       return [(s.at.x + along * Math.sin(s.facing)) * K + corner.x, (s.at.y - along * Math.cos(s.facing)) * K + corner.y];
     }));
+  /** What a watcher has before him, for the report on how smoothly it runs. */
+  const part = (time: number): string => (mode === "plan" ? (time === 0 ? "Planning" : "After the battle") : performance.now() - began < FIRST ? "First seconds of the battle" : camera.now.distance < 60 ? "Beside the men" : camera.now.distance < 500 ? "Over a unit" : "Over the field");
   const steered = (): boolean => performance.now() - touched <= RETURNS * 1000;
 
   return {
@@ -73,8 +85,9 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     muster,
     stage,
     show(recording, time) {
-      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+      const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
       last = now;
+      let still = false;
       if (recording !== shown) (shown = recording), (director = null), (worn = false);
       if (mode === "plan" && time === 0) {
         const moved = lined === recording ? [] : muster.lineUp(recording);
@@ -82,6 +95,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
         if (moved?.length !== 0) stage.clear(posts(recording));
         if (moved) stage.replace(moved);
         else stage.forget();
+        still = moved?.length === 0;
       } else {
         lined = null;
         if (muster.watch(recording, time * K * muster.roster.ticks_per_second, mode === "plan")) stage.restart();
@@ -102,18 +116,25 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
           director.update(dt, time * K);
         }
       }
-      const drawn = stage.draw(time * K, now);
+      const { x, y, distance, pitch, heading } = camera.now, view = [x, y, distance, host.clientWidth, host.clientHeight].join();
+      if (still && view === drawn.view && now - drawn.at < STILL) stage.rest(now);
+      else (waits = !stage.draw(time * K, now)), (drawn = { at: now, view });
       if (mode === "plan") captions.clear();
-      else if (drawn) captions.draw(time * K, dt, stage, steered() ? null : director);
-      const { x, y, distance, pitch, heading } = camera.now;
+      else if (!waits) captions.draw(time * K, dt, stage, steered() ? null : director);
       sound.update({ recording, time, mode, ear: { x: (x - corner.x) / K, y: (y - corner.y) / K, height: (distance * Math.sin(pitch)) / K, right: -heading } });
+      speed.note(part(time), gap, performance.now() - now);
     },
-    pace: () => (mode === "plan" ? 1 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
+    shown: () => stage.device.queue.onSubmittedWorkDone().then(() => (last = performance.now())),
+    // the battle waits for its men, so that it never leaps ahead of the picture
+    pace: () => (mode === "plan" ? 1 : waits ? 0 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
     look(how) {
+      if (how === "watch") began = performance.now();
       mode = how;
       closer.whole();
+      closer.clearOf({ x: 0, y: 0 });
       touched = -Infinity;
     },
+    clearOf: (words) => closer.clearOf(words),
     sound: (on) => sound.on(on),
     toScreen(p: Vec) {
       const at = stage.project(p.x * K + corner.x, p.y * K + corner.y);
@@ -130,7 +151,7 @@ export async function paint(host: HTMLElement, scenario: Scenario): Promise<Fiel
     },
     dispose() {
       letGo();
-      speed();
+      speed.dispose();
       sound.dispose();
       stage.destroy();
       muster.dispose();

@@ -56,12 +56,12 @@ const scipio = plan(0, (id, here) => {
   if (id === "velites-rear-1") return { path: [at(200, 60), at(200, -60)] };
   if (id === "velites-rear-2") return { path: [at(-60, 200), at(-60, -160)] };
   if (id.startsWith("velites")) return { path: [v(here.x, at(0, -160).y)] };
-  if (id === "numidian-foot-1") return { path: [v(here.x, at(0, 90).y), at(-190, 30)] };
-  if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-170, -50)] };
+  if (id === "numidian-foot-1") return { path: [v(here.x, at(0, 90).y), at(-225, 40)] };
+  if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-205, -75)] };
   if (id === "legions-1") return { path: [at(-165, 30)] };
   if (id === "legions-5") return { path: [at(172, 30)] };
-  if (id === "triarii-right") return { path: [at(-175, 200), at(-130, 118)] };
-  if (id === "triarii-left") return { path: [at(175, 200), at(140, 118)] };
+  if (id === "triarii-right") return { path: [at(-195, 180), at(-195, 20), at(-110, 60)] };
+  if (id === "triarii-left") return { path: [at(195, 180), at(195, 20), at(110, 60)] };
   return {};
 });
 
@@ -85,6 +85,7 @@ export const zama: Scenario = {
   date: "October, 202 BC",
   scale: SCALE,
   ground: groundOf("zama", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
+  other: { goal: { holds: 0, until: 420 } },
   armies: [
     {
       name: "Rome", general: "Scipio",
@@ -95,7 +96,7 @@ export const zama: Scenario = {
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings.",
+        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings. Drive him out of Africa before evening, 7:00 from now.",
       strength: men(1), zone: { min: at(-540, -490), max: at(440, -90) }, plan: hannibal,
     },
   ],

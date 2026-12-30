@@ -98,7 +98,7 @@ export interface Ground {
   height: number;
   /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
-  /** Where the middle of the field lies on its land, in real metres. Left out, it is the middle of the land. */
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
   middle?: Vec;
   areas: Area[];
   /** Nobody sees an enemy farther off than this many metres before the two have met. */
@@ -134,6 +134,14 @@ export interface Group {
   name: string;
   /** Who leads it, and the unit he rides with. */
   leader?: { name: string; with: string };
+  /** Where it may set up, when that is not where the rest of its army may. */
+  zone?: Zone;
+}
+
+/** A part of the field, by two of its corners. */
+export interface Zone {
+  min: Vec;
+  max: Vec;
 }
 
 export interface Army {
@@ -144,13 +152,16 @@ export interface Army {
   /** Real men on the field, each of them drawn. Units without `companies` share them out by their `men`. */
   strength: number;
   /** Where this side may set up. */
-  zone: { min: Vec; max: Vec };
+  zone: Zone;
   /** What history did. The enemy fights by it, and the player starts from it. */
   plan: Plan;
 }
 
 /** How many real men one man of the rules stands for. */
 export const stands = ({ armies, units }: Scenario, side: Side) => armies[side].strength / units.reduce((n, u) => n + (u.side === side ? u.men : 0), 0);
+
+/** Where a unit may set up. */
+export const zoneOf = ({ armies, groups }: Scenario, { side, group }: Unit): Zone => (group && groups?.[group]?.zone) || armies[side].zone;
 
 /** The real men of a unit. */
 export const heads = (scenario: Scenario, unit: Unit) => (unit.companies ? unit.companies.count * unit.companies.files * unit.companies.ranks : Math.round(unit.men * stands(scenario, unit.side)));
@@ -221,8 +232,12 @@ export type Simulate = (scenario: Scenario, plans: [Plan, Plan], turns?: Turn[])
 export interface FieldView {
   /** Shows a moment of a recording. Called for every picture, and again for the same moment while paused. */
   show(recording: Recording, time: number): void;
+  /** Waits until the last picture is really on the page. The first one takes longest, and may be covered until then. */
+  shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
   look(how: "plan" | "watch"): void;
+  /** While planning, draws both armies clear of words that fill the page from its upper left corner to this place, until the next `look`. */
+  clearOf(words: Vec): void;
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
@@ -240,6 +255,8 @@ export type CreateField = (host: HTMLElement, scenario: Scenario) => Promise<Fie
 export interface Planner {
   /** What would happen under the plan as it is now. */
   preview(recording: Recording): void;
+  /** Keeps both armies and their names clear of words that fill the page from its upper left corner to this place. */
+  clearOf(words: Vec): void;
   dispose(): void;
 }
 export type CreatePlanner = (

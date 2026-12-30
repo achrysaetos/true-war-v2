@@ -1,19 +1,23 @@
 import type { Call, HornName } from "./brass.ts";
 import { ensemble } from "./brass.ts";
 import { type Rng, RATE, between, fadeEnds, filter, gauss, mix, peak, pick, rms, rng, scaleTo, seconds, soften } from "./dsp.ts";
+import * as beasts from "./beasts.ts";
+import * as drums from "./drums.ts";
+import * as engines from "./engines.ts";
 import * as hit from "./impacts.ts";
 import * as land from "./land.ts";
 import * as v from "./voice.ts";
 
 export type LoopName =
   | "clashNear" | "clashFar" | "roarMine" | "roarTheirs" | "alarm" | "march" | "rout" | "hoovesNear" | "hoovesFar" | "murmur"
-  | "wind" | "river" | "pencil";
+  | "arrows" | "drums" | "treads" | "wheels" | "wind" | "river" | "waves" | "leaves" | "rain" | "cicadas" | "pencil";
 export type ShotName =
-  | "blades" | "shieldWood" | "shieldBoss" | "helmet" | "mail" | "flesh" | "javelinShield" | "passJavelin" | "passSling" | "body" | "hoof" | "footGeared" | "footLight"
+  | "blades" | "shieldWood" | "shieldBoss" | "helmet" | "mail" | "flesh" | "javelinShield" | "passJavelin" | "passSling" | "passArrow" | "arrowShield" | "body" | "hoof" | "footGeared" | "footLight"
   | "grunt" | "shout" | "hurt" | "pant" | "wail" | "mutter" | "whinny" | "snort"
-  | "tramp.tight" | "tramp.loose" | "crash.foot" | "crash.horse" | "volley.javelin" | "volley.sling" | "patter.javelin" | "patter.sling"
+  | "tramp.tight" | "tramp.loose" | "crash.foot" | "crash.horse" | `volley.${"javelin" | "sling" | "arrow"}` | `patter.${"javelin" | "sling" | "arrow"}`
+  | "drum" | "bells" | "tread" | "trumpeting" | "rumble" | "settle.elephant" | "engineShot" | "winding"
   | "settle.foot" | "settle.horse" | "grounded" | "dismay" | "pencilTick"
-  | `voice.${v.CryStyle}` | `cry.${v.CryStyle}` | `joy.${v.CryStyle}` | `cheer.${v.CryStyle}` | `horn.${HornName}.${Call}`;
+  | `voice.${v.CryStyle}` | `cry.${v.CryStyle}` | `joy.${v.CryStyle}` | `cheer.${v.CryStyle}` | `horn.${HornName | "drums"}.${Call}`;
 export type SoundName = LoopName | ShotName | "openAir";
 
 /** Whose voices each army roars with. */
@@ -68,13 +72,18 @@ function burst(r: Rng, dur: number, n: number, late: number, sources: readonly S
   return out;
 }
 
+/** Few enough voices that each is still a man's: a hundred at once are heard as one rush of air. */
 const CROWD: Record<v.CryStyle, { men: number; ragged: number; length: number }> = {
-  roman: { men: 120, ragged: 0.09, length: 1.9 },
-  gaul: { men: 85, ragged: 0.55, length: 4.4 },
-  libyan: { men: 110, ragged: 0.08, length: 2.1 },
-  iberian: { men: 95, ragged: 0.3, length: 2.6 },
+  roman: { men: 35, ragged: 0.18, length: 2 },
+  gaul: { men: 35, ragged: 1.1, length: 5 },
+  libyan: { men: 35, ragged: 0.16, length: 2.2 },
+  iberian: { men: 35, ragged: 0.6, length: 3.2 },
   numidian: { men: 45, ragged: 0.6, length: 3 },
-  greek: { men: 85, ragged: 0.05, length: 5.3 },
+  greek: { men: 35, ragged: 0.05, length: 5.3 },
+  macedonian: { men: 40, ragged: 0.2, length: 2.5 },
+  persian: { men: 25, ragged: 0.5, length: 3.8 },
+  parthian: { men: 40, ragged: 0.7, length: 3.4 },
+  german: { men: 35, ragged: 0.32, length: 7 },
 };
 const HORN_PLAYERS: Record<HornName, number> = { carnyx: 3, cornu: 2, tuba: 2, clayHorn: 2, longTrumpet: 2 };
 const CALL_NAMES: readonly Call[] = ["advance", "charge", "halt", "withdraw", "rally"];
@@ -112,6 +121,10 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     openAir: shot(2, 0.05, land.openAir),
     wind: loop(0.12, land.wind),
     river: loop(0.12, land.river),
+    waves: loop(0.1, land.waves),
+    leaves: loop(0.12, land.leaves),
+    rain: loop(0.12, land.rain),
+    cicadas: loop(0.1, land.cicadas),
     pencil: loop(0.1, hit.pencil),
     pencilTick: shot(3, 0.5, hit.pencilTick),
 
@@ -124,6 +137,15 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     javelinShield: shot(6, 0.9, hit.javelinShield),
     passJavelin: shot(5, 0.5, (r) => hit.pass(r, "javelin")),
     passSling: shot(5, 0.5, (r) => hit.pass(r, "sling")),
+    passArrow: shot(5, 0.5, (r) => hit.pass(r, "arrow")),
+    arrowShield: shot(8, 0.7, hit.arrowShield),
+    bells: shot(6, 0.5, drums.bells),
+    drum: shot(6, 0.9, drums.drum, ["bells"]),
+    tread: shot(6, 0.9, beasts.tread),
+    trumpeting: shot(6, 0.9, beasts.trumpet),
+    rumble: shot(3, 0.8, beasts.rumble),
+    engineShot: shot(5, 0.9, engines.engineShot),
+    winding: shot(2, 0.5, engines.winding),
     body: shot(5, 0.8, (r) => hit.bodyFall(r, true)),
     hoof: shot(10, 0.8, hit.hoof),
     footGeared: shot(10, 0.6, (r) => hit.footfall(r, true)),
@@ -143,11 +165,11 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     roarMine: roar(armies[0], 1, 1.25, (b) => filterLoop(b, "high", 350)),
     roarTheirs: roar(armies[1], 0.74, 0.94, (b) => filterLoop(b, "low", 1800)),
     alarm: loop(0.13, (r, hurt, shout, wail, pant) => scatter(r, 9, 30, [[hurt, 45], [shout, 25], [wail, 25], [pant, 10]], { uneven: 0.7, swell: 0.35, low: 0.98, high: 1.28 }), ["hurt", "shout", "wail", "pant"]),
-// Without a shared beat many feet wash together like the sea. Eighteen steps in nine seconds, two a second.
+    // Without a shared beat many feet wash together like the sea. Eighteen steps in nine seconds, two a second.
     march: loop(0.1, (r, geared, light) => {
       const out = seconds(9);
-      for (let step = 0; step < 18; step++) for (let man = 0; man < 26; man++) mix(out, choose(r, [[geared, 80], [light, 20]]), 0.2 + step / 2 + gauss(r) * 0.035, between(r, 0.3, 1), between(r, 0.8, 1.05), true);
-      return filterLoop(filterLoop(out, "high", 110), "low", 3500);
+      for (let step = 0; step < 18; step++) for (let man = 0; man < 26; man++) mix(out, choose(r, [[geared, 80], [light, 20]]), 0.2 + step / 2 + gauss(r) * 0.06, between(r, 0.3, 1), between(r, 0.8, 1.05), true);
+      return filterLoop(filterLoop(out, "high", 110), "low", 1800);
     }, ["footGeared", "footLight"]),
     rout: loop(0.12, (r, light, geared, pant, hurt, body) => {
       const out = scatter(r, 9, 170, [[light, 70], [geared, 30]], { uneven: 0.4, low: 1, high: 1.25 });
@@ -158,6 +180,21 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     hoovesFar: loop(0.09, (r, hoof) => filterLoop(gallop(r, hoof, 9, 3), "high", 90), ["hoof"]),
     murmur: loop(0.1, (r, mutter, mail, snort) => scatter(r, 8, 15, [[mutter, 86], [mail, 4], [snort, 1]], { low: 0.85 }), ["mutter", "mail", "snort"]),
 
+    // Dense enough to hiss like hail. Fewer and harder, it sounds like gunfire.
+    arrows: loop(0.12, (r, stuck, pass) => filterLoop(filterLoop(scatter(r, 9, 230, [[stuck, 45], [pass, 80]], { uneven: 0.35, swell: 0.4, low: 0.75, high: 1.4 }), "high", 260), "low", 7000), ["arrowShield", "passArrow"]),
+    drums: loop(0.12, (r, drum, shaken) => {
+      const out = drums.field(r, drum, 12, 3);
+      mix(out, scatter(r, 12, 26, [[shaken, 1]], { uneven: 0.8, swell: 0.5 }), 0, 0.03, 1, true);
+      return out;
+    }, ["drum", "bells"]),
+    // A herd walks in no step. Laid out evenly it is heard as feet, and at random as gunfire.
+    treads: loop(0.12, (r, tread) => {
+      const out = seconds(8);
+      for (let k = 0; k < 22; k++) mix(out, pick(r, tread), ((k + 1 + between(r, -0.3, 0.3)) * 8) / 22, between(r, 0.4, 1), between(r, 0.85, 1.1), true);
+      return filterLoop(out, "low", 1500);
+    }, ["tread"]),
+    wheels: loop(0.12, beasts.wheels, ["blades"]),
+
     "tramp.tight": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.022), ["footGeared"]),
     "tramp.loose": shot(4, 0.9, (r, feet) => hit.tramp(r, feet, 0.07), ["footLight"]),
     // Few hard ticks and nearly all wood: dense sharp sounds read as gunfire.
@@ -165,6 +202,12 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     "crash.horse": shot(3, 0.95, (r, hoof, wood, body, grunt, shout, whinny) => crash(r, 0.25, [burst(r, 1.5, 70, 0.3, [[hoof, 30], [wood, 16], [body, 10]], 0.75, 1), burst(r, 1.6, 26, 0.4, [[grunt, 9], [shout, 8], [whinny, 4]])]), ["hoof", "shieldWood", "body", "grunt", "shout", "whinny"]),
     "volley.javelin": shot(3, 0.6, (r, pass, grunt) => burst(r, 1.2, 34, 0.17, [[pass, 24], [grunt, 7]], 0.8, 1.15), ["passJavelin", "grunt"]),
     "volley.sling": shot(3, 0.6, (r, pass) => burst(r, 1.1, 34, 0.2, [[pass, 1]], 0.85, 1.2), ["passSling"]),
+    "volley.arrow": shot(3, 0.55, (r, pass) => {
+      const out = burst(r, 1.2, 60, 0.18, [[pass, 1]], 0.8, 1.2);
+      for (let i = 0; i < 26; i++) mix(out, hit.thud(r, 0.1, [[between(r, 170, 260), 4, 0.014, 1], [between(r, 700, 1100), 2, 0.005, 0.35]], 0.0008), Math.abs(gauss(r)) * 0.13, between(r, 0.05, 0.22));
+      return out;
+    }, ["passArrow"]),
+    "patter.arrow": shot(4, 0.65, (r, stuck, pass) => filter(burst(r, 1.5, 120, 0.3, [[stuck, 50], [pass, 60]], 0.75, 1.3), "low", 6000), ["arrowShield", "passArrow"]),
     "patter.javelin": shot(4, 0.8, (r, stuck, wood, grunt) => burst(r, 1.4, 26, 0.24, [[stuck, 15], [wood, 8], [grunt, 5]], 0.8, 1.05), ["javelinShield", "shieldWood", "grunt"]),
     "patter.sling": shot(4, 0.75, (r, wood, grunt) => filter(burst(r, 1.2, 30, 0.26, [[wood, 24], [grunt, 5]], 1.05, 1.5), "low", 3200), ["shieldWood", "grunt"]),
     "settle.foot": shot(4, 0.7, (r, foot, wood, mail) => burst(r, 1.1, 34, 0.24, [[foot, 26], [wood, 7], [mail, 3]], 0.85, 1.05), ["footGeared", "shieldWood", "mail"]),
@@ -173,6 +216,12 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
       mix(out, pick(r, snort), 0.25, 0.9);
       return fadeEnds(out, 0, 0.2);
     }, ["hoof", "snort"]),
+    "settle.elephant": shot(3, 0.8, (r, tread, rumble) => {
+      const out = seconds(2.6);
+      for (let i = 0; i < 6; i++) mix(out, pick(r, tread), 0.24 * i + between(r, 0, 0.1), between(r, 0.6, 1), between(r, 0.85, 1.05));
+      mix(out, pick(r, rumble), 0.3, 0.45);
+      return fadeEnds(out, 0, 0.4);
+    }, ["tread", "rumble"]),
     grounded: shot(3, 0.85, (r, wood, foot) => {
       const out = burst(r, 0.9, 40, 0.05, [[wood, 30], [foot, 12]], 0.6, 0.8);
       mix(out, hit.thud(r, 0.4, [[75, 1, 0.05, 1], [160, 1.2, 0.03, 0.6]], 0.004), 0.02, 1.5);
@@ -195,6 +244,7 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     }, [`joy.${style}`, "shout", "shieldWood"]);
   }
   for (const horn of Object.keys(HORN_PLAYERS) as HornName[]) for (const call of CALL_NAMES) all[`horn.${horn}.${call}`] = shot(1, 0.9, (r) => ensemble(horn, call, HORN_PLAYERS[horn], r));
+  for (const call of CALL_NAMES) all[`horn.drums.${call}`] = shot(1, 0.9, (r, drum) => drums.signal(r, drum, call), ["drum"]);
   return all;
 }
 
