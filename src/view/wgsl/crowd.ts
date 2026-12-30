@@ -37,8 +37,9 @@ fn claim(i: u32, horse: u32) -> u32 {
 /** Which model suits a man so many pixels high. */
 fn nearness(px: f32) -> u32 { if (px > 330.0) { return 0u; } if (px > 120.0) { return 1u; } if (px > 40.0) { return 2u; } if (px > 13.0) { return 3u; } return 4u; }
 fn tall(p: vec3f) -> f32 { return F.focal * 1.8 / max(distance(p + vec3f(0.0, 0.0, 1.0), F.eye), 0.1) * S.reach.x; }                  // height on screen
-fn worth(P: Placed) -> u32 {
-  let px = tall(P.pos); var lod = nearness(px);
+/** Not at one distance for all men, which would draw a line across them. */
+fn worth(P: Placed, look: u32) -> u32 {
+  let px = tall(P.pos) * mix(0.8, 1.25, seed(look, 37u)); var lod = nearness(px);
   if (P.fallen > 2.0 && lod < 3u) { lod = lod + 1u; }
   if (P.fallen > 2.0 && lod == 3u && px < 22.0) { lod = 4u; }
   return lod;
@@ -147,11 +148,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
   let r = select(select(7.6, 8.6, horse), 11.0, beast);
   if (!hidden && (!beast || F.time <= M.drawn) && inView(P.pos, r)) {
-    let lod = worth(P); if (lod == 4u && seed(M.look, 31u) > S.share) { return; } var slot = 0xffffffffu; var l = lod; if (l < 4u) { slot = claim(i, 0u); if (slot == 0xffffffffu) { l = 4u; } }
+    let lod = worth(P, M.look); if (lod == 4u && seed(M.look, 31u) > S.share) { return; } var slot = 0xffffffffu; var l = lod; if (l < 4u) { slot = claim(i, 0u); if (slot == 0xffffffffu) { l = 4u; } }
     emit(M.figure, l, i, slot);
   }
   if (horse && H.fallen > -1.5 && inView(H.pos, r)) {
-    var l = worth(H); if (l == 4u && seed(M.look, 31u) > S.share) { return; } if (beast) { l = nearness(tall(H.pos) * 1.6); } var slot = 0xffffffffu; if (l < 4u) { slot = claim(i, 1u); if (slot == 0xffffffffu) { l = 4u; } }
+    var l = worth(H, M.look); if (l == 4u && seed(M.look, 31u) > S.share) { return; } if (beast) { l = nearness(tall(H.pos) * 1.6); } var slot = 0xffffffffu; if (l < 4u) { slot = claim(i, 1u); if (slot == 0xffffffffu) { l = 4u; } }
     emit(S.first[M.figure].y, l, i | MOUNT, slot);
   }
 }
@@ -341,7 +342,7 @@ fn painted(o: Out) -> vec4f {
   }
   c = toLinear(c);
   // from afar a man settles into the pigment of his people, as the marks beyond him do
-  let far = max(smoothstep(45.0, 240.0, dist) * 0.42, veiled(P.pos) * 0.9); if (far > 0.0 && mat < COAT) { c = mix(c, toLinear(L.people.rgb) * mix(0.85, 1.2, s1), far); }
+  let far = max(max(smoothstep(45.0, 240.0, dist) * 0.42, 0.75 - 0.75 * smoothstep(12.0, 26.0, F.focal * 1.8 / dist)), veiled(P.pos) * 0.9); if (far > 0.0 && mat < COAT) { c = mix(c, toLinear(L.people.rgb) * mix(0.85, 1.2, s1), far); }
   // brush, wash and edge, as on a painted model
   c *= 1.0 + 0.16 * brush * near;
   c *= 1.0 - clamp(-curv, 0.0, 1.0) * wash * 0.62 * vec3f(0.85, 1.0, 1.05);
@@ -371,8 +372,9 @@ fn painted(o: Out) -> vec4f {
 struct Coverage { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 };
 @fragment fn fsNear(o: Out) -> Coverage {
   let thin = f32(placed[place(o.id.x)].flags >> 24u) / 255.0; let grain = fract(52.9829189 * fract(dot(floor(o.at.xy), vec2f(0.06711056, 0.00583715))));
-  let turn = u32(grain * 16.0) & 3u; let kept = (1u << u32(4.0 * (1.0 - thin) + grain)) - 1u;
-  return Coverage(painted(o), ((kept << turn) | (kept >> (4u - turn))) & 15u);
+  // the ink reads the first sample of every pixel, so that one goes all at once: among scattered pixels each would be ringed with ink
+  let whole = thin < 0.5; let kept = (1u << min(u32(clamp(4.0 * (1.0 - thin) - f32(whole), 0.0, 3.0) + grain), 3u)) - 1u; let turn = u32(grain * 16.0) % 3u;
+  return Coverage(painted(o), ((((kept << turn) | (kept >> (3u - turn))) & 7u) << 1u) | u32(whole));
 }
 `;
 
