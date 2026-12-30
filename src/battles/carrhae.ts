@@ -89,7 +89,7 @@ const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.comp
 export const carrhae: Scenario = {
   id: "carrhae",
   title: "Carrhae",
-  date: "June, 53 BC",
+  date: "June 53 BC",
   story:
     "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
   scale: SCALE,

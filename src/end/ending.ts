@@ -1,7 +1,8 @@
 import "./ending.css";
 import { corners } from "../shared/formation.ts";
-import { stands, type FieldView, type Recording, type Scenario, type Vec } from "../shared/types.ts";
-import { type Moment, moments, tell, type Words } from "./moments.ts";
+import type { FieldView, Recording, Scenario, Side, Vec } from "../shared/types.ts";
+import { lostBy, measure } from "./measure.ts";
+import { type Moment, moments, nameOf, tell, type Words } from "./moments.ts";
 
 export interface Ending {
   /** Draws the next picture. */
@@ -34,30 +35,31 @@ const set = (e: Element, values: Record<string, string | number>) => Object.entr
 const line = (points: Vec[]) => points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
 /** After the battle: who won, and the one or two moments that decided it, drawn on the field itself. */
-export function createEnding(host: HTMLElement, field: FieldView, scenario: Scenario, recording: Recording, ways: Ways): Ending {
+export function createEnding(host: HTMLElement, field: FieldView, scenario: Scenario, recording: Recording, own: Recording, ways: Ways): Ending {
   const { units, armies } = scenario;
-  const { winner, why, lost } = recording.outcome;
+  const { winner, why } = recording.outcome;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const told = moments(scenario, recording);
 
   const box = document.createElement("section");
   box.className = "ending";
-  const count = (side: 0 | 1) => (Math.round((lost[side] * stands(scenario, side)) / 100) * 100).toLocaleString("en");
+  const count = (side: Side) => lostBy(scenario, recording, side).toLocaleString("en");
   box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><header><h1></h1><p></p></header><footer><ol></ol><div class="ways"><button class="again">Watch this moment</button><button class="main">Change the plan</button></div></footer>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title}`;
-  find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
+  find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}. ${measure(scenario, recording, own)}`;
   find<HTMLButtonElement>(".main").onclick = ways.plan;
   const again = find<HTMLButtonElement>(".again");
   again.hidden = !told.length;
   again.onclick = () => ways.watch(from(told[shown]));
 
   const words = (parts: Words) =>
-    parts.map((part) => {
+    parts.map((part, i) => {
       if (typeof part === "string") return part;
       const name = document.createElement("span");
       name.className = `side-${units[part].side}`;
-      name.textContent = units[part].name;
+      const called = nameOf(scenario, part);
+      name.textContent = i ? called : called[0].toUpperCase() + called.slice(1);
       return name;
     });
   const choices = told.map((moment, i) => {
@@ -107,7 +109,8 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
 }
 
 /** Ink over the field: the way the strikers came, a ring where the blow fell, their names, and paper over the rest. */
-function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { frames, step }: Recording, moment: Moment) {
+function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { frames, step }: Recording, moment: Moment) {
+  const { units, groups } = scenario;
   const last = Math.round(moment.time / step);
   const veil = svg("rect", "veil");
   const light = svg("radialGradient", "");
@@ -123,7 +126,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
   const outlines = moment.broken.map((unit) => ({ unit, shape: svg("polygon", `outline side-${units[unit].side}`) }));
   const name = (unit: number) => {
     const label = svg("text", `name side-${units[unit].side}`);
-    label.textContent = units[unit].name;
+    label.textContent = groups?.[units[unit].group ?? ""]?.name ?? units[unit].name;
     return label;
   };
   const routes = moment.strikers.map((unit) => ({ unit, shape: svg("path", `route side-${units[unit].side}`), label: name(unit), track: track(frames.map((f) => f[unit].at)) }));
@@ -155,10 +158,12 @@ function marks(sheet: SVGSVGElement, field: FieldView, { units }: Scenario, { fr
     for (const { unit, shape, label, track } of routes) {
       let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
       const here = way[way.length - 1];
-      if (way.every((p) => Math.hypot(p.x - here.x, p.y - here.y) < STUB)) {
+      const shot = moment.blow === "volley";
+      if (shot || way.every((p) => Math.hypot(p.x - here.x, p.y - here.y) < STUB)) {
         const aim = field.toScreen(now[moment.struck.includes(now[unit].foe) ? now[unit].foe : moment.struck[0]].at);
-        const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
-        way = [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
+        const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1, [x, y] = [(aim.x - here.x) / far, (aim.y - here.y) / far];
+        // riders who shoot go to and fro, so the arrow is that of their shafts and not of their way
+        way = shot ? [here, { x: here.x + x * (far - radius * 0.6), y: here.y + y * (far - radius * 0.6) }] : [{ x: here.x - x * STUB, y: here.y - y * STUB }, here];
       }
       set(shape, { d: arrow(rounded(way)) });
       if (!label.isConnected) continue;

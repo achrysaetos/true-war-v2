@@ -18,11 +18,15 @@ export interface OpenBattle {
 export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
   const field = await createField(find("field"), scenario);
   const page = find("page");
+  const flat = !(await navigator.gpu?.requestAdapter());
   for (const [i, ink] of inksOf(scenario).entries()) document.body.style.setProperty(["--ours", "--theirs"][i], ink);
 
   /** The player's plan outlives a battle, so that trying again starts from what was drawn. */
   let plan = kept() ?? scenario.armies[0].plan;
-  let recording = fight();
+  /** What the commander's own plan leads to. */
+  const own = fight(scenario.armies[0].plan);
+  const isOwn = (by: Plan) => JSON.stringify(by) === JSON.stringify(scenario.armies[0].plan);
+  let recording = isOwn(plan) ? own : fight(plan);
   /** The plan that the recording shows. It lags behind while a line is dragged. */
   let fought = plan;
   const foresight = new Worker(new URL("./foresight.worker.ts", import.meta.url), { type: "module" });
@@ -51,15 +55,15 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
     }
   }
 
-  function fight() {
-    return simulate(scenario, [plan, scenario.armies[1].plan]);
+  function fight(by: Plan) {
+    return simulate(scenario, [by, scenario.armies[1].plan]);
   }
 
   function planning() {
     field.look("plan");
     const planner: Planner = createPlanner(find("plan"), field, scenario, plan, (drawn) => {
       plan = drawn;
-      page.querySelector("header p")?.classList.add("read");
+      for (const p of page.querySelectorAll("header p")) p.classList.add("read");
       keep();
     });
     planner.preview(recording);
@@ -75,12 +79,16 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
     };
     const start = () => {
       clear();
-      if (fought !== plan) recording = fight();
+      if (isOwn(plan)) recording = own;
+      else if (fought !== plan) recording = fight(plan);
       fought = plan;
       watching();
     };
     const go = element("button", { className: "main", textContent: "Fight", onclick: start });
-    page.replaceChildren(heading(`${scenario.title}, ${scenario.date}`, scenario.story), bar(go));
+    const top = heading(`${scenario.title}, ${scenario.date}`, scenario.story);
+    if (isOwn(plan)) top.append(element("p", { textContent: `The arrows are ${scenario.armies[0].general}'s own plan. Fight it, or draw a better one.` }));
+    if (flat) top.append(element("p", { className: "stays", textContent: "This browser cannot draw the soldiers, so each unit is a block. Current versions of Chrome, Edge and Safari can." }));
+    page.replaceChildren(top, bar(go));
     tick = () => {
       if (fought !== plan && !asked) foresight.postMessage({ plan: (asked = plan) });
       field.show(recording, 0);
@@ -122,7 +130,7 @@ export async function openBattle(scenario: Scenario): Promise<OpenBattle> {
 
   function ending() {
     page.replaceChildren();
-    const shown = createEnding(page, field, scenario, recording, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)) });
+    const shown = createEnding(page, field, scenario, recording, own, { plan: () => (clear(), planning()), watch: (time) => (clear(), watching(time)) });
     clear = () => shown.dispose();
     tick = shown.tick;
   }
