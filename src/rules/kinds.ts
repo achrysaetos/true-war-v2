@@ -104,8 +104,9 @@ export const RULES = {
   cutDown: { share: 0.05, within: 15 },
   /** A unit that struck from its place goes back once its enemy is this many rings away. */
   leash: 2,
-  /** Missile troops step back when an enemy who is free to come is this near: some metres, and more the faster he is. */
-  evade: { metres: 15, seconds: 6, calm: 30 },
+  /** Missile troops step back when an enemy who is free to come is this near: some metres, and more the faster he is.
+   * They keep this many seconds of their own way free behind them, to turn round where the field ends. */
+  evade: { metres: 15, seconds: 6, calm: 30, turns: 2.5 },
   /** An army gives up once units with this share of its men have broken. */
   armyBreaks: 0.5,
   /** After this many seconds without a fight or a march, the horn sends everyone forward. */

@@ -135,6 +135,26 @@ test("a waiting unit strikes an enemy who passes within its ring", () => {
   assert.ok(track("passes").some((s) => s.hit === "flank"));
 });
 
+test("foot that holds its place does not leave it for horse riding past", () => {
+  const { track } = field(
+    { id: "spears", side: 0, kind: "spears", at: v(400, 250) },
+    { id: "horse", side: 1, kind: "lancer", at: v(200, 300), facing: 0, path: [v(700, 300)] },
+  );
+  for (const s of track("spears").slice(0, 100)) assert.ok(s.at.y < 255, `it went to ${s.at.y}`);
+});
+
+test("archers driven to the edge of the field turn to face in time, and stay with that", () => {
+  const { recording, track, when } = field(
+    { id: "archers", side: 0, kind: "skirmisher", at: v(400, 60) },
+    { id: "foot", side: 1, at: v(400, 200), target: "archers", path: [v(400, 60)] },
+  );
+  const struck = when("foot", "contact");
+  assert.ok(struck < 90, "nobody reached them");
+  const last = at(recording, track("archers"), struck - 0.4);
+  assert.ok(Math.sin(last.facing) > 0.9, `they faced ${last.facing}`);
+  assert.equal(last.doing, "stand");
+});
+
 test("a unit whose arrow points backwards waits to be struck, then gives ground along it", () => {
   const { recording, track, when } = field(
     { id: "gives", side: 0, at: v(400, 250), path: [v(400, 200)] },
