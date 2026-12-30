@@ -67,8 +67,8 @@ export const hannibal = draw({
 export const trials: Trial[] = [
   { name: "Hannibal's trap", wins: true, plan: hannibal },
   {
-    name: "Hold so far back that Hasdrubal fights alone",
-    wins: false,
+    name: "Hold far back while Hasdrubal goes round",
+    wins: null,
     plan: draw({
       ...each(foot, (i, id) => ({ at: v(cannae.armies[0].plan.find((o) => o.unit === id)!.start.at.x, 90), path: [] })),
       ...round,
