@@ -35,7 +35,6 @@ const to = (...places: Place[]) => () => ({ path: way(...places) });
 export const others: Trial[] = [
   { name: "Datis's plan", wins: false, plan: persia({}) },
   { name: "The best men charge the thin middle", wins: null, plan: persia({ persians: to([273, -900]), sacae: to([53, -900]) }) },
-  { name: "The best men change places with the wings", wins: null, plan: persia({ persians: () => ({ at: at(445, -170) }), "inner-sea": () => ({ at: at(216, -170) }), sacae: () => ({ at: at(-262, -170) }), "inner-inland": () => ({ at: at(-26, -170) }) }) },
   { name: "The wings hang back behind the best men", wins: null, plan: persia({ "outer-inland": () => ({ at: at(-493, 60) }), "inner-inland": () => ({ at: at(-251, 0) }), "inner-sea": () => ({ at: at(451, 0) }), "outer-sea": () => ({ at: at(693, 60) }) }) },
   { name: "The wings give ground before the Greek wings", wins: null, plan: persia({ "outer-inland": to([-493, 150]), "inner-inland": to([-251, 150]), "inner-sea": to([451, 150]), "outer-sea": to([693, 150]) }) },
   { name: "The outer wings stand as reserves behind the inner", wins: null, plan: persia({ "outer-inland": () => ({ at: at(-251, 0) }), "outer-sea": () => ({ at: at(451, 0) }) }) },
