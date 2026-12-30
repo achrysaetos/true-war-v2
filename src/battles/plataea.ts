@@ -25,9 +25,9 @@ const armies: Division[] = [
   line(0, "athenians", -424, -602, 30, { of: ["athenian-archer-479"], abreast: 2, files: 20, ranks: 5, gap: 3, units: [{ id: "archers", name: "Archers of Athens", abreast: 2 }] }),
   line(0, "corinthians", -960, -1150, 60, { ...SPEARS, of: ["hoplite"], abreast: 22, units: [{ id: "corinthians-left", name: "Men of Sicyon and Corinth", abreast: 11 }, { id: "corinthians-right", name: "Men of Corinth and Epidaurus", abreast: 11 }] }),
   line(0, "megarians", -1130, -960, 60, { ...SPEARS, of: ["hoplite"], abreast: 14, units: [{ id: "megarians", name: "Men of Megara and Phlius", abreast: 14 }] }),
-  line(1, "persians", 505, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-west", name: "Persians, right half", abreast: 20 }] }),
+  line(1, "persians", 505, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-west", name: "Persians on the right", abreast: 20 }] }),
   line(1, "persians", 628, -400, 180, { files: 12, ranks: 10, gap: 1, of: ["picked-479"], abreast: 2, units: [{ id: "picked", name: "The thousand around Mardonius", abreast: 2 }] }),
-  line(1, "persians", 751, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-east", name: "Persians, left half", abreast: 20 }] }),
+  line(1, "persians", 751, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-east", name: "Persians on the left", abreast: 20 }] }),
   line(1, "horse", 650, -640, 180, { files: 10, ranks: 5, gap: 5, of: ["persian-horse-479"], abreast: 10, units: [{ id: "persian-horse", name: "Persian horse", abreast: 10 }] }),
   line(1, "horse", 650, -606, 180, { files: 10, ranks: 5, gap: 5, of: ["saka-horse-479"], abreast: 6, units: [{ id: "saka-horse", name: "Saka horse", abreast: 6 }] }),
   line(1, "medes", 330, 60, 180, { files: 10, ranks: 10, gap: 2, of: ["mede-479"], abreast: 24, units: [{ id: "medes-left", name: "Medes on the left", abreast: 12 }, { id: "medes-right", name: "Medes on the right", abreast: 12 }] }),
@@ -82,7 +82,7 @@ export const plataea: Scenario = {
   ground: groundOf("plataea", SCALE, (SIZE.x * HALF) / SCALE, (SIZE.y * HALF) / SCALE, { x: (CORNER.x + SIZE.x / 2) * HALF, y: (CORNER.y + SIZE.y / 2) * HALF }),
   armies: [
     {
-      name: "The Greeks", general: "Pausanias",
+      name: "Greece", general: "Pausanias",
       story:
         "You are Pausanias, regent of Sparta. Your army moved in the night to find water and is scattered over a mile of ground at sunrise. The Persians think you are running away. They come at the Spartans with bows and wicker shields, and the Athenians are cut off by Greeks who fight for the King.",
       strength: 49952,
