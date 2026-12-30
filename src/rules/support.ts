@@ -22,7 +22,7 @@ export function friendAhead(war: Battle, i: number, b: Body, before: Claim[]): n
     const room = his - b.halfDepth - f.halfDepth;
     const beside = b.halfWidth + f.halfWidth - Math.abs(dy * f.fx - dx * f.fy);
     const stays = b.because === "supports";
-    if (room >= (stays ? 10 : 4) || beside <= 0.3 || (best >= 0 && (best === b.mate || (j !== b.mate && !war.nearer(b, j, best))))) continue;
+    if (room >= (stays ? 10 : 4) || beside <= (stays ? -2 : 0.3) || (best >= 0 && (best === b.mate || (j !== b.mate && !war.nearer(b, j, best))))) continue;
     // Whoever has most of his front clear of the friend, and the ground to use it, goes on beside him.
     const least = Math.max((stays ? 0.6 : 0.9) * Math.min(b.halfWidth, f.halfWidth), (stays ? 0.5 : 0.8) * b.halfWidth);
     if (beside > least || closed(war, b, f, dy * f.fx - dx * f.fy, stays)) best = j;

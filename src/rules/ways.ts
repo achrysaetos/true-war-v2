@@ -160,6 +160,9 @@ function survey(ground: Ground): Ways | null {
         [v, t] = [v + (from - u) * slope, t + (to - s) * slope];
         if (v > 0 && t > 0) left = Math.min(left, v, t);
         else if (v < 0 && t < 0) right = Math.min(right, -v, -t);
+        // An edge that runs across the strip counts for the side on which it is met first.
+        else if (Math.abs(from) < Math.abs(to) ? v > 0 : t > 0) left = Math.min(left, Math.max(v, t));
+        else right = Math.min(right, Math.max(-v, -t));
         return false;
       });
       return [left, right];

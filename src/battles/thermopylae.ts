@@ -71,7 +71,7 @@ const gate = leonidas.map(({ start, path, ...o }): Order => {
 const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [720, 262], [869, 330]];
 const lanes = (north: number): Place[] => [[-300, -42 + north], [-200, -14 + north], ...PASS];
 /** The Immortals come down behind the wall meanwhile. */
-const MOUNTAIN: Place[] = [[790, -190], [720, -40], [640, 10], [617, 35], [622, 70], [628, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
+const MOUNTAIN: Place[] = [[790, -190], [720, -40], [640, 2], [606, 20], [598, 60], [598, 120], [600, 185], [300, 135], [130, 100], [60, 20], [20, 9], [-30, 9], [-300, -30]];
 const xerxes = plan(1, (id, group) => (group === "immortals" ? MOUNTAIN : lanes(Number(id.at(-1)) % 2 ? 18 : -18)));
 
 export const thermopylae: Scenario = {
@@ -91,13 +91,13 @@ export const thermopylae: Scenario = {
     {
       name: "Persia", general: "Xerxes",
       story:
-        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 5:50 from now.",
+        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 6:00 from now.",
       strength: 10700, zone: { min: at(-790, -430), max: at(860, 0) }, plan: xerxes,
     },
   ],
   units: placed.map((p) => p.unit),
   // Out in front of the wall Leonidas falls to any plan, so whoever leads Persia finds him in the gate.
-  other: { goal: { holds: 0, until: 350, past: true }, plan: gate },
+  other: { goal: { holds: 0, until: 360, past: true }, plan: gate },
   groups: {
     spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
     thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },

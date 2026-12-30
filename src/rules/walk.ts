@@ -191,7 +191,9 @@ function fit(war: Battle, b: Body, ways: Ways) {
   if (b.via && b.next < b.route.length && b.doing !== "support") return;
   // Close to the side of an enemy it goes for, it has picked its place already.
   if (Math.abs(aside) < 0.01 || (b.prey >= 0 && b.nears && b.doing === "march")) return;
-  const step = clamp(aside, -RULES.shuffle * TICK, RULES.shuffle * TICK);
+  // On the march it eases over, or it would jump aside at every bend of a cliff.
+  const most = RULES.shuffle * TICK * (moves ? 0.35 : 1);
+  const step = clamp(aside, -most, most);
   shift(war, b, b.fy * step, -b.fx * step);
   if (b.next >= b.route.length && b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
 }
