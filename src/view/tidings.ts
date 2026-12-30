@@ -8,7 +8,7 @@ import type { UnitMoment } from "./footage.ts";
 /** A turning point, and the line in which the viewer is told of it. */
 export interface Tiding extends Turning { title: string }
 
-/** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, an army caught on every side, and the end. */
+/** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, beasts that charge and hidden men who rise, an army caught on every side, and the end. */
 const FALL = 0.85, COMMANDER = 0.93, FELL = 0.94, RUN = 0.85, SIDE = 0.9, BACK = 0.93, LINES = 0.92, BEASTS = 0.94, TRAP = 0.95, END = 1;
 /** Seconds after which each general is named. */
 const PRESENTED = [6, 14];
@@ -140,6 +140,14 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     const s = rec.breaks(i);
     if (s !== undefined && s < over - LAST) add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${called(d.name)} ${verb(d.name, "have")} broken`, { about: i, tale: 0.5, lasts: true });
   });
+  // men who lay hidden rise all at once, and that is what the battle was planned for
+  for (const side of [0, 1]) {
+    const hid = units.flatMap((u, i) => (u.side === side && u.ambush ? [i] : [])), row = course.frames.findIndex((f, k) => k > 0 && hid.some((i) => course.frames[k - 1][i].because === "lurks" && f[i].because !== "lurks"));
+    if (row < 0) continue;
+    const enemies = course.frames[row].filter((_, i) => cards[i].side !== side), gap = (i: number): number => Math.min(...enemies.map((e) => Math.hypot(e.at.x - course.frames[row][i].at.x, e.at.y - course.frames[row][i].at.y)));
+    const s = row * course.step * K, unit = hid.reduce((a, b) => (gap(b) < gap(a) ? b : a)), about = cards[unit].division, own = hid.every((i) => cards[i].division === about) ? divisions[about].name : armyOf(armies[side].name);
+    add(s, spot(s, (u) => u.unit === unit), side, BEASTS, `${called(own)} ${own === divisions[about].name ? verb(own, "spring") : "springs"} the ambush`, { about, man: unit, tale: 1.1 });
+  }
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
     const track = course.frames.map((f) => f[d.first]), end = track.findIndex((u) => u.because !== "path" && u.because !== "hold"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
@@ -196,7 +204,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
-export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open"): string {
+export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open" | "spring"): string {
   const head = name.split(/, | of | on | in /)[0].split(" ").at(-1)!;
-  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens" }[many];
+  return !/^(side|front|rear|cent(re|er)|column|wing|phalanx|square|guard|line|band|left|right|army)$/i.test(head) ? many : { have: "has", strike: "strikes", meet: "meets", reach: "reaches", ride: "rides", give: "gives", charge: "charges", march: "marches", open: "opens", spring: "springs" }[many];
 }
