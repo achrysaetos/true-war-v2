@@ -5,6 +5,7 @@ export default {
   ...spot(23.17, 38.267),
   id: "leuctra",
   where: "Boeotia, on the plain south of Thespiae",
+  lure: "No Spartan line has ever been broken. Break this one.",
   sheets: ["leuctra", "leuctra-near"],
   look: spot(22.7, 38.0),
   span: 5,

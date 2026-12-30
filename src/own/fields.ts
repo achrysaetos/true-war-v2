@@ -1,7 +1,7 @@
+import { v } from "../battles/drawn-up.ts";
 import type { Vec } from "../shared/types.ts";
 import type { End } from "./stock.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const end = (facing: number, front: Vec, min: Vec, max: Vec): End => ({ facing, front, zone: { min, max } });
 const [UP, DOWN] = [Math.PI / 2, -Math.PI / 2];
 
@@ -22,5 +22,7 @@ export const FIELDS: Record<string, { ends: [End, End]; size?: [width: number, h
   zama: { ends: [end(UP, v(500, 305), v(60, 60), v(940, 320)), end(DOWN, v(500, 495), v(60, 480), v(940, 740))] },
   pharsalus: { ends: [end(UP, v(520, 245), v(180, 20), v(860, 260)), end(DOWN, v(520, 435), v(180, 420), v(860, 660))] },
   marathon: { ends: [end(UP, v(312, 290), v(35, 60), v(585, 305)), end(DOWN, v(312, 480), v(35, 465), v(585, 710))] },
+  // Darius had it levelled for his chariots.
+  gaugamela: { size: [1000, 800], ends: [end(UP, v(500, 305), v(60, 60), v(940, 320)), end(DOWN, v(500, 495), v(60, 480), v(940, 740))] },
   leuctra: { size: [900, 680], ends: [end(UP, v(450, 270), v(60, 60), v(840, 285)), end(DOWN, v(450, 460), v(60, 445), v(840, 660))] },
 };

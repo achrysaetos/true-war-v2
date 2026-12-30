@@ -1,8 +1,6 @@
-import type { Order, Plan, Scenario, Side, Unit, Vec } from "../shared/types.ts";
+import type { Plan, Scenario, Unit } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
-import { type Division, drawUp, type Soldier } from "./drawn-up.ts";
-
-const v = (x: number, y: number): Vec => ({ x, y });
+import { cut, deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
 /** Version 1 fought in the Teutoburg Forest with a third of the men. Here everything is √3 as long, so a metre of the rules is a metre of version 1's map. */
 const SCALE = Math.sqrt(3), WIDTH = 1300, HEIGHT = 520;
@@ -13,7 +11,7 @@ const ROAD = 78;
 type Block = Pick<Division, "files" | "ranks" | "gap"> & { lines: number; back: number };
 const bands = (x: number, y: number, who: Soldier, id: string, name: string, { gap, back, ...block }: Block, ...abreast: number[]): Division => ({
   side: 0, group: id, at: v(x * SCALE, y * SCALE), facing: Math.PI / 2, of: [who], ...block, gap: gap * SCALE, back: back * SCALE,
-  abreast: abreast.reduce((n, a) => n + a, 0), units: abreast.map((n, i) => ({ id: abreast.length > 1 ? `${id}-${i + 1}` : id, name, abreast: n })),
+  abreast: abreast.reduce((n, a) => n + a, 0), units: cut(id, name, ...abreast),
 });
 /** Part of the column on the road, two companies side by side, its head at `x`. */
 const marching = (x: number, who: Soldier, group: string, id: string, name: string, { gap, back, ...block }: Block): Division => ({
@@ -24,25 +22,23 @@ const legion = (x: number, id: string, name: string) => [0, 1, 2].map((n) => mar
 
 const armies: Division[] = [
   bands(0, -86, "german-noble", "companions", "Arminius and his companions", { ...BAND, ranks: 10 }, 2),
-  bands(-128, -80, "german", "cherusci-west", "Cherusci, west", BAND, 4, 3),
-  bands(128, -80, "german", "cherusci-east", "Cherusci, east", BAND, 3, 4),
+  bands(-128, -80, "german", "cherusci-west", "Western Cherusci", BAND, 4, 3),
+  bands(128, -80, "german", "cherusci-east", "Eastern Cherusci", BAND, 3, 4),
   bands(0, -52, "german-youth", "youths", "Young javelin men", { files: 17, ranks: 5, gap: 4, lines: 2, back: 9 }, 6, 6),
   bands(-330, -90, "german", "chatti", "Chatti", BAND, 4, 3),
   bands(380, -120, "german", "bructeri", "Bructeri", BAND, 5, 4),
   bands(640, -190, "german", "marsi", "Marsi", BAND, 5, 4),
   marching(-262, "auxiliary-horse-9", "horse", "horse", "Horse", { files: 14, ranks: 7, gap: 3, lines: 3, back: 20 }),
-  marching(-190, "auxiliary-9", "cohort", "cohort", "Auxiliary cohort", CENTURIES),
+  marching(-190, "auxiliary-9", "cohort", "cohort", "Auxiliaries", CENTURIES),
   ...legion(-110, "seventeen", "Seventeenth Legion"),
   ...legion(90, "eighteen", "Eighteenth Legion"),
   marching(290, "pack-mule", "baggage", "baggage", "Baggage", { files: 7, ranks: 9, gap: 2, lines: 5, back: 29 }),
   marching(455, "servant-9", "baggage", "servants", "Servants and families", { files: 9, ranks: 20, gap: 2, lines: 2, back: 32 }),
   ...legion(540, "nineteen", "Nineteenth Legion"),
 ];
-const placed = armies.flatMap((d) => drawUp(d, SCALE, CORNER));
+const { placed, plan, men } = deploy(armies, SCALE, CORNER);
 /** The woods hide the bands. Whatever is on the road is a column on the march, which forms a line once it sees an enemy near. */
 const units = placed.map(({ unit }): Unit => (unit.side === 1 ? { ...unit, column: true } : unit));
-
-const plan = (side: Side, order: (id: string, at: Vec) => Partial<Order>): Plan => placed.flatMap(({ unit, at, facing, width }): Order[] => (unit.side === side ? [{ unit: unit.id, start: { at, facing, width }, path: [], ...order(unit.id, at) }] : []));
 
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
@@ -52,12 +48,13 @@ const prey: Record<string, string> = {
   companions: "seventeen-3", "cherusci-west-1": "seventeen-1", "cherusci-west-2": "seventeen-2", "cherusci-east-1": "eighteen-1", "cherusci-east-2": "eighteen-2",
   "youths-1": "seventeen-2", "youths-2": "eighteen-1", "chatti-1": "horse", "chatti-2": "cohort", "bructeri-1": "eighteen-3", "bructeri-2": "baggage", "marsi-1": "nineteen-1", "marsi-2": "nineteen-2",
 };
-export const arminius: Plan = plan(0, (id) => ({ target: prey[id] }));
+export const arminius: Plan = plan(0, (id, at) => {
+  const to = placed.find((p) => p.unit.id === prey[id])!.at;
+  return { path: [v(at.x + (to.x - at.x) * 0.7, at.y + (to.y - at.y) * 0.7)], target: prey[id] };
+});
 
 /** Every step along the road is a step toward the Rhine. */
 const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
-
-const men = (side: Side) => units.reduce((n, u) => n + (u.side === side ? u.companies!.count * u.companies!.files * u.companies!.ranks : 0), 0);
 
 export const teutoburg: Scenario = {
   id: "teutoburg",
@@ -85,14 +82,14 @@ export const teutoburg: Scenario = {
   units,
   groups: {
     companions: { name: "Arminius and his companions", leader: { name: "Arminius", with: "companions" } },
-    "cherusci-west": { name: "Cherusci, west" },
-    "cherusci-east": { name: "Cherusci, east", leader: { name: "Segimer", with: "cherusci-east-1" } },
+    "cherusci-west": { name: "Western Cherusci" },
+    "cherusci-east": { name: "Eastern Cherusci", leader: { name: "Segimer", with: "cherusci-east-1" } },
     youths: { name: "Young javelin men" },
     chatti: { name: "Chatti" },
     bructeri: { name: "Bructeri" },
     marsi: { name: "Marsi" },
     horse: { name: "Roman horse", leader: { name: "Vala", with: "horse" } },
-    cohort: { name: "Auxiliary cohort" },
+    cohort: { name: "Auxiliaries" },
     seventeen: { name: "Seventeenth Legion", leader: { name: "Eggius", with: "seventeen-1" } },
     eighteen: { name: "Eighteenth Legion", leader: { name: "Varus", with: "eighteen-2" } },
     baggage: { name: "Baggage and families" },

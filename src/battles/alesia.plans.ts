@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { alesia, caesar, drawnUp } from "./alesia.ts";
 import { redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 /** Caesar's plan, or everyone standing, with new orders for the units whose names begin so. */
 const [plan, fresh] = [caesar, drawnUp].map((from) => redrawn({ ...alesia, armies: [alesia.armies[1], { ...alesia.armies[0], plan: from }] }));
 /** Side by side along one of the lines, the cohorts of a legate `apart` metres from each other. */
@@ -32,12 +32,12 @@ const at = (target: string, ...path: Vec[]) => () => ({ path, target }), west = 
 export const others: Trial[] = [
   { name: "Vercingetorix's plan", wins: false, plan: his({}) },
   { name: "The last wave turns on the horse", wins: true, plan: his({ third: at("horse-2"), "third-second": at("horse-1"), "third-bows": stay }) },
-  { name: "The last two waves turn on the horse", wins: null, plan: his({ third: at("horse-2"), "third-second": at("horse-1"), "second-second": at("horse-1"), "third-bows": stay }) },
+  { name: "The last two waves turn on the horse", wins: true, plan: his({ third: at("horse-2"), "third-second": at("horse-1"), "second-second": at("horse-1"), "third-bows": stay }) },
   { name: "The last wave waits, facing the horse", wins: null, plan: his({ third: (p) => ({ facing: Math.PI, at: v(p.x - 100, p.y) }) }) },
   { name: "The second and third waves climb beside the guards", wins: true, plan: his({ second: west(-190, 300), third: west(190, 370) }) },
-  { name: "The third wave meets the horse, the second climbs beside the guards", wins: null, plan: his({ third: at("horse-2"), "third-bows": stay, second: west(-190, 300) }) },
+  { name: "The third wave meets the horse, the second climbs beside the guards", wins: true, plan: his({ third: at("horse-2"), "third-bows": stay, second: west(-190, 300) }) },
   { name: "The men of Alesia climb beside the guards", wins: null, plan: his({ besieged: (p) => ({ path: [v(p.x - 190, p.y + 120), v(p.x - 190, p.y + 300)] }) }) },
-  { name: "Only the men of Alesia attack", wins: false, plan: his({ first: stay, second: stay, third: stay }) },
+  { name: "Only the men of Alesia attack", wins: null, plan: his({ first: stay, second: stay, third: stay }) },
   { name: "Only the army outside attacks", wins: false, plan: his({ besieged: stay }) },
   { name: "Nobody moves", wins: false, plan: his({ "": stay }) },
 ];

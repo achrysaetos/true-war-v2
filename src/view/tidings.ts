@@ -9,7 +9,7 @@ import type { UnitMoment } from "./footage.ts";
 export interface Tiding extends Turning { title: string }
 
 /** Weights, on the camera's own scale: a leader struck down, and the one who commands them all, a wing that has run, a blow to a side or a back, the great lines, an army caught on every side, and the end. */
-const FALL = 0.85, COMMANDER = 0.93, RUN = 0.85, SIDE = 0.9, BACK = 0.93, LINES = 0.92, TRAP = 0.95, END = 1;
+const FALL = 0.85, COMMANDER = 0.93, FELL = 0.94, RUN = 0.85, SIDE = 0.9, BACK = 0.93, LINES = 0.92, BEASTS = 0.94, TRAP = 0.95, END = 1;
 /** Seconds after which each general is named. */
 const PRESENTED = [6, 14];
 /** The lines have met once each side fights with this share of the smaller army's foot. */
@@ -98,7 +98,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     // beasts and chariots strike once, and that is what everyone waits for
     if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him] of [[me, foe], [foe, me]] as const) {
       const mine = divisions[one.division];
-      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, at, one.side, SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
+      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, at, one.side, rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
     }
     if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe)) {
       // foot that comes up long after the rest have met changes the battle
@@ -158,7 +158,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   });
   for (const { name, unit, second } of rec.falls) {
     const { side, division } = cards[unit], general = armies[side].general === name;
-    add(second, spot(second, (u) => u.unit === unit), side, general ? COMMANDER : FALL, `${name} is struck down`, { about: division, fell: true, lasts: true, man: unit, tale: general ? 0.9 : 0.5 });
+    add(second, spot(second, (u) => u.unit === unit), side, general ? FELL : FALL, `${name} is struck down`, { about: division, fell: true, lasts: true, man: unit, tale: general ? 0.9 : 0.5 });
   }
   for (let s = 0; s < rec.units.length; s += 5) {
     const row = rec.units[s], fighting = [0, 1].map((side) => row.reduce((n, u, i) => n + (cards[i].side === side && foot(i) && u.contact > 0 ? cards[i].count : 0), 0));
@@ -167,7 +167,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       const [one, other] = [first!.unit, first!.foe].map((u) => divisions[cards[u].division]);
       add(began, spot(began, (u) => u.unit === first!.unit), one.side, LINES, `${called(one.name)} ${verb(one.name, "meet")} ${called(other.name)}, and the main battle begins`, { about: cards[first!.unit].division, tale: 0.8 });
     }
-    if (Math.min(...fighting) > least * MET && !found.some((n) => (n.fell || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) add(s, spot(s, (u) => u.contact > 0 && foot(u.unit)), 0, LINES, "The two lines of foot meet, and the main battle begins", { whole: true, tale: 0.8 });
+    if (Math.min(...fighting) > least * MET && !found.some((n) => (n.fell || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) add(s, spot(s, (u) => u.contact > 0 && foot(u.unit)), 0, LINES, "The foot of the two armies meet, and the main battle begins", { whole: true, tale: 0.8 });
     if (told.has("lines")) for (const side of [0, 1]) {
       const states = course.frames[Math.min(course.frames.length - 1, Math.round(s / K / course.step))], of = (hit: string) => states.filter((u, i) => cards[i].side === side && foot(i) && u.hit === hit).length;
       const before = states.filter((u, i) => cards[i].side === side && foot(i) && u.doing === "fight" && u.hit !== "rear").length;
@@ -184,7 +184,8 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
 
   function rides(unit: number): boolean {
-    return rec.roster.kinds[cards[unit].kind].mounted && units[unit].kind !== "camels";
+    const { mounted, drives } = rec.roster.kinds[cards[unit].kind];
+    return mounted && !drives && units[unit].kind !== "camels";
   }
   function loose(unit: number): boolean {
     // camels carry arrows and strike nobody

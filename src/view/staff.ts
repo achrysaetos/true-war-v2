@@ -7,8 +7,8 @@ import { DRESS } from "./dress.ts";
 import { Action, NOBODY, WORDS } from "./footage.ts";
 import type { Trunks } from "./trunks.ts";
 
-/** Metres behind his men at which a leader rides, and seconds on each side over which his way is smoothed. */
-const BEHIND = 4, EASE = 2;
+/** Metres behind his men at which a leader rides, and seconds on each side over which his way is smoothed, and his ride round them when they turn about. */
+const BEHIND = 4, EASE = 2, ROUND = 4;
 /** A leader falls with his men when they are driven from the field with less than this share of them left, unless he commands the army on foot: then he does not outlive their line. */
 const CUT_DOWN = 0.4;
 const ABLE = 0, DEAD = 2, AWAY = 3, WITH_SHIELD = 3 << 30;
@@ -56,8 +56,13 @@ export class Staff {
     this.leaders.forEach(({ unit }, k) => {
       const fell = fates[k], t = Math.min(second, fell), s = at(unit, t), was = at(unit, Math.max(0, t - EASE)), next = at(unit, t + EASE);
       const x = (was.at.x + 2 * s.at.x + next.at.x) / 4, y = (was.at.y + 2 * s.at.y + next.at.y) / 4, vx = next.at.x - was.at.x, vy = next.at.y - was.at.y, far = Math.hypot(vx, vy) / (2 * EASE);
-      const back = s.depth / 2 + BEHIND, foot = Math.PI / 2 - s.facing, face = foot + turn(foot, far > 0.4 ? Math.atan2(vx, vy) : foot) * clamp(far), w = (first + k) * WORDS, dead = second >= fell;
-      [F[w], F[w + 1]] = trunks.beside(x - Math.cos(s.facing) * back, y - Math.sin(s.facing) * back, 0.7);
+      const foot = Math.PI / 2 - s.facing, face = foot + turn(foot, far > 0.4 ? Math.atan2(vx, vy) : foot) * clamp(far), w = (first + k) * WORDS, dead = second >= fell;
+      let [backX, backY] = [0, 0];
+      for (let k = -ROUND; k <= ROUND; k++) {
+        const { facing, depth } = at(unit, Math.max(0, t + k)), back = (depth / 2 + BEHIND) / (2 * ROUND + 1);
+        (backX += Math.cos(facing) * back), (backY += Math.sin(facing) * back);
+      }
+      [F[w], F[w + 1]] = trunks.beside(x - backX, y - backY, 0.7);
       const act = dead ? (second > fell + 1.2 ? Action.Lie : Action.Fall) : s.doing === "rout" ? Action.Flee : far > 3 ? Action.Run : far > 0.4 ? Action.Walk : Action.Stand;
       words[w + 2] = (Math.round((face / (2 * Math.PI)) * 256) & 255) | (act << 8) | ((dead ? DEAD : s.doing === "gone" ? AWAY : ABLE) << 24);
       words[w + 3] = (WITH_SHIELD | 230) >>> 0;

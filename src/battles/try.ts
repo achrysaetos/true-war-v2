@@ -2,12 +2,14 @@
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { simulate } from "../rules/simulate.ts";
-import type { Plan, Vec } from "../shared/types.ts";
+import { clock } from "../shared/moment.ts";
+import type { Plan } from "../shared/types.ts";
+import { v } from "./drawn-up.ts";
 import { nudge, redraw, trialsOf } from "./trials.ts";
 
 const once = process.argv.includes("--once");
 const { scenario, trials, groups } = await trialsOf(process.argv[2] ?? "cannae", process.argv.includes("--other"));
-const shifts: Vec[] = [{ x: 0, y: 15 }, { x: 0, y: -15 }, { x: 15, y: 0 }, { x: -15, y: 0 }];
+const shifts = [v(0, 15), v(0, -15), v(15, 0), v(-15, 0)];
 const fight = (plan: Plan) => simulate(scenario, [plan, scenario.armies[1].plan]).outcome;
 const COPIES = 20;
 const kept = (plan: Plan, off: number, won: 0 | 1 | null) => Array.from({ length: COPIES }, (_, i) => fight(redraw(plan, i + 1, off)).winner === won).filter(Boolean).length;
@@ -17,7 +19,7 @@ const winner = (w: 0 | 1 | null) => (w === null ? "nobody" : scenario.armies[w].
 function report(n: number): string {
   const { name, wins, plan } = trials[n], { winner: won, time, lost } = fight(plan);
   const main =
-    `${wins === null ? "close      " : (won === 0) === wins ? "as expected" : "SURPRISE   "}  ${name.padEnd(54)} ${winner(won).padEnd(9)} ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}` +
+    `${wins === null ? "close      " : (won === 0) === wins ? "as expected" : "SURPRISE   "}  ${name.padEnd(54)} ${winner(won).padEnd(9)} ${clock(time)}` +
     `  lost ${share(0, lost[0])}% to ${share(1, lost[1])}%`;
   if (once) return main;
   const turned = groups.flatMap(([group, ids]) => shifts.filter((by) => fight(nudge(plan, (id) => ids.test(id), by)).winner !== won).map((by) => `${group} ${by.x},${by.y}`));

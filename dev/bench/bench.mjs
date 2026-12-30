@@ -1,13 +1,11 @@
 // How smoothly the built game runs in a real browser, from the atlas to the end of a battle. `npm run build` first, then
 //   node dev/bench/bench.mjs OUT.json [--battle=cannae] [--channel=chrome] [--size=1440x900] [--dpr=2] [--watch=60] [--headed] [--soft]
 // `--watch` is seconds of film to follow, `--soft` draws without a graphics chip. The game is not changed: the page is wrapped from outside.
-// Playwright has to be installed, for example with `npm install --no-save playwright`.
 import { createReadStream, existsSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { extname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { chromium, soft } from "../browser.mjs";
 const args = process.argv.slice(2), out = args.shift(), option = (name, or) => args.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? or, has = (name) => args.includes(`--${name}`);
 const [width, height] = option("size", "1440x900").split("x").map(Number), battle = option("battle", "cannae"), dist = join(import.meta.dirname, "../../dist");
 const KINDS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
@@ -90,7 +88,6 @@ function watchPage() {
   };
 }
 
-const soft = ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan", "--disable-vulkan-surface", "--disable-gpu-watchdog"];
 const browser = await chromium.launch({ channel: option("channel"), headless: !has("headed"), args: [...(has("soft") ? soft : ["--enable-unsafe-webgpu"]), "--enable-precise-memory-info", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"] });
 const report = { battle, size: [width, height], dpr: Number(option("dpr", "2")), browser: browser.version(), problems: [] };
 const quantile = (all, q) => all.toSorted((a, b) => a - b)[Math.min(all.length - 1, Math.floor(all.length * q))] ?? 0, round = (x) => Math.round(x * 100) / 100;

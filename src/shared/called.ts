@@ -1,3 +1,11 @@
+import type { Kind } from "./types.ts";
+
+/** What a player calls each kind. Those left out are plain from their names. */
+export const KIND: Partial<Record<Kind, string>> = {
+  heavy: "heavy foot", light: "light foot", spears: "spearmen", skirmisher: "skirmishers", cavalry: "horse", lightCavalry: "light horse",
+  horseArcher: "horse archers", lancer: "lancers", bowmen: "archers", pikes: "pikemen",
+};
+
 /** Words that begin a name but are no names themselves. One to a line, so that two battles can add theirs at once. */
 const PLAIN = [
   "(?:First|Third|Fourth|Fifth|Sixth)(?= )",

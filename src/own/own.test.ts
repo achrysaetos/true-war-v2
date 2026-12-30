@@ -50,6 +50,14 @@ test("the enemy is ready for a plain advance, and follows what the player drew f
   assert.deepEqual(battleOf({ ...own, enemy: [order] }).armies[1].plan[0], order);
 });
 
+test("two armies under one general are told apart, and an enemy forgets a target that is no longer there", () => {
+  const own: Own = { ground: grounds[0], hosts: [hostOf("cannae/carthage"), hostOf("trebia/carthage")] }, { armies: [us, them] } = raise(own).scenario;
+  assert.notEqual(us.name, them.name);
+  assert.notEqual(us.general, them.general);
+  const order: Order = { ...them.plan[0], path: [{ x: 300, y: 600 }], target: "own-nobody-1" };
+  assert.deepEqual(raise({ ...own, enemy: [order] }).stands.ruled, [{ unit: order.unit, start: order.start, path: order.path }]);
+});
+
 test("a battle from outside is read whole or not at all", () => {
   const own: Own = { ground: grounds[0], hosts: [hostOf(armies[0]), hostOf(armies[1])] };
   assert.deepEqual(readOwn(JSON.parse(JSON.stringify(own))), own);

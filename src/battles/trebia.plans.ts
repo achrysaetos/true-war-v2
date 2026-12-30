@@ -1,8 +1,8 @@
 import type { Vec } from "../shared/types.ts";
 import { at as place, drawnUp, trebia } from "./trebia.ts";
 import { type Change, drawer, redrawn, type Trial } from "./trials.ts";
+import { v } from "./drawn-up.ts";
 
-const v = (x: number, y: number): Vec => ({ x, y });
 const draw = drawer(trebia), fresh = drawer(trebia, drawnUp);
 const each = (ids: string[], change: (id: string) => Change) => Object.fromEntries(ids.map((id) => [id, change(id)]));
 const from = (id: string) => drawnUp.find((o) => o.unit === id)!.start.at;

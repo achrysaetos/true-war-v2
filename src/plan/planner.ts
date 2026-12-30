@@ -1,8 +1,10 @@
 import "./planner.css";
-import { stands, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
+import { element } from "../app/dom.ts";
+import { stands, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
+import { KIND } from "../shared/called.ts";
 import { clock } from "../shared/moment.ts";
 import { inksOf } from "../view/inks.ts";
 
@@ -13,22 +15,12 @@ const REST = 1.6;
 /** Some of the men, as the line at the foot of the map names them. */
 type Name = { side: Side; name: string; about?: string };
 
-/** What a player calls each kind. Those left out are plain from their names. */
-const KIND: Partial<Record<Kind, string>> = {
-  heavy: "heavy foot", light: "light foot", spears: "spearmen", skirmisher: "skirmishers", cavalry: "horse", lightCavalry: "light horse",
-  horseArcher: "horse archers", lancer: "lancers", bowmen: "archers", pikes: "pikemen",
-};
-
 export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
   host.classList.add("planner");
-  const canvas = document.createElement("canvas");
-  const foot = Object.assign(document.createElement("div"), { className: "foot" });
-  const undo = Object.assign(document.createElement("button"), { textContent: "Undo", onclick: () => step(past, future) });
-  const over = Object.assign(document.createElement("button"), { textContent: "Start over", onclick: startOver });
-  const hint = document.createElement("span");
-  const line = document.createElement("p");
-  line.append(hint);
-  foot.append(undo, over, line);
+  const canvas = element("canvas"), hint = element("span");
+  const undo = element("button", { textContent: "Undo", onclick: () => step(past, future) });
+  const over = element("button", { textContent: "Start over", onclick: startOver });
+  const foot = element("div", { className: "foot" }, undo, over, element("p", {}, hint));
   host.append(canvas, foot);
 
   const ink = canvas.getContext("2d")!;
@@ -121,7 +113,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const tell = () => {
     hint.replaceChildren(...words().flatMap((word) => {
       if (typeof word === "string") return [word];
-      const name = Object.assign(document.createElement("b"), { className: `side-${word.side}`, textContent: word.name });
+      const name = element("b", { className: `side-${word.side}`, textContent: word.name });
       return word.about ? [name, `. ${word.about}. `] : [name];
     }));
     undo.disabled = !past.length;
