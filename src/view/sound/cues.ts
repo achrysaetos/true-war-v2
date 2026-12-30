@@ -96,7 +96,7 @@ export const CUES: Record<Happening["kind"], (h: Happening, scene: Scene) => Cue
   flank: (h, scene) => turned(scene, h, 0.9),
   rear: (h, scene) => turned(scene, h, 1),
   volley: (h, scene) => {
-    const { people, side } = scene.units[h.unit], weapon = people === "balearic" ? "sling" : "javelin";
+    const { people, side } = scene.units[h.unit], weapon = people.startsWith("balearic") ? "sling" : "javelin";
     const small = { voice: "small", side, rank: RANK.small } as const;
     return [
       { ...small, sound: `volley.${weapon}`, at: h.at, loud: 0.8 },
@@ -172,7 +172,7 @@ export function soundsFor({ units }: Scenario): Wanted {
   const horns = (call: Call, of = people()) => of.map((p) => `horn.${p.horn(call)}.${call}` as const);
   const chiefs = ([0, 1] as const).map((side) => peopleOf(units[trumpeter(units, side)].people));
   const armies: Armies = [[...new Set(people(0).map((p) => p.cry))], [...new Set(people(1).map((p) => p.cry))]];
-  const slings = units.some((u) => u.people === "balearic"), darts = units.some((u) => u.people !== "balearic");
+  const slings = units.some((u) => u.people.startsWith("balearic")), darts = units.some((u) => !u.people.startsWith("balearic"));
   const names: SoundName[] = [
     "openAir", "wind", "river", "pencil", "pencilTick", "settle.foot", "settle.horse", ...horns("advance", chiefs), "march", "tramp.tight", "tramp.loose", "hoovesFar",
     ...horns("charge"), ...cries.map((c) => `cry.${c}` as const), "crash.foot", "crash.horse", ...LOOPS, "dismay", ...cries.map((c) => `cheer.${c}` as const),

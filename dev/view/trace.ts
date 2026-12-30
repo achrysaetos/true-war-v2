@@ -1,7 +1,7 @@
 // Runs the camera and the words over a whole battle without drawing it: `node dev/view/trace.ts [battle] [plan]`.
 // Prints how long the film is, what happens (*) and when it is told (>), and where the camera is.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, and "idle" the seconds of a near shot in which nobody fights there though others fight.
-import { battles } from "../../src/battles/all.ts";
+import { every } from "../../src/battles/all.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
