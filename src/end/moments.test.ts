@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Happening, Recording, Scenario, Side, UnitState } from "../shared/types.ts";
-import { moments, tell, type Words } from "./moments.ts";
+import { moments, nameOf, tell, type Words } from "./moments.ts";
 
 /** Two horse and two foot against three foot and a horse, 80 metres apart in a row. */
 const names: [Side, string][] = [[0, "Horse"], [0, "Gauls"], [1, "Legion 1"], [1, "Legion 2"], [1, "Legion 3"], [1, "Roman horse"]];
 const units = names.map(([side, name]) => ({ id: name, side, name, kind: name.endsWith("orse") ? ("cavalry" as const) : ("heavy" as const), people: "", men: name.endsWith("orse") ? 200 : 600 }));
-const scenario = { units, armies: [{ name: "Carthage" }, { name: "Rome" }] } as unknown as Scenario;
+const scenario = { units, armies: [{ name: "Carthage", strength: 8000 }, { name: "Rome", strength: 20000 }] } as unknown as Scenario;
 const at = (unit: number) => ({ x: unit * 80, y: 0 });
 const happen = (time: number, kind: Happening["kind"], unit: number, foe = -1): Happening => ({ time, kind, unit, foe, at: at(unit) });
 
@@ -25,54 +25,54 @@ function battle(winner: Side | null, fights: Fight[], happenings: Happening[], m
   );
   return { step: 1, frames, happenings, outcome: { winner, time: 200, why: "", lost: [0, 0] } };
 }
-const read = (words: Words) => words.map((w) => (typeof w === "number" ? units[w].name : w)).join("");
+const read = (words: Words) => words.map((w) => (typeof w === "number" ? nameOf(scenario, w) : w)).join("");
 const story = (r: Recording) => moments(scenario, r).map((m) => { const { what, then } = tell(scenario, m); return [m.time, `${read(what)} ${read(then)}`.trim()]; });
 
 const PINNED: Fight[] = [[1, 2, "front", 20, 109], [0, 2, "rear", 100, 109]];
 
 test("a blow from behind outweighs the longer fight in front, and is credited with those who ran after it", () => {
   const r = battle(0, PINNED, [happen(109, "break", 2), happen(112, "break", 3), happen(120, "break", 4)]);
-  assert.deepEqual(story(r), [[100, "Horse struck Legion 1 from behind. 3 of the 4 units of Rome broke within 20 seconds."]]);
+  assert.deepEqual(story(r), [[100, "the horse struck the legion 1 from behind. About 18,000 of Rome's 20,000 men broke within 20 seconds."]]);
 });
 
 test("the fight that set the striker free is told first", () => {
   const r = battle(0, [...PINNED, [0, 5, "front", 10, 40]], [happen(40, "break", 5), happen(109, "break", 2), happen(112, "break", 3)]);
   assert.deepEqual(story(r), [
-    [40, "Horse beat Roman horse face to face. Roman horse broke after 30 seconds."],
-    [100, "Horse struck Legion 1 from behind. 2 of the 4 units of Rome broke within 12 seconds."],
+    [40, "the horse beat the Roman horse face to face. the Roman horse broke after 30 seconds."],
+    [100, "the horse struck the legion 1 from behind. About 12,000 of Rome's 20,000 men broke within 12 seconds."],
   ]);
 });
 
 test("a ring that closes slowly is one moment, shown when most of those who closed it are at work", () => {
   const r = battle(0, [[0, 2, "rear", 60, 90], [1, 3, "rear", 80, 110]], [happen(90, "break", 2), happen(110, "break", 3)]);
-  assert.deepEqual(story(r), [[80, "Horse and Gauls struck Legion 1 and Legion 2 from behind. 2 of the 4 units of Rome broke within 50 seconds."]]);
+  assert.deepEqual(story(r), [[80, "the horse and the Gauls struck the legion 1 and the legion 2 from behind. About 12,000 of Rome's 20,000 men broke within 50 seconds."]]);
 });
 
 test("horse beaten on a wing are not mixed with the foot struck soon after", () => {
   const r = battle(0, [[0, 5, "flank", 60, 70], [1, 4, "flank", 75, 90]], [happen(70, "break", 5), happen(90, "break", 4)]);
-  assert.deepEqual(story(r), [[75, "Gauls struck Legion 3 in the flank. Legion 3 broke after 15 seconds."]]);
+  assert.deepEqual(story(r), [[75, "the Gauls struck the legion 3 in the flank. the legion 3 broke after 15 seconds."]]);
 });
 
 test("a side attack beaten off long before is not what broke a unit", () => {
   const r = battle(0, [[0, 2, "flank", 10, 30], [1, 2, "front", 40, 100]], [happen(100, "break", 2)]);
-  assert.deepEqual(story(r), [[100, "Gauls beat Legion 1 face to face. Legion 1 broke after 60 seconds."]]);
+  assert.deepEqual(story(r), [[100, "the Gauls beat the legion 1 face to face. the legion 1 broke after 60 seconds."]]);
 });
 
 test("the winner's own broken units decided nothing", () => {
   const r = battle(1, [[0, 2, "flank", 20, 30], [3, 1, "front", 50, 51]], [happen(30, "break", 2), happen(50, "charge", 3, 1), happen(51, "break", 1)]);
-  assert.deepEqual(story(r), [[50, "Legion 2 charged Gauls head on. Gauls broke at once."]]);
+  assert.deepEqual(story(r), [[50, "the legion 2 charged the Gauls head on. the Gauls broke at once."]]);
 });
 
 test("a battle in which nobody broke points at the enemy who nearly did, and at whoever hurt him", () => {
   const shaken = [0.1, 1, 0.6, 0.3, 1, 1];
-  assert.deepEqual(story(battle(null, [[0, 3, "front", 0, 200]], [], shaken)), [[0, "Horse came close to breaking Legion 2."]]);
-  assert.deepEqual(story(battle(null, [], [], shaken)), [[0, "Legion 2 came close to breaking."]]);
+  assert.deepEqual(story(battle(null, [[0, 3, "front", 0, 200]], [], shaken)), [[0, "the horse came close to breaking the legion 2."]]);
+  assert.deepEqual(story(battle(null, [], [], shaken)), [[0, "the legion 2 came close to breaking."]]);
   assert.deepEqual(story(battle(null, [], [])), []);
 });
 
 test("a charge that breaks a unit between two frames is known from the news, and one nobody saw from the rules", () => {
-  assert.deepEqual(story(battle(0, [], [happen(48, "charge", 0, 2), happen(50, "break", 2, 0)])), [[48, "Horse charged Legion 1 head on. Legion 1 broke after 2 seconds."]]);
-  assert.deepEqual(story(battle(0, [], [happen(50, "break", 2, 0)])), [[50, "Horse broke Legion 1."]]);
+  assert.deepEqual(story(battle(0, [], [happen(48, "charge", 0, 2), happen(50, "break", 2, 0)])), [[48, "the horse charged the legion 1 head on. the legion 1 broke after 2 seconds."]]);
+  assert.deepEqual(story(battle(0, [], [happen(50, "break", 2, 0)])), [[50, "the horse broke the legion 1."]]);
 });
 
 test("a unit that has run since is not said to have broken anyone", () => {
@@ -87,11 +87,11 @@ test("arrows are shown while most of the archers shoot, and foot who give ground
   const doing = (from: number, to: number, what: UnitState["doing"]) => r.frames.slice(from, to).forEach((f) => pairs.forEach(([u, foe]) => Object.assign(f[u], { doing: what, foe })));
   doing(40, 61, "shoot");
   r.frames.slice(61, 81).forEach((f) => Object.assign(f[0], { doing: "shoot", foe: 3 }));
-  assert.deepEqual(story(r), [[60, "Gauls and Horse shot down Legion 1 and Legion 2. 2 of the 4 units of Rome broke within 40 seconds."]]);
+  assert.deepEqual(story(r), [[60, "the Gauls and the horse shot down the legion 1 and the legion 2. About 12,000 of Rome's 20,000 men broke within 40 seconds."]]);
 
   const back = battle(0, [], [happen(60, "break", 2, 1)]);
   back.frames.slice(40, 61).forEach((f) => Object.assign(f[1], { doing: "fallBack", foe: 2 }));
-  assert.match(String(story(back)[0][1]), /^Gauls beat Legion 1 face to face/);
+  assert.match(String(story(back)[0][1]), /^the Gauls beat the legion 1 face to face/);
 });
 
 test("the same units are not told twice, and nothing after the end counts", () => {
@@ -108,4 +108,21 @@ test("units of one name are named once", () => {
   const r = battle(0, [[0, 2, "rear", 60, 70], [1, 3, "rear", 60, 70]], [happen(70, "break", 2), happen(70, "break", 3)]);
   const same = { ...scenario, units: units.map((u, i) => (i === 3 ? { ...u, name: "Legion 1" } : u)) };
   assert.equal(tell(same, moments(same, r)[0]).what.length, 6);
+});
+
+test("a wing is named once, however many of its units took part", () => {
+  const r = battle(0, [[0, 2, "rear", 60, 70], [1, 3, "rear", 60, 70]], [happen(70, "break", 2), happen(70, "break", 3)]);
+  const winged = { ...scenario, groups: { foot: { name: "Right legions" } }, units: units.map((u, i) => (i === 2 || i === 3 ? { ...u, group: "foot" } : u)) } as Scenario;
+  const { what, then } = tell(winged, moments(winged, r)[0]), say = (words: Words) => words.map((w) => (typeof w === "number" ? nameOf(winged, w) : w)).join("");
+  assert.equal(`${say(what)} ${say(then)}`, "the horse and the Gauls struck the right legions from behind. the right legions broke after 10 seconds.");
+});
+
+test("whoever broke the unit of the general is told before a larger body, once his army gave up for want of him", () => {
+  const fights: Fight[] = [[0, 5, "front", 20, 40], [1, 2, "flank", 60, 70], [1, 3, "flank", 120, 130]];
+  const r = battle(0, fights, [happen(40, "break", 5), happen(70, "break", 2), happen(130, "break", 3)]);
+  const wide = { ...scenario, units: units.map((u, i) => (i === 4 ? { ...u, men: 4000 } : u)) };
+  const kept = { ...wide, armies: [wide.armies[0], { ...wide.armies[1], general: "Paullus" }], groups: { horse: { name: "Roman horse", leader: { name: "Paullus", with: "Roman horse" } } } } as Scenario;
+  assert.ok(!moments(wide, r).some((m) => m.broken.includes(5)));
+  const found = moments(kept, r).find((m) => m.broken.includes(5))!;
+  assert.match(String(tell(kept, found).then.at(-1)), /Paullus fell with them\.$/);
 });

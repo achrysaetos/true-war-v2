@@ -3,6 +3,7 @@ import { duration } from "../shared/moment.ts";
 import { heads, type Recording, type Scenario, type Unit, type UnitState, type Vec } from "../shared/types.ts";
 import { cornerOf } from "./corner.ts";
 import { Dry } from "./dry.ts";
+import { Trunks } from "./trunks.ts";
 import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
 import { FOOT, HORSE, mannerOf, RANGE, type Manner } from "./people.ts";
@@ -44,6 +45,8 @@ const MEET = 1.4, HEAVE = 2.2;
 const POINTS = 4.2, LEVEL = 5, PICK = 13, INSIDE = 0.15;
 /** Metres that elephants and chariots press on into the ranks before them, and most metres from the front of a body to the middle of its first rank. */
 const INTO = 5, FRONT = 2.5;
+/** Ranks by which each file of a wedge stands behind the one nearer the middle: version 1's own. */
+const SWEPT = 0.5;
 /** How far men stand from their places, as shares of the room each has: version 1's own. */
 const STRAY = [0.1, 0.12];
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
@@ -175,9 +178,12 @@ export class Drill {
   private readonly height: number;
   private readonly corner: Vec;
   private readonly dry: Dry;
+  private readonly trunks: Trunks;
   private course!: Recording;
 
-  constructor(scenario: Scenario) {
+  /** `trees` as in `Scenery`. */
+  constructor(scenario: Scenario, trees: Float32Array = new Float32Array()) {
+    this.trunks = new Trunks(trees);
     const k = (this.scale = scenario.scale), roll = musterRoll(scenario);
     this.width = scenario.ground.width * k;
     this.height = scenario.ground.height * k;
@@ -395,13 +401,21 @@ export class Drill {
   }
   /** Fills a company's files from the front with these men, rank by rank. */
   private fill(b: Body, c: Company, men: number[]): void {
-    const { files } = b.plan;
-    men.forEach((i, k) => {
-      const rank = Math.floor(k / files), row = Math.min(files, men.length - rank * files);
-      this.along[i] = ((k % files) - (row - 1) / 2) * b.file;
-      this.deep[i] = rank;
-    });
+    let i = 0;
+    for (const row of this.places(b, men.length)) for (const [along, deep] of row) (this.along[men[i]] = along), (this.deep[men[i++]] = deep);
     c.lost = 0;
+  }
+  /** The places of so many men of one company, row by row from the front and each row from left to right: metres from the middle, and how many ranks deep. */
+  private places(b: Body, men: number): [along: number, deep: number][][] {
+    const { files } = b.plan;
+    if (!b.unit.wedge) return Array.from({ length: Math.ceil(men / files) }, (_, deep) => Array.from({ length: Math.min(files, men - deep * files) }, (_, k, row = Math.min(files, men - deep * files)) => [(k - (row - 1) / 2) * b.file, deep]));
+    // each file stands back from the one nearer the middle, and is as much shorter, so that the rear is level
+    const back = Array.from({ length: files }, (_, f) => Math.abs(f - (files - 1) / 2) * SWEPT), rear = [...back], rows: [number, number][][] = [];
+    for (let n = 0; n < men; n++) {
+      const f = rear.indexOf(Math.min(...rear)), deep = rear[f]++;
+      (rows[Math.floor(deep)] ??= []).push([(f - (files - 1) / 2) * b.file, deep]);
+    }
+    return rows.map((row) => row.sort((p, q) => p[0] - q[0]));
   }
   /** Where a company is gone, the ones behind it move up. */
   private close(b: Body): void {
@@ -478,7 +492,7 @@ export class Drill {
     const goes = m.line === 0 && deep < 2 ? out * (0.9 + 0.1 * this.strayX[i]) : 0;
     const side = this.aside(b, m) + this.along[i] + this.strayX[i] * STRAY[0] * fray * b.file, ahead = m.ahead + goes + s.depth / 2 - m.line * b.plan.back - deep * b.rank - Math.min(b.rank / 2, FRONT) + this.strayY[i] * STRAY[1] * fray * b.rank;
     const c = Math.cos(s.facing), n = Math.sin(s.facing);
-    return [s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side];
+    return this.trunks.beside(s.at.x + c * ahead + n * side, s.at.y + n * ahead - c * side, roomOf(b.manner));
   }
 
   /** Goes on to the next frame and says what happened on the way. */
@@ -645,7 +659,7 @@ export class Drill {
   private reform(b: Body, s: UnitState, t: number): void {
     b.slotted = t;
     b.settled = false;
-    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y, { abreast, files } = b.plan;
+    const c = Math.cos(s.facing), n = Math.sin(s.facing), ax = s.at.x, ay = s.at.y, { abreast } = b.plan;
     const ahead = (i: number): number => (this.x[i] - ax) * c + (this.y[i] - ay) * n, side = (i: number): number => (this.x[i] - ax) * n - (this.y[i] - ay) * c;
     const men = b.companies.map((): number[] => []), mean = (of: number[], where: (i: number) => number): number => of.reduce((sum, i) => sum + where(i), 0) / of.length;
     for (const i of b.living) men[this.in[i]].push(i);
@@ -654,7 +668,8 @@ export class Drill {
     for (let line = 0; line * abreast < order.length; line++) order.slice(line * abreast, (line + 1) * abreast).sort((p, q) => p.side - q.side).forEach(({ m }, column) => ((m.line = line), (m.column = column)));
     for (const { m, of } of order) {
       of.sort((p, q) => ahead(q) - ahead(p));
-      this.fill(b, m, Array.from({ length: Math.ceil(of.length / files) }, (_, k) => of.slice(k * files, (k + 1) * files).sort((p, q) => side(p) - side(q))).flat());
+      let from = 0;
+      this.fill(b, m, this.places(b, of.length).flatMap((row) => of.slice(from, (from += row.length)).sort((p, q) => side(p) - side(q))));
     }
   }
 
@@ -697,6 +712,7 @@ export class Drill {
         const free = ASIDE.find((a) => [0.4, 1].every((k) => this.dry.at(wasX + ((wx * Math.cos(a) - wy * Math.sin(a)) / v) * AHEAD * k, wasY + ((wy * Math.cos(a) + wx * Math.sin(a)) / v) * AHEAD * k))) ?? Math.PI;
         if (free) [wx, wy] = [wx * Math.cos(free) - wy * Math.sin(free), wy * Math.cos(free) + wx * Math.sin(free)];
       }
+      [wx, wy] = this.trunks.round(wasX, wasY, wx, wy, roomOf(m));
       this.go(i, wx * wake, wy * wake, m.run * 1.25, m, null, wake > 0 ? (m.drives ? Action.Rampage : Action.Flee) : Action.Backstep, t);
       // nobody is carried over the edge by his own speed
       if (this.dry.at(wasX, wasY) && !this.dry.at(this.x[i], this.y[i])) (this.x[i] = wasX), (this.y[i] = wasY), (this.vx[i] = this.vy[i] = 0);
@@ -721,6 +737,7 @@ export class Drill {
     if (v < 0.12) this.vx[i] = this.vy[i] = v = 0;
     this.x[i] += this.vx[i] * this.dt;
     this.y[i] += this.vy[i] * this.dt;
+    if (this.trunks.any) [this.x[i], this.y[i]] = this.trunks.out(this.x[i], this.y[i], roomOf(m));
     // a horse goes where it looks, a man may side-step
     const look = face === null || (rides && v > 2 && act !== Action.Guard) ? (v > 0.6 ? Math.atan2(this.vx[i], this.vy[i]) : this.yaw[i]) : face;
     let by = look - this.yaw[i];
@@ -866,12 +883,14 @@ export class Drill {
         words[w + 5] = this.since[i];
       }
     });
-    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), this.fates);
+    this.staff.write(words, this.of.length, t, RATE, (unit, second) => this.stood(unit, second), this.fates, this.trunks);
   }
 }
 
 /** Metres from which a unit lets its missiles go. */
 const reachOf = (b: Body): number => RANGE[b.manner.throws ?? Means.Javelin]!;
+/** Metres from the middle of a man, or of his horse, to a trunk he passes. */
+const roomOf = ({ mounted }: Manner): number => (mounted ? 0.7 : 0.35);
 /** Whether a man still has his shield, or whether an elephant has lost its driver, as the shaders read it. */
 const hands = (dropped: boolean, { drives }: Manner): number => (drives ? (dropped ? 1 : 0) : dropped ? 0 : 3);
 const flightOf = (far: number, means: number): number => Math.max(4, Math.round((far / FLIES[means]!) * RATE));

@@ -3,8 +3,8 @@
  * that draws or sounds reads it.
  */
 
-import type { Drives } from "./dress.ts";
 import type { Land } from "../ground/land.ts";
+import type { Drives } from "./dress.ts";
 import type { LandName } from "../ground/lands.ts";
 
 export const NOBODY = 0xffffffff;
@@ -55,6 +55,8 @@ export interface Scenery {
   longest: number;
   /** Where units stand in both armies' own plans. Farms and trees keep clear of them. */
   posts: Point[];
+  /** The trees of the high forest, three numbers each: x, y and metres from the middle of the trunk to its bark. Men go round them. */
+  trees: Float32Array;
   ground: Pick<Land, "size" | "grown" | "walls" | "works" | "cover" | "springs"> & Partial<Pick<Land, "river" | "sea" | "fog" | "north" | "dust" | "wet" | "latitude" | "season" | "wind">> & {
     /** Whose looks it has, from land/places. */
     land?: LandName;
