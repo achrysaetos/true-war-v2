@@ -42,8 +42,8 @@ const plan = (side: Side, order: (id: string, x: number) => { way: Place[]; back
 export const MIDDLE = 163;
 /** The two thin tribes follow a little behind. Beside them the inner tribes bear outward, past the best men of the King, so that both wings strike his weaker ones together. */
 const miltiades = plan(0, (id, x) => {
-  const out = id.startsWith("inner") ? Math.sign(x - MIDDLE) * 40 : 0;
-  return { way: [[x + out, -600], [x + out, -170]], back: id === "leontis" || id === "antiochis" ? 90 : 0 };
+  const thin = id === "leontis" || id === "antiochis", out = thin ? 0 : Math.sign(x - MIDDLE) * (id.startsWith("inner") ? 46 : 5);
+  return { way: [[x + out, -600], [x + out, -170]], back: thin ? 120 : 0 };
 });
 /** The line stands in its place and shoots. */
 const datis = plan(1, () => ({ way: [] }));

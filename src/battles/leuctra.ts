@@ -33,24 +33,24 @@ const plan = (side: Side, ways: Record<string, Place[]>, posts: Record<string, P
   placed.flatMap(({ unit, at: place, facing, width }): Order[] =>
     unit.side === side ? [{ unit: unit.id, start: { at: unit.id in posts ? at(...posts[unit.id]) : place, facing, width }, path: ways[unit.id].map((p) => at(...p)) }] : []);
 
-/** All the weight on the left, against the king himself. The horse waits before that flank for his horse, the Sacred Band comes behind the column's left shoulder, and the right hangs back from the longer line. */
+/** All the weight on the left, against the king himself, with the Sacred Band beside it. The horse opens the battle and comes back to the column's open flank. The right hangs back in steps, each part farther than the last. */
 const epaminondas = plan(0, {
-  horse: [],
-  thebans: [[250, -190]],
-  band: [[308, -190]],
+  horse: [[250, -20], [430, 60]],
+  thebans: [[228, -190]],
+  band: [[300, -190]],
   near: [],
   far: [],
-}, { horse: [420, 60], band: [390, 177], near: [205, 335], far: [88, 365] });
+}, { band: [338, 134], near: [188, 230], far: [18, 368] });
 /** The horse first, then the whole line, with the first regiment reaching round the Theban flank. */
 const cleombrotus = plan(1, {
   "laconian-horse": [[250, 60]],
   "first-mora": [[400, -60], [420, 80], [330, 110]],
   king: [[260, 130]],
   morai: [[186, 130]],
-  "allies-right-1": [[-50, 200]],
-  "allies-right-2": [[75, 200]],
-  "allies-left-1": [[-300, 260], [-60, 300]],
-  "allies-left-2": [[-175, 240], [0, 240]],
+  "allies-right-1": [[-50, 130]],
+  "allies-right-2": [[75, 130]],
+  "allies-left-1": [[-302, 130]],
+  "allies-left-2": [[-176, 130]],
   "allied-horse": [[-420, 200], [-200, 380], [30, 330]],
   hired: [[-420, 60], [-200, 200]],
   phocians: [[-460, 20], [-240, 160]],
