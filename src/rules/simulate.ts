@@ -970,11 +970,12 @@ class Battle {
         b.fx = trim(x / size);
         b.fy = trim(y / size);
       }
+      // Counted from here, for the room it makes and the step it takes can cancel each other.
+      const [ox, oy] = [b.x, b.y];
       if (this.ways && b.fled < 0) this.fit(b, this.ways);
       const wish = length(b.vx, b.vy) * TICK;
       if (!wish) continue;
       const pace = b.fled >= 0 ? 1 : this.footing(b, b.x, b.y) || 1;
-      const [ox, oy] = [b.x, b.y];
       this.shift(b, b.vx * TICK * pace, b.vy * TICK * pace);
       const moved = length(b.x - ox, b.y - oy);
       b.run += moved;
