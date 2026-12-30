@@ -24,8 +24,8 @@ function way(land: LandName, from: Point, to: Point, shut: (p: Point) => boolean
 }
 
 for (const name of names)
-  test(`${name}: heights pass through their points, and areas have few corners`, () => {
-    const land = LANDS[name], { size, cell, unit, heights } = land, first = heights.split(" ", 2).map(Number), height = heightsOf(land);
+  test(`${name}: heights pass through their points, and areas have few corners`, async () => {
+    const land = LANDS[name], { size, cell, unit } = land, { heights } = await land.heights(), first = heights.split(" ", 2).map(Number), height = heightsOf(land, heights);
     assert.ok(Math.abs(height(-size[0] / 2 + cell, -size[1] / 2) - first[1] * unit) < 1e-9);
     const ground = groundOf(name, 3.6, 500, 300);
     assert.ok(ground.areas.reduce((n, a) => n + a.outline.length, 0) < 700);

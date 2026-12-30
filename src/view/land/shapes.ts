@@ -94,8 +94,12 @@ export class Folder {
   }
 }
 
-/** Three cuts of each model: for beside it, for a stone's throw, and for the map. */
-export type Cut = 0 | 1 | 2;
+/** Four cuts of each model: for beside it, for a stone's throw, for the map, and for a forest tree a dozen points high on it. Anything else looks the same in the last two. */
+export type Cut = 0 | 1 | 2 | 3;
+/** The last cut of a model that differs from the one before it. */
+export const roughest = (model: Model): Cut => (grows(model) ? 3 : 2);
+/** Whether a model is a forest tree, of which there are thousands at once. */
+const grows = (kind: string): boolean => (GROWTH[kind]?.tall ?? 0) > 12 && kind !== "poplar";
 
 /** Trees of the high forest are named by their trunk: at size 1 it measures `HIGH` metres from its middle to its bark. */
 export const HIGH = 0.25;
@@ -123,12 +127,12 @@ const GROWTH: Record<string, Growth> = {
 
 function tree(kind: string, seed: number, cut: Cut): Folder {
   const g = GROWTH[kind]!, f = new Folder(seed * 31 + kind.length * 7), crown = g.crown(f), total = crown.reduce((s, [, r]) => s + r[0] * r[2], 0);
-  if (g.bole) {
+  if (g.bole && cut < 3) {
     const top: V3 = [f.r(-0.3, 0.3), f.r(-0.3, 0.3), g.bole], sides = cut === 0 ? 8 : cut === 1 ? 5 : 3;
     const bark = g.bark ?? Stuff.Bark;
     f.tube([0, 0, -0.4], [top[0] * 0.3, top[1] * 0.3, g.bole * 0.45], g.thick * 1.35, g.thick * 0.95, sides, bark);
     f.tube([top[0] * 0.3, top[1] * 0.3, g.bole * 0.45], top, g.thick * 0.95, g.thick * 0.8, sides, bark);
-    if (cut < 2 && g.tall > 12 && kind !== "poplar") {
+    if (cut < 2 && grows(kind)) {
       // a forest tree keeps its stem to the top, and limbs leave it on the way up
       const tip = crown[1]![0], on = (k: number): V3 => add(top, mul(sub(tip, top), k));
       f.tube(top, tip, g.thick * 0.8, g.thick * 0.12, cut === 0 ? 6 : 3, bark);
@@ -136,7 +140,7 @@ function tree(kind: string, seed: number, cut: Cut): Folder {
     } else if (cut < 2) for (const [c] of crown) f.tube(top, c, g.thick * 0.5, g.thick * 0.12, cut === 0 ? 5 : 3, bark);
   }
   // a wood is thousands of trees, so from afar only the bulk of each crown is drawn, a little fuller
-  const bulk = g.tall > 12 && kind !== "poplar" && cut === 2;
+  const bulk = grows(kind) && cut >= 2;
   for (const [c, r] of bulk ? crown.slice(0, 3).map(([c, r]): [V3, V3] => [c, mul(r, 1.3)]) : crown) {
     if (cut === 0) {
       f.lump(c, mul(r, 0.78), 6, 0.12, Stuff.Bulk, 0.26, g.sway, g.hue);
@@ -144,7 +148,8 @@ function tree(kind: string, seed: number, cut: Cut): Folder {
     } else if (cut === 1) {
       f.lump(c, mul(r, 0.86), 4, 0.14, Stuff.Bulk, 0.42, g.sway, g.hue);
       f.leaves(c, r, Math.round((g.leaves * 0.2 * r[0] * r[2]) / total), g.long * 1.7, g.wide * 2.3, g.droop, g.sway, g.hue);
-    } else f.lump(c, mul(r, 1.02), 3, 0.16, Stuff.Bulk, 0.60, g.sway, g.hue);
+    } else if (cut === 3) f.lump(c, mul(r, 1.2), 2, 0, Stuff.Bulk, 0.60, g.sway, g.hue);
+    else f.lump(c, mul(r, 1.02), 3, 0.16, Stuff.Bulk, 0.60, g.sway, g.hue);
   }
   return f;
 }

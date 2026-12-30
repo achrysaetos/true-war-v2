@@ -16,6 +16,7 @@
   const plan = asked.has("plan") ? (await import(`/src/battles/${id}.plans.ts`))[asked.has("other") ? "others" : "trials"][asked.get("plan")].plan : scenario.armies[0].plan;
   const recording = (window.recording = simulate(scenario, [plan, scenario.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, scenario));
   const { muster, stage } = field, K = scenario.scale, corner = cornerOf(scenario), tps = muster.roster.ticks_per_second, { camera, device } = stage;
+  stage.pace.frame = () => false, stage.rest = (now) => stage.draw(0, now); // stills are drawn every time and at full quality, however long they take
   const later = (ms) => new Promise((r) => setTimeout(r, ms)), clock = performance.now.bind(performance), draw = stage.draw.bind(stage);
   /** What was last drawn, as an address. Read at once, while the picture is still there. */
   const picture = async () => {
