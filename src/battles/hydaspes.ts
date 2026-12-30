@@ -71,6 +71,7 @@ const sallies = (id: string, at: Vec): Partial<Order> => {
   if (id === "elephants-right" || id === "foot-right-1") return { path: [v(at.x, at.y - 250)], target: "phalanx-1" };
   if (id === "foot-right-2") return { path: [v(at.x, at.y - 250), v(560, 300)], target: "phalanx-1" };
   if (id === "archers-right-1") return { path: [v(at.x, at.y - 250)], target: "agrianians" };
+  if (id === "archers-right-2") return { path: [v(at.x, at.y - 250), v(560, 330)], target: "phalanx-1" };
   if (id.startsWith("foot-centre") || id.startsWith("archers-centre")) return { path: [v(at.x, at.y - 460)], target: id.endsWith("1") ? "phalanx-2" : "phalanx-1" };
   if (id.startsWith("elephants")) return { path: [v(at.x, at.y - 460)] };
   if (id.startsWith("foot") || id.startsWith("archers")) return { path: [v(at.x, at.y - 460)] };
