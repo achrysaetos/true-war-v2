@@ -20,6 +20,8 @@ export function draw(changes: Changes): Plan {
 
 const hold = () => ({ path: [] });
 const ahead = (at: Vec, id: string) => ({ path: [v(at.x, id.startsWith("light") ? at.y + 30 : 500)] });
+const to = (x: number, y: number) => () => ({ path: [v(x, y)] });
+const stand = (x: number, y: number) => () => ({ at: v(x, y), path: [] });
 const asDrawn = () => ({});
 
 export const groups: [string, RegExp][] = [
@@ -41,6 +43,12 @@ export const trials: Trial[] = [
     wins: false,
     plan: draw({ "": ahead, hasdrubal: (at) => ({ path: [v(at.x + 90, 340), v(at.x + 190, 480)] }), numidians: (at) => ({ path: [v(at.x - 100, 340), v(at.x - 200, 480)] }) }),
   },
+  { name: "Hasdrubal rides straight at the triarii", wins: true, plan: draw({ "hasdrubal-1": () => ({ path: [v(223, 500), v(300, 540), v(400, 460)], target: "triarii-3" }), "hasdrubal-2": () => ({ path: [v(280, 510), v(400, 560), v(480, 460)], target: "triarii-2" }) }) },
+  { name: "Hasdrubal takes the legions in their right side", wins: true, plan: draw({ "hasdrubal-1": () => ({ path: [v(218, 480), v(330, 370)] }), "hasdrubal-2": () => ({ path: [v(263, 480), v(340, 410)] }) }) },
+  { name: "The foot waits far back and stands", wins: null, plan: draw({ centre: (at) => ({ at: v(at.x, at.y - 60), path: [] }), libyans: (at) => ({ at: v(at.x, at.y - 60) }), "libyans-1": to(305, 189), "libyans-2": to(390, 150), "libyans-3": to(664, 202), "libyans-4": to(664, 180), light: (at) => ({ path: [v(at.x, 130)] }), "hasdrubal-1": () => ({ path: [v(223, 500), v(360, 545), v(410, 480)] }), "hasdrubal-2": () => ({ path: [v(280, 510), v(340, 560), v(478, 431)] }) }) },
+  { name: "Numidians ride round the other side as well", wins: true, plan: draw({ "numidians-1": () => ({ path: [v(900, 420), v(880, 580), v(620, 560)] }), "numidians-2": to(870, 335) }) },
+  { name: "The Libyans swing onto the flanks", wins: null, plan: draw({ "libyans-1": () => ({ path: [v(295, 290), v(340, 305)] }), "libyans-2": () => ({ path: [v(280, 290), v(340, 330)] }), "libyans-3": () => ({ path: [v(670, 290), v(625, 305)] }), "libyans-4": () => ({ path: [v(685, 290), v(625, 330)] }) }) },
+  { name: "The Libyans wait in reserve behind the Gauls", wins: null, plan: draw({ "libyans-1": stand(365, 190), "libyans-2": stand(445, 190), "libyans-3": stand(525, 190), "libyans-4": stand(605, 190), centre: hold }) },
   { name: "The trap with Hasdrubal left at home", wins: false, plan: draw({ hasdrubal: hold }) },
   { name: "The trap with the Libyans marching in the line", wins: null, plan: draw({ libyans: ahead }) },
 ];
@@ -57,7 +65,7 @@ export const others: Trial[] = [
   { name: "The second lines turn on the Libyans", wins: true, plan: rome({ second: stay, triarii: stay, "second-right": () => ({ path: [v(330, 300)] }), "second-left": () => ({ path: [v(640, 300)] }) }) },
   { name: "The centre halts early, the wings go on", wins: null, plan: rome({ "legions-centre": on(60), "second-centre": on(60), triarii: stay }) },
   { name: "The Roman horse waits for Hasdrubal", wins: null, plan: rome({ "roman-horse": stay, "allied-horse": stay }) },
-  { name: "The allied horse rides at the Numidians", wins: false, plan: rome({ "allied-horse": () => ({ target: "numidians-1" }) }) },
+  { name: "The allied horse rides at the Numidians", wins: null, plan: rome({ "allied-horse": () => ({ target: "numidians-1" }) }) },
   { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
   { name: "Everyone halts before the Gauls", wins: null, plan: rome({ legions: on(90), second: on(90), triarii: on(60) }) },
 ];

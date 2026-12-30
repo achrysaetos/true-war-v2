@@ -94,9 +94,12 @@ export async function friends(): Promise<Page> {
 }
 
 function home(stage: Stage) {
-  const list = element("ul", {}, ...TODAY.battles.map((b) => {
-    const take = (side: Side) => button(`Lead ${b.armies[side].name}`, () => plan(stage, b, side));
-    return element("li", {}, element("b", { textContent: b.title }), element("span", {}, take(0), take(1)));
+  const list = element("ul", { className: "battles" }, ...TODAY.battles.map((b) => {
+    const take = (side: Side) => {
+      const { name } = b.armies[side];
+      return element("button", { textContent: name, ariaLabel: `Lead ${name}`, onclick: () => plan(stage, b, side) });
+    };
+    return element("li", {}, element("b", { textContent: b.title }), take(0), take(1));
   }));
   const box = element("textarea", { rows: 2, placeholder: "Paste the message or link here", id: "came" });
   const said = element("p", { className: "said", role: "status" });
@@ -112,10 +115,10 @@ function home(stage: Stage) {
     sheet(
       "Play against a friend",
       ["You each plan one army, and neither sees the other's plan. Once both are sealed, you watch the same battle."],
-      list,
       ...(out.length ? [element("h2", { textContent: "Waiting for an answer" }), element("ul", {}, ...out.map((s) => element("li", {}, element("b", { textContent: `${title(s)!.title}, your ${title(s)!.armies[s.side].name}` }), button("Show the link", () => void again(stage, s)))))] : []),
       element("h2", {}, element("label", { htmlFor: "came", textContent: "Did a friend send you something?" })),
       box, said,
+      element("h2", { textContent: "Or choose the army you want to lead" }), list,
     ),
   );
 }
