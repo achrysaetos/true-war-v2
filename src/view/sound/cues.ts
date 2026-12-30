@@ -165,12 +165,15 @@ export function endCues(scene: Scene, winner: Side | null): Cue[] {
   ];
 }
 
-/** Men on the heels of a beaten enemy yell as they ride him down, and those they catch cry out. `first` is when they set off. */
-export const chasing = (scene: Scene, unit: number, first: boolean): Cue[] => {
-  const { foe } = scene.states[unit];
+/** Metres between the middles of two units, beyond their own depth, within which one catches men of the other. */
+const CATCHES = 30;
+/** Men set off after a beaten enemy with a yell. Riders keep it up, and those they catch cry out as long as the battle is not decided. `first` is when they set off. */
+export const chasing = (scene: Scene, unit: number, first: boolean, decided: boolean): Cue[] => {
+  const { at, depth, foe } = scene.states[unit], him = scene.states[foe], rides = bodyOf(scene.units[unit]) !== "foot";
+  const near = rides && !decided && him && Math.hypot(him.at.x - at.x, him.at.y - at.y) < CATCHES + (depth + him.depth) / 2;
   return [
-    shouting("cry", scene, unit, first ? 0.75 : 0.45, first ? RANK.run : RANK.faint),
-    ...(foe < 0 ? [] : [0.4, 0.9, 1.7].map((delay): Cue => ({ sound: "hurt", voice: "small", side: scene.units[foe].side, at: scene.states[foe].at, loud: 0.7, rank: RANK.small, delay }))),
+    ...(first || rides ? [shouting("cry", scene, unit, first ? 0.75 : 0.6, first ? RANK.run : RANK.faint)] : []),
+    ...(!near ? [] : [0.4, 0.9, 1.7].map((delay): Cue => ({ sound: "hurt", voice: "small", side: scene.units[foe].side, at: scene.states[foe].at, loud: 0.7, rank: RANK.small, delay }))),
   ];
 };
 
@@ -185,10 +188,14 @@ const RUN = 4;
 /** Seconds within which two units that meet do so in one blow. */
 const AT_ONCE = 1;
 
+/** What still is news once the battle is decided. Nobody is struck any more, though the winners run into the beaten. */
+const AFTERWARDS: readonly Happening["kind"][] = ["break", "destroyed", "general"];
+
 /** What there is to hear, in order. Two units that meet both tell of it, and a charge may be told again while it presses on. */
-export function heardOnce({ happenings, frames, step }: Recording): Told[] {
+export function heardOnce({ happenings, frames, step, outcome }: Recording): Told[] {
   const told = new Map<string, number>(), since = (h: Happening, unit: number) => h.time - (told.get(`${h.kind} ${unit}`) ?? -Infinity), pair = (h: Happening) => `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`;
   const fresh = [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
+    if (h.time > outcome.time && !AFTERWARDS.includes(h.kind)) return false;
     const again = NEWS[h.kind];
     if (again === undefined) return true;
     const of = h.kind === "charge" ? [h.unit] : h.kind === "contact" ? [h.unit, h.foe] : [h.foe], news = of.some((unit) => since(h, unit) > again);

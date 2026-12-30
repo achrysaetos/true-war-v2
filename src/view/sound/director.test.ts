@@ -104,6 +104,13 @@ test("the last break does not cover how the battle ended", () => {
   assert.ok(named(shots, "horn.carnyx.rally")[0].gain > 0.7 && named(shots, "giveWay").length);
 });
 
+test("riders who catch the beaten make them cry out, but not once the battle is decided", () => {
+  const caught = (decided: number) => ({ ...staged({ seconds: 20, changes: [undefined, (t) => ({ doing: t < 4 ? "stand" : "pursue", foe: 3 }), undefined, { doing: "rout" }], happenings: [{ time: 8, kind: "charge", unit: 1, foe: 3, at: { x: 640, y: 350 } }] }), outcome: { winner: 0 as const, time: decided, why: "", lost: [0, 0] as [number, number] } });
+  const during = watch(caught(20), { from: 3, to: 12 }).shots, after = watch(caught(3.5), { from: 3, to: 12 }).shots;
+  assert.ok(named(during, "hurt").length && named(during, "strike").length === 1);
+  assert.ok(!named(after, "hurt").length && !named(after, "strike").length && named(after, "cry").length);
+});
+
 test("everyday noise steps back while a unit breaks", () => {
   const at = { x: 500, y: 350 }, meets = (time: number): Happening => ({ time, kind: "contact", unit: 1, foe: 3, at }), falls: Happening = { time: 5, kind: "break", unit: 0, foe: 2, at };
   const crash = (happenings: Happening[]) => named(watch(staged({ seconds: 10, happenings }), { from: 4, to: 8 }).shots, "crash")[0].gain;
@@ -117,6 +124,7 @@ test("a pursuit is heard from its first yell until it ends", () => {
   assert.equal(yells(2, 4.5).length, 1);
   assert.ok(yells(2, 13.9).length >= 3 && yells(2, 13.9).slice(1).every((s) => s.gain < yells(2, 4.5)[0].gain));
   assert.equal(yells(14.5, 19).length, 0);
+  assert.ok(named(watch(hunt, { from: 6, to: 8, height: 60 }).shots, "hurt").length === 0, "nobody cries out who is not caught");
   assert.ok(loud(watch(hunt, { from: 6, to: 8 }).scores.at(-1)!, "hoovesFar") > 0.05);
 });
 
