@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Happening, Recording, Scenario, Side } from "../../shared/types.ts";
+import type { Area, Happening, Recording, Scenario, Side, Unit } from "../../shared/types.ts";
+import { countryOf } from "./country.ts";
 import { soundsFor } from "./cues.ts";
 import { type BedName, Director, type Score, type Shot } from "./director.ts";
 import { above, field, fight, happening, staged } from "./tools/staged.ts";
@@ -22,7 +23,7 @@ const named = (shots: Shot[], what: string) => shots.filter((s) => s.sound.start
 const isStill = (s: Score) => Object.values(s.beds).flat().every((l) => l.gain === 0);
 
 test("every happening is heard, told of either side, in sounds that the battle has ready", () => {
-  const ready = new Set(soundsFor(field).names);
+  const ready = new Set(soundsFor(field, countryOf(field.ground)).names);
   for (const kind of KINDS) for (const side of [0, 1] as const) {
     const { shots } = watch(happening(kind, side), { from: 4, to: 7 });
     assert.ok(named(shots, "").some((s) => s.gain > 0.05), `${kind} ${side}`);
@@ -31,7 +32,7 @@ test("every happening is heard, told of either side, in sounds that the battle h
 });
 
 test("single blows, feet and hooves are ready too", () => {
-  const ready = new Set(soundsFor(field).names);
+  const ready = new Set(soundsFor(field, countryOf(field.ground)).names);
   const marching = staged({ changes: [{ doing: "march" }, { doing: "charge" }, { doing: "charge" }] });
   const shots = [...watch(fight(0), { height: 30 }).shots, ...watch(marching, { to: 8, height: 30 }).shots];
   assert.ok(named(shots, "shieldWood").length && named(shots, "tramp").length);
@@ -153,6 +154,41 @@ test("cries and horns push the surf back for a while", () => {
 test("a stranger's army is heard as well", () => {
   const strangers: Scenario = { ...field, units: field.units.map((u) => ({ ...u, people: "scythian" })) };
   assert.ok(watch(happening("break", 1), { from: 4, director: new Director(strangers) }).shots.length);
+});
+
+/** The staged field with other units on it, or other ground under it. */
+const changed = (units: Partial<Unit>[], ground: Partial<Scenario["ground"]> = {}): Scenario => ({ ...field, ground: { ...field.ground, ...ground }, units: field.units.map((u, i) => ({ ...u, ...units[i] })) });
+const HOST = changed([{ kind: "elephants", people: "war-elephant" }, { kind: "horseArcher", people: "horse-archer" }, { kind: "chariots", people: "scythed-chariot" }, { kind: "engines", people: "scorpion" }]);
+
+test("beasts, chariots, drums, arrows and engines have their own sounds, and the battle has them ready", () => {
+  const ready = new Set(soundsFor(HOST, countryOf(HOST.ground)).names), director = () => new Director(HOST);
+  const { shots, scores } = watch(staged({ changes: [(t) => ({ doing: "charge", foe: 2, at: { x: 500, y: 330 + 3 * t } }), { doing: "shoot", foe: 2 }, (t) => ({ doing: "charge", foe: 0, at: { x: 640, y: 370 - 8 * t } }), { doing: "shoot", foe: 0 }] }), { to: 7.9, height: 60, director: director() });
+  for (const bed of ["treads", "drums", "arrows", "wheels"] as const) {
+    assert.ok(loud(scores.at(-1)!, bed) > 0.01, bed);
+    assert.ok(ready.has(bed), bed);
+  }
+  for (const what of ["tread", "patter.arrow", "volley.arrow", "engineShot"]) assert.ok(named(shots, what).length, what);
+  const heard = [...shots, ...KINDS.flatMap((kind) => ([0, 1] as const).flatMap((side) => watch(happening(kind, side), { from: 4, to: 7, director: director() }).shots))];
+  assert.ok(named(heard, "trumpeting").length && !named(heard, "cry.libyan").length);
+  for (const s of heard) assert.ok(ready.has(s.sound), s.sound);
+});
+
+test("a plain battle is not made to wait for sounds it never needs", () => {
+  const { names } = soundsFor(changed(field.units.map(() => ({ kind: "heavy", people: "legionary" }))), countryOf(field.ground));
+  for (const rare of ["treads", "wheels", "drums", "arrows", "engineShot", "hoof", "crash.horse", "rain", "waves", "leaves"] as const) assert.ok(!names.includes(rare), rare);
+});
+
+test("rain, sea and leaves are heard where they are", () => {
+  const strip = (kind: Area["kind"], x: number): Area => ({ kind, outline: [{ x, y: 0 }, { x: x + 80, y: 0 }, { x: x + 80, y: 700 }, { x, y: 700 }] });
+  const coast = changed([], { areas: [strip("sea", 0), strip("woods", 900)] }), wet = countryOf(coast.ground, 0.7);
+  const at = (x: number, height = 60, country = wet) => new Director(coast, country).update({ recording: staged({}), time: 0, mode: "plan", ear: { x, y: 350, height, right: 0 } }, 0).land;
+  assert.ok(at(100).waves.gain > 2 * at(900).waves.gain && at(940).leaves.gain > 2 * at(300).leaves.gain);
+  assert.ok(at(500).rain.gain > at(500, 900).rain.gain && at(500, 900).rain.gain > 0.05);
+  assert.equal(at(500, 60, countryOf(coast.ground)).rain.gain, 0);
+  assert.equal(at(500).cicadas.gain, 0, "no cicada sings in the rain");
+  assert.equal(at(500).river.gain, 0);
+  const { names } = soundsFor(coast, wet);
+  for (const name of ["rain", "waves", "leaves"] as const) assert.ok(names.includes(name), name);
 });
 
 test("sounds from the picture's right come from the right, whichever way it looks", () => {
