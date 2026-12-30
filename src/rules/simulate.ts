@@ -641,11 +641,35 @@ class Battle {
 
   /** Takes the front that the ground leaves room for, and its own again where it can. */
   fit(b: Body, ways: Ways) {
-    const most = b.full / 2 + 1;
-    const room = Math.min(ways.room(b, -b.fy, b.fx, most), ways.room(b, b.fy, -b.fx, most)) - 1;
-    const width = Math.min(b.full, Math.max(RULES.narrow, room * 2));
+    const left = ways.room(b, -b.fy, b.fx, b.full + 2);
+    const right = ways.room(b, b.fy, -b.fx, b.full + 2);
+    let across = left + right;
+    // On the march it begins to narrow before the gap.
+    if (b.vx || b.vy) for (const on of AHEAD) {
+      const far = b.halfDepth + on;
+      if (ways.room(b, b.fx, b.fy, far) < far) break;
+      const there = { x: b.x + b.fx * far, y: b.y + b.fy * far };
+      across = Math.min(across, ways.room(there, -b.fy, b.fx, b.full + 2) + ways.room(there, b.fy, -b.fx, b.full + 2));
+    }
+    const width = Math.min(b.full, Math.max(RULES.narrow, across - 2));
     const now = b.halfWidth * 2;
     if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
+    // It keeps to the middle as far as its front needs.
+    const half = width / 2 + 1;
+    const aside = left < half ? Math.max(0, Math.min(half - left, right - half)) : right < half ? -Math.max(0, Math.min(half - right, left - half)) : 0;
+    if (Math.abs(aside) < 0.01) return;
+    const step = clamp(aside, -RULES.shuffle * TICK, RULES.shuffle * TICK);
+    this.shift(b, b.fy * step, -b.fx * step);
+    if (b.next >= b.route.length && b.because === "hold") [b.post.x, b.post.y] = [b.x, b.y];
+  }
+
+  /** Whether water and cliffs leave a unit room at one side of an enemy, and to get there. */
+  fits(b: Body, foe: Body, face: Face, ways: Ways): boolean {
+    const [nx, ny] = normal(foe, face);
+    const deep = face === 0 || face === 3;
+    const out = (deep ? foe.halfDepth : foe.halfWidth) + b.halfDepth * 2;
+    if (ways.room(foe, nx, ny, out) < out) return false;
+    return face !== 3 || (b.x - foe.x) * nx + (b.y - foe.y) * ny > 0 || this.fits(b, foe, 1, ways) || this.fits(b, foe, 2, ways);
   }
 
   /** Whether a unit holds its place with a wall between it and an enemy. */
@@ -727,6 +751,7 @@ class Battle {
       const [nx, ny] = normal(foe, f);
       const out = (f === 0 || f === 3 ? foe.halfDepth : foe.halfWidth) + b.halfDepth;
       const beyond = (b.x - foe.x) * nx + (b.y - foe.y) * ny;
+      if (this.ways && !this.fits(b, foe, f, this.ways)) continue;
       if (this.crowded(i, b, foe, f, before)) continue;
       const way = length(foe.x + nx * out - b.x, foe.y + ny * out - b.y) + (beyond < 0 ? 60 : 0) - (b.prey === j && b.face === f ? 20 : 0);
       if (way < least) [best, least] = [f, way];
@@ -926,7 +951,7 @@ class Battle {
         b.fx = trim(x / size);
         b.fy = trim(y / size);
       }
-      if (this.ways && b.fled < 0 && !b.metres) this.fit(b, this.ways);
+      if (this.ways && b.fled < 0) this.fit(b, this.ways);
       const wish = length(b.vx, b.vy) * TICK;
       if (!wish) continue;
       const pace = b.fled >= 0 ? 1 : this.footing(b, b.x, b.y) || 1;
