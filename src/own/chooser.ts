@@ -37,9 +37,11 @@ export function chooser(turn: (id: string) => void): Leaf {
     };
     const step = (people: string, by: number, words: string, off: boolean) =>
       h("button", { "aria-label": `${words} ${SOLDIERS[TROOPS.get(people)!.people].name}`, "data-step": `${side}${people}${by}`, disabled: off, onclick: () => more(people, by) }, by > 0 ? "+" : "−");
-    const others = [...TROOPS.values()].filter(({ people }) => !host.bodies.some(([p]) => p === people));
+    // Under the first army they fought in, since soldiers of two battles may share a name.
+    const listed = new Set(host.bodies.map(([p]) => p));
+    const others = [...ARMIES.values()].map(({ name, general, bodies }) => ({ label: `${name} under ${general}`, sorts: bodies.filter(([p]) => !listed.has(p) && listed.add(p)) })).filter(({ sorts }) => sorts.length);
     const add = h("select", { class: "add", "aria-label": "Add other soldiers", disabled: many >= MOST, onchange: () => more(add.value, 1) },
-      h("option", { value: "" }, "Add other soldiers"), ...others.map(({ people }) => h("option", { value: people }, titled(SOLDIERS[people].name))));
+      h("option", { value: "" }, "Add other soldiers"), ...others.map(({ label, sorts }) => h("optgroup", { label }, ...sorts.map(([people]) => h("option", { value: people }, titled(SOLDIERS[people].name))))));
     return h("section", {},
       h("h3", {}, side ? "Against you" : "You lead"), lead,
       h("ul", {}, ...host.bodies.map(([people, n]) => h("li", {},

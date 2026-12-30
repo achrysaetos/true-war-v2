@@ -39,7 +39,7 @@ const SWORD = 0;
 export const SPEAR = 1, SLING = 3, LANCE = 9;
 export const POLE = 5, HORN = 6, CARNYX = 7;
 
-const WORN: Record<string, Dress> = {
+export const DRESS: Record<string, Dress> = {
   legionary: { figures: ["legionary"], weapon: SWORD, long: true, missile: true, shield: "#b0372b", mark: "#eedfbe", cloth: "#a8483a", vary: 0.9, cloth2: "#8c3a30", plume: "#2e2230", skin: "#cf9b76", skinVary: 0.8, hair: "#3a271c", device: 0 },
   triarius: { figures: ["triarius"], weapon: SPEAR, long: true, missile: false, shield: "#7a1f22", mark: "#e6cf9e", cloth: "#8a4038", vary: 0.8, cloth2: "#6f2a2a", plume: "#6d1b1e", skin: "#c69170", skinVary: 0.8, hair: "#5b4b40", device: 0 },
   veles: { figures: ["veles"], weapon: SWORD, long: false, missile: true, shield: "#c9745c", mark: "#f0e2c6", cloth: "#c39a84", vary: 0.9, cloth2: "#a8553f", skin: "#d09c78", skinVary: 0.7, hair: "#3d2a1d", device: 0 },
@@ -79,8 +79,8 @@ const WORN: Record<string, Dress> = {
   "punic-officer": { figures: ["punic_officer"], weapon: SWORD, long: false, missile: false, shield: "#4a3273", mark: "#e6cb7e", cloth: "#efe6d4", vary: 0.1, cloth2: "#3b2a6b", plume: "#f2ece0", skin: "#b07f58", skinVary: 0.6, hair: "#1f1714", device: 3 },
 };
 
-/** Everyone in what he wore, and as `KIND~red` or `KIND~blue` in the other hue. */
-export const DRESS: Record<string, Dress> = {
-  ...WORN,
-  ...Object.fromEntries(Object.entries(WORN).map(([kind, dress]) => { const hue = wears(dress) === "red" ? "blue" : "red"; return [`${kind}~${hue}`, dyed(dress, hue)]; })),
-};
+// Last of all, everyone once more in the other hue, as `KIND~red` or `KIND~blue`.
+for (const [kind, dress] of Object.entries(DRESS)) {
+  const hue = wears(dress) === "red" ? "blue" : "red";
+  DRESS[`${kind}~${hue}`] = dyed(dress, hue);
+}
