@@ -36,7 +36,7 @@
     performance.now = () => 1e6 + seconds * 1000;
     const show = async (draws) => {
       stage.draw = draws ? draw : () => true;
-      while (muster.watch(recording, time * K * tps, false), !muster.around(time * K * tps)) await later(1);
+      while (muster.watch(recording, time * K * tps, false), !muster.around((time * K + 5) * tps)) await later(1);
       field.show(recording, time);
     };
     if (time < 0) {

@@ -915,7 +915,8 @@ export class Director {
       } else if (faces) faces.stay += clamp(spare, 0, 2);
       // rather than look down on one place until something happens there, it goes to those who fight in the meantime
       if (turning && his === undefined && spare > WAITING) {
-        const close = this.down(now + 8, best.x, best.y, true).map((s) => ({ ...s, until: undefined, stay: Math.min(s.stay, spare / 2) }));
+        // after another fight seen from so near it is a glance
+        const most = this.camera.now.distance < LOW ? 5 : Infinity, close = this.down(now + 8, best.x, best.y, true).map((s) => ({ ...s, until: undefined, stay: Math.min(s.stay, spare / 2, most) }));
         this.queue.unshift(...close);
       }
       spot.until ??= at + 3;
