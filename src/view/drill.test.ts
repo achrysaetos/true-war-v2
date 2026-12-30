@@ -6,7 +6,9 @@ import { teutoburg } from "../battles/teutoburg.ts";
 import { thermopylae } from "../battles/thermopylae.ts";
 import { simulate } from "../rules/simulate.ts";
 import { moment } from "../shared/moment.ts";
-import { Drill, musterRoll, RATE, STEP } from "./drill.ts";
+import { musterRoll } from "./bodies.ts";
+import { Drill } from "./drill.ts";
+import { RATE, STEP } from "./men.ts";
 import { Action, WORDS } from "./footage.ts";
 
 const recording = simulate(cannae, [cannae.armies[0].plan, cannae.armies[1].plan]);

@@ -40,14 +40,14 @@ const epaminondas = march(0, {
   near: [],
   far: [],
 }, { band: [338, 134], near: [188, 230], far: [18, 368] });
-/** For a player who leads Sparta: the Boeotians beside the column come on with it, so that whoever only stands is beaten along his whole right. */
+/** For a player who leads Sparta: the Sacred Band goes wide round the king's flank with the horse behind it, and the nearer Boeotians stand forward beside the column, so that neither standing nor a plain advance finds an open side. */
 const together = march(0, {
-  horse: [[250, -20], [430, 60]],
-  thebans: [[275, -190]],
-  band: [[331, -190]],
-  near: [[201, -115]],
+  horse: [[390, 171]],
+  thebans: [[210, -172]],
+  band: [[400, -172]],
+  near: [[220, 149]],
   far: [],
-}, { band: [338, 134], near: [171, 185], far: [18, 225] });
+}, { band: [420, 150], near: [171, 213], far: [18, 253] });
 
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = march(1, {

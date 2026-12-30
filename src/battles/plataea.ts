@@ -56,6 +56,21 @@ const pausanias = march(0, {
   "corinthians-right": [[200, -1190], [450, -1000]],
   megarians: [[-420, -760], [-300, -500]],
 });
+/** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
+const gathered = march(0, {
+  tegeans: [[528, -1179]],
+  perioikoi: [[631, -1179]],
+  spartans: [[773, -1179]],
+  amompharetus: [[838, -1189]],
+  "helots-west": [[621, -1229]],
+  "helots-east": [[728, -1229]],
+  "athenians-left": [[214, -1132]],
+  "athenians-right": [[294, -1132]],
+  archers: [[254, -1192]],
+  "corinthians-left": [[100, -1190], [394, -1002]],
+  "corinthians-right": [[200, -1190], [484, -1002]],
+  megarians: [[-300, -1100], [300, -1050]],
+});
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = march(1, {
   "persians-west": [[487, -1010]],
@@ -81,6 +96,7 @@ export const plataea: Scenario = {
   title: "Plataea",
   date: "479 BC",
   scale: SCALE,
+  other: { plan: gathered },
   ground: groundOf("plataea", SCALE, (SIZE.x * HALF) / SCALE, (SIZE.y * HALF) / SCALE, { x: (CORNER.x + SIZE.x / 2) * HALF, y: (CORNER.y + SIZE.y / 2) * HALF }),
   armies: [
     {

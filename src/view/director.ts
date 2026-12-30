@@ -128,6 +128,8 @@ interface Spot {
   yields?: boolean;
   /** The tick of the turning point it shows. */
   of?: number;
+  /** The unit whose men it goes beside. */
+  body?: number;
 }
 
 /**
@@ -426,7 +428,7 @@ export class Director {
       return this.next();
     }
     if (this.flown < 1 || this.held < this.spot.stay || (this.spot.until !== undefined && seconds < this.spot.until)) {
-      if (this.flown < 1 || !this.spot.spent?.()) return;
+      if (this.flown < 1 || !(this.gone(this.spot, seconds) || this.spot.spent?.())) return;
     }
     if (this.filmed < this.askAt) return;
     // what is about to happen comes before another look at what is over
@@ -445,9 +447,21 @@ export class Director {
   /** Goes on to the next shot, from wherever this one has drifted to. */
   private next(): void {
     this.from = { ...this.camera.now };
+    // a body that will have broken before the camera is beside it leaves nothing but empty ground there
+    while (this.queue.length > 1 && this.gone(this.queue[0]!, this.last + this.reach(this.queue[0]!))) this.queue.shift();
     this.spot = this.queue.shift()!;
     this.flown = 0;
     this.held = 0;
+  }
+
+  /** Battle seconds until the camera is beside the men a shot goes to. */
+  private reach({ body }: Spot): number {
+    const u = body === undefined ? undefined : this.lookout.unit(this.last, body);
+    return u ? this.cost(this.camera.now, { ...this.camera.now, x: u.x, y: u.y, distance: 9 }) : 0;
+  }
+  /** Whether the men a shot goes beside have broken by then. */
+  private gone(spot: Spot, seconds: number): boolean {
+    return spot.body !== undefined && !!this.lookout.unit(seconds, spot.body)?.broken;
   }
 
   /** What news must weigh to call the camera down off its way: as much as what it has just come to see, for a while. */
@@ -673,6 +687,7 @@ export class Director {
     let leader: number | undefined, last: Pose | undefined, seen = 0;
     return {
       why: "on their way",
+      body: unit,
       // marching men are soon understood, however long they still have to go
       spent: () => seen > MARCHED,
       yields: true,

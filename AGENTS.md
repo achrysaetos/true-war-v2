@@ -26,7 +26,9 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 
 - The rules and plans have metres, seconds and men of their own. `src/view` draws the real battle: `Scenario.scale` real
   metres to a metre and real seconds to a second, and every one of `Army.strength` men. Only `src/view/field.ts` and
-  `drill.ts` turn one into the other. Near the men `FieldView.pace` slows the battle to life.
+  `ranks.ts` turn one into the other. Near the men `FieldView.pace` slows the battle to life.
+- `src/view/drill.ts` moves the soldiers. `ranks.ts` says whose place is where, `arms.ts` holds blows and missiles, `nearby.ts`
+  finds each man his opponent, and `men.ts` keeps what is true of each man.
 - `src/app/ways.ts` lists what an address can open, such as `#cannae` and `#cannae/rome`. Everything that opens a battle hands
   `openBattle` a `Match`: the scenario as the player leads it, the name its plan is kept under, and further ways on from the ending.
 - Side 0 is always the player's. `led` in `src/shared` turns a battle round, and the recording stays the same. `Scenario.other` gives whoever
