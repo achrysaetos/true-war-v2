@@ -201,9 +201,9 @@ export function watch(scenario: Scenario, plans: [Plan, Plan], recording: Record
         const [one, two] = [apart(a, b), apart(b, c)];
         if (one > 0.35 && two > 0.35 && ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (one * two) < -0.5) turns.course.push(f);
       }
-      // Men who only turn where they stand, as when a column becomes a line, keep the ground they cover, but for a file or two.
+      // Men who only turn where they stand, as when a column becomes a line, keep the ground they cover, give or take a file.
       const [before, after] = [corners(was, was.depth), corners(is, is.depth)];
-      if (after.every((p) => before.some((q) => apart(p, q) < 7))) continue;
+      if (apart(was.at, is.at) < 1 && after.every((p) => before.some((q) => apart(p, q) < 4))) continue;
       if (apart(was.at, is.at) > LIMIT.speed * step + 0.5) say("jumps", i, f, apart(was.at, is.at), `moves ${apart(was.at, is.at).toFixed(0)} m in ${step.toFixed(2)} s`);
       else if (Math.abs(by) > LIMIT.spin * step) say("jumps", i, f, Math.abs(by), `turns ${((Math.abs(by) * 180) / Math.PI).toFixed(0)} degrees in ${step.toFixed(2)} s`);
       else if (Math.abs(is.width - was.width) > Math.max(1, 20 * step)) say("jumps", i, f, 1, `goes from ${was.width.toFixed(0)} to ${is.width.toFixed(0)} m wide in ${step.toFixed(2)} s`);
