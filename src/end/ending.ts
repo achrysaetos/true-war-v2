@@ -115,7 +115,7 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   /** The part of the page that no words cover. */
   const free = (): Part => {
     const [head, foot, { clientWidth: right, clientHeight: high }] = [find<HTMLElement>("header"), find<HTMLElement>("footer"), box];
-    if (handheld({ x: right, y: high }) && right > high) return { left: find<HTMLElement>(".words").offsetWidth, top: CORNER, right, bottom: find<HTMLElement>(".ways").offsetTop };
+    if (handheld({ x: right, y: high }) && right > high) return { left: find<HTMLElement>(".words").offsetWidth, top: CORNER, right, bottom: find<HTMLElement>(".ways").offsetTop - 12 };
     return { left: 0, top: head.offsetHeight, right, bottom: foot.offsetTop + 20 };
   };
   /** On a phone the map shows only the deciding fight, in what the words leave of the page. */
@@ -214,17 +214,22 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     const [above, below] = [at.y - radius - NAMED - head, foot - at.y - radius - NAMED];
     const slide = below < 0 ? Math.max(below, -Math.max(0, above)) : above < 0 ? Math.min(-above, below) : 0;
     /** What names may not lie over: the arrows, and the ring and the names before. */
-    const inked = routes.flatMap(({ unit, track }) => (shot ? arc(field.toScreen(frames[last][unit].at), field.toScreen(frames[last][aimOf(unit, last)].at)) : track.map((p) => field.toScreen(p.at))));
+    const inked = routes.flatMap(({ unit, track }) => {
+      const [here, aim] = [frames[last][unit].at, frames[last][aimOf(unit, last)].at].map(field.toScreen);
+      const way = track.map((p) => field.toScreen(p.at));
+      return dotted(shot ? arc(here, aim) : stays(way, here) ? stub(here, aim) : [...way, here]);
+    });
     const taken: Box[] = [];
     /** Those in the fight, whom a name should leave to be seen. */
     const men = [...new Set([...moment.struck, ...moment.strikers])].flatMap((u) => [frames[last][u].at, ...corners(frames[last][u], frames[last][u].depth)].map(field.toScreen));
-    /** Writes a name at the one of some places where it lies over no ink and hides the fewest. Of equal ones the first is taken. */
+    /** Writes a name at the one of some places where it lies over no ink and hides the fewest, not far from the first of them. */
     const write = (label: SVGElement, places: Vec[]) => {
       const half = (label as SVGTextElement).getComputedTextLength() / 2;
       const kept = places.map(({ x, y }) => ({ x: Math.max(side + half + 12, Math.min(width - half - 12, x)), y: Math.max(head - slide, Math.min(foot - slide, y)) }));
       const box = ({ x, y }: Vec): Box => ({ left: x - half - 4, right: x + half + 4, top: y - 16, bottom: y + 6 });
       const under = (list: Vec[], b: Box) => list.filter((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom).length;
-      const harm = (b: Box) => under(men, b) + (under(inked, b) || taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 1000 : 0);
+      const away = (b: Box) => Math.hypot((b.left + b.right) / 2 - kept[0].x, b.top + 16 - kept[0].y) / 40;
+      const harm = (b: Box) => under(men, b) + away(b) + (under(inked, b) ? 1000 : 0) + (taken.some((o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) ? 2000 : 0);
       const best = kept.reduce((a, b) => (harm(box(b)) < harm(box(a)) ? b : a));
       set(label, best);
       taken.push(box(best));
@@ -235,13 +240,9 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     taken.push({ left: at.x - radius, right: at.x + radius, top: at.y - radius, bottom: at.y + radius });
     for (const { unit, shape, track } of routes) {
       const [here, aim] = [now[unit].at, now[aimOf(unit, frame)].at].map(field.toScreen);
-      const end = field.toScreen(frames[last][unit].at);
       let way = [...track.filter((p) => p.frame < frame).map((p) => p.at), now[unit].at].map(field.toScreen);
       if (shot) way = now[unit].doing === "shoot" || frame === last ? arc(here, aim) : [here];
-      else if (track.every((p) => { const at = field.toScreen(p.at); return Math.hypot(at.x - end.x, at.y - end.y) < STUB; })) {
-        const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
-        way = [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
-      }
+      else if (stays(track.map((p) => field.toScreen(p.at)), field.toScreen(frames[last][unit].at))) way = stub(here, aim);
       set(shape, { d: arrow(rounded(way)) });
       const label = labels.get(unit);
       if (!label) continue;
@@ -249,12 +250,25 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
       // where the way comes out from under the title or the footer, if it began there
       const start = way.find((p) => p.y > head - slide && p.y < foot - slide) ?? way[0];
       const [x, y] = [start.x, start.y + (down > 0 ? 24 : -14)];
-      const to = beside(label, 14);
-      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
+      // the farther places clear the name of the struck, should both be written one below the other
+      const to = beside(label, 14), far = beside(label, beside(struck, 14));
+      write(label, [0, down, 2 * down, -2 * down, 3 * down].flatMap((n) => [0, to, -to, far, -far].map((dx) => ({ x: x + dx, y: y + n * 24 - (dx ? down * 18 : 0) }))));
     }
     return slide;
   };
 }
+
+const stays = (way: Vec[], end: Vec) => way.every((p) => Math.hypot(p.x - end.x, p.y - end.y) < STUB);
+/** A short way straight at the enemy, for those who hardly had to move. */
+const stub = (here: Vec, aim: Vec) => {
+  const far = Math.hypot(aim.x - here.x, aim.y - here.y) || 1;
+  return [{ x: here.x - ((aim.x - here.x) / far) * STUB, y: here.y - ((aim.y - here.y) / far) * STUB }, here];
+};
+/** The same line as points so close that no word fits between them. */
+const dotted = (way: Vec[]) => way.slice(1).flatMap((to, i) => {
+  const from = way[i], steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8) || 1;
+  return Array.from({ length: steps + 1 }, (_, k) => ({ x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps }));
+});
 
 interface Box {
   left: number;
