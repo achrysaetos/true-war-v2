@@ -10,8 +10,8 @@ import type { Tiding } from "./tidings.ts";
 const FROM = 120, FULL = 200;
 /** Pixels that half a letter and half a line take, and lines a name may stand farther from its men where others stand close behind and before them. */
 const LETTER = 4, LINE = 10, LINES = 3;
-/** The sides of its men on which a name may stand, the first that is free: behind, before, west and east. */
-const WAYS = [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }];
+/** The sides of its men on which a name may stand, the first that is free: behind, before, west, east, and the corners between. */
+const WAYS = [[0, 1], [0, -1], [-1, 0], [1, 0], [-0.7, 0.7], [0.7, 0.7], [-0.7, -0.7], [0.7, -0.7]].map(([x, y]) => ({ x, y }));
 /** Metres from the middle of a wing to its nearest men from which it counts as parted. */
 const GAP = 60;
 /** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
@@ -109,7 +109,7 @@ export class Captions {
     if (!strength || !last) return;
     const mix = second % 1, now = last.map((u, i) => ({ ...u, x: lerp(u.x, next[i].x, mix), y: lerp(u.y, next[i].y, mix) })), sight = stage.sight(), scale = stage.across() / stage.canvas.clientWidth, { divisions, units } = rec.roster;
     const places = divisions.flatMap((d, i) => {
-      const away = d.side === 0 ? -1 : 1, mine = now.slice(d.first, d.first + d.units).filter((u) => !u.broken && u.standing), men = mine.reduce((n, u) => n + u.standing, 0);
+      const away = Math.cos(rec.units[0][d.first].facing) > 0 ? -1 : 1, mine = now.slice(d.first, d.first + d.units).filter((u) => !u.broken && u.standing), men = mine.reduce((n, u) => n + u.standing, 0);
       // a name belongs to a body of men, and goes when there no longer is one
       if (men < 0.3 * units.slice(d.first, d.first + d.units).reduce((n, u) => n + u.count, 0)) return [];
       const mean = (of: "x" | "y"): number => mine.reduce((n, u) => n + u[of] * u.standing, 0) / men;

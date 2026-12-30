@@ -108,6 +108,7 @@ export class Drill {
     this.arms.clear();
     this.arms.rearm();
     this.ranks.clear();
+    this.staff.rise();
     this.bodies.forEach((b, u) => {
       if (only && !only.has(u)) return;
       b.living = Array.from({ length: b.count }, (_, k) => b.first + k);
@@ -424,7 +425,7 @@ export class Drill {
         words[w + 5] = this.men.since[i];
       }
     });
-    this.staff.write(words, this.men.count, t, RATE, (unit, second) => this.ranks.stood(unit, second), this.fates, this.trunks);
+    this.staff.write(words, this.men.count, t, RATE, (unit, second) => this.ranks.stood(unit, second), (unit, visit) => this.bodies[unit].living.forEach((i) => visit(this.men.x[i], this.men.y[i])), this.fates, this.trunks);
   }
 }
 
