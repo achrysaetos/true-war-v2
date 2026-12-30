@@ -5,10 +5,9 @@
 <script type="module">
   import "/src/app/style.css";
   import { cannae } from "/src/battles/cannae.ts";
-  import { trials } from "/src/battles/cannae.plans.ts";
   import { simulate } from "/src/rules/simulate.ts";
   import { paint } from "/src/view/field.ts";
-  const asked = new URLSearchParams(location.search), plan = trials[asked.get("plan")]?.plan ?? cannae.armies[0].plan;
+  const asked = new URLSearchParams(location.search), plan = asked.get("plan") ? (await import("/src/battles/cannae.plans.ts")).trials[asked.get("plan")].plan : cannae.armies[0].plan;
   const recording = (window.recording = simulate(cannae, [plan, cannae.armies[1].plan])), host = document.getElementById("field"), field = (window.field = await paint(host, cannae));
   const { muster, stage } = field, K = cannae.scale, tps = muster.roster.ticks_per_second, { camera, device } = stage;
   /** Draws one picture and answers with it. `pose` stands the camera by hand, at a place in metres of the scenario, from real metres away. */
@@ -31,7 +30,6 @@
       const picture = Object.assign(new Image(), { src: stage.canvas.toDataURL("image/png") });
       await picture.decode();
       ink.drawImage(picture, 0, 0);
-      if (mode === "watch") (field.ink(recording, time), ink.drawImage(field.signs.canvas, 0, 0));
       url = sheet.toDataURL("image/png");
       await device.queue.onSubmittedWorkDone();
       window.took = performance.now() - began;
