@@ -263,10 +263,10 @@ interface Box {
   bottom: number;
 }
 
-/** The ground that a moment is told on: those struck, and the strikers with the last of their way. */
-function scene({ frames, step }: Recording, { time, struck, strikers }: Moment): Vec[] {
+/** The ground that a moment is told on: those struck, and the strikers with the last of their way if they came close. */
+function scene({ frames, step }: Recording, { time, struck, strikers, blow }: Moment): Vec[] {
   const last = Math.round(time / step), men = (units: number[], at: number) => units.flatMap((u) => corners(frames[at][u], frames[at][u].depth));
-  return [...men([...struck, ...strikers.slice(0, ARROWS)], last), ...strikers.slice(0, ARROWS).flatMap((u) => stretch(track(frames.slice(0, last + 1).map((f) => f[u].at))).map((p) => p.at))];
+  return [...men([...struck, ...strikers.slice(0, ARROWS)], last), ...(blow === "volley" ? [] : strikers.slice(0, ARROWS)).flatMap((u) => stretch(track(frames.slice(0, last + 1).map((f) => f[u].at))).map((p) => p.at))];
 }
 
 /** The places a unit passed, without the small steps of a fight. */
