@@ -1,9 +1,11 @@
 import type { Door, Leaf } from "../atlas/atlas.ts";
-import { every } from "../battles/all.ts";
+import { battles, every } from "../battles/all.ts";
 import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
 import { TODAY } from "../friends/post.ts";
 import { addressOf, led } from "../shared/led.ts";
 import type { Ground } from "../shared/types.ts";
+import { hannibal } from "../war/hannibal.ts";
+import { army, chapterAt, matchOf } from "../war/page.ts";
 import { openBattle, type Page } from "./battle.ts";
 import { chooser } from "../own/chooser.ts";
 import { battleOwn, placeEnemy } from "../own/pages.ts";
@@ -11,7 +13,7 @@ import { kept } from "../own/kept.ts";
 import { GROUNDS } from "../own/stock.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
-export const doors: Door[] = [{ label: "A battle of your own", address: "own" }, { label: "Play against a friend", address: "friend" }];
+export const doors: Door[] = [...(hannibal.chapters.every(({ battle }) => battles.includes(battle)) ? [{ label: hannibal.title, address: hannibal.id }] : []), { label: "A battle of your own", address: "own" }, { label: "Play against a friend", address: "friend" }];
 
 /** Where an address leads: to something that lies on the atlas, or to a page of its own. */
 type Place = Sheet | Field;
@@ -46,6 +48,11 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
       return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: side ? `${battle.id}-${name}` : battle.id, onward: challenge(TODAY, battle, side) }) };
     },
   ])),
+  // #hannibal is the army now, #hannibal/2 the army before the second battle, and #hannibal/2/battle that battle.
+  hannibal: ([name, then]) => {
+    const at = chapterAt(hannibal, name), chapter = hannibal.chapters[at];
+    return then && chapter ? { over: chapter.battle.id, open: () => openBattle(matchOf(hannibal, at)) } : { leaf: (turn) => army(hannibal, at, turn) };
+  },
 };
 
 export function placeAt(address: string): Place | null {
