@@ -173,7 +173,7 @@ function fit(war: Battle, b: Body, ways: Ways) {
   const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
   const now = b.halfWidth * 2;
   // Whoever waits keeps his front, and whoever fights does not give any of it up.
-  if (b.doing === "support" ? width > now : b.doing === "fight" && width < now) return;
+  if (b.doing === "support" || (b.doing === "fight" && width < now)) return;
   if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
   // It keeps to the middle as far as its front needs.
   const half = width / 2 + 1;

@@ -32,10 +32,13 @@ export function backUp(war: Battle, b: Body, j: number) {
   const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
   // It steps back only when he is driven into it.
   const pace = clamp((room > 0 ? room : Math.min(0, room + 5)) / 2, -RULES.press * 2, RULES.press * 2);
-  b.vx = f.fx * pace;
-  b.vy = f.fy * pace;
-  b.wx = f.fx;
-  b.wy = f.fy;
+  // Behind one who only waits himself it keeps its own front, or whole columns would swing round with the first.
+  const waits = !war.before[j].pinned;
+  const [x, y] = waits ? [b.fx, b.fy] : [f.fx, f.fy];
+  b.vx = x * (waits ? Math.max(0, pace) : pace);
+  b.vy = y * (waits ? Math.max(0, pace) : pace);
+  b.wx = x;
+  b.wy = y;
   b.behind = j;
   // Once behind him it stays a while, or every step he takes would send it off again.
   if (b.mate !== j || war.time > b.stays) [b.mate, b.stays] = [j, war.time + RULES.stays];

@@ -87,7 +87,8 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   }
   const mate = b.mate >= 0 && war.time < b.stays ? war.bodies[b.mate] : null;
   if (mate && mate.fled < 0 && (before[b.mate].pinned || before[b.mate].doing === "support") && (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe) && gap(b, mate, 14) < Infinity) return backUp(war, b, b.mate);
-  if (b.held && !b.gives) {
+  // Whoever fights in front himself does so for a while before he falls in behind a friend.
+  if (b.held && !b.gives && !(b.doing === "fight" && war.time < b.stays + RULES.stays)) {
     const ahead = friendAhead(war, i, b, before);
     if (ahead >= 0 && war.bodies[ahead].frontFoe === b.frontFoe) return backUp(war, b, ahead);
   }
@@ -203,5 +204,5 @@ function comesAt(war: Battle, b: Body, j: number, before: Claim[]) {
   if (pinned || doing === "stand" || doing === "shoot" || doing === "fallBack" || doing === "support") return false;
   const [dx, dy] = [b.x - foe.x, b.y - foe.y];
   const ahead = dx * foe.fx + dy * foe.fy;
-  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth;
+  return ahead > 0 && Math.abs(dy * foe.fx - dx * foe.fy) < b.halfWidth + foe.halfWidth + RULES.lap;
 }
