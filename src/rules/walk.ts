@@ -124,9 +124,10 @@ export function move(war: Battle) {
     // Counted from here, for the room it makes and the step it takes can cancel each other.
     const [ox, oy] = [b.x, b.y];
     if (war.ways && b.fled < 0) fit(war, b, war.ways);
+    const pace = b.fled >= 0 ? 1 : war.footing(b.x, b.y, b.kind.mounted) || 1;
+    if (pace <= RULES.rough && !b.kind.mounted) b.ragged = war.time + RULES.forms;
     const wish = length(b.vx, b.vy) * TICK;
     if (!wish) continue;
-    const pace = b.fled >= 0 ? 1 : war.footing(b.x, b.y, b.kind.mounted) || 1;
     shift(war, b, b.vx * TICK * pace, b.vy * TICK * pace);
     const moved = length(b.x - ox, b.y - oy);
     b.run += moved;
