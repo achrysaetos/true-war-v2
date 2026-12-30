@@ -1,5 +1,5 @@
 import { clamp, hash, lerp, smooth } from "../math.ts";
-import type { Recording, Scenery } from "../recording.ts";
+import type { Footage, Scenery } from "../footage.ts";
 import type { At, Place } from "./place.ts";
 import { placeOf } from "./places.ts";
 
@@ -51,7 +51,7 @@ export class Survey {
   private readonly rawCols: number;
   private readonly rawRows: number;
 
-  constructor(rec: Recording) {
+  constructor(rec: Footage) {
     const g = rec.roster.ground, s = rec.roster.scenario;
     this.place = placeOf(s.ground.land);
     const { wind } = s.ground;

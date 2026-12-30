@@ -1,6 +1,6 @@
 import type { Recording, Scenario } from "../shared/types.ts";
 import { Drill, RATE, type News } from "./drill.ts";
-import { WORDS } from "./recording.ts";
+import { WORDS } from "./footage.ts";
 
 /** What the page asks: a battlefield, a run of a battle from some tick, how far to go on, or a used frame to write into again. */
 export type Ask = { scenario: Scenario } | { run: number; from: number; course?: Recording } | { until: number; stride: number } | { spare: Uint32Array };

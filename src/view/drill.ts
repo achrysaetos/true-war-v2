@@ -1,11 +1,11 @@
 import { layout, SPACING, type Layout } from "../shared/formation.ts";
 import { duration } from "../shared/moment.ts";
-import { heads, type Recording as Course, type Scenario, type Unit, type UnitState } from "../shared/types.ts";
+import { heads, type Recording, type Scenario, type Unit, type UnitState } from "../shared/types.ts";
 import { Dry } from "./dry.ts";
 import { clamp, hash, turn } from "./math.ts";
 import { fights, meeting } from "./meeting.ts";
 import { FOOT, HORSE, mannerOf, RANGE, type Manner } from "./people.ts";
-import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type HorseLost } from "./recording.ts";
+import { Action, isMissile, Means, NOBODY, Result, WORDS, type Blow, type HorseLost } from "./footage.ts";
 import { Staff } from "./staff.ts";
 
 /** Ticks a second, ticks between two frames, the same when a battle races past, and steps the men take from one frame to the next. */
@@ -165,7 +165,7 @@ export class Drill {
   private readonly width: number;
   private readonly height: number;
   private readonly dry: Dry;
-  private course!: Course;
+  private course!: Recording;
 
   constructor(scenario: Scenario) {
     const k = (this.scale = scenario.scale), roll = musterRoll(scenario);
@@ -208,7 +208,7 @@ export class Drill {
     this.after = new Int32Array(n);
   }
 
-  take(course: Course): void {
+  take(course: Recording): void {
     this.course = course;
     this.fates = this.staff.fates(course, this.scenario);
     const k = this.scale;

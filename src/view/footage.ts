@@ -27,7 +27,7 @@ export interface Roster {
   people: number;
   ticks_per_second: number;
   scenario: Scenery;
-  kinds: Kind[];
+  kinds: SoldierKind[];
   units: UnitCard[];
   /** Heights in metres, row by row from the bottom left; the grid is centred on the origin. */
   ground: { cell: number; cols: number; rows: number; height: ArrayLike<number> };
@@ -39,7 +39,7 @@ export interface Roster {
 export interface UnitCard { side: number; kind: number; first: number; count: number }
 
 /** The kind of soldier as far as he can be seen or heard. */
-export interface Kind { id: string; people: string; mounted: boolean; missiles: number; walk: number; run: number;
+export interface SoldierKind { id: string; people: string; mounted: boolean; missiles: number; walk: number; run: number;
   /** Fights scattered, with room to run back. */
   loose: boolean;
 }
@@ -117,7 +117,7 @@ export interface HorseLost {
 /** A body of men at a second of the battle, for dust and worn ground. */
 export interface UnitMoment { unit: number; x: number; y: number; facing: number; width: number; depth: number; standing: number; running: number; fallen: number; contact: number; broken: boolean }
 
-export interface Recording {
+export interface Footage {
   readonly roster: Roster;
   /** Last tick that can be shown so far. */
   readonly end: number;

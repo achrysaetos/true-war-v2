@@ -4,7 +4,7 @@ import { furnish, Props, type View } from "./land/props.ts";
 import { COUNTRY, COUNTRY_CELL, Survey } from "./land/survey.ts";
 import { clamp, hash, type V3 } from "./math.ts";
 import type { At } from "./land/place.ts";
-import type { Recording, UnitMoment } from "./recording.ts";
+import type { Footage, UnitMoment } from "./footage.ts";
 import { GRASS, SOW, LAND, RELIEF_SHADE, WATER } from "./wgsl/land.ts";
 
 /** Squares along one side of a grid level, grid levels drawn, and points along one side of the worn paper. */
@@ -15,9 +15,9 @@ const STRIDE = 5;
 const TUFTS = 128, RINGS = 3, TUFT = 64, GRASS_SEEN = 70;
 
 /** The last country surveyed. A branch of the same battle stands on the same ground, and need not wait for it again. */
-const groundOf = (rec: Recording): string => JSON.stringify([rec.roster.scenario.id, rec.roster.scenario.ground]);
+const groundOf = (rec: Footage): string => JSON.stringify([rec.roster.scenario.id, rec.roster.scenario.ground]);
 let kept: { key: string; survey: Survey; stands: ReturnType<typeof furnish> } | undefined;
-function country(rec: Recording): NonNullable<typeof kept> {
+function country(rec: Footage): NonNullable<typeof kept> {
   const key = groundOf(rec);
   if (kept?.key === key) return kept;
   const survey = new Survey(rec);
@@ -69,9 +69,9 @@ export class Land {
   private dirty = true;
 
   private readonly gpu: Gpu;
-  private readonly rec: Recording;
+  private readonly rec: Footage;
 
-  constructor(gpu: Gpu, rec: Recording) {
+  constructor(gpu: Gpu, rec: Footage) {
     this.gpu = gpu;
     this.rec = rec;
     const d = gpu.device, known = country(rec), s = (this.survey = known.survey), P = s.place;

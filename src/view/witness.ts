@@ -1,6 +1,6 @@
 import type { Chronicle } from "./chronicle.ts";
 import { hash1, lerp, turn } from "./math.ts";
-import { NOBODY, WORDS } from "./recording.ts";
+import { NOBODY, WORDS } from "./footage.ts";
 
 export interface Sight {
   x: number;
