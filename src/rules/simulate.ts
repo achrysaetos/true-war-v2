@@ -5,6 +5,7 @@ import { HIT, measure, touch } from "./contact.ts";
 import { RULES } from "./kinds.ts";
 import { hurt, settle } from "./rout.ts";
 import { turnTo } from "./turn.ts";
+import { watch } from "./sight.ts";
 import { atan2 } from "./trig.ts";
 import { move } from "./walk.ts";
 
@@ -23,6 +24,7 @@ export const simulate: Simulate = (scenario, plans, turns = []) => {
     war.time = tick * TICK;
     measure(war);
     touch(war);
+    watch(war);
     decide(war);
     move(war);
     hurt(war);
@@ -46,12 +48,12 @@ function frame(war: Battle): UnitState[] {
     const hit = b.strike > 0 && b.fled < 0 ? HIT[b.hit] : null;
     const morale = b.health / b.fresh;
     const ragged = b.kind.guard < 1 && !b.kind.beast && b.ragged > war.time;
-    const same = was && was.at.x === b.x && was.at.y === b.y && was.men === b.men && was.morale === morale && was.doing === b.doing && was.because === b.because && was.foe === b.foe && was.hit === hit && !was.ragged === !ragged && was.passed === b.next && was.width === b.halfWidth * 2;
+    const same = was && was.at.x === b.x && was.at.y === b.y && was.men === b.men && was.morale === morale && was.doing === b.doing && was.because === b.because && was.foe === b.foe && was.hit === hit && !was.ragged === !ragged && !was.hidden === !b.hidden && was.passed === b.next && was.width === b.halfWidth * 2;
     const facing = atan2(b.fy, b.fx);
     if (same && was.facing === facing) return was;
     return {
       at: { x: b.x, y: b.y }, facing, width: b.halfWidth * 2, depth: b.halfDepth * 2,
-      men: b.men, morale, doing: b.doing, because: b.because, foe: b.foe, hit, passed: b.next, ...(ragged && { ragged }),
+      men: b.men, morale, doing: b.doing, because: b.because, foe: b.foe, hit, passed: b.next, ...(ragged && { ragged }), ...(b.hidden && { hidden: true }),
     };
   });
   return war.last;

@@ -95,7 +95,15 @@ export async function openBattle({ scenario: given, keep: name, opening, onward,
       recording = data.recording;
       planner.preview(recording);
     };
-    clear = () => planner.dispose();
+    const words = new ResizeObserver(() => {
+      const story = [...texts.querySelectorAll("p")].map((p) => p.getBoundingClientRect());
+      planner.clearOf({ x: Math.max(...story.map((p) => p.right)), y: Math.max(...story.map((p) => p.bottom)) });
+    });
+    words.observe(texts);
+    clear = () => {
+      words.disconnect();
+      planner.dispose();
+    };
     const start = () => {
       const attempt = attempts.fight(drawn.plan, drawn.turns);
       if (fought === drawn && !asked) known.set(attempt, recording);

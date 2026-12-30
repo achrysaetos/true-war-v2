@@ -173,7 +173,7 @@ export function mutter(r: Rng) {
   return utter({ dur: t + 0.06, vowels, loud, pitch, effort: 0.25, rough: 0.15, breath: 0.2, tract: man(r) }, r);
 }
 
-export type CryStyle = "roman" | "gaul" | "libyan" | "iberian" | "numidian" | "greek";
+export type CryStyle = "roman" | "gaul" | "libyan" | "iberian" | "numidian" | "greek" | "macedonian" | "persian" | "parthian" | "german";
 
 /** One man's part in his people's war cry. The crowd is laid over it elsewhere. */
 export function cry(style: CryStyle, seed: number) {
@@ -224,6 +224,51 @@ export function cry(style: CryStyle, seed: number) {
       const loud = sung.flatMap(([t], i) => [[t, i ? 0.55 : 0], [t + 0.09, 1], [(sung[i + 1]?.[0] ?? 5) - 0.08, 0.8]] as [number, number][]);
       return utter({ dur: 5.2, pitch, vowels: sung.map(([t, , w]) => [t, w]), loud: [...loud, [5.15, 0]], effort: 0.6, rough: 0.12, breath: 0.1, tract }, r);
     }
+    // "Alalalalai": short beats of the tongue, then the last one held, each man at his own pitch.
+    case "macedonian": {
+      const f = 165 * 2 ** r(), beat = 0.17, held = 5 * beat, d = held + between(r, 0.5, 1), loud: [number, number][] = [[0, 0]], vowels: [number, Vowel][] = [];
+      for (let t = 0; t < held - 0.01; t += beat) {
+        loud.push([t + 0.03, 1], [t + 0.1, 0.8], [t + beat, 0.6]);
+        vowels.push([t + 0.02, "e"], [t + 0.06, "a"]);
+      }
+      return utter({
+        dur: d, pitch: [[0, f], [held + 0.12, 1.1 * f], [d - 0.3, 1.05 * f], [d, 0.8 * f]], vowels: [...vowels, [held + 0.35, "a"], [d - 0.1, "i"]],
+        loud: [...loud, [held + 0.05, 1], [d - 0.3, 0.7], [d, 0]], effort: 0.95, rough: between(r, 0.15, 0.3), breath: 0.12, tract,
+      }, r);
+    }
+    // Each man for himself: two rough surges that rise and fall away.
+    case "persian": {
+      const f = between(r, 150, 260), pitch: [number, number][] = [], loud: [number, number][] = [[0, 0]], vowels: [number, Vowel][] = [];
+      let t = 0.02;
+      for (let surge = 0; surge < 2; surge++) {
+        const d = between(r, 0.7, 1.4);
+        pitch.push([t, f * 0.85], [t + d * 0.3, f * between(r, 1.15, 1.4)], [t + d * 0.95, f * 0.8]);
+        loud.push([t + 0.05, 1], [t + d * 0.6, 0.7], [t + d * 0.93, 0.05]);
+        vowels.push([t, "h"], [t + 0.07, pick(r, ["a", "o"] as const)], [t + d * 0.8, pick(r, ["a", "e"] as const)]);
+        t += d;
+      }
+      return utter({ dur: t + 0.02, pitch, loud: [...loud, [t, 0]], vowels, effort: 0.95, rough: between(r, 0.2, 0.9), breath: 0.12, tract }, r);
+    }
+    // The barritus: a hum behind the shield that swells to a roar, broken and harsh, each man in his own throat.
+    case "german": {
+      const low = between(r, 78, 122), d = between(r, 5.6, 6.6), beat = between(r, 0.2, 0.34), loud: [number, number][] = [[0, 0]];
+      for (let t = 0.25; t < d - 0.5; t += beat) { const a = 0.12 + 0.88 * (t / (d - 0.5)) ** 1.7; loud.push([t, a], [t + 0.55 * beat, 0.78 * a]); }
+      loud.push([d - 0.35, 1], [d, 0]);
+      return utter({
+        dur: d, pitch: [[0, low], [d * 0.5, low * 1.12], [d * 0.85, low * 1.5], [d, low * 1.2]], vowels: [[0, "u"], [d * 0.45, "u"], [d * 0.7, "o"], [d * 0.9, "a"], [d, "o"]],
+        loud, effort: 0.8, rough: between(r, 0.35, 0.65), breath: 0.05, tract: tract * 1.06,
+      }, r);
+    }
+    // Two hoarse barks and a falling yell, each rider in his own time.
+    case "parthian": {
+      const a = between(r, 0.26, 0.4), b = a + between(r, 0.26, 0.4), d = b + between(r, 0.5, 0.9), top = between(r, 210, 330);
+      return utter({
+        dur: d, pitch: [[0, 0.7 * top], [0.06, top], [a - 0.06, 0.75 * top], [a, 0.8 * top], [a + 0.06, 1.05 * top], [b - 0.06, 0.8 * top], [b + 0.08, 1.2 * top], [d, 0.6 * top]],
+        vowels: [[0, "h"], [0.05, "a"], [a, "h"], [a + 0.05, "a"], [b, "h"], [b + 0.08, "a"], [d, "o"]],
+        loud: [[0, 0], [0.04, 0.9], [a - 0.08, 0.4], [a - 0.02, 0], [a + 0.04, 1], [b - 0.08, 0.4], [b - 0.02, 0], [b + 0.05, 1], [d - 0.2, 0.4], [d, 0]],
+        effort: 0.95, rough: between(r, 0.4, 0.85), breath: 0.16, tract,
+      }, r);
+    }
     // High, thin and trembling, made to carry between horsemen.
     case "numidian": {
       const loud: [number, number][] = [[0, 0]], d = between(r, 1.2, 1.9), beat = between(r, 0.085, 0.105);
@@ -267,6 +312,10 @@ const JOY: Record<CryStyle, { hz: number; whoops: number; each: number; from: Vo
   libyan: { hz: 220, whoops: 3, each: 0.7, from: "a", to: "e" },
   iberian: { hz: 330, whoops: 4, each: 0.5, from: "i", to: "a" },
   greek: { hz: 265, whoops: 4, each: 0.48, from: "a", to: "a" },
+  macedonian: { hz: 280, whoops: 4, each: 0.5, from: "a", to: "i" },
+  persian: { hz: 240, whoops: 2, each: 0.9, from: "o", to: "a" },
+  parthian: { hz: 320, whoops: 4, each: 0.45, from: "h", to: "a" },
+  german: { hz: 200, whoops: 2, each: 1.05, from: "o", to: "u" },
   numidian: { hz: 470, whoops: 2, each: 0.9, from: "i", to: "e", tremble: true },
 };
 

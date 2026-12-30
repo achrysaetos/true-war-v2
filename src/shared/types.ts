@@ -29,6 +29,10 @@ export interface Unit {
   /** The share of its staying power it starts with, as when its men are hungry or frozen. 1 when left out. */
   fresh?: number;
   /** Horse drawn up in a wedge: all of it strikes at the point, not only the first rank. */
+  /** It lies hidden, keeps still, and follows its order once the first unit of its side fights or the enemy finds one of them. */
+  ambush?: boolean;
+  /** On the march, one part behind the other. It becomes a line where it stands once an enemy is near, and marches no farther. */
+  column?: boolean;
   wedge?: boolean;
   /** The wing or line it belongs to, a key of `Scenario.groups`. Taking hold of one unit takes hold of its whole group. */
   group?: string;
@@ -84,19 +88,21 @@ export interface Turn {
 }
 
 export interface Area {
-  /** Nobody crosses a river, the sea, a cliff or a wall. A ford slows. A wall shelters those who hold it, and is at most 3 m thick. */
-  kind: "river" | "hill" | "woods" | "marsh" | "cliff" | "sea" | "wall" | "ford";
+  /** Nobody crosses a river, the sea, a cliff or a wall. A ford and the steep bank of a stream slow. Foot climbs a rampart, horse does not. Woods hide. A wall or a rampart shelters those who hold it, and is at most 3 m thick. */
+  kind: "river" | "hill" | "woods" | "marsh" | "cliff" | "sea" | "wall" | "ford" | "bank" | "rampart";
   outline: Vec[];
 }
 
 export interface Ground {
   width: number;
   height: number;
-  /** The country the field is part of, one of `src/ground/lands`. Its heights are there too. */
+  /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
-  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land\'s own middle. */
+  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land's own middle. */
   middle?: Vec;
   areas: Area[];
+  /** Nobody sees an enemy farther off than this many metres before the two have met. */
+  fog?: { sight: number };
 }
 
 export interface Scenario {
@@ -120,6 +126,8 @@ export interface Goal {
   holds: Side;
   until: number;
   past?: true;
+  /** Whoever holds fights to the last, even when his general has fallen. */
+  last?: true;
 }
 
 export interface Group {
@@ -152,7 +160,7 @@ export type Doing = "stand" | "march" | "charge" | "fight" | "support" | "shoot"
 
 /** Why a unit does what it does: its order, or one of the fixed reflexes. `why` in `src/rules` says each in a sentence. */
 export type Cause =
-  | "hold" | "path" | "target"
+  | "hold" | "path" | "lurks" | "forms" | "halts" | "target"
   | "meets" | "faces" | "strikes" | "returns" | "next" | "supports" | "gives" | "evades" | "spent" | "done" | "shies" | "refills" | "horn" | "broken" | "over";
 
 /** A unit at one moment. */
@@ -167,12 +175,12 @@ export interface UnitState extends Formation {
   foe: number;
   /** Its close order is lost on rough ground, so its front protects it no better than anyone's. */
   ragged?: boolean;
+  /** No enemy can see it. */
+  hidden?: boolean;
   /** The worst side it is being hit on right now. */
   hit: "front" | "flank" | "rear" | null;
   /** How many points of its path lie behind it. */
   passed: number;
-  /** No enemy can see it. */
-  hidden?: true;
 }
 
 /** Something worth showing or explaining. `unit` and `foe` are indexes in `scenario.units`. */
@@ -217,6 +225,8 @@ export interface FieldView {
   shown?(): Promise<unknown>;
   /** "plan" looks straight down on the whole field. "watch" may fly where it likes. */
   look(how: "plan" | "watch"): void;
+  /** While planning, draws both armies clear of words that fill the page from its upper left corner to this place, until the next `look`. */
+  clearOf(words: Vec): void;
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
@@ -234,6 +244,8 @@ export type CreateField = (host: HTMLElement, scenario: Scenario) => Promise<Fie
 export interface Planner {
   /** What would happen under the plan as it is now. */
   preview(recording: Recording): void;
+  /** Keeps both armies and their names clear of words that fill the page from its upper left corner to this place. */
+  clearOf(words: Vec): void;
   dispose(): void;
 }
 export type CreatePlanner = (

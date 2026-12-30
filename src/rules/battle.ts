@@ -1,6 +1,7 @@
 import type { Cause, Doing, Happening, Scenario, Side, Simulate, UnitState, Vec } from "../shared/types.ts";
 import { type Body, type Face, muster, type Spot } from "./body.ts";
-import { type Footing, footingOf } from "./footing.ts";
+import { type Footing, footingOf, woodsOf } from "./footing.ts";
+import { seenFrom } from "./sight.ts";
 import { length } from "./trig.ts";
 import { type Ways, waysOf } from "./ways.ts";
 
@@ -19,10 +20,19 @@ export class Battle {
   ways: Ways | null;
   /** The units that the two generals ride with. */
   generals: Set<string>;
+  /** Which places hide men, and which armies have let those who lie in wait loose. */
+  wooded: Footing;
+  loose = [false, false];
+  /** Which army's marching column has halted, because a part of it had to form a line. */
+  halted = [false, false];
+  /** How fast each army's marching column goes: as fast as its slowest part. */
+  march: number[];
   footing: Footing;
   time = 0;
   still = 0;
   horn = false;
+  /** For how long all enemies of each side have been fighting. */
+  fixed = [0, 0];
   over = -1;
   winner: Side | null = null;
   ending = "";
@@ -77,12 +87,17 @@ export class Battle {
     this.pushY = new Float64Array(n);
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
+    this.march = this.sides.map((side) => Math.min(...side.flatMap((i) => (this.bodies[i].unit.column ? [this.bodies[i].kind.speed] : []))));
     this.home = homeward(scenario, this.bodies);
     this.middles = this.sides.map((side) => middle(side.map((i) => this.bodies[i])));
     const leaders = Object.values(scenario.groups ?? {}).flatMap(({ leader }) => leader ?? []);
     this.generals = new Set(leaders.filter(({ name }) => scenario.armies.some(({ general }) => general === name)).map((leader) => leader.with));
-    this.ways = waysOf(scenario.ground);
+    this.ways = waysOf(scenario.ground, false);
+    const ride = waysOf(scenario.ground, true);
+    for (const b of this.bodies) b.ways = b.kind.mounted ? ride : this.ways;
     this.footing = footingOf(scenario.ground);
+    this.wooded = woodsOf(scenario.ground);
+    for (const b of this.bodies) b.hidden = seenFrom(this, b) < Infinity;
   }
 
   tell(kind: Happening["kind"], unit: number, foe: number, what?: string) {
@@ -104,7 +119,7 @@ export class Battle {
     for (let at = 0; at < who.length; at++) {
       const j = who[at];
       const other = this.bodies[j];
-      if (other.fled >= 0) continue;
+      if (other.fled >= 0 || (other.hidden && other.unit.side !== b.unit.side)) continue;
       const g = measure(other, j);
       if (g < least || (best >= 0 && g === least && this.nearer(b, j, best))) [best, least] = [j, g];
     }
