@@ -3,7 +3,7 @@ import type { Recording, Scenario, Unit, UnitState, Vec } from "../shared/types.
 import type { News } from "./arms.ts";
 import { companyOf, musterRoll } from "./bodies.ts";
 import { Drill } from "./drill.ts";
-import { RACING, RATE, STEP } from "./men.ts";
+import { RATE, STEP } from "./men.ts";
 import { serve, type Answer, type Ask } from "./drill.service.ts";
 import { cornerOf } from "./corner.ts";
 import { clamp, hash } from "./math.ts";
@@ -50,7 +50,6 @@ export class Muster implements Footage {
   private run = 0;
   private from = 0;
   private readonly trees: Float32Array;
-  private stride = STEP;
   /** In order of time. */
   private frames: Frame[] = [];
   private struck = new Map<number, Blow[]>();
@@ -133,16 +132,15 @@ export class Muster implements Footage {
     return moved;
   }
 
-  /** Follows a battle at a tick of it, or races through it with longer paces. True when the men were put in place anew, so nothing drawn before holds any more. */
-  watch(course: Recording, at: number, races: boolean): boolean {
+  /** Follows a battle at a tick of it, with this many ticks from one frame to the next: more for a battle that runs faster, so that the men are ready as soon. True when the men were put in place anew, so nothing drawn before holds any more. */
+  watch(course: Recording, at: number, stride = STEP): boolean {
     if (!this.answered && performance.now() - (this.waits ||= performance.now()) > SILENT) this.alone("it does not answer");
-    const tick = clamp(at, 0, this.last(course)), stride = races ? RACING : STEP;
+    const tick = clamp(at, 0, this.last(course));
     if (this.course !== course) (this.course = course), (this.steady = new Steady(course)), (this.passed = []);
-    const lost = this.planning || this.sent !== course || this.stride !== stride || tick < this.from || tick > this.end + LATE * stride;
+    const lost = this.planning || this.sent !== course || tick < this.from || tick > this.end + LATE * stride;
     if (lost) {
       this.stop();
       this.planning = false;
-      this.stride = stride;
       this.finished = false;
       this.from = Math.max(0, Math.floor((tick - SETTLES) / STEP) * STEP);
       this.end = this.from;

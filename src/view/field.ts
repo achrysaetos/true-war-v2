@@ -10,6 +10,7 @@ import { Director } from "./director.ts";
 import { hands } from "./hands.ts";
 import { inksOf } from "./inks.ts";
 import { lasting } from "./lasting.ts";
+import { RACING, STEP } from "./men.ts";
 import { Muster } from "./muster.ts";
 import { scene } from "./scene.ts";
 import { speedometer } from "./speedometer.ts";
@@ -104,7 +105,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
     direct: () => director,
     muster,
     stage,
-    show(recording, time) {
+    show(recording, time, times = 1) {
       const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
       last = now;
       let still = false;
@@ -119,7 +120,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
         still = moved?.length === 0;
       } else {
         lined = null;
-        if (muster.watch(recording, moment, mode === "plan")) stage.restart();
+        if (muster.watch(recording, moment, mode === "plan" ? RACING : STEP * times)) stage.restart();
         if (!worn) (worn = true), stage.forget();
       }
       if (mode === "plan" && time === 0) camera.jump(map());
