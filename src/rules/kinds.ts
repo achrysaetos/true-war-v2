@@ -72,7 +72,7 @@ export const RULES = {
   /** Places round an enemy to shoot from: how near, as shares of the range, and how many metres two friends may share. The last row is for waiting.
    * Beside whoever carries missiles this many rows are served at a time. With nobody in range it rides up to enemies in
    * `sight`, in ranges from where its order left it. */
-  perch: { rows: [0.95, 0.76, 1.25], lap: 3, aside: 12, served: 2, sight: 2.3 },
+  perch: { rows: [0.95, 0.76, 1.25], lap: 3, aside: 6, served: 2, sight: 2.3 },
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
   givingGround: 0.6,
   /** A unit that holds its place behind a wall takes this share of the harm from across it, and is not pushed back. */
