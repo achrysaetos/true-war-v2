@@ -529,7 +529,7 @@ export class Director {
   }
   /** What cannot be seen a little later: the first blows of the greatest clash, of a general or of men kept back, a commander's fall and the breaking of his guard. */
   private once(m: Turning | undefined): boolean {
-    return !!m && (!!m.clash || !!m.guard || m.first !== undefined || this.bereft(m));
+    return !!m && (!!m.clash || !!m.guard || m.first !== undefined || (m.fresh !== undefined && m.weight >= PRESSES) || this.bereft(m));
   }
   /** Whether a turning point tells of the fall of the man who commands an army. */
   private bereft(m: Turning): boolean {
