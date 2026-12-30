@@ -13,6 +13,7 @@ const SAYS: Record<Cause, (foe: string) => string> = {
   supports: (foe) => `Backing up the friends in front, who are fighting ${foe}.`,
   gives: (foe) => `Giving ground slowly before ${foe}, as you ordered.`,
   evades: (foe) => `Keeping its distance from ${foe}.`,
+  refills: () => "Out of arrows, so it rides to the camels for more.",
   spent: () => "Out of missiles, so it goes home.",
   horn: (foe) => `Nobody was fighting, so the horn sent everyone forward. It goes for ${foe}.`,
   broken: () => "Broken. It runs and will not come back.",

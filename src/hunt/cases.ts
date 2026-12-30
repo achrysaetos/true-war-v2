@@ -133,7 +133,7 @@ const SITUATIONS: Record<string, (d: Dice) => Record<string, Piece>> = {
 };
 
 const KINDS = ["heavy", "heavy", "light", "skirmisher", "cavalry", "lightCavalry"] as const;
-const MEN: Record<Kind, [number, number]> = { heavy: [300, 700], light: [250, 450], skirmisher: [80, 160], cavalry: [150, 300], lightCavalry: [100, 260] };
+const MEN: Record<(typeof KINDS)[number], [number, number]> = { heavy: [300, 700], light: [250, 450], skirmisher: [80, 160], cavalry: [150, 300], lightCavalry: [100, 260] };
 
 /** Small armies with paths of any shape, as a restless player would draw them. */
 function anyArmies(d: Dice): Case {

@@ -42,6 +42,8 @@ export interface Body {
   rounds: boolean;
   /** Seconds of missiles left. */
   missiles: number;
+  /** Seconds it has been taking new ones. */
+  filled: number;
   /** It has broken an enemy, or the horn has sounded, so it looks for the next one when its path is done. */
   hunts: boolean;
   /** Metres run since it last fought or stood. */
@@ -117,7 +119,7 @@ export function muster(unit: Unit, order: Order): Body {
     order, route: order.path, next: 0,
     gives: !order.target && dx * fx + dy * fy < -0.5 * length(dx, dy), struck: false,
     post: { x: at.x, y: at.y, fx, fy },
-    missiles: kind.missile?.lasts ?? 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, stuck: 0,
+    missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, stays: 0, thinks: 0, nears: false, rounds: false, hunts: false, run: 0, stuck: 0,
     doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, wavered: false,
     metres: 0, frontFoe: -1, frontFace: 0, lastFoe: -1, lastFace: 0, wide: 0, hit: 0, striker: -1, strike: 0, touch: -1, harm: 0, weight: 0, fighting: false, held: false, fought: -Infinity,
     vx: 0, vy: 0, wx: fx, wy: fy, rate: 0,
