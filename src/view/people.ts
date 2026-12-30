@@ -1,3 +1,4 @@
+import { mounted } from "../shared/formation.ts";
 import type { Unit } from "../shared/types.ts";
 import { DRESS } from "./dress.ts";
 import { Means } from "./recording.ts";
@@ -27,8 +28,8 @@ const FOOT: Manner = { mounted: false, walk: 1.5, run: 5, quick: 5, turns: 4.5, 
 const HORSE: Manner = { mounted: true, walk: 2, run: 13, quick: 2.2, turns: 2.6, loose: 0.55, room: 1.5, reach: 1.9, strikes: [Means.Spear, Means.Overhand], near: false };
 
 export function mannerOf(u: Unit): Manner {
-  if (u.kind === "cavalry") return { ...HORSE };
-  if (u.kind === "lightCavalry") return { ...HORSE, loose: 0.9, room: 1.8, throws: Means.Javelin };
+  if (u.kind === "cavalry" || u.kind === "lancer" || u.kind === "camels") return { ...HORSE };
+  if (u.kind === "lightCavalry" || u.kind === "horseArcher") return { ...HORSE, loose: 0.9, room: 1.8, throws: Means.Javelin };
   if (u.kind === "skirmisher") return { ...FOOT, run: 6, loose: 0.9, room: 1, throws: dressFor(u) === "balearic" ? Means.Stone : Means.Javelin };
   const dress = dressFor(u);
   if (dress === "gaul") return { ...FOOT, loose: 0.85, strikes: [Means.Cut, Means.Cut] };
@@ -39,7 +40,7 @@ export function mannerOf(u: Unit): Manner {
 
 /** What a unit's men wear. A battle names its people; anyone unknown is dressed as his side's plain soldier of that kind. */
 export function dressFor(u: Unit): string {
-  const people = u.people.toLowerCase(), horse = u.kind === "cavalry" || u.kind === "lightCavalry";
+  const people = u.people.toLowerCase(), horse = mounted(u.kind);
   if (DRESS[people] && ("horse" in DRESS[people]) === horse) return people;
   if (horse) return /numid|moor/.test(people) ? "numidian" : u.side === 0 ? "punic-horse" : /ital|all/.test(people) ? "allied-horse" : "roman-horse";
   if (u.kind === "skirmisher") return u.side === 1 ? "veles" : /balear|sling/.test(people) ? "balearic" : "spearman";
