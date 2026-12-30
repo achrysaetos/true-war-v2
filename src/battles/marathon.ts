@@ -31,23 +31,28 @@ const armies: Division[] = [
 ];
 const { units, plan } = deploy(armies, SCALE, CORNER);
 
-/** Everyone where he stands, or `back` behind it, sent along the path his unit's id picks. */
-const march = (side: Side, order: (id: string, x: number) => { way: Place[]; back?: number }) =>
-  plan(side, (id, { x, y }) => {
-    const { way, back = 0 } = order(id, x * SCALE + CORNER.x);
-    return { at: { x, y: y - back / SCALE }, path: way.map((p) => at(...p)) };
-  });
+/** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
+const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}) =>
+  plan(side, (id) => ({ path: (ways[id] ?? []).map((p) => at(...p)), ...(id in posts && { at: at(...posts[id]) }) }));
 
 /** Where the middle of both lines is. */
 export const MIDDLE = 163;
-/** The two thin tribes follow a little behind, and the ends of the line go a little ahead, so that the wings strike the King's weaker men before his best ones reach the middle. */
-const miltiades = march(0, (id, x) => {
-  if (id === "leontis" || id === "antiochis") return { way: [[x, -600], [x, -170]], back: 80 };
-  const inner = id.startsWith("inner"), aim = x + Math.sign(x - MIDDLE) * (inner ? 3 : 9);
-  return { way: [[aim, -600], [aim, -74]], back: inner ? 0 : -58 };
+/** The two thin tribes follow a little behind, and the wings draw apart as they go, so that they strike the King's weaker men before his best ones have broken the middle. */
+const miltiades = march(0, {
+  plataeans: [[-641, -700], [-566, -83]],
+  "outer-left": [[-429, -449], [-524, -30]],
+  "inner-left": [[-179, -525], [-273, -269]],
+  leontis: [[-73, -603], [196, -148]],
+  antiochis: [[310, -585], [112, -226]],
+  "inner-right": [[503, -703], [488, -105]],
+  "outer-right": [[768, -481], [686, -21]],
+}, {
+  plataeans: [-555, -1566], "outer-left": [-343, -1663], "inner-left": [-93, -1692],
+  leontis: [-64, -1711], antiochis: [299, -1743],
+  "inner-right": [489, -1668], "outer-right": [712, -1495],
 });
 /** The line stands in its place and shoots. */
-const datis = march(1, () => ({ way: [] }));
+const datis = march(1, {});
 
 export const marathon: Scenario = {
   id: "marathon",
