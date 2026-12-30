@@ -61,18 +61,18 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(709, 213), v(665, 370), v(600, 440)], target: "darius" },
-  "companions-2": { path: [v(700, 270), v(710, 390), v(550, 409)], target: "darius" },
+  "companions-1": { path: [v(679, 188), v(597, 364), v(654, 480)], target: "darius" },
+  "companions-2": { path: [v(700, 270), v(645, 444), v(550, 409)], target: "darius" },
   lancers: { path: [v(676, 223)], target: "left-horse" },
-  archers: { path: [v(611, 254)], target: "bowmen" },
+  archers: { path: [v(663, 276)], target: "bowmen" },
   "hypaspists-1": { path: [v(535, 292)], target: "cardaces-left-2" },
-  "hypaspists-2": { path: [v(611, 170)], target: "cardaces-left-1" },
+  "hypaspists-2": { path: [v(610, 149)], target: "cardaces-left-1" },
   "phalanx-right-1": { target: "greeks-2" },
   "phalanx-right-2": { target: "greeks-1" },
   "phalanx-left-1": { target: "cardaces-right" },
   "phalanx-left-2": { target: "greeks-3" },
   "thessalians-1": { path: [v(400, 50), v(230, 70), v(195, 91)] },
-  "thessalians-2": { path: [v(375, 40), v(240, 33), v(52, 136)] },
+  "thessalians-2": { path: [v(375, 40), v(240, 33), v(20, 198)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 

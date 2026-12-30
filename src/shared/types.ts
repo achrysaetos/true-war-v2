@@ -96,11 +96,7 @@ export interface Ground {
   height: number;
   /** The country round the middle of the field, one of `src/ground/lands`. Its heights are there too. */
   land?: LandName;
-<<<<<<< HEAD
   /** Where the middle of the field lies on its land, in real metres. Left out, it is the middle of the land. */
-=======
-  /** Where on that land the middle of the field lies, in real metres. Left out, it is the land\'s own middle. */
->>>>>>> 8452fcb394bdaccfd4223811f98a3c0918f5acff
   middle?: Vec;
   areas: Area[];
   /** Nobody sees an enemy farther off than this many metres before the two have met. */
