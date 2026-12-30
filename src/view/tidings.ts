@@ -50,11 +50,12 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
     return { x: row.reduce((sum, u) => sum + u.x * (u.standing + u.running), 0) / n, y: row.reduce((sum, u) => sum + u.y * (u.standing + u.running), 0) / n };
   };
   /** Units of foot at grips with other foot, or with beasts. */
-  const gripped = (second: number): number[] => course.frames[Math.min(course.frames.length - 1, Math.round(second / K / course.step))].flatMap((u, i) => (u.doing === "fight" && u.foe >= 0 && foot(i) && !rides(u.foe) ? [i] : []));
-  /** The greatest fight of the foot: between two that are far apart there is nobody. */
-  const thickest = (second: number): { x: number; y: number } => {
+  const gripped = (second: number): number[] => course.frames[Math.min(course.frames.length - 1, Math.round(second / K / course.step))].flatMap((u, i) => (rec.units[second][i].contact > 0 && foot(i) && (u.foe < 0 || !rides(u.foe)) ? [i] : []));
+  /** The greatest fight of the foot: between two that are far apart there is nobody. Of several with at least a share of its men it is the one nearest to the middle of all the foot, where the picture is. */
+  const thickest = (second: number, share = 1): { x: number; y: number } => {
     const units = gripped(second).map((i) => rec.units[second][i]), near = (a: UnitMoment): UnitMoment[] => units.filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 2 * NEAR), men = (a: UnitMoment): number => near(a).reduce((n, b) => n + b.standing, 0);
-    const among = near(units.reduce((a, b) => (men(b) > men(a) ? b : a)));
+    const most = Math.max(...units.map(men)), here = spot(second, (u) => foot(u.unit)), away = (a: UnitMoment): number => Math.hypot(a.x - here.x, a.y - here.y);
+    const among = near(units.filter((a) => men(a) >= share * most).reduce((a, b) => (away(b) < away(a) ? b : a)));
     return spot(second, (u) => among.some((o) => o.unit === u.unit));
   };
   /** Whether the first foot to meet are at the heart of the battle, and not at some ford apart from it. */
@@ -199,7 +200,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       const [one, other] = [first!.unit, first!.foe].map((u) => divisions[cards[u].division]);
       add(began, spot(began, (u) => u.unit === first!.unit), one.side, LINES, `${called(one.name)} ${verb(one.name, "meet")} ${called(other.name)}, and the main battle begins`, { about: cards[first!.unit].division, tale: 0.8 });
     }
-    if (Math.min(...fighting) > least * MET && !found.some((n) => (n.fell || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) add(s, thickest(s), 0, LINES, "The foot of the two armies meet, and the main battle begins", { whole: true, tale: 0.8 });
+    if (Math.min(...fighting) > least * MET && !found.some((n) => (n.fell || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) add(s, thickest(s, 0.5), 0, LINES, "The foot of the two armies meet, and the main battle begins", { whole: true, tale: 0.8 });
     if (told.has("lines")) for (const side of [0, 1]) {
       const states = course.frames[Math.min(course.frames.length - 1, Math.round(s / K / course.step))], of = (hit: string) => states.filter((u, i) => cards[i].side === side && foot(i) && u.hit === hit).length;
       const before = states.filter((u, i) => cards[i].side === side && foot(i) && u.doing === "fight" && u.hit !== "rear").length;
