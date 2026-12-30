@@ -42,18 +42,18 @@ export interface Field {
 /** Men of the rules in one body, how wide it likes to stand, much as in the battles of history, and what it is worth beside a body of legionaries. */
 export const BODY: Record<Kind, { men: number; front: number; worth: number }> = {
   heavy: { men: 260, front: 44, worth: 1 },
-  light: { men: 260, front: 48, worth: 0.95 },
-  spears: { men: 230, front: 44, worth: 1.2 },
-  skirmisher: { men: 150, front: 70, worth: 0.4 },
-  cavalry: { men: 160, front: 52, worth: 1.05 },
-  lightCavalry: { men: 130, front: 56, worth: 0.9 },
+  light: { men: 260, front: 48, worth: 0.8 },
+  spears: { men: 230, front: 44, worth: 1.25 },
+  skirmisher: { men: 150, front: 70, worth: 0.6 },
+  cavalry: { men: 160, front: 52, worth: 1.45 },
+  lightCavalry: { men: 130, front: 56, worth: 1.2 },
   horseArcher: { men: 140, front: 80, worth: 2.4 },
-  lancer: { men: 100, front: 36, worth: 1.2 },
+  lancer: { men: 100, front: 36, worth: 1.5 },
   camels: { men: 40, front: 44, worth: 0.5 },
-  bowmen: { men: 230, front: 46, worth: 1.3 },
-  pikes: { men: 280, front: 44, worth: 1.5 },
+  bowmen: { men: 230, front: 46, worth: 1 },
+  pikes: { men: 280, front: 44, worth: 1 },
   chariots: { men: 20, front: 50, worth: 0.4 },
-  elephants: { men: 12, front: 50, worth: 0.7 },
+  elephants: { men: 42, front: 24, worth: 1.6 },
   engines: { men: 20, front: 40, worth: 0.3 },
   baggage: { men: 60, front: 50, worth: 0.1 },
 };
@@ -76,8 +76,11 @@ const worth = (p: Soldier) => BODY[MEN[p].kind].worth * (SOLDIERS[p].quality ?? 
 export const ARMIES: ReadonlyMap<string, Levy> = new Map(battles.flatMap((b) => b.armies.map(({ name, general }, side): [string, Levy] => {
   const share = new Map<Soldier, number>();
   for (const u of b.units) if (u.side === side) for (const p of peoples(u)) share.set(p, (share.get(p) ?? 0) + u.men / peoples(u).length / BODY[MEN[p].kind].men);
-  const all = [...share].reduce((sum, [p, n]) => sum + n * worth(p), 0), id = `${b.id}/${name.toLowerCase()}`;
-  return [id, { id, name, general, date: b.date, bodies: [...share].map(([p, n]) => [p, Math.max(1, Math.round((n / all) * USUAL))]) }];
+  // Everyone comes with a body at least, so that few sorts of soldier and many add up to the same.
+  const raised = (size: number) => [...share].map(([p, n]): [Soldier, number] => [p, Math.max(1, Math.round(n * size))]);
+  const off = (bodies: [Soldier, number][]) => Math.abs(bodies.reduce((sum, [p, n]) => sum + n * worth(p), 0) - USUAL);
+  const bodies = Array.from({ length: 300 }, (_, i) => raised((i + 1) / 50)).reduce((best, next) => (off(next) < off(best) ? next : best)), id = `${b.id}/${name.toLowerCase()}`;
+  return [id, { id, name, general, date: b.date, bodies }];
 })));
 
 export const GROUNDS: ReadonlyMap<string, Field> = new Map(battles.flatMap((battle): [string, Field][] => {

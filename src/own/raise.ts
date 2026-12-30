@@ -16,11 +16,15 @@ export interface Stands {
   ruled: Plan;
 }
 
+/** Where men can go on each field, which takes longer to find out than all the rest. */
+const goings = new Map<string, Going>();
+
 const plain = (posted: Posted[]): Plan => posted.map(({ unit, start }) => ({ unit: unit.id, start, path: [] }));
 
 /** Draws up both armies of a battle of the player's own. Nobody has orders yet: see `general.ts`. */
 export function raise({ ground, hosts, enemy = [] }: Own): { scenario: Scenario; stands: Stands } {
-  const field = GROUNDS.get(ground)!, { battle } = field, going = new Going(field.ground, field.ends[0].front);
+  const field = GROUNDS.get(ground)!, { battle } = field, going = goings.get(ground) ?? new Going(field.ground, field.ends[0].front);
+  goings.set(ground, going);
   const drawn = ([0, 1] as const).map((side) => lineUp(hosts[side], side, field, going));
   const ruled = enemy.filter((o) => drawn[1].posted.some((p) => p.unit.id === o.unit));
   for (const { unit, start } of ruled) drawn[1].posted.find((p) => p.unit.id === unit)!.start = start;

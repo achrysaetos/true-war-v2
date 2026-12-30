@@ -27,10 +27,13 @@ const ABREAST = 8;
 /** Metres between the parts of an army, one behind the other. */
 const APART = 14;
 
+/** Metres between two places tried for a body whose own is taken. */
+const STEP = 4;
+
 /** How many companies of a troop make a body on this field, side by side and in lines, and how wide it stands. */
 function bodyOf(people: string, { battle: { scale } }: Field) {
-  const troop = TROOPS.get(people)!, { files, ranks, gap } = troop, { men, front } = BODY[troop.kind], [strong, wide] = [men * scale ** 2, front * scale];
-  const off = ([abreast, lines]: number[]) => 2 * Math.abs(Math.log((abreast * lines * files * ranks) / strong)) + Math.abs(Math.log((abreast * (files * MEN[troop.people].spacing[0] + gap) - gap) / wide));
+  const troop = TROOPS.get(people)!, { files, ranks, gap } = troop, { men, front } = BODY[troop.kind], { spacing, worth = 1 }: { spacing: [number, number]; worth?: number } = MEN[troop.people], [strong, wide] = [(men * scale ** 2) / worth, front * scale];
+  const off = ([abreast, lines]: number[]) => 2 * Math.abs(Math.log((abreast * lines * files * ranks) / strong)) + Math.abs(Math.log((abreast * (files * spacing[0] + gap) - gap) / wide));
   const [abreast, lines] = Array.from({ length: 8 }, (_, l) => Array.from({ length: 40 }, (_, a) => [a + 1, l + 1])).flat().reduce((best, shape) => (off(shape) < off(best) ? shape : best));
   return { troop, abreast, lines };
 }
@@ -123,8 +126,13 @@ function spotFor(want: Vec, { width, depth }: { width: number; depth: number }, 
   // Rather a little back than far to the side.
   const ahead = heading(facing), far = (p: Vec) => { const off = minus(p, want), along = dot(off, ahead); return Math.hypot(along * (along > 0 ? 1.6 : 1), dot(off, rightOf(facing))); };
   if (fits(want)) return want;
+  // Outward in squares, until no square farther out can hold a nearer place.
   let spot: Vec | undefined, least = Infinity;
-  for (let x = min.x; x <= max.x; x += 4) for (let y = min.y; y <= max.y; y += 4) if (far({ x, y }) < least && fits({ x, y })) (spot = { x, y }), (least = far(spot));
+  const most = (max.x - min.x + max.y - min.y) / STEP;
+  for (let ring = 1; ring <= most && ring * STEP < least; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : 2 * ring) {
+    const at = { x: want.x + i * STEP, y: want.y + j * STEP };
+    if (far(at) < least && fits(at)) (spot = at), (least = far(at));
+  }
   if (!spot) throw new Error("There is no room for so many");
   return spot;
 }
