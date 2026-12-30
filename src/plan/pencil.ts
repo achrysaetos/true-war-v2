@@ -1,7 +1,7 @@
 import { corners as around } from "../shared/formation.ts";
 import { clock, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec, Zone } from "../shared/types.ts";
-import { add, apart, heading, inside, minus, type Block } from "./geometry.ts";
+import { add, apart, heading, inside, minus, point, type Block } from "./geometry.ts";
 import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
 import type { Foresight } from "./foresight.ts";
 
@@ -24,6 +24,7 @@ export class Pencil {
   private readonly inks: [string, string];
   /** Where the words that fill the upper left corner of the page end. */
   words: Vec = { x: 0, y: 0 };
+  private lettered?: { key: string; names: Lettering[] };
   constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string]) {
     this.inks = inks;
     this.on = on;
@@ -106,8 +107,40 @@ export class Pencil {
     }
   }
 
-  /** Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. It leaves out a name that would lie on anybody or on the story, or leave the page. */
+  /** Letters the names. Where they go is worked out again only when something on the map has moved. */
   private names(orders: Orders, crosses: Foresight["meetings"]) {
+    const { on } = this;
+    // The italic joins s and p like an old long s, which reads as a misprint. Letters set apart by a hair are not joined.
+    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px", textAlign: "center", textBaseline: "middle", lineJoin: "round", globalAlpha: 0.95 });
+    const { clientWidth, clientHeight } = on.canvas;
+    const key = JSON.stringify([clientWidth, clientHeight, this.words, this.field.toScreen(point(0, 0)), this.field.toScreen(point(100, 0)), on.measureText("Names").width, orders, crosses.map(({ at }) => at)]);
+    if (this.lettered?.key !== key) this.lettered = { key, names: this.places(orders, crosses) };
+    for (const { side, tie } of this.lettered.names) if (tie) {
+      const [a, b] = tie;
+      for (const [ink, thick] of [[LOOK.paper, 3], [this.inks[side], 1]] as const) {
+        Object.assign(on, { strokeStyle: ink, lineWidth: thick });
+        on.beginPath();
+        on.moveTo(a.x, a.y);
+        on.lineTo(b.x, b.y);
+        on.stroke();
+      }
+      on.beginPath();
+      on.arc(b.x, b.y, 2.2, 0, Math.PI * 2);
+      on.fillStyle = LOOK.paper;
+      on.fill();
+    }
+    for (const { side, name, at: { x, y } } of this.lettered.names) {
+      Object.assign(on, { fillStyle: this.inks[side], strokeStyle: LOOK.paper, lineWidth: 4 });
+      on.strokeText(name, x, y);
+      on.fillText(name, x, y);
+    }
+  }
+
+  /**
+   * Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. A line hemmed in by others
+   * has its name further off, tied to it by a hair. It leaves out a name that would lie on anybody or on the story, or leave the page.
+   */
+  private places(orders: Orders, crosses: Foresight["meetings"]): Lettering[] {
     const { on, hand } = this;
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
     const armies = [hand.pieces(orders), hand.enemies];
@@ -123,8 +156,8 @@ export class Pencil {
         return Array.from({ length: steps }, (_, k) => spotted(add(line[i], minus(p, line[i]), (k + 1) / steps), 9));
       });
     });
-    // The italic joins s and p like an old long s, which reads as a misprint. Letters set apart by a hair are not joined.
-    Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px", textAlign: "center", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, lineJoin: "round" });
+    const names: Lettering[] = [], ties: Vec[][] = [], written: Room[] = [];
+    const hemmed: { size: number; put: () => void }[] = [];
     for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
       const name = hand.called(units);
       const own = bodies[side][i], most = together(own);
@@ -140,17 +173,45 @@ export class Pencil {
       const lies = (p: Vec): Room => ({ l: p.x - half, r: p.x + half, t: p.y - 9, b: p.y + 9 });
       const others = bodies.flat().filter((all) => all !== own).flat();
       const nearest = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between(lies(p), room)));
+      const middling = (p: Vec, all: Room[]) => Math.min(...all.map((room) => between({ l: p.x, r: p.x, t: p.y, b: p.y }, room)));
       const shown = ({ l, r, t, b }: Room) => l >= 4 && r <= wide - 4 && t >= 4 && b <= high - 4;
-      const free = spots.filter((p) => shown(lies(p)) && !touches(lies(p), story) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
+      const open = () => spots.filter((p) => shown(lies(p)) && !touches(lies(p), story) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
+      const free = open().filter((p) => middling(p, own) < middling(p, others));
       const over = (p: Vec, all: Room[]) => all.filter((other) => touches(lies(p), other)).length;
       const hidden = (p: Vec) => over(p, marks) * 100 + over(p, arrows);
+      const put = (at: Vec, tie?: Vec[]) => {
+        taken.push(lies(at));
+        written.push(lies(at));
+        names.push({ side, name, at, tie });
+      };
       const [spot] = free.sort((a, b) => hidden(a) - hidden(b));
-      if (!spot) continue;
-      taken.push(lies(spot));
-      Object.assign(on, { fillStyle: this.inks[side], globalAlpha: 0.95 });
-      on.strokeText(name, spot.x, spot.y);
-      on.fillText(name, spot.x, spot.y);
+      if (spot) {
+        put(spot);
+        continue;
+      }
+      hemmed.push({ size: frame.width * frame.depth, put: () => {
+        const full = [story, ...marks, ...taken], clear = (room: Room) => full.every((other) => !touches(room, other));
+        const tied = own.flatMap(({ l, r, t, b }) => {
+          const end = point((l + r) / 2, (t + b) / 2);
+          return TIES.map((by) => {
+            const p = add(end, by), start = point(p.x + Math.max(-half, Math.min(half, -by.x)), p.y - Math.sign(by.y) * 9);
+            return { p, tie: [start, end] };
+          });
+        }).filter(({ p, tie: [a, b] }) => shown(lies(p)) && clear(lies(p)) && ties.every(([c, d]) => !meets(a, b, c, d) && !cuts(c, d, lies(p))) && written.every((other) => !cuts(a, b, other)));
+        const long = ({ p, tie: [a, b] }: { p: Vec; tie: Vec[] }) => apart(a, b) + (nearest(p, others) < 12 ? 30 : 0) + 30 * over(p, arrows) + 25 * others.filter((other) => cuts(a, b, other)).length;
+        const [best] = tied.sort((a, b) => long(a) - long(b));
+        if (best && long(best) <= FAR) {
+          ties.push(best.tie);
+          return put(best.p, best.tie);
+        }
+        // Better touching his men and near another's than nowhere.
+        const [last] = open().sort((a, b) => hidden(a) - hidden(b));
+        if (last) put(last);
+      } });
     }
+    // Only when everybody else has his name, so that none of these takes a place that belongs to somebody nearer. The biggest choose first.
+    for (const { put } of hemmed.sort((a, b) => b.size - a.size)) put();
+    return names;
   }
 
   /** Marks that would cover each other become one, for the first of them to happen. */
@@ -312,6 +373,17 @@ export class Pencil {
 
 /** A rectangle of the page. */
 type Room = { l: number; r: number; t: number; b: number };
+/** A name, its middle on the page, and the hair that ties it to its men if it cannot stand beside them. */
+type Lettering = { side: number; name: string; at: Vec; tie?: Vec[] };
+/** How long a tie may be, in pixels, counting more for every arrow the name covers and every body the tie crosses. Longer ones confuse more than they tell. */
+const FAR = 180;
+/** Where a name may stand from the men it is tied to, in pixels. */
+const TIES = [40, 60, 80, 100, 120, 140, 170, 200].flatMap((far) => Array.from({ length: 24 }, (_, i) => point(far * Math.cos((i * Math.PI) / 12), far * Math.sin((i * Math.PI) / 12))));
+const meets = (a: Vec, b: Vec, c: Vec, d: Vec) => {
+  const side = (p: Vec, q: Vec, r: Vec) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+};
+const cuts = (a: Vec, b: Vec, { l, r, t, b: low }: Room) => meets(a, b, point(l, t), point(r, low)) || meets(a, b, point(r, t), point(l, low));
 const roomOf = (points: Vec[]): Room => ({
   l: Math.min(...points.map((p) => p.x)), r: Math.max(...points.map((p) => p.x)), t: Math.min(...points.map((p) => p.y)), b: Math.max(...points.map((p) => p.y)),
 });
