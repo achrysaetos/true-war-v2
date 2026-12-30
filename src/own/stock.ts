@@ -1,0 +1,75 @@
+import { battles } from "../battles/all.ts";
+import { MEN, type Soldier } from "../battles/drawn-up.ts";
+import type { Kind, Scenario, Vec } from "../shared/types.ts";
+import { FIELDS } from "./fields.ts";
+import { SOLDIERS } from "./soldiers.ts";
+
+/** What a battle of the player's own can be made of: every soldier, army and field of the battles in the game. */
+
+/** Soldiers of one sort, in the companies they stood in that day. Lengths are real metres. */
+export interface Troop {
+  people: Soldier;
+  kind: Kind;
+  files: number;
+  ranks: number;
+  gap: number;
+  /** From the last rank of a line of companies to the first of the next. */
+  behind: number;
+}
+
+/** An army of history. */
+export interface Levy {
+  id: string;
+  name: string;
+  general: string;
+  date: string;
+  bodies: [people: Soldier, many: number][];
+}
+
+/** Where an army draws up: the middle of its front, the way it faces, and the room it has. */
+export interface End {
+  front: Vec;
+  facing: number;
+  zone: { min: Vec; max: Vec };
+}
+export interface Field {
+  battle: Scenario;
+  ends: [End, End];
+}
+
+/** Men of the rules in one body, how wide it likes to stand, much as in the battles of history, and what it is worth beside a body of legionaries. */
+export const BODY: Record<Kind, { men: number; front: number; worth: number }> = {
+  heavy: { men: 260, front: 44, worth: 1 },
+  light: { men: 260, front: 48, worth: 0.95 },
+  spears: { men: 230, front: 44, worth: 1.2 },
+  skirmisher: { men: 150, front: 70, worth: 0.4 },
+  cavalry: { men: 160, front: 52, worth: 1.05 },
+  lightCavalry: { men: 130, front: 56, worth: 0.9 },
+  horseArcher: { men: 140, front: 80, worth: 2.1 },
+  lancer: { men: 100, front: 36, worth: 1.2 },
+  camels: { men: 40, front: 44, worth: 0.5 },
+};
+/** The most open ground between two companies of a body, in real metres. */
+const LOOSE = 15;
+/** What every army is worth when it is first raised, so that any two make a battle. */
+const USUAL = 12;
+
+const peoples = (u: Scenario["units"][number]) => (u.companies?.peoples ?? [u.people]) as Soldier[];
+
+export const TROOPS: ReadonlyMap<string, Troop> = new Map(battles.flatMap((b) => b.units.flatMap((u) => peoples(u).map((people): [string, Troop] => {
+  const { files, ranks, gap, behind } = u.companies!;
+  return [people, { people, kind: MEN[people].kind, files, ranks, gap: Math.min(LOOSE, gap * b.scale), behind: Math.min(LOOSE, Math.max(gap, behind) * b.scale) }];
+}))));
+
+/** What one body of these soldiers is worth beside a body of legionaries. */
+const worth = (p: Soldier) => BODY[MEN[p].kind].worth * (SOLDIERS[p].quality ?? 1);
+
+/** The armies of history, each with its own share of every sort of soldier, and all of about the same worth. */
+export const ARMIES: ReadonlyMap<string, Levy> = new Map(battles.flatMap((b) => b.armies.map(({ name, general }, side): [string, Levy] => {
+  const share = new Map<Soldier, number>();
+  for (const u of b.units) if (u.side === side) for (const p of peoples(u)) share.set(p, (share.get(p) ?? 0) + u.men / peoples(u).length / BODY[MEN[p].kind].men);
+  const all = [...share].reduce((sum, [p, n]) => sum + n * worth(p), 0), id = `${b.id}/${name.toLowerCase()}`;
+  return [id, { id, name, general, date: b.date, bodies: [...share].map(([p, n]) => [p, Math.max(1, Math.round((n / all) * USUAL))]) }];
+})));
+
+export const GROUNDS: ReadonlyMap<string, Field> = new Map(battles.flatMap((battle): [string, Field][] => (FIELDS[battle.id] ? [[battle.id, { battle, ends: FIELDS[battle.id] }]] : [])));

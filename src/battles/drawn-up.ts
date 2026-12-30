@@ -2,7 +2,7 @@ import { forward, layout } from "../shared/formation.ts";
 import type { Companies, Kind, Side, Unit, Vec } from "../shared/types.ts";
 
 /** Real metres each man takes in his ranks, as version 1 had them, and what he is to the rules. */
-const MEN = {
+export const MEN = {
   legionary: { kind: "heavy", spacing: [0.95, 1.3] },
   triarius: { kind: "heavy", spacing: [0.95, 1.3] },
   libyan: { kind: "heavy", spacing: [0.95, 1.3] },
