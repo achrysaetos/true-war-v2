@@ -134,6 +134,9 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   }
   if (b.because === "faces") b.prey = b.quarry;
 
+  // Once it is to help, it has given ground enough.
+  if (b.gives && b.hunts && !pressed(war, i, b, before)) [b.gives, b.next] = [false, b.route.length];
+
   // Foot that fights in line goes where it was sent before it shoots.
   const shot = b.kind.mounted || b.kind.shy || b.gives || b.next >= b.route.length ? aim(war, i, b) : -1;
   if (b.gives && b.next < b.route.length && pressed(war, i, b, before)) {
