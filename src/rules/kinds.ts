@@ -17,16 +17,18 @@ export interface Strength {
   charge: number;
   /** A standing unit strikes enemies who come this close to its body. Drawn as a ring on the plan. */
   ring: number;
+  /** It fights from afar only: it keeps its distance even on its path, and goes home once its missiles are gone. */
+  shy: boolean;
   /** Harm done each second by every man throwing or shooting, how far, and for how many seconds. */
   missile: { range: number; attack: number; lasts: number } | null;
 }
 
 export const KINDS: Record<Kind, Strength> = {
-  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.12, stay: 1.1, mass: 1, charge: 0.4, ring: 35, missile: null },
-  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.11, stay: 0.9, mass: 0.8, charge: 0.8, ring: 35, missile: null },
-  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.05, stay: 0.6, mass: 0.4, charge: 0, ring: 0, missile: { range: 90, attack: 0.012, lasts: 60 } },
-  cavalry: { mounted: true, speed: 8, turn: 0.9, attack: 0.14, stay: 1.1, mass: 1.5, charge: 1.5, ring: 60, missile: null },
-  lightCavalry: { mounted: true, speed: 10, turn: 1.2, attack: 0.09, stay: 0.9, mass: 1, charge: 0.6, ring: 0, missile: { range: 45, attack: 0.012, lasts: 40 } },
+  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.08, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null },
+  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.075, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null },
+  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.05, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 } },
+  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.12, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null },
+  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.08, stay: 0.9, mass: 1, charge: 0.3, ring: 0, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 } },
 };
 
 /** The rules that hold for everybody. */
@@ -45,10 +47,14 @@ export const RULES = {
   pinned: 5,
   /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
   press: 1.4,
+  /** How fast friends who stand or fight on the same ground sort themselves out. */
+  shuffle: 2,
   /** Speed while giving ground along an arrow drawn backwards. */
   give: 0.6,
   /** Radians a second a fighting unit can turn to square up to the enemy before it. */
   square: 0.12,
+  /** Radians a second a unit struck from the side or behind turns to face it. A half turn takes about ten seconds. */
+  wheel: 0.32,
   /** A friend close behind adds this share of his weight. */
   support: 0.5,
   /** Metres a unit must run for its charge to count. */
