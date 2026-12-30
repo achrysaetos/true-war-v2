@@ -25,3 +25,8 @@ test("in a marching column each name stands by its own part", () => {
   const at = beside(column[1], half, south, [column[1]], [column[0], column[2]], how);
   assert.ok(at && at.y < 150 && at.y > 50, JSON.stringify(at));
 });
+
+test("a name longer than its men does not stand along somebody else's line", () => {
+  const short = { ...line(0, 0), width: 40 }, next = { ...line(140, 18), width: 200 };
+  assert.equal(beside({ x: 0, y: 0 }, half, { x: 1, y: 0 }, [short], [next], how), undefined);
+});
