@@ -21,14 +21,27 @@ export interface Strength {
   shy: boolean;
   /** Harm done each second by every man throwing or shooting, how far, and for how many seconds. */
   missile: { range: number; attack: number; lasts: number } | null;
+  /** Share of the harm it takes from an enemy before its front, and share it takes from missiles. */
+  guard: number;
+  cover: number;
+  /** Seconds it needs beside a friend who carries missiles to take new ones, or 0 when it has only its own. */
+  refill: number;
+  /** It carries missiles for others. */
+  carries: boolean;
+  /** Its men count when an army gives up. */
+  counts: boolean;
 }
 
 export const KINDS: Record<Kind, Strength> = {
-  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.048, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null },
-  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.045, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null },
-  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.03, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 } },
-  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.072, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null },
-  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.048, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 } },
+  heavy: { mounted: false, speed: 3, turn: 0.6, attack: 0.048, stay: 1.1, mass: 1, charge: 0.2, ring: 45, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  light: { mounted: false, speed: 3.4, turn: 0.7, attack: 0.045, stay: 0.9, mass: 0.8, charge: 0.35, ring: 45, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  spears: { mounted: false, speed: 2.7, turn: 0.45, attack: 0.048, stay: 1.2, mass: 1.2, charge: 0.2, ring: 45, shy: false, missile: null, guard: 0.65, cover: 0.5, refill: 0, carries: false, counts: true },
+  skirmisher: { mounted: false, speed: 4.5, turn: 1.2, attack: 0.03, stay: 0.6, mass: 0.4, charge: 0, ring: 0, shy: true, missile: { range: 90, attack: 0.012, lasts: 60 }, guard: 1, cover: 1, refill: 0, carries: false, counts: false },
+  cavalry: { mounted: true, speed: 10, turn: 0.9, attack: 0.072, stay: 1.1, mass: 1.5, charge: 0.6, ring: 60, shy: false, missile: null, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  lightCavalry: { mounted: true, speed: 12, turn: 1.2, attack: 0.048, stay: 0.9, mass: 1, charge: 0.3, ring: 60, shy: false, missile: { range: 45, attack: 0.012, lasts: 40 }, guard: 1, cover: 1, refill: 0, carries: false, counts: true },
+  horseArcher: { mounted: true, speed: 12, turn: 1.2, attack: 0.03, stay: 0.9, mass: 0.8, charge: 0, ring: 0, shy: true, missile: { range: 120, attack: 0.012, lasts: 60 }, guard: 1, cover: 1, refill: 8, carries: false, counts: true },
+  lancer: { mounted: true, speed: 8, turn: 0.7, attack: 0.085, stay: 1.7, mass: 2, charge: 1, ring: 60, shy: false, missile: null, guard: 1, cover: 0.35, refill: 0, carries: false, counts: true },
+  camels: { mounted: true, speed: 5, turn: 0.8, attack: 0, stay: 0.6, mass: 1, charge: 0, ring: 0, shy: true, missile: null, guard: 1, cover: 1, refill: 0, carries: true, counts: false },
 };
 
 /** The rules that hold for everybody. */
@@ -37,8 +50,16 @@ export const RULES = {
   hit: { front: 1, flank: 2.5, rear: 4 },
   /** Horse against the front of foot does this share of its harm, and its charge does none. */
   horseOnFront: 0.35,
+  /** Foot with less morale than this no longer stops horse in front. */
+  shaken: 0.4,
+  /** How near, as a share of its range, a unit that fights from afar goes to the enemy it was sent against. */
+  stalk: 0.75,
   /** While a unit gives ground under orders, it and whoever fights it do this share of their harm. */
   givingGround: 0.6,
+  /** A unit that holds its place behind a wall takes this share of the harm from across it, and is not pushed back. */
+  wall: 0.5,
+  /** The narrowest front a unit takes up to pass between waters, cliffs or walls, in metres. */
+  narrow: 4,
   /** Metres between two bodies that fight. */
   reach: 3,
   /** How far a wider front laps round the end of a narrower one, in metres. */
@@ -69,8 +90,10 @@ export const RULES = {
   support: 0.5,
   /** Metres a unit must run for its charge to count. */
   run: 25,
-  /** A break takes this share of the morale of every friend this near, in metres. */
-  fright: { share: 0.08, within: 40 },
+  /** A break takes this share of the morale of every friend this near, in metres, when `men` men break, and more when more do. */
+  fright: { share: 0.08, men: 400, within: 40 },
+  /** An arrow that ends this near to the edge of the field, in metres, sends the unit away. */
+  edge: 5,
   /** Share of a unit's men down when its morale is gone. */
   fallen: 0.35,
   /** Share of a fleeing unit cut down each second with an enemy this near, in metres. */
@@ -89,9 +112,13 @@ export const RULES = {
   after: 12,
 };
 
-/** Share of its speed a unit keeps on this ground. Nobody crosses a river. */
+/** Share of its speed a unit keeps on this ground. */
 export const PACE: Record<Area["kind"], { foot: number; horse: number }> = {
   river: { foot: 0, horse: 0 },
+  cliff: { foot: 0, horse: 0 },
+  sea: { foot: 0, horse: 0 },
+  wall: { foot: 0, horse: 0 },
+  ford: { foot: 0.6, horse: 0.7 },
   hill: { foot: 0.75, horse: 0.6 },
   woods: { foot: 0.7, horse: 0.4 },
   marsh: { foot: 0.5, horse: 0.35 },

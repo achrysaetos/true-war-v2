@@ -5,7 +5,7 @@ import { type Buffers, createPlayer, type Player, toBuffers } from "./engine.ts"
 import { type SoundName, renderBank, type Wanted } from "./synth/bank.ts";
 import { RATE } from "./synth/dsp.ts";
 
-export type { Ear, Heard } from "./director.ts";
+export type { Heard } from "./director.ts";
 
 export interface BattleSound {
   on(yes: boolean): void;

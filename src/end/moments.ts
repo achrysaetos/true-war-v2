@@ -1,3 +1,4 @@
+import { mounted as rides } from "../shared/formation.ts";
 import type { Happening, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 
 /** How a blow landed. "near" is a battle in which nobody broke: the unit that came closest to it. */
@@ -34,7 +35,7 @@ const SHOCK = 12;
 /** Blows this close together are one attack. Those from the side and from behind belong to the same one. */
 const TOGETHER = { seconds: 45, metres: 220 };
 /** The fight of the horse on a wing is told apart from what befalls the foot beside it. */
-const mounted = (u: Unit) => u.kind === "cavalry" || u.kind === "lightCavalry";
+const mounted = (u: Unit) => rides(u.kind);
 const round = (blow: Blow) => blow === "rear" || blow === "flank";
 /** A unit beaten only from the front broke because of its neighbour when that one broke this shortly before. Skirmishers are too light to carry others with them. */
 const PANIC = { seconds: 12, metres: 90 };
