@@ -161,11 +161,16 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d, i) => {
-    const track = course.frames.map((f) => f[d.first]), end = track.findIndex((u) => u.because !== "path" && u.because !== "hold"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
-    if (loose(d.first) || !last || wentHome(track.at(-1)!) || way * K < ROUNDABOUT[0] * apart || way < ROUNDABOUT[1] * Math.hypot(last.x - going[0].x, last.y - going[0].y)) return;
-    let so = 0;
-    const s = gone.findIndex((step) => (so += step) > way / 3) * course.step * K;
-    add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, SIDE, `${called(d.name)} ${verb(d.name, "march")} the long way round, to come behind ${armyOf(armies[1 - d.side].name)}`, { about: i, tale: 0.8 });
+    const track = course.frames.map((f) => f[d.first]);
+    if (loose(d.first) || wentHome(track.at(-1)!)) return;
+    // riders whose arrow ends on an enemy may still have the longest part of their way before them when they turn to him
+    for (const marching of rides(d.first) ? [["path", "hold"], ["path", "hold", "target"]] : [["path", "hold"]]) {
+      const end = track.findIndex((u) => !marching.includes(u.because) || u.doing === "fight"), going = (end < 0 ? track : track.slice(0, end)).map((u) => u.at), gone = going.map((p, k) => (k ? Math.hypot(p.x - going[k - 1].x, p.y - going[k - 1].y) : 0)), way = gone.reduce((a, b) => a + b, 0), last = going.at(-1);
+      if (!last || way * K < ROUNDABOUT[0] * apart || way < ROUNDABOUT[1] * Math.hypot(last.x - going[0].x, last.y - going[0].y)) continue;
+      let so = 0;
+      const s = gone.findIndex((step) => (so += step) > way / 3) * course.step * K;
+      return add(s, spot(s, (u) => u.unit >= d.first && u.unit < d.first + d.units), d.side, SIDE, `${called(d.name)} ${verb(d.name, rides(d.first) ? "ride" : "march")} the long way round, to come behind ${armyOf(armies[1 - d.side].name)}`, { about: i, tale: 0.8 });
+    }
   });
   divisions.forEach((d, i) => {
     const units = Array.from({ length: d.units }, (_, k) => d.first + k), going = units.filter((u) => course.frames.at(-1)![u].because === "path" && wentHome(course.frames.at(-1)![u]));
