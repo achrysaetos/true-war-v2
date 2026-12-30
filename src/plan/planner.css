@@ -7,4 +7,10 @@
 .planner .foot b { font-weight: inherit; }
 .planner .foot .side-0 { color: var(--ours); }
 .planner .foot .side-1 { color: var(--theirs); }
-@media (max-width: 640px) { .planner .foot p { position: absolute; left: 12px; right: -206px; bottom: calc(100% + 12px); } }
+@media (max-width: 640px) { .planner .foot p { position: absolute; left: 0; right: -118px; bottom: calc(100% + 8px); } }
+/* A phone, upright and sideways. */
+@media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
+  .planner .foot { left: 2px; right: 132px; bottom: 12px; }
+  .planner .foot button { min-height: 44px; }
+  .planner .foot p { font-size: 16px; line-height: 1.25; text-wrap: balance; }
+}

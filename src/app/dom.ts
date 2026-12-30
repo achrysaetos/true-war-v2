@@ -5,5 +5,5 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, props: ob
   made.append(...children);
   return made;
 }
-export const heading = (title: string, text: string) => element("header", {}, element("h1", { textContent: title }), element("p", { textContent: text }));
+export const heading = (title: string, text: string, date?: string) => element("header", {}, element("h1", { textContent: title }, ...(date ? [element("span", { textContent: `, ${date}` })] : [])), element("p", { textContent: text }));
 export const bar = (...children: Node[]) => element("div", { className: "bar" }, ...children);
