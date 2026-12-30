@@ -1,3 +1,5 @@
+import { dyed, wears } from "./dye.ts";
+
 /** Who wears what. Hue says who a man is; nothing else in the picture may use it. One line to a kind of soldier. */
 export interface Dress {
   /** Names in figures.json. */
@@ -37,7 +39,7 @@ const SWORD = 0;
 export const SPEAR = 1, SLING = 3, LANCE = 9;
 export const POLE = 5, HORN = 6, CARNYX = 7;
 
-export const DRESS: Record<string, Dress> = {
+const WORN: Record<string, Dress> = {
   legionary: { figures: ["legionary"], weapon: SWORD, long: true, missile: true, shield: "#b0372b", mark: "#eedfbe", cloth: "#a8483a", vary: 0.9, cloth2: "#8c3a30", plume: "#2e2230", skin: "#cf9b76", skinVary: 0.8, hair: "#3a271c", device: 0 },
   triarius: { figures: ["triarius"], weapon: SPEAR, long: true, missile: false, shield: "#7a1f22", mark: "#e6cf9e", cloth: "#8a4038", vary: 0.8, cloth2: "#6f2a2a", plume: "#6d1b1e", skin: "#c69170", skinVary: 0.8, hair: "#5b4b40", device: 0 },
   veles: { figures: ["veles"], weapon: SWORD, long: false, missile: true, shield: "#c9745c", mark: "#f0e2c6", cloth: "#c39a84", vary: 0.9, cloth2: "#a8553f", skin: "#d09c78", skinVary: 0.7, hair: "#3d2a1d", device: 0 },
@@ -75,4 +77,10 @@ export const DRESS: Record<string, Dress> = {
   "arrow-camel": { figures: ["camel_driver"], horse: 3, weapon: SWORD, long: false, missile: false, shield: "#2f6ca3", mark: "#efdcae", cloth: "#c8b48a", vary: 0.7, cloth2: "#6d7f9c", skin: "#a87850", skinVary: 0.7, hair: "#1c1512", device: 2 },
   "roman-officer": { figures: ["officer"], weapon: SWORD, long: true, missile: false, shield: "#b0372b", mark: "#f4ead0", cloth: "#efe6d4", vary: 0.1, cloth2: "#8f1f22", plume: "#f2ece0", skin: "#cf9b76", skinVary: 0.6, hair: "#4a382b", device: 0 },
   "punic-officer": { figures: ["punic_officer"], weapon: SWORD, long: false, missile: false, shield: "#4a3273", mark: "#e6cb7e", cloth: "#efe6d4", vary: 0.1, cloth2: "#3b2a6b", plume: "#f2ece0", skin: "#b07f58", skinVary: 0.6, hair: "#1f1714", device: 3 },
+};
+
+/** Everyone in what he wore, and as `KIND~red` or `KIND~blue` in the other hue. */
+export const DRESS: Record<string, Dress> = {
+  ...WORN,
+  ...Object.fromEntries(Object.entries(WORN).map(([kind, dress]) => { const hue = wears(dress) === "red" ? "blue" : "red"; return [`${kind}~${hue}`, dyed(dress, hue)]; })),
 };

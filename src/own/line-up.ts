@@ -3,7 +3,7 @@ import { add, apart, type Block, dot, heading, minus, parting, rightOf } from ".
 import { corners, layout } from "../shared/formation.ts";
 import type { Formation, Kind, Side, Unit, Vec } from "../shared/types.ts";
 import type { Going } from "./going.ts";
-import { SOLDIERS } from "./soldiers.ts";
+import { SOLDIERS, titled } from "./soldiers.ts";
 import type { Host } from "./own.ts";
 import { ARMIES, BODY, type End, type Field, TROOPS } from "./stock.ts";
 
@@ -99,7 +99,7 @@ export function lineUp({ army, bodies }: Host, side: Side, field: Field, going: 
   const wingOf = (at: Vec): Wing => { const x = dot(minus(at, end.front), right) / width; return x < -0.3 ? "left" : x > 0.3 ? "right" : "centre"; };
   const groups: Record<string, { name: string; leader?: { name: string; with: string } }> = {};
   const posted = stood.map(({ unit, start, role }): Posted => {
-    const wing = wingOf(start.at), alone = drawn.filter((d) => d.unit.people === unit.people).length === 1, name = alone ? unit.name : `${wing[0].toUpperCase()}${wing.slice(1)} ${unit.name[0].toLowerCase()}${unit.name.slice(1)}`;
+    const wing = wingOf(start.at), alone = drawn.filter((d) => d.unit.people === unit.people).length === 1, name = titled(alone ? unit.name : `${wing} ${unit.name}`);
     const group = `${unit.id.split("-")[0]}-${wing}-${unit.people}`;
     groups[group] ??= { name };
     return { unit: { ...unit, name, group }, start, role, wing };

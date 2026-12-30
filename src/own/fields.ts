@@ -11,6 +11,6 @@ const [UP, DOWN] = [Math.PI / 2, -Math.PI / 2];
  * in the pass of Thermopylae, say, two whole armies would only queue.
  */
 export const FIELDS: Record<string, [End, End]> = {
-  cannae: [end(UP, v(555, 270), v(190, 30), v(930, 285)), end(DOWN, v(555, 430), v(190, 415), v(930, 680))],
+  cannae: [end(UP, v(555, 255), v(190, 30), v(930, 285)), end(DOWN, v(555, 445), v(190, 415), v(930, 680))],
   carrhae: [end(UP, v(650, 560), v(150, 240), v(1150, 575)), end(DOWN, v(650, 740), v(150, 725), v(1150, 1060))],
 };

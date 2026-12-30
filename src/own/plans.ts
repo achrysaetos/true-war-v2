@@ -62,7 +62,11 @@ export function drawn(scheme: Scheme, side: Side, { field, going, posted }: Stan
         if (scheme === "guard") return second(p) ? go(at(s * (own + 15), before + 10)) : forward;
         if (scheme === "advance") return forward;
         const z = scheme === "right" ? 1 : -1;
-        if (second(p)) return go(at(z * own * 0.8, before), at(z * own * 0.8, far));
+        if (second(p)) {
+          // The second line comes up behind the wing that strikes, side by side as it stood.
+          const over = z * own * 0.55 + across * 0.8;
+          return go(at(over, before), at(over, far));
+        }
         return across * z > -0.15 * own ? forward : go(at(across, before - 25));
       }
     }

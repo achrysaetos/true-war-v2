@@ -4,7 +4,7 @@ import { h } from "../atlas/dom.ts";
 import { keep, kept } from "./kept.ts";
 import { menOf } from "./line-up.ts";
 import { bodiesOf, type Host, hostOf, MOST, type Own } from "./own.ts";
-import { SOLDIERS } from "./soldiers.ts";
+import { SOLDIERS, titled } from "./soldiers.ts";
 import { ARMIES, GROUNDS, TROOPS } from "./stock.ts";
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -39,11 +39,11 @@ export function chooser(turn: (id: string) => void): Leaf {
       h("button", { "aria-label": `${words} ${SOLDIERS[TROOPS.get(people)!.people].name}`, "data-step": `${side}${people}${by}`, disabled: off, onclick: () => more(people, by) }, by > 0 ? "+" : "−");
     const others = [...TROOPS.values()].filter(({ people }) => !host.bodies.some(([p]) => p === people));
     const add = h("select", { class: "add", "aria-label": "Add other soldiers", disabled: many >= MOST, onchange: () => more(add.value, 1) },
-      h("option", { value: "" }, "Add other soldiers"), ...others.map(({ people }) => h("option", { value: people }, SOLDIERS[people].name)));
+      h("option", { value: "" }, "Add other soldiers"), ...others.map(({ people }) => h("option", { value: people }, titled(SOLDIERS[people].name))));
     return h("section", {},
       h("h3", {}, side ? "Against you" : "You lead"), lead,
       h("ul", {}, ...host.bodies.map(([people, n]) => h("li", {},
-        h("span", {}, SOLDIERS[TROOPS.get(people)!.people].name, h("small", {}, count(n * menOf(people, field)))),
+        h("span", {}, titled(SOLDIERS[TROOPS.get(people)!.people].name), h("small", {}, count(n * menOf(people, field)))),
         step(people, -1, "Fewer", many === 1), h("b", {}, String(n)), step(people, 1, "More", many >= MOST)))),
       add,
       h("p", { class: "sum" }, `${count(host.bodies.reduce((n, [p, k]) => n + k * menOf(p, field), 0))} soldiers in ${many} ${many === 1 ? "body" : "bodies"}${many >= MOST ? ", as many as can be led" : ""}`));
