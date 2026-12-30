@@ -44,7 +44,7 @@
 @media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
   .ending { padding: 12px 14px; }
   .ending header, .ending footer { margin: -12px -14px; padding: 12px 14px; }
-  .ending header { padding-bottom: 24px; }
+  .ending header { padding-bottom: 24px; background: linear-gradient(var(--paper) calc(100% - 30px), transparent); }
   .ending footer { flex-direction: column; align-items: stretch; gap: 4px; padding-top: 40px; }
   #page .ending header h1 { font-size: 23px; padding-top: 4px; }
   #page .ending header p { max-width: none; margin-top: 4px; }
@@ -67,6 +67,8 @@
   .ending header { background: none; padding-bottom: 6px; }
   .ending footer { background: none; margin-top: auto; padding-top: 6px; }
   #page .ending header h1 { padding-right: 0; }
+  #page .ending header .note { font-size: 16px; }
+  .ending li strong { font-size: 16px; }
   /* What to do next is always in sight, however long the words are. */
   .ending .ways { position: fixed; right: 14px; bottom: 12px; max-width: 52%; }
 }
