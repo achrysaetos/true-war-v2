@@ -43,3 +43,21 @@ test("those whose arrow leads them off the field march away and do not flee", ()
   men.write(page);
   for (let i = first; i < first + count; i++) assert.notEqual((page[i * WORDS + 2] >>> 8) & 255, Action.Flee);
 });
+
+test("a second line that comes up into the first stands back behind it, and nobody jumps", () => {
+  const [front, rear] = ["legions-left-1", "second-left-1"].map((id) => cannae.units.findIndex((u) => u.id === id)), start = recording.frames[0], way = start[rear].at.y - start[front].at.y;
+  const frames = Array.from({ length: 40 }, (_, k) => start.map((s, u) => (u === rear ? { ...s, doing: "march" as const, at: { x: s.at.x, y: s.at.y - way * Math.min(0.9, k / 40) } } : s)));
+  const men = new Drill(cannae), [was, now] = [0, 1].map(() => new Uint32Array(men.people * WORDS)), at = (page: Uint32Array, i: number): [number, number] => [...new Float32Array(page.buffer, i * WORDS * 4, 2)] as [number, number];
+  const each = (u: number): number[] => Array.from({ length: roll[u].count }, (_, k) => roll[u].first + k);
+  men.take({ ...recording, frames, happenings: [] });
+  men.raise(0);
+  men.write(was);
+  while ((men.tick / 10 / cannae.scale) < 39 * recording.step) {
+    men.step(STEP);
+    men.write(now);
+    for (const i of each(rear)) assert.ok(Math.hypot(...at(now, i).map((v, k) => v - at(was, i)[k])) < (5 * 1.6 * STEP) / 10, `man ${i} at ${men.tick / 10} s`);
+    was.set(now);
+  }
+  const taken = new Set(each(front).map((i) => at(now, i).map(Math.round).join()));
+  assert.equal(each(rear).filter((i) => taken.has(at(now, i).map(Math.round).join())).length, 0);
+});
