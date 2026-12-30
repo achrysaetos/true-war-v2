@@ -69,7 +69,7 @@ export const teutoburg: Scenario = {
   other: {
     plan: shortest.map((o) =>
       /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
-      : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 25) } }
+      : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 30) } }
       : o),
   },
   armies: [

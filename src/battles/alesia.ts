@@ -44,7 +44,7 @@ const { units, plan, men } = deploy(armies, SCALE, CORNER);
 export const drawnUp = plan(0, () => ({}));
 
 /** Where along the inner line the cohorts stand ready, two lengths behind the guards. */
-const GAPS: Record<string, number> = { "brutus-2": 476, "brutus-1": 523, "fabius-2": 659, "fabius-1": 713 };
+const GAPS: Record<string, number> = { "brutus-2": 560, "brutus-1": 523, "fabius-2": 659, "fabius-1": 713 };
 
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
 export const caesar: Plan = plan(0, (id, at) => {
