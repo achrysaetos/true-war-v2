@@ -8,7 +8,7 @@ import type { Trunks } from "./trunks.ts";
 
 /** Metres behind his men at which a leader rides, and seconds on each side over which his way is smoothed. */
 const BEHIND = 4, EASE = 2;
-/** A leader falls with his men when they are driven from the field with less than this share of them left. */
+/** A leader falls with his men when they are driven from the field with less than this share of them left, unless he commands the army on foot: then he does not outlive their line. */
 const CUT_DOWN = 0.4;
 const ABLE = 0, DEAD = 2, AWAY = 3, WITH_SHIELD = 3 << 30;
 
@@ -40,8 +40,10 @@ export class Staff {
   }
 
   /** The real second at which each leader falls, or Infinity. */
-  fates({ frames, step }: Recording, { scale, units }: Scenario): number[] {
-    return this.leaders.map(({ unit }) => {
+  fates({ frames, step }: Recording, { scale, units, armies }: Scenario): number[] {
+    return this.leaders.map(({ name, side, unit, mounted }) => {
+      const broke = mounted || armies[side].general !== name ? -1 : frames.findIndex((f) => f[unit].doing === "rout" && f[unit].because === "broken");
+      if (broke >= 0) return broke * step * scale;
       const gone = frames.findIndex((f) => f[unit].doing === "gone"), last = frames[gone];
       return last && last[unit].because !== "spent" && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;
     });

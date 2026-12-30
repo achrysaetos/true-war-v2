@@ -46,6 +46,8 @@ const CLOSE = 130, PATIENT = 90, SOUGHT = 45;
 const OLD = 45, AGED = 10;
 /** Guessed: how much a body of men who wait is worth beside them. */
 const WAITS = 0.8;
+/** Guessed: seconds of film for which the picture stays once a line about it has come up. */
+const HEARD = 3;
 /** Guessed: battle seconds before a turning point from which there is time to go down to a fight and be back. */
 const WAITING = 30;
 /** Guessed: seconds of film for which men on the march are watched from close by. */
@@ -393,6 +395,12 @@ export class Director {
     this.waiting.set(tick, since);
     return this.filmed - since < (m?.presents ? PATIENT : elsewhere && news.some((o) => o.lasts) ? LATEST : elsewhere ? SOUGHT : PATIENT / 6);
   }
+  /** Seconds of the film until which the picture stays where it is, so that a line is read over what it tells of. */
+  private readTo = -Infinity;
+  /** Called when news is told. */
+  heard(tick: number): void {
+    if (this.great.some((o) => o.tick === tick && this.holds(o))) this.readTo = this.filmed + HEARD;
+  }
   /** Whether news has waited too long to be told: its picture never came, or it is old by now. What befell a whole army or its commander is always told. */
   stale(tick: number): boolean {
     const m = this.great.find((o) => o.tick === tick) ?? this.names.find((o) => o.tick === tick);
@@ -406,7 +414,11 @@ export class Director {
   }
   /** Whether the picture shows where news happens, or the men it is about, near enough to be taken for them. */
   holds(m: Turning): boolean {
-    const { x, y, distance } = this.camera.now, body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
+    if (this.flown > 0.1 && this.flown < 0.75 && this.goal && !this.shows(m, this.goal)) return false;
+    return this.shows(m, this.camera.now);
+  }
+  private shows(m: Turning, { x, y, distance }: Pose): boolean {
+    const body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
     if (m.whole && distance > 300) return this.sees(m.x, m.y);
     if (Math.hypot(m.x - x, m.y - y) < near && this.sees(m.x, m.y)) return true;
     return body !== undefined && this.row(this.last).some((u) => {
@@ -481,12 +493,12 @@ export class Director {
     const missed = this.climax(seconds, GRIP) ? undefined : this.great.findLast((m) => m.weight >= DECISIVE && m.tick > before * this.tps && m.tick <= seconds * this.tps && m.tick !== this.spot.of && !this.holds(m));
     if (missed) (this.owed = missed), (this.owedAt = this.filmed);
     if (this.owed && (this.owed.tick <= this.kept || (seconds > this.owed.tick / this.tps + STALE && this.filmed > this.owedAt + SOUGHT))) this.owed = undefined;
-    if (this.owed && this.flown >= 1 && this.held >= 3) {
+    if (this.owed && this.flown >= 1 && this.held >= 3 && this.filmed >= this.readTo) {
       this.queue = this.keep(this.owed);
       this.owed = undefined;
       return this.next();
     }
-    if (opening) return;
+    if (opening || (this.filmed < this.readTo && this.flown >= 1 && !this.once(this.due(seconds)))) return;
     // what decides the day does not wait for this shot to end
     const due = this.flown < 1 || (goal.distance < LOW && this.held < (this.spot.of === undefined ? 4 : 7)) ? undefined : this.due(seconds);
     if (due) {
