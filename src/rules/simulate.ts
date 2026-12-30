@@ -181,8 +181,10 @@ class Battle {
     for (const b of this.bodies) {
       if (b.behind < 0) continue;
       let front = b.behind;
-      for (let hops = 0; this.bodies[front].behind >= 0 && hops < this.bodies.length; hops++) front = this.bodies[front].behind;
-      this.bodies[front].weight += (RULES.support * b.unit.men * b.kind.mass) / (b.halfWidth * 2);
+      // The next one behind him adds half as much again, and so on.
+      let share = RULES.support;
+      for (let hops = 0; this.bodies[front].behind >= 0 && hops < this.bodies.length; hops++) [front, share] = [this.bodies[front].behind, share * RULES.support];
+      this.bodies[front].weight += trim((share * b.unit.men * b.kind.mass) / (b.halfWidth * 2));
     }
     for (const i of this.sides[0]) {
       const a = this.bodies[i];
@@ -268,7 +270,7 @@ class Battle {
         this.tell("charge", i, j);
       }
     }
-    done *= a.quality;
+    done = trim(done * a.quality);
     b.harm += done;
     this.harmBy[j * this.bodies.length + i] += done;
     if (this.beats(b, harm, b.strike, i, b.striker)) [b.striker, b.strike] = [i, harm];
@@ -645,6 +647,8 @@ class Battle {
     const [left, right] = ways.beside(b, b.fx, b.fy, b.halfDepth, b.halfDepth + (b.vx || b.vy ? RULES.foresees : 0), b.full + 2);
     const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
     const now = b.halfWidth * 2;
+    // Whoever waits keeps his front, and whoever fights does not give any of it up.
+    if (b.doing === "support" ? width > now : b.doing === "fight" && width < now) return;
     if (Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
     // It keeps to the middle as far as its front needs.
     const half = width / 2 + 1;
@@ -695,7 +699,8 @@ class Battle {
     const f = this.bodies[j];
     // It lines up behind him and keeps step.
     const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
-    const pace = clamp(room / 2, -RULES.press * 2, RULES.press * 2);
+    // It steps back only when he is driven into it.
+    const pace = clamp((room > 0 ? room : Math.min(0, room + 5)) / 2, -RULES.press * 2, RULES.press * 2);
     b.vx = f.fx * pace;
     b.vy = f.fy * pace;
     b.wx = f.fx;
@@ -844,7 +849,7 @@ class Battle {
     if (b.missiles === missile.lasts) this.tell("volley", i, best);
     b.missiles -= TICK;
     const done = b.men * missile.attack * b.quality * TICK;
-    const through = done * this.bodies[best].kind.cover;
+    const through = trim(done * this.bodies[best].kind.cover);
     this.bodies[best].harm += through;
     this.harmBy[best * this.bodies.length + i] += through;
     return best;
@@ -976,10 +981,11 @@ class Battle {
         // Half at a time, or a unit between two enemies would be thrown to and fro.
         const most = friends ? Math.min(o.deep - 2, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
         const to = friends ? [this.within(a, o.x, o.y), this.within(b, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
-        pushX[i] += to[0][0] * most * share;
-        pushY[i] += to[0][1] * most * share;
-        pushX[j] += to[1][0] * most * (1 - share);
-        pushY[j] += to[1][1] * most * (1 - share);
+        // Rounded, so that the sum is the same in whatever order the units are listed.
+        pushX[i] += trim(to[0][0] * most * share);
+        pushY[i] += trim(to[0][1] * most * share);
+        pushX[j] += trim(to[1][0] * most * (1 - share));
+        pushY[j] += trim(to[1][1] * most * (1 - share));
       }
     }
     this.bodies.forEach((b, i) => {
@@ -1050,7 +1056,7 @@ class Battle {
       for (const j of this.sides[b.unit.side]) {
         const f = this.bodies[j];
         if (f.fled >= 0 || gap(b, f, RULES.fright.within) === Infinity) continue;
-        const loss = (f.fresh * RULES.fright.share * b.unit.men) / RULES.fright.men;
+        const loss = trim((f.fresh * RULES.fright.share * b.unit.men) / RULES.fright.men);
         this.frights[j] += loss;
         this.harmBy[j * this.bodies.length + j] += loss;
       }
