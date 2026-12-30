@@ -69,6 +69,9 @@ const spread = hannibal.map((o): Order => {
 const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60), at(270, 250)];
 const flaminius = plan(1, (_, here) => ({ path: ROAD.filter((p) => p.x > here.x + 10) }));
 
+/** The hills over the road, the heights before it, the road by the lake, and where the head of the column has got to. */
+const HILLS = { min: v(10, 425), max: v(600, 1070) }, AHEAD = { min: v(600, 640), max: v(1190, 1070) }, SHORE = { min: v(10, 10), max: v(700, 420) }, HEAD = { min: v(520, 300), max: v(860, 620) };
+
 export const trasimene: Scenario = {
   id: "trasimene",
   title: "Lake Trasimene",
@@ -93,19 +96,19 @@ export const trasimene: Scenario = {
   ],
   units,
   groups: {
-    africans: { name: "Africans", leader: { name: "Hannibal", with: "africans-front-1" } },
-    iberians: { name: "Iberians" },
-    "gauls-north": { name: "Northern Gauls" },
-    "gauls-south": { name: "Southern Gauls" },
-    light: { name: "Slingers and spearmen" },
-    heavy: { name: "Gallic and Iberian horse", leader: { name: "Maharbal", with: "heavy-front" } },
-    numidians: { name: "Numidian horse" },
-    velites: { name: "Velites" },
-    van: { name: "Picked allied foot" },
-    "allies-right": { name: "Right allied foot" },
-    "first-legion": { name: "First legion", leader: { name: "Flaminius", with: "first-legion" } },
-    "second-legion": { name: "Second legion" },
-    "allies-left": { name: "Left allied foot" },
-    horse: { name: "Roman and allied horse" },
+    africans: { name: "Africans", leader: { name: "Hannibal", with: "africans-front-1" }, zone: AHEAD },
+    iberians: { name: "Iberians", zone: AHEAD },
+    "gauls-north": { name: "Northern Gauls", zone: HILLS },
+    "gauls-south": { name: "Southern Gauls", zone: HILLS },
+    light: { name: "Slingers and spearmen", zone: AHEAD },
+    heavy: { name: "Gallic and Iberian horse", leader: { name: "Maharbal", with: "heavy-front" }, zone: HILLS },
+    numidians: { name: "Numidian horse", zone: HILLS },
+    velites: { name: "Velites", zone: HEAD },
+    van: { name: "Picked allied foot", zone: HEAD },
+    "allies-right": { name: "Right allied foot", zone: SHORE },
+    "first-legion": { name: "First legion", leader: { name: "Flaminius", with: "first-legion" }, zone: SHORE },
+    "second-legion": { name: "Second legion", zone: SHORE },
+    "allies-left": { name: "Left allied foot", zone: SHORE },
+    horse: { name: "Roman and allied horse", zone: SHORE },
   },
 };
