@@ -31,6 +31,13 @@ export function check(scenario: Scenario, trials: Trial[], steady: Record<string
     for (const side of [0, 1] as const)
       assert.deepEqual(scenario.armies[side].plan.map((o) => o.unit).sort(), scenario.units.filter((u) => u.side === side).map((u) => u.id).sort());
   });
+  test("nobody can be set down on an enemy", () => {
+    for (const u of scenario.units) {
+      const { min, max } = zoneOf(scenario, u);
+      for (const { unit: foe, start: { at } } of scenario.armies[1 - u.side].plan)
+        assert.ok(at.x < min.x || at.x > max.x || at.y < min.y || at.y > max.y, `${foe} stands on the ground of ${u.id}`);
+    }
+  });
   test("the enemy can stand where he starts", () => fits(scenario.armies[1].plan));
   for (const { name, plan } of trials) test(`the player can draw: ${name}`, () => fits(plan));
   for (const { name, wins, plan } of trials.filter((t) => t.wins !== null))
