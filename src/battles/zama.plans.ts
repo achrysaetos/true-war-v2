@@ -52,7 +52,7 @@ export const others: Trial[] = [
   { name: "Everyone up to the Roman line, the elephants stop among the maniples", wins: true, plan: carthage({ "": down(200) }) },
   { name: "Everyone up to the Roman line, the elephants run on", wins: null, plan: carthage({ "": down(200), elephants: down(320) }) },
   { name: "The elephants aim at the maniples", wins: null, plan: carthage(herds) },
-  { name: "The veterans guard the rear", wins: true, plan: carthage({ veterans: down(-60) }) },
+  { name: "The veterans guard the rear", wins: null, plan: carthage({ veterans: down(-60) }) },
   { name: "Elephants at the maniples, veterans at the rear", wins: true, plan: carthage({ ...herds, veterans: down(-60) }) },
   { name: "The elephants go for the horse", wins: true, plan: carthage({ "elephants-1": () => ({ target: "masinissa-2" }), "elephants-2": () => ({ target: "masinissa-1" }), "elephants-3": () => ({ target: "laelius" }), "elephants-4": () => ({ target: "laelius" }) }) },
 ];

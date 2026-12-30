@@ -44,18 +44,19 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Scipio's plan, with which the player starts: the lanes stand open until the elephants are through, then the legions go forward and close them. Both wings of horse ride at the horse before them, and come back behind Hannibal. */
 const scipio = plan(0, (id, here) => {
-  if (id === "laelius") return { path: [at(250, -190), at(250, -330), at(160, -330), at(85, 70)] };
-  if (id === "masinissa-1") return { path: [at(-345, -215), at(-300, -330), at(-130, -330), at(-80, 40)] };
-  if (id === "masinissa-2") return { path: [at(-330, -215), at(-280, -330), at(-85, -330), at(-35, 50)] };
-  if (id === "velites-rear-1") return { path: [at(200, 60), at(200, -60)] };
-  if (id === "velites-rear-2") return { path: [at(-60, -160)] };
-  if (id.startsWith("velites")) return { path: [v(here.x, at(0, -160).y)] };
-  if (id === "numidian-foot-1") return { path: [v(here.x, at(0, 90).y), at(-225, 40)] };
-  if (id === "numidian-foot-2") return { path: [v(here.x, at(0, 0).y), at(-205, -75)] };
-  if (id === "legions-1") return { path: [at(-165, 30)] };
-  if (id === "legions-5") return { path: [at(172, 30)] };
-  if (id === "triarii-right") return { path: [at(-195, 180), at(-195, 20), at(-110, 60)] };
-  if (id === "triarii-left") return { path: [at(195, 180), at(195, 20), at(110, 60)] };
+  if (id === "laelius") return { path: [at(265, -150), at(215, -360), at(125, -375), at(65, 55)] };
+  if (id === "masinissa-1") return { path: [at(-325, -235), at(-300, -330), at(-165, -350), at(-75, 25)] };
+  if (id === "masinissa-2") return { path: [at(-325, -330), at(-280, -330), at(-160, -350), at(-35, 85)] };
+  if (id === "velites-rear-1") return { path: [at(220, 35), at(235, -45)] };
+  if (id === "velites-rear-2") return { path: [at(-45, -185)] };
+  if (id === "velites-2") return { path: [at(-45, -185)] };
+  if (id.startsWith("velites")) return { path: [v(here.x, at(0, -100).y)] };
+  if (id === "numidian-foot-1") return { path: [at(-246, 50), at(-220, 65)] };
+  if (id === "numidian-foot-2") return { path: [at(-304, 45), at(-175, -70)] };
+  if (id === "legions-1") return { path: [at(-185, 0)] };
+  if (id === "legions-5") return { path: [at(162, 20)] };
+  if (id === "triarii-right") return { path: [at(-160, 215), at(-205, 30), at(-110, 60)] };
+  if (id === "triarii-left") return { path: [at(210, 140), at(180, 15), at(110, 25)] };
   return {};
 });
 
@@ -68,6 +69,11 @@ const together = scipio.map((o): Order => {
   if (unit.startsWith("legions")) return { ...o, path: [v(here.x, at(0, 105).y)] };
   if (unit === "triarii-right") return { ...o, path: [at(-150, 200), at(-150, 118)] };
   if (unit === "triarii-left") return { ...o, path: [at(150, 200), at(150, 118)] };
+  if (unit === "laelius") return { ...o, path: [at(250, -190), at(250, -330), at(160, -330), at(85, 70)] };
+  if (unit === "numidian-foot-1") return { ...o, path: [v(here.x, at(0, 90).y), at(-225, 40)] };
+  if (unit === "numidian-foot-2") return { ...o, path: [v(here.x, at(0, 0).y), at(-205, -75)] };
+  if (unit === "velites-rear-1") return { ...o, path: [at(200, 60), at(200, -60)] };
+  if (unit === "velites-rear-2") return { ...o, path: [at(-60, -160)] };
   if (unit === "masinissa-1") return { ...o, path: [at(-340, -200)] };
   if (unit === "masinissa-2") return { ...o, path: [at(-295, -200)] };
   return o;

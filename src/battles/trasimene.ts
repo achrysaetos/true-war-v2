@@ -40,31 +40,28 @@ const armies: Division[] = [
 ];
 const { placed, plan, men } = deploy(armies, SCALE, CORNER);
 /** Rome marches in column, and all of Hannibal's men but the Libyans lie hidden above the road. */
-const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.25 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
+const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velites" ? unit : { ...unit, column: true, ...(unit.kind === "heavy" && { quality: 1.36 }) }) : unit.group === "africans" ? unit : { ...unit, ambush: true }));
 
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** The way the Libyans face, down their hill toward the head of the column. */
-const downhill = (from: Vec, metres: number): Vec[] => [v(from.x - 0.53 * metres, from.y - 0.85 * metres)];
-
 /** Hannibal's plan: the first Libyans come down from the camp and drive in the velites, so that the first blow falls early. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
 const paths: Record<string, Vec[]> = {
-  "iberians-1": [at(180, 0), at(230, -120)], "iberians-2": [at(150, -60), at(220, -170)],
-  "numidians-1": [at(-250, -350), at(-150, -330)], "numidians-2": [at(-250, -350), at(-180, -400)],
-  "heavy-front": [at(-200, -430), at(60, -260)], "heavy-rear": [at(-330, -470), at(-250, -560), at(-60, -420), at(100, -300)],
+  "africans-front-1": [at(182, -150)], "africans-front-2": [at(146, -37)],
+  "iberians-1": [at(195, -15), at(200, -130)], "iberians-2": [at(180, -100), at(230, -155)],
+  "numidians-1": [at(-305, -315), at(-90, -365)], "numidians-2": [at(-225, -350), at(-160, -400)],
+  "heavy-front": [at(-200, -430), at(95, -255)], "heavy-rear": [at(-340, -475), at(-250, -560), at(-60, -420), at(55, -265)],
 };
 const targets: Record<string, string> = {
   "light-1": "first-legion", "light-2": "first-legion",
   "gauls-north-1": "allies-right", "gauls-north-2": "first-legion", "gauls-south-1": "second-legion", "gauls-south-2": "allies-left",
 };
-const hannibal = plan(0, (id, here) => ({ path: id.startsWith("africans-front") ? downhill(here, 230) : paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
+const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
-/** Against a player he spreads them wider: the Gauls lie a hundred metres higher in the hills, the Numidians go for the middle of the column, the light foot only for its head, and the Libyans stop higher on their hill. */
+/** Against a player he spreads them wider: the Gauls lie a hundred and fifty metres higher in the hills, the Numidians go for the middle of the column, and the light foot only for its head. */
 const spread = hannibal.map((o): Order => {
   const { at: here } = o.start;
-  if (o.unit.startsWith("gauls")) return { ...o, start: { ...o.start, at: v(here.x - 79, here.y + 62) } };
-  if (o.unit.startsWith("africans")) return { ...o, path: downhill(here, 90) };
+  if (o.unit.startsWith("gauls")) return { ...o, start: { ...o.start, at: v(here.x - 119, here.y + 93) } };
   if (o.unit.startsWith("light")) return { ...o, path: [o.unit === "light-1" ? at(320, 0) : at(290, 40)], target: undefined };
   return o.unit.startsWith("numidians") ? { ...o, path: [], target: o.unit === "numidians-1" ? "second-legion" : "allies-left" } : o;
 });

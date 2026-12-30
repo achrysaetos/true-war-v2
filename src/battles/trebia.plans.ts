@@ -43,9 +43,10 @@ export const others: Trial[] = [
   { name: "The triarii watch the thorns", wins: null, plan: rome(watch) },
   { name: "The horse stands back beside the triarii", wins: null, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
   { name: "The horse stands back, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
-  { name: "All the horse on the right wing, the triarii watch the thorns", wins: true, plan: rome({ "horse-left": () => ({ at: place(290, 262) }), ...watch }) },
+  { name: "All the horse on the right wing, the triarii watch the thorns", wins: null, plan: rome({ "horse-left": () => ({ at: place(290, 262) }), ...watch }) },
   { name: "The army waits by the river, its horse behind it", wins: null, plan: rome({ "": stay, "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }) }) },
   { name: "The left horse searches the thorns, the triarii watch them", wins: true, plan: rome({ "horse-left": search("mago-horse"), "horse-right": () => ({ path: [place(330, 110)] }), ...watch }) },
+  { name: "The left allies turn to the thorns, the horse stands back", wins: true, plan: rome({ "horse-left": () => ({ path: [place(330, -110)] }), "horse-right": () => ({ path: [place(330, 110)] }), "allies-left": () => ({ path: [place(230, -150)] }) }) },
   { name: "The horse goes for Mago together", wins: null, plan: rome({ "horse-left": search("mago-horse"), "horse-right": search("mago-horse") }) },
   { name: "The legions go for the Gauls, the allies hang back", wins: null, plan: rome({ allies: west(200) }) },
 ];
