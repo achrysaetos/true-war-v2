@@ -5,9 +5,10 @@ export const titled = (name: string) => name[0].toUpperCase() + name.slice(1);
 
 /**
  * What a battle of the player's own calls each sort of soldier in the middle of a sentence, and how they compare on equal ground, 1 when left out. The
- * battles of history set their own quality, which also stands for what the ground did there.
+ * battles of history set their own quality, which also stands for what the ground did there. Those who need far more ground than others of their kind come
+ * in bodies a `part` as strong.
  */
-export const SOLDIERS: Record<Soldier, { name: string; quality?: number }> = {
+export const SOLDIERS: Record<Soldier, { name: string; quality?: number; part?: number }> = {
   legionary: { name: "legionaries" },
   triarius: { name: "triarii" },
   libyan: { name: "Libyan veterans" },
@@ -135,7 +136,7 @@ export const SOLDIERS: Record<Soldier, { name: string; quality?: number }> = {
   "indian-foot": { name: "Indian foot" },
   "indian-archer": { name: "Indian archers", quality: 0.8 },
   "indian-horse": { name: "Indian cavalry", quality: 0.8 },
-  "indian-chariot": { name: "Indian chariots" },
+  "indian-chariot": { name: "Indian chariots", part: 0.14 },
   "indian-elephant": { name: "Indian elephants" },
   "scythed-chariot": { name: "scythed chariots" },
   "legionary-202": { name: "Scipio's legionaries", quality: 1.2 },
