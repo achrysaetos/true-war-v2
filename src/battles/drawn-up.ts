@@ -34,6 +34,7 @@ const MEN = {
   cataphract: { kind: "lancer", spacing: [1.6, 3.4] },
   "arrow-camel": { kind: "camels", spacing: [5, 6] },
   "legionary-202": { kind: "heavy", spacing: [0.95, 1.3] },
+  "libyan-218": { kind: "heavy", spacing: [0.95, 1.3] },
   "italian-horse-202": { kind: "cavalry", spacing: [1.7, 3.4] },
   "numidian-foot": { kind: "skirmisher", spacing: [2.6, 3] },
   "numidian-ally": { kind: "lightCavalry", spacing: [2.8, 4.4] },
