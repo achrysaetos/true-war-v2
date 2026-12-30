@@ -23,7 +23,8 @@ export function standing(scenario: Scenario, { plan, turns }: Attempt, recording
   const [ours, theirs] = scenario.armies;
   const field = { min: { x: 0, y: 0 }, max: { x: scenario.ground.width, y: scenario.ground.height } };
   const before = turns.filter((t) => t.time < time).reduce(under, plan);
-  return { ...scenario, armies: [{ ...ours, zone: field, plan: orders(0, before) }, { ...theirs, plan: orders(1, theirs.plan) }] };
+  const groups = Object.fromEntries(Object.entries(scenario.groups ?? {}).map(([id, { zone: _, ...group }]) => [id, group]));
+  return { ...scenario, groups, armies: [{ ...ours, zone: field, plan: orders(0, before) }, { ...theirs, plan: orders(1, theirs.plan) }] };
 }
 
 /** A plan with a turn's orders in place of the old ones. */

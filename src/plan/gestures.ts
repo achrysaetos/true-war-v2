@@ -1,14 +1,13 @@
 import { KINDS, PACE } from "../rules/kinds.ts";
 import { layout, widths } from "../shared/formation.ts";
 import type { Move } from "./foresight.ts";
-import type { Order, Scenario, Unit, UnitState, Vec } from "../shared/types.ts";
+import { type Order, type Scenario, type Unit, type UnitState, type Vec, type Zone, zoneOf } from "../shared/types.ts";
 import {
   across, add, angleOf, apart, clearOf, dot, heading, inside, isBarred, minus, nearestOn, outside, parting, point, rightOf, steady, trace, turn, wrap,
   type Barred, type Block,
 } from "./geometry.ts";
 
 export type Orders = Readonly<Record<string, Order>>;
-type Area = Scenario["armies"][0]["zone"];
 
 /** What the hand has hold of. Everything a player can do is one of these. */
 export type Grip =
@@ -34,8 +33,9 @@ export class Hand {
   touch = false;
   private readonly units: Map<string, Unit>;
   private readonly groups: Scenario["groups"];
-  private readonly field: Area;
-  readonly ours: Area;
+  private readonly field: Zone;
+  /** Where each of ours may set up. */
+  private readonly homes: Map<string, Zone>;
   private readonly enemy: Orders;
   /** Rivers, and whatever else no foot can cross. */
   private readonly barred: Barred;
@@ -47,7 +47,7 @@ export class Hand {
     this.units = new Map(scenario.units.map((u) => [u.id, u]));
     this.groups = scenario.groups;
     this.field = { min: point(0, 0), max: point(scenario.ground.width, scenario.ground.height) };
-    this.ours = midway ? this.field : scenario.armies[0].zone;
+    this.homes = new Map(scenario.units.map((u) => [u.id, midway ? this.field : zoneOf(scenario, u)]));
     this.barred = { outlines: scenario.ground.areas.filter((a) => PACE[a.kind].foot === 0).map((a) => a.outline), margin: 2 };
     this.enemy = byUnit(scenario.armies[1].plan);
   }
@@ -68,6 +68,10 @@ export class Hand {
   called(units: string[]): string {
     const { name, group } = this.units.get(units[0])!;
     return units.length > 1 && group ? this.groups?.[group]?.name ?? name : name;
+  }
+
+  home(id: string): Zone {
+    return this.homes.get(id)!;
   }
 
   /** Engines stay where they are put: they take no arrow. */
@@ -302,7 +306,7 @@ export class Hand {
     const by = minus(hand.at(-1)!, hand[0]);
     const wanted = add(orders[unit].start.at, by);
     if (this.now && !this.moves(unit)) return orders;
-    if (this.now || this.moves(unit) && apart(wanted, held(wanted, this.ours)) > 22 * this.metres) {
+    if (this.now || this.moves(unit) && apart(wanted, held(wanted, this.home(unit))) > 22 * this.metres) {
       // Taken by a man far from the middle, the arrow still leaves from the middle and comes to the hand on the way.
       const { at } = this.pieceOf(orders, unit).frame;
       const aside = minus(at, hand[0]);
@@ -334,7 +338,7 @@ export class Hand {
     };
     return !!this.now || picked.every((a, i) => {
       const { at } = orders[a].start;
-      return apart(at, held(at, this.ours)) < 0.1 && !this.isBarred(at)
+      return apart(at, held(at, this.home(a))) < 0.1 && !this.isBarred(at)
         && picked.slice(0, i).every((b) => presses(orders, a, b) < Math.max(1.5, presses(before, a, b) + 0.1));
     });
   }
@@ -401,7 +405,7 @@ export class Hand {
     const mine = picked.map((id) => this.block(orders[id]));
     const keep = (by: Vec) => picked.reduce((all, id) => {
       const to = add(orders[id].start.at, all);
-      return add(all, minus(this.land(held(to, this.ours)), to));
+      return add(all, minus(this.land(held(to, this.home(id))), to));
     }, by);
     let by = keep(wanted);
     for (let tries = 0; tries < 16; tries++) {
@@ -557,7 +561,7 @@ export class Hand {
 const middle = (points: Vec[]) => points.reduce((sum, p) => add(sum, p, 1 / points.length), point(0, 0));
 const nearest = (p: Vec, orders: Order[]) =>
   orders.reduce((best, o) => (apart(p, o.start.at) < apart(p, best.start.at) ? o : best));
-const held = (p: Vec, a: Area) => point(Math.max(a.min.x, Math.min(a.max.x, p.x)), Math.max(a.min.y, Math.min(a.max.y, p.y)));
+const held = (p: Vec, a: Zone) => point(Math.max(a.min.x, Math.min(a.max.x, p.x)), Math.max(a.min.y, Math.min(a.max.y, p.y)));
 const stand = (order: Order, to: Vec): Order => ({ ...order, start: { ...order.start, at: to } });
 export const byUnit = (plan: readonly Order[]): Orders => Object.fromEntries(plan.map((o) => [o.unit, o]));
 
