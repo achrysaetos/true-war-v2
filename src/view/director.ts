@@ -314,6 +314,8 @@ export class Director {
     if (m?.whole && this.last > tick / this.tps + BEGUN && !this.holds(m)) return true;
     // men who have broken far from the picture are not spoken of over somebody else
     if (m?.lasts && !m.fell && !m.presents && this.waiting.has(tick) && !this.holds(m) && !this.coming(tick)) return true;
+    // nor is a blow that one body struck, once its picture has been waited for in vain
+    if (m && m.about !== undefined && !m.fell && !m.lasts && m.weight < 1 && this.waiting.has(tick) && !this.holds(m) && !this.coming(tick)) return true;
     if (!m || m.whole || m.lasts || m.weight >= PRESSES) return false;
     const asked = this.asked.get(tick) ?? this.filmed;
     this.asked.set(tick, asked);
