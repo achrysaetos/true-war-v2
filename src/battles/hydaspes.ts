@@ -83,7 +83,7 @@ const BANK = { min: v(180, 40), max: v(1780, 550) }, FAR = { min: v(1590, 800), 
 export const hydaspes: Scenario = {
   id: "hydaspes",
   title: "The Hydaspes",
-  date: "May, 326 BC",
+  date: "May 326 BC",
   scale: SCALE,
   ground: groundOf("hydaspes", SCALE, WIDTH, HEIGHT),
   armies: [
@@ -101,7 +101,7 @@ export const hydaspes: Scenario = {
     "shield-bearers": { name: "Shield-bearers", zone: BANK, leader: { name: "Seleucus", with: "shield-bearers-1" } },
     phalanx: { name: "Pikes of Clitus and Coenus", zone: BANK },
     light: { name: "Archers and javelin-men", zone: BANK },
-    craterus: { name: "Craterus's men beyond the river", zone: FAR, leader: { name: "Craterus", with: "craterus-horse" } },
+    craterus: { name: "Craterus's men", zone: FAR, leader: { name: "Craterus", with: "craterus-horse" } },
     elephants: { name: "Elephants", leader: { name: "Porus", with: "elephants-centre" } },
     "foot-left": { name: "Foot of the left" },
     "foot-centre": { name: "Foot of the centre" },
