@@ -401,3 +401,10 @@ test("whoever only has to hold out keeps his place when the horn sounds", () => 
   assert.ok(frames.slice(0, 60).some(([a]) => a.because === "horn"));
   assert.ok(frames.every(([, b]) => b.because !== "horn"));
 });
+
+test("a target means nothing to a unit that cannot strike", () => {
+  for (const kind of ["camels", "baggage"] as const) {
+    const { track } = field({ id: "a", side: 0, kind, at: v(200, 100), target: "b" }, { id: "friend", side: 0, at: v(500, 200) }, { id: "b", side: 1, at: v(500, 400) });
+    assert.ok(track("a").every((s) => s.because !== "target"));
+  }
+});

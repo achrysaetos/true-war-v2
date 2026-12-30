@@ -140,7 +140,8 @@ function choose(war: Battle, i: number, b: Body, before: Claim[]) {
   }
   if (reshape(war, b)) return say("march", "path", shot);
 
-  if (b.quarry >= 0) {
+  // Whoever cannot strike has no use for a target.
+  if (b.quarry >= 0 && b.kind.attack > 0) {
     if (war.bodies[b.quarry].fled < 0 && b.kind.shy) return stalk(war, b, b.quarry, shot, say);
     if (war.bodies[b.quarry].fled < 0) return attack(war, i, b, b.quarry, "target", before);
     b.quarry = -1;
