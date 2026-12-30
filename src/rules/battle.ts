@@ -1,4 +1,4 @@
-import type { Cause, Doing, Happening, Scenario, Side, Simulate, UnitState } from "../shared/types.ts";
+import type { Cause, Doing, Happening, Scenario, Side, Simulate, UnitState, Vec } from "../shared/types.ts";
 import { type Body, type Face, muster } from "./body.ts";
 import { type Footing, footingOf } from "./footing.ts";
 import { length } from "./trig.ts";
@@ -14,7 +14,11 @@ export class Battle {
   bodies: Body[];
   sides: [number[], number[]];
   home: { x: number; y: number };
+  /** The middle of each army when the battle began. */
+  middles: Vec[];
   ways: Ways | null;
+  /** The units that the two generals ride with. */
+  generals: Set<string>;
   footing: Footing;
   time = 0;
   still = 0;
@@ -63,6 +67,9 @@ export class Battle {
     const of = (side: Side) => this.bodies.flatMap((b, i) => (b.unit.side === side ? [i] : []));
     this.sides = [of(0), of(1)];
     this.home = homeward(scenario, this.bodies);
+    this.middles = this.sides.map((side) => middle(side.map((i) => this.bodies[i])));
+    const leaders = Object.values(scenario.groups ?? {}).flatMap(({ leader }) => leader ?? []);
+    this.generals = new Set(leaders.filter(({ name }) => scenario.armies.some(({ general }) => general === name)).map((leader) => leader.with));
     this.ways = waysOf(scenario.ground);
     this.footing = footingOf(scenario.ground);
   }
@@ -125,20 +132,21 @@ export interface Claim {
 
 export type Say = (doing: Doing, because: Cause, foe?: number) => void;
 
+function middle(bodies: Body[]): Vec {
+  const sum = bodies.reduce((at, b) => ({ x: at.x + b.x, y: at.y + b.y }), { x: 0, y: 0 });
+  return { x: sum.x / bodies.length, y: sum.y / bodies.length };
+}
+
 /** The way home for side 0; the other side's is the opposite. */
 function homeward({ armies }: Scenario, bodies: Body[]) {
   const zone = (side: Side) => {
     const { min, max } = armies[side].zone;
     return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
   };
-  const starts = (side: Side) => {
-    const ours = bodies.filter((b) => b.unit.side === side);
-    const sum = ours.reduce((at, b) => ({ x: at.x + b.x, y: at.y + b.y }), { x: 0, y: 0 });
-    return { x: sum.x / ours.length, y: sum.y / ours.length };
-  };
+  const starts = (side: Side) => middle(bodies.filter((b) => b.unit.side === side));
   // Armies that may both start anywhere have their homes behind them.
-  for (const middle of [zone, starts]) {
-    const [own, other] = [middle(0), middle(1)];
+  for (const place of [zone, starts]) {
+    const [own, other] = [place(0), place(1)];
     const far = length(own.x - other.x, own.y - other.y);
     if (far > 1) return { x: (own.x - other.x) / far, y: (own.y - other.y) / far };
   }
