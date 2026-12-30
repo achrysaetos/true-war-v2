@@ -435,3 +435,21 @@ test("the gap between two units of an enemy line belongs to that line", () => {
   assert.ok(at(240));
   assert.equal(at(330), undefined);
 });
+
+test("a hollow square laid out again is the same square, turned to its new front, and grows as a whole", () => {
+  const sides = [order("a", 300, 170), order("b", 340, 130, 0), order("c", 300, 90, -UP), order("d", 260, 130, Math.PI)];
+  const square = new Hand({ ...scenario, units: [...scenario.units, unit("d", 0)], armies: [{ ...scenario.armies[0], plan: sides }, scenario.armies[1]] }, 1);
+  const sheet: Sheet = { orders: byUnit(sides), picked: ["a", "b", "c", "d"] };
+  const middle = (all: Order["start"][]) => v(all.reduce((x, o) => x + o.at.x / 4, 0), all.reduce((y, o) => y + o.at.y / 4, 0));
+  const looksOut = (all: Order["start"][], far: number) => all.forEach((o) => near(o.at, v(middle(all).x + far * Math.cos(o.facing), middle(all).y + far * Math.sin(o.facing)), 1));
+  const width = 80 + square.block(sides[1]).depth;
+  const down = square.drag(sheet, { on: "front" }, [v(600, 260), v(600, 260 - width)]).orders;
+  assert.ok(Math.abs(down.a.start.facing) < 1e-6);
+  looksOut(sides.map((o) => down[o.unit].start), 40);
+  const wide = square.drag(sheet, { on: "front" }, [v(500, 280), v(500 + width * 1.5, 280)]).orders;
+  looksOut(sides.map((o) => wide[o.unit].start), 60);
+  const sent = square.drag(sheet, { on: "front" }, [v(500, 600), v(500 + width, 600)]).orders;
+  looksOut(sides.map((o) => ({ at: sent[o.unit].path.at(-1)!, ...sent[o.unit].end! })), 40);
+  const line = square.drag({ ...sheet, picked: ["a"] }, { on: "front" }, [v(600, 200), v(660, 200)]).orders.a.start;
+  assert.ok(Math.abs(line.width - 60) < 0.1, "one side of it alone is a line");
+});
