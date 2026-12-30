@@ -1,6 +1,6 @@
 import type { Order, Plan, Vec } from "../shared/types.ts";
 import { cannae } from "./cannae.ts";
-import type { Trial } from "./trials.ts";
+import { redrawn, type Trial } from "./trials.ts";
 
 const v = (x: number, y: number): Vec => ({ x, y });
 type Change = { at?: Vec; facing?: number; width?: number; path?: Vec[]; target?: string };
@@ -43,4 +43,21 @@ export const trials: Trial[] = [
   },
   { name: "The trap with Hasdrubal left at home", wins: false, plan: draw({ hasdrubal: hold }) },
   { name: "The trap with the Libyans marching in the line", wins: null, plan: draw({ libyans: ahead }) },
+];
+
+const rome = redrawn(cannae);
+const stay = () => ({}), on = (by: number) => (at: Vec) => ({ path: [v(at.x, at.y - by)] });
+
+/** For a player who leads Rome against the trap. */
+export const others: Trial[] = [
+  { name: "Varro's plan", wins: false, plan: rome({}) },
+  { name: "The triarii stay behind to meet Hasdrubal", wins: true, plan: rome({ triarii: stay }) },
+  { name: "The triarii go over to the river side", wins: true, plan: rome({ triarii: (at) => ({ path: [v(260 + (at.x - 480) * 0.3, 480)] }) }) },
+  { name: "The second line and the triarii stay behind", wins: null, plan: rome({ second: stay, triarii: stay }) },
+  { name: "The second lines turn on the Libyans", wins: true, plan: rome({ second: stay, triarii: stay, "second-right": () => ({ path: [v(330, 300)] }), "second-left": () => ({ path: [v(640, 300)] }) }) },
+  { name: "The centre halts early, the wings go on", wins: null, plan: rome({ "legions-centre": on(60), "second-centre": on(60), triarii: stay }) },
+  { name: "The Roman horse waits for Hasdrubal", wins: null, plan: rome({ "roman-horse": stay, "allied-horse": stay }) },
+  { name: "The allied horse rides at the Numidians", wins: false, plan: rome({ "allied-horse": () => ({ target: "numidians-1" }) }) },
+  { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
+  { name: "Everyone halts before the Gauls", wins: null, plan: rome({ legions: on(90), second: on(90), triarii: on(60) }) },
 ];

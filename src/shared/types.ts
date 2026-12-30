@@ -106,10 +106,18 @@ export interface Scenario {
   ground: Ground;
   armies: [Army, Army];
   units: Unit[];
-  /** One side only has to hold out until this second. The other wins by breaking it or, with `past`, once a unit that began before it has marched off behind it. */
-  goal?: { holds: Side; until: number; past?: true };
+  goal?: Goal;
+  /** What differs when the player leads the other army, see `led`. Without it the same goal and the same enemy plan would make no puzzle. */
+  other?: { goal?: Goal; plan?: Plan };
   /** The wings and lines that units belong to, by `Unit.group`. */
   groups?: Record<string, Group>;
+}
+
+/** One side only has to hold out until this second. The other wins by breaking it, or with `past` once a unit has marched off behind it. */
+export interface Goal {
+  holds: Side;
+  until: number;
+  past?: true;
 }
 
 export interface Group {
@@ -206,8 +214,8 @@ export interface FieldView {
   /** Between the ground and pixels from the upper left corner of the element. */
   toScreen(p: Vec): Vec;
   toGround(p: Vec): Vec;
-  /** While planning, draws the map this many times larger or smaller round a place on the page, never smaller than the whole field. `look` starts from the whole field again. */
-  zoom(at: Vec, factor: number): void;
+  /** While planning, draws the map this many times larger or smaller, never smaller than the whole field, and moves what was at one place of the page to another, or keeps it there. `look` starts from the whole field again. */
+  zoom(at: Vec, factor: number, to?: Vec): void;
   /** How fast the battle should run for the view as it is now: 1 from above, and as slow as life among the men. */
   pace(): number;
   /** Sound may start only after a click. */

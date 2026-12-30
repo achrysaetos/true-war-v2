@@ -1,4 +1,4 @@
-import type { Cause, Side } from "../shared/types.ts";
+import type { Cause, Side, Vec } from "../shared/types.ts";
 import { type Battle, TICK } from "./battle.ts";
 import { type Body, gap, gapTo, tidy, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
@@ -87,11 +87,13 @@ export function settle(war: Battle) {
     return;
   }
   const { goal } = war.scenario;
-  // Only a unit that began before the enemy can get past him, and marching off the way it came is no way past.
+  // Whoever set out behind the enemy has passed nobody, and marching off the way it came is no way past him.
   const past = ({ x, y, left, unit: { side }, came }: Body) => {
-    const toHome = (ax: number, ay: number, bx: number, by: number) => ((ax - bx) * war.home.x + (ay - by) * war.home.y) * (side === 0 ? 1 : -1);
+    if (!left || side === goal?.holds) return false;
+    const [hx, hy] = side === 0 ? [war.home.x, war.home.y] : [-war.home.x, -war.home.y];
     const foe = war.middles[1 - side];
-    return left && side !== goal?.holds && toHome(came.x, came.y, foe.x, foe.y) > 0 && toHome(x, y, came.x, came.y) < 0;
+    const behind = (p: Vec) => (p.x - foe.x) * hx + (p.y - foe.y) * hy < 0;
+    return !behind(came) && behind({ x, y });
   };
   if (goal?.past && war.bodies.some(past)) return finish(war, goal.holds === 0 ? 1 : 0, `${name(1 - goal.holds)} got past the enemy.`);
   if (goal && war.time >= goal.until) return finish(war, goal.holds, `Evening came, and ${name(goal.holds)} was still standing.`);
@@ -107,8 +109,7 @@ export function settle(war: Battle) {
   }
   const busy = war.bodies.some((b) => b.fled < 0 && b.kind.speed > 0 && b.doing !== "gone" && (b.fighting || !((b.doing === "stand" && b.because !== "refills") || b.because === "spent")));
   war.still = busy ? 0 : war.still + TICK;
-  // Whoever only has to hold out keeps his orders.
-  if (war.still >= RULES.quiet) war.horn = [goal?.holds !== 0, goal?.holds !== 1];
+  if (war.still >= RULES.quiet) war.horn = true;
 }
 
 export function rout(war: Battle, i: number, because: Cause) {

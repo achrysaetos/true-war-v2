@@ -22,8 +22,7 @@ export class Battle {
   footing: Footing;
   time = 0;
   still = 0;
-  /** Which armies the horn has sent forward. */
-  horn = [false, false];
+  horn = false;
   over = -1;
   winner: Side | null = null;
   ending = "";
@@ -104,6 +103,11 @@ export class Battle {
   /** Whether enemy j counts for more than k. Between equals the nearer one does, never the one listed first. */
   beats(b: Body, much: number, most: number, j: number, k: number) {
     return much > most + 1e-6 || (k >= 0 && much > most - 1e-6 && this.nearer(b, j, k));
+  }
+
+  /** Whether the horn has sent a unit forward. It does not call those who only have to hold. */
+  calls(b: Body) {
+    return this.horn && b.unit.side !== this.scenario.goal?.holds;
   }
 
   homeOf(b: Body): [number, number] {

@@ -55,6 +55,18 @@ const plan = (side: Side, way: (id: string, group: string) => Place[]): Plan =>
 /** Out in front of the wall with 1,400 men, and the allies sent home, as on the last day. It loses: finding something better is the game. */
 const leonidas = plan(0, (_, group) => ({ spartans: [[-200, 8]], thespians: [[-190, -14]], allies: [[620, 208], [700, 220], [869, 330]] } as Record<string, Place[]>)[group] ?? []);
 
+/** Behind the wall, with the Spartans in its gate, as on the first two days. */
+export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = {
+  spartans: { at: at(18, 12), facing: WEST, path: [] },
+  "thespians-1": { at: at(45, 35), facing: WEST, path: [] },
+  "thespians-2": { at: at(60, 85), facing: WEST, path: [] },
+  thebans: { at: at(70, 60) },
+};
+const gate = leonidas.map(({ start, path, ...o }): Order => {
+  const { path: way = path, ...stands } = GATE[o.unit] ?? {};
+  return { ...o, start: { ...start, ...stands }, path: way };
+});
+
 /** Up the pass nation after nation, two blocks side by side as long as the shore is wide, then down the coast after whoever is left. */
 const PASS: Place[] = [[-120, 5], [-30, 9], [20, 9], [70, 75], [160, 120], [560, 190], [720, 262], [869, 330]];
 const lanes = (north: number): Place[] => [[-300, -42 + north], [-200, -14 + north], ...PASS];
@@ -79,11 +91,13 @@ export const thermopylae: Scenario = {
     {
       name: "Persia", general: "Xerxes",
       story:
-        "You are Xerxes, on the third day at the Hot Gates. A few thousand Greeks still hold a road as narrow as a street. A path over the mountain takes your Immortals round behind them. Clear the pass before evening, 6:20 from now.",
+        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 5:50 from now.",
       strength: 10700, zone: { min: at(-790, -430), max: at(860, 200) }, plan: xerxes,
     },
   ],
   units: placed.map((p) => p.unit),
+  // Out in front of the wall Leonidas falls to any plan, so whoever leads Persia finds him in the gate.
+  other: { goal: { holds: 0, until: 350, past: true }, plan: gate },
   groups: {
     spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
     thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },
