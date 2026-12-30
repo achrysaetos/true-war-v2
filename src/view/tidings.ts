@@ -26,6 +26,8 @@ const NEAR = 300, SOON = 40;
 const TOGETHER = 45;
 /** Seconds after that from which foot that strikes its first blow is news of its own. */
 const LATE = 90;
+/** Metres from where they drew up within which men have not come to anybody. */
+const POSTED = 20;
 /** Seconds after the first foot have met before which it is no news that a general fights. */
 const REACHED = 30;
 /** Seconds without news before and after which lesser things are told too. */
@@ -122,7 +124,7 @@ export function tidings({ armies, units, groups = {} }: Scenario, course: Record
       const late = [me, foe].find((c) => !engaged.has(c.division));
       if (late && s > began + LATE && once("late")) {
         // engines and men who stood where they were have reached nobody
-        const [i, k] = late === me ? [h.unit, h.foe] : [h.foe, h.unit], stood = !sought(i, h.time) && sought(k, h.time);
+        const [i, k] = late === me ? [h.unit, h.foe] : [h.foe, h.unit], came = (unit: number): number => Math.hypot(...(["x", "y"] as const).map((o) => course.frames[Math.round(h.time / course.step)][unit].at[o] - course.frames[0][unit].at[o])), stood = came(i) < POSTED && came(k) > POSTED;
         const [comes, stands] = (stood ? [cards[k], late] : [late, cards[k]]).map((c) => divisions[c.division]);
         add(s, at, comes.side, SIDE, `${called(comes.name)} ${verb(comes.name, "reach")} ${called(stands.name)}`, { about: divisions.indexOf(comes), fresh: divisions.indexOf(comes), tale: 0.9 });
       }
