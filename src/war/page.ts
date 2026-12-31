@@ -53,7 +53,7 @@ export function matchOf(war: War, at: number): Match {
     stake: ({ outcome }, turned) => {
       if (outcome.winner !== 0) return "Your army is as it was before the battle.";
       if (turned) return "To march on, win without new orders.";
-      return at + 1 < war.chapters.length ? `Those you lost will be missing at ${inside(war.chapters[at + 1].battle.title)}.` : "";
+      return at + 1 < war.chapters.length ? `Those you lost will be missing at ${inside(war.chapters[at + 1].battle.title)}, and about as many again lie wounded.` : "";
     },
     onward: (_, recording) => {
       if (recording.outcome.winner !== 0) return [back];
@@ -96,7 +96,7 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
     el.replaceChildren(
       h("header", {}, nav, h("h1", {}, chapter ? chapter.battle.title : "The war is won", chapter && " ", chapter && h("span", {}, chapter.battle.date)), h("p", {}, chapter ? chapter.story : war.end)),
       ...(joined ? [h("p", { class: "ask", role: "status" }, ...asked(joined, left, rows))] : []),
-      ...(chapter ? [h("p", { class: "heads", "aria-hidden": "true" }, h("span", {}, at ? `At ${inside(war.chapters[at - 1].battle.title)}` : ""), h("span", {}, at ? "Who is left" : "Your men"), h("span", {}, `In ${general}'s plan`))] : []),
+      ...(chapter ? [h("p", { class: "heads", "aria-hidden": "true" }, h("span", {}, at ? `At ${inside(war.chapters[at - 1].battle.title)}` : ""), h("span", {}, at ? "Who can march on" : "Your men"), h("span", {}, `In ${general}'s plan`))] : []),
       h("ol", { class: "roll" }, ...rows.map((row) => line(row, chapter?.next[row.id], !!joined, left, filled.includes(row.id), fill(row.id)))),
       h(
         "footer",
@@ -116,7 +116,7 @@ export function army(war: War, at: number, turn: (id: string) => void): Leaf {
 /** A name as it stands inside a sentence. */
 const inside = (title: string) => title.replace(/^The /, "the ");
 
-const MARKS = "Earned in every battle a body fights without breaking. Each makes it a tenth stronger.";
+const MARKS = "An honour for every battle a body fights without breaking. For each man who falls, about one more is too badly wounded to march on.";
 
 /** The one decision between two battles, and what is left of it. */
 const asked = (joined: number, left: number, rows: Row[]) =>

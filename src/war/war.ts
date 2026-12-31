@@ -37,8 +37,7 @@ export interface Standing {
 }
 export type Roll = Record<string, Standing>;
 
-/** A mark makes a body this much stronger, in the harm it does and in the harm it bears. */
-export const MARK = 0.1;
+/** Marks are honours and make nobody stronger: what service is worth in a fight is already in a unit's quality. */
 export const MOST_MARKS = 3;
 
 const FRESH: Standing = { strength: 1, marks: 0, deeds: [] };
@@ -106,10 +105,8 @@ export function field(war: War, { battle, units }: Chapter, rows: Row[]): Scenar
       ...u,
       name: one?.name ?? u.name,
       men: u.men * share,
-      quality: (u.quality ?? 1) * (1 + mean((row) => row.marks) * MARK),
       ...(group && { group }),
       ...(u.companies && { companies: { ...u.companies, ranks: Math.max(1, Math.round(u.companies.ranks * share)) } }),
-      worth: one ? (one.marks ? [spelled(one.marks)] : []) : mixed.filter(({ row }) => row.marks).map(({ row }) => `${row.name} with ${spelled(row.marks)}`),
     };
   });
   const [ours, theirs] = scenario.armies;
@@ -121,7 +118,10 @@ export function field(war: War, { battle, units }: Chapter, rows: Row[]): Scenar
 export const count = (n: number) => n.toLocaleString("en-US");
 export const spelled = (marks: number) => ["no mark", "one mark", "two marks", "three marks"][marks];
 
-/** The army after a battle. Bodies that were not there stay as they were. */
+/**
+ * The army after a battle. Bodies that were not there stay as they were. Of those who still stand, as large a share as fell
+ * is too badly wounded to march on: after Trasimene many died of their wounds (Livy 22.7). That it was as many is a guess.
+ */
 export function after(roll: Roll, { battle, units }: Chapter, rows: Row[], scenario: Scenario, recording: Recording): Roll {
   const last = recording.frames.at(-1)!;
   const next = { ...roll };
@@ -130,7 +130,7 @@ export function after(roll: Roll, { battle, units }: Chapter, rows: Row[], scena
     const [came, stands] = [own.reduce((n, { i, share }) => n + scenario.units[i].men * share, 0), own.reduce((n, { i, share }) => n + last[i].men * share, 0)];
     const { what, earns } = deed(scenario, recording, own.map(({ i }) => i));
     next[id] = {
-      strength: (((old + fresh) / places) * stands) / came,
+      strength: ((old + fresh) / places) * (stands / came) ** 2,
       marks: Math.min(MOST_MARKS, marks + (earns ? 1 : 0)),
       deeds: [...deeds, { battle: battle.title, what }],
     };

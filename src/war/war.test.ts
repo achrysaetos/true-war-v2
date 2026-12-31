@@ -31,14 +31,14 @@ test("a whole army without marks fights the battle as it is", () => {
   assert.deepEqual(fight(field(hannibal, chapter, rows)).frames, fight(chapter.battle).frames);
 });
 
-test("a worn body stands as wide and thinner, and its marks make it stronger", () => {
+test("a worn body stands as wide and thinner, and is no better a fighter for its marks", () => {
   const { rows } = muster(hannibal, chapter, { horse: standing(0.5, 2) }, []);
   const [was, now] = [chapter.battle, field(hannibal, chapter, rows)].map((s) => own(s, "horse"));
   now.forEach((u, i) => {
     assert.equal(u.men, was[i].men / 2);
     assert.equal(u.companies!.files, was[i].companies!.files);
     assert.ok(u.companies!.ranks < was[i].companies!.ranks);
-    assert.ok(Math.abs(u.quality! - was[i].quality! * 1.2) < 1e-9);
+    assert.equal(u.quality, was[i].quality);
   });
   assert.ok(field(hannibal, chapter, rows).armies[0].strength < chapter.battle.armies[0].strength);
 });
@@ -54,7 +54,7 @@ test("new men go to the bodies in the order they were chosen, until there are no
   assert.deepEqual([horse.marks, boii.marks, libyans.marks], [1, 2, 0]);
 });
 
-test("after a battle a body has the men it was seen to have left, and a mark unless it broke or stood by", () => {
+test("after a battle a body has lost those who fell and as many wounded, and has a mark unless it broke or stood by", () => {
   const { rows } = muster(hannibal, chapter, {}, []);
   const scenario = field(hannibal, chapter, rows);
   const recording = fight(scenario);
@@ -63,7 +63,8 @@ test("after a battle a body has the men it was seen to have left, and a mark unl
     const units = scenario.units.flatMap((u, i) => (unitsOf(row.id).includes(u.id) ? [{ u, end: recording.frames.at(-1)![i], i }] : []));
     const men = units.reduce((n, { u, end }) => n + (heads(scenario, u) * end.men) / u.men, 0);
     const { strength, marks, deeds } = roll[row.id];
-    assert.ok(Math.abs(strength * row.places - men) < 1, row.name);
+    const fell = row.places - men, wounded = men - strength * row.places;
+    assert.ok(wounded <= fell && wounded > fell * 0.5, `${row.name}: ${fell} fell, ${wounded} wounded`);
     if (units.every(({ i }) => recording.happenings.some((h) => h.kind === "break" && h.unit === i))) assert.equal(marks, 0, `${row.name} broke`);
     if (units.every(({ i }) => recording.frames.every((f) => f[i].doing === "stand"))) assert.equal(marks, 0, `${row.name} stood by`);
     assert.equal(deeds.length, 1);
