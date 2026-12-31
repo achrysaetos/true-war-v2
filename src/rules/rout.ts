@@ -88,6 +88,7 @@ export function shatter(war: Battle) {
 export function rout(war: Battle, i: number, because: Cause) {
   const b = war.bodies[i];
   b.fled = 0;
+  b.got = { x: b.x, y: b.y, time: 0 };
   b.doing = "rout";
   b.because = because;
   b.foe = -1;
@@ -211,4 +212,5 @@ export function leave(b: Body, because: Cause = "spent") {
   b.because = because;
   b.foe = -1;
   b.fled = 0;
+  b.got = { x: b.x, y: b.y, time: 0 };
 }

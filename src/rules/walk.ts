@@ -196,8 +196,14 @@ export function march(war: Battle) {
     shift(war, b, b.vx * TICK * pace, b.vy * TICK * pace);
     const moved = length(b.x - ox, b.y - oy);
     b.run += moved;
-    if ((b.doing === "march" || b.doing === "charge") && moved < wish * 0.05) b.stuck += TICK;
+    const goes = b.doing === "march" || b.doing === "charge";
+    if (goes && moved < wish * 0.05) b.stuck += TICK;
     else b.stuck = 0;
+    // Nor does it get anywhere if it only slides to and fro along a bank.
+    if (b.fled >= 0) continue;
+    if (goes && war.time - b.got.time < 3) continue;
+    if (goes && war.time - b.got.time < 3 + 2 * TICK && length(b.x - b.got.x, b.y - b.got.y) < 1) b.stuck = 3;
+    b.got = { x: b.x, y: b.y, time: war.time };
   }
 }
 
