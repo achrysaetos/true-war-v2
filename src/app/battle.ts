@@ -36,8 +36,8 @@ export interface Match {
   start?: { plan: Plan; says: string };
   /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
   onward?: (plan: Plan, recording: Recording) => Onward[];
-  /** Where a win leads, however it was won, the best way first. `turned` when new orders were given in the middle of it. */
-  next?: (plan: Plan, turned: boolean) => Onward[];
+  /** Where a win leads, however it was won, the best way first. Asked when the battle begins, told when it is over. `turned` when new orders were given in the middle of it. */
+  next?: (plan: Plan, turned: boolean) => Promise<() => Onward[]>;
   /** Said at the ending about this plan. */
   note?: (plan: Plan, recording: Recording) => string;
   /** What an ending means beyond this battle, said after how it is measured. `turned` when new orders were given in the middle of it. */
@@ -282,6 +282,10 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     // Until it has been seen, a battle's line runs to the evening, or its length would tell how soon it is over.
     const { seen } = attempt, whole = seen ? end : Math.max(end, scenario.goal?.until ?? RULES.evening);
     let time = Math.min(from, end - recording.step);
+    let asks = false;
+    let leads: (() => Onward[]) | undefined;
+    if (recording.outcome.winner === 0 && next) void next(attempt.plan, !!attempt.turns.length).then((ways) => (leads = ways));
+    else leads = () => [];
     let paused = false;
     let dragged = false;
     const line = element("input", {
@@ -316,7 +320,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     };
     hurry(fast);
     pause.title = "Space";
-    const result = element("button", { className: "result", title: "Enter", onclick: () => ending(attempt) }, element("span", { textContent: "See the " }), new Text("result"));
+    const result = element("button", { className: "result", title: "Enter", onclick: () => (asks = result.disabled = true) }, element("span", { textContent: "See the " }), new Text("result"));
     const ways: HTMLElement[] = [result, element("button", { textContent: "Change the plan", onclick: () => back(attempt) })];
     if (seen) ways.unshift(unfold(attempt, () => time), ...(rules.file ? [] : [element("button", { textContent: "New orders from here", onclick: () => branching(attempt, time) })]));
     page.replaceChildren(heading(scenario.title, ""), bar(pause, speed, shows, element("div", { className: "line" }, ...marks, line), ...ways));
@@ -327,11 +331,11 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       shows.textContent = clock(time);
       field.show(recording, time, fast ? HURRY : 1);
       asking.show(moment(recording, time), time, paused);
-      if (time >= end && !dragged) ending(attempt);
+      if (leads && (asks || (time >= end && !dragged))) ending(attempt, leads);
     };
   }
 
-  function ending(attempt: Attempt) {
+  function ending(attempt: Attempt, leads: () => Onward[]) {
     clear();
     const recording = recordingOf(attempt);
     if (!attempt.seen) {
@@ -354,7 +358,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       ...(last && { compare: () => comparing(attempt, last) }),
       ...(!note && { lesson: lesson(attempt, recording) }),
       onward: [
-        ...((recording.outcome.winner === 0 && next?.(attempt.plan, !!attempt.turns.length)) || []),
+        ...leads(),
         // They speak of a plan alone, and with new orders in the middle it was another battle.
         ...(attempt.turns.length ? [] : seal ? [{ label: seal.label, go: () => seal.go(attempt.plan) }] : onward?.(attempt.plan, recording) ?? []),
       ],

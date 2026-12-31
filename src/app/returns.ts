@@ -1,9 +1,8 @@
 import { type Return, returns } from "../battles/returns.ts";
 import { plain } from "../friends/plans.ts";
-import { simulate } from "../rules/simulate.ts";
 import { addressOf, led } from "../shared/led.ts";
 import { clock } from "../shared/moment.ts";
-import type { Plan, Scenario, Side } from "../shared/types.ts";
+import type { Scenario, Side } from "../shared/types.ts";
 import { keepOf } from "./next.ts";
 import { type Win, winAt } from "./won.ts";
 
@@ -34,10 +33,9 @@ export function foesOf(battle: Scenario, side: Side): Foe[] {
 
 /**
  * The plan with which he comes back after a defeat. No chance is in it: he takes the first of those the player has not beaten yet
- * that beats the plan which has just beaten him. Undefined once all are beaten.
+ * that beats the plan which has just beaten him, as `beaters` tells. Undefined once all are beaten.
  */
-export function answerTo(foes: Foe[], plan: Plan, won: (name: string) => Win | undefined = winAt): { foe: Foe; beats: boolean } | undefined {
-  const left = foes.filter(({ again, keep }) => again && !won(keep));
-  const foe = left.find(({ scenario }) => simulate(scenario, [plan, scenario.armies[1].plan]).outcome.winner === 1);
+export function answerTo(foes: Foe[], beats: boolean[], won: (name: string) => Win | undefined = winAt): { foe: Foe; beats: boolean } | undefined {
+  const left = foes.filter(({ again, keep }) => again && !won(keep)), foe = left.find((one) => beats[foes.indexOf(one)]);
   return foe ? { foe, beats: true } : left.length ? { foe: left[0], beats: false } : undefined;
 }
