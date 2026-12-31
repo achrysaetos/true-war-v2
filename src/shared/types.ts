@@ -286,4 +286,6 @@ export type CreatePlanner = (
   change: (plan: Plan) => void,
   /** In the middle of a battle: when, and how everyone stands. Both plans in the scenario then start from there. */
   midway?: { time: number; states: UnitState[] },
+  /** Side 0 is the army the player will fight, and he only sets it up. */
+  foreign?: true,
 ) => Planner;

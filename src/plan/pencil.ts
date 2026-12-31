@@ -1,13 +1,13 @@
 import { corners as around } from "../shared/formation.ts";
+import { called } from "../shared/called.ts";
 import { clock, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec, Zone } from "../shared/types.ts";
 import { add, apart, heading, inside, minus, point, type Block } from "./geometry.ts";
 import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
-import type { Foresight } from "./foresight.ts";
+import type { Foresight, Meeting } from "./foresight.ts";
 
 const LOOK = { ink: "#2e2622", paper: "#f7f3ea", figures: '"Alegreya Sans", sans-serif', letters: '"Libre Caslon Text", Caslon, Georgia, serif' } as const;
 const corners = (b: Block) => around(b, b.depth);
-
 
 type Scene = {
   sheet: Sheet; hover: Grip; held?: Grip; box?: [Vec, Vec];
@@ -26,8 +26,15 @@ export class Pencil {
   private readonly inks: [string, string];
   /** Where the words that fill the upper left corner of the page end. */
   words: Vec = { x: 0, y: 0 };
+  /** Where the line of advice stands at the foot of the page. */
+  advice: Room = { l: 0, r: 0, t: 0, b: 0 };
   private lettered?: { key: string; names: Lettering[] };
-  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string]) {
+  /** What stands beside each army, and the units their generals ride with. */
+  private readonly titles: string[];
+  private readonly generals: (string | undefined)[];
+  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string], titles: string[], generals: (string | undefined)[]) {
+    this.titles = titles;
+    this.generals = generals;
     this.inks = inks;
     this.on = on;
     this.field = field;
@@ -44,41 +51,58 @@ export class Pencil {
     // One dotted way for each line, that of the unit nearest its middle.
     const guides = new Set([...pieces, ...hand.enemies].map((piece) => hand.guide(piece)));
     const foe = grip.on === "ground" && !s.held && grip.foe ? hand.enemies.find(({ units }) => units.includes(grip.foe!))?.units ?? [] : [];
-    for (const move of s.foresight.moves) if (guides.has(move.id) || foe.includes(move.id)) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
-    const foes = new Map<string, boolean>();
+    // What will happen is shown for those in question and whoever they meet, and for everyone while something is drawn.
+    const asked = new Set([...picked, ...own, ...foe]);
+    const everyone = !!s.held && s.held.on !== "ground";
+    const seen = new Set(asked);
+    for (const { id, foe } of s.foresight.moves) if (foe) {
+      if (asked.has(id)) seen.add(foe.id);
+      if (asked.has(foe.id)) seen.add(id);
+    }
+    const moves = everyone ? s.foresight.moves : s.foresight.moves.filter(({ id }) => seen.has(id));
+    for (const move of moves) if (guides.has(move.id) || foe.includes(move.id) || (!everyone && !asked.has(move.id))) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
+    const foes = new Set<string>();
     /** Where arrows are cut short, marked at all times and not only when the preview gets there. */
-    const cuts: Foresight["meetings"] = [];
+    const cuts: Meeting[] = [];
     for (const piece of pieces) {
       this.behind(pieces.filter((p) => p !== piece).flatMap(({ units }) => units).map((id) => hand.block(orders[id])));
       const strong = piece.units.some((id) => picked.includes(id) || own.includes(id));
       if (piece.path.length) {
         const [line, alpha, thick] = [leaving(piece.frame, piece.path), strong ? 0.92 : 0.6, strong ? 10 : 7];
         const guide = hand.guide(piece);
-        const walked = hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!);
+        const walked = strong || everyone ? hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!) : undefined;
         const hollow = hand.givesGround(piece);
         if (walked === undefined) this.arrow(line, this.inks[0], alpha, thick, hollow);
         else {
           // What they will not get to walk is only a shadow of their arrow.
           this.arrow(line, this.inks[0], alpha * 0.45, thick);
-          const { track, until } = s.foresight.moves.find((m) => m.id === guide)!;
-          cuts.push({ at: track.at(-1)!, seconds: until });
+          const { track, until, foe } = s.foresight.moves.find((m) => m.id === guide)!;
+          cuts.push({ at: track.at(-1)!, seconds: until, units: [guide, foe!.id], shunned: foe!.shunned });
           this.arrow(line, this.inks[0], alpha, thick, false, walked / hand.metres - apart(piece.frame.at, line[0]) / hand.metres);
         }
       }
-      else if (piece.units.some((id) => hand.moves(id))) this.stub(piece.frame, hand.tip(piece), strong);
+      else if (strong && piece.units.some((id) => hand.moves(id))) this.stub(piece.frame, hand.tip(piece), strong);
       for (const id of piece.units) {
         const { target } = orders[id];
-        if (target) foes.set(target, foes.get(target) || strong);
+        if (target && strong) foes.add(target);
       }
       on.restore();
     }
-    for (const [id, strong] of foes) this.outline(this.grown(hand.foe(id), 5), this.inks[1], 2.5, strong ? 1 : 0.55);
-    if (!s.held) this.names(orders, [...cuts, ...s.foresight.meetings.filter((m) => m.seconds <= s.foresight.until)]);
-    if (s.seconds > s.foresight.from) for (const move of s.foresight.moves) {
+    for (const id of foes) this.outline(this.grown(hand.foe(id), 5), this.inks[1], 2.5, 1);
+    if (!s.held) this.names(orders, !s.first);
+    if (s.seconds > s.foresight.from) for (const move of moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
       if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
     }
-    for (const { at, seconds } of this.sparse([...cuts, ...s.foresight.meetings.filter((m) => s.seconds >= m.seconds)])) this.clash(at, seconds);
+    const met = s.foresight.meetings.filter((m) => s.seconds >= m.seconds && (everyone || m.units.some((id) => asked.has(id))));
+    const crosses = this.sparse([...cuts, ...met]);
+    const full = s.held ? [] : this.lettered!.names.map(({ room }) => room);
+    for (const { at } of crosses) full.push(roomAt(this.field.toScreen(at), 8, 8));
+    for (const m of crosses) this.clash(m, m.units.filter((id) => !asked.has(id)), full);
+    for (const [side, id] of this.generals.entries()) {
+      const block = id && (side ? hand.enemies.some(({ units }) => units.includes(id)) && hand.foe(id) : orders[id] && hand.block(orders[id]));
+      if (block) this.star(block.at, this.inks[side]);
+    }
 
     for (const { unit, path, end } of Object.values(orders)) if (end && path.length)
       this.formed(hand.block({ unit, start: { ...end, at: path.at(-1)! }, path: [] }), picked.includes(unit) || own.includes(unit) ? 1 : 0.6);
@@ -108,13 +132,13 @@ export class Pencil {
   }
 
   /** Letters the names. Where they go is worked out again only when something on the map has moved. */
-  private names(orders: Orders, crosses: Foresight["meetings"]) {
+  private names(orders: Orders, titled: boolean) {
     const { on } = this;
     // The italic joins s and p like an old long s, which reads as a misprint. Letters set apart by a hair are not joined.
     Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px", textAlign: "center", textBaseline: "middle", lineJoin: "round", globalAlpha: 0.95 });
     const { clientWidth, clientHeight } = on.canvas;
-    const key = JSON.stringify([clientWidth, clientHeight, this.words, this.field.toScreen(point(0, 0)), this.field.toScreen(point(100, 0)), on.measureText("Names").width, orders, crosses.map(({ at }) => at)]);
-    if (this.lettered?.key !== key) this.lettered = { key, names: this.places(orders, crosses) };
+    const key = JSON.stringify([clientWidth, clientHeight, this.words, this.advice, this.field.toScreen(point(0, 0)), this.field.toScreen(point(100, 0)), on.measureText("Names").width, orders]);
+    if (this.lettered?.key !== key) this.lettered = { key, names: this.places(orders, titled) };
     for (const { side, tie } of this.lettered.names) if (tie) {
       const [a, b] = tie;
       for (const [ink, thick] of [[LOOK.paper, 3], [this.inks[side], 1]] as const) {
@@ -129,7 +153,8 @@ export class Pencil {
       on.fillStyle = LOOK.paper;
       on.fill();
     }
-    for (const { side, name, at: { x, y } } of this.lettered.names) {
+    for (const { side, name, at: { x, y }, title } of this.lettered.names) {
+      if (title) Object.assign(on, TITLE); else Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px" });
       Object.assign(on, { fillStyle: this.inks[side], strokeStyle: LOOK.paper, lineWidth: 4 });
       on.strokeText(name, x, y);
       on.fillText(name, x, y);
@@ -137,18 +162,19 @@ export class Pencil {
   }
 
   /**
-   * Names every line beside it, behind if there is room and clear of arrows and crosses if it can be. A line hemmed in by others
+   * Names every line beside it, behind if there is room and clear of arrows if it can be. A line hemmed in by others
    * has its name further off, tied to it by a hair. It leaves out a name that would lie on anybody or on the story, or leave the page.
    */
-  private places(orders: Orders, crosses: Foresight["meetings"]): Lettering[] {
+  private places(orders: Orders, titled: boolean): Lettering[] {
     const { on, hand } = this;
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
     const armies = [hand.pieces(orders), hand.enemies];
     const bodies = armies.map((pieces, side) => pieces.map(({ units }) => units.map((id) => onPage(side ? hand.foe(id) : hand.block(orders[id])))));
-    const taken = bodies.flat(2);
+    const taken = [...bodies.flat(2), this.advice];
     const story: Room = { l: 0, r: this.words.x, t: 0, b: this.words.y };
+    // The paper under the story reaches further than its letters, and what lies on it is faint.
+    const faint = (room: Room) => touches(room, { ...story, r: story.r + 28, b: story.b + 14 });
     const spotted = (p: Vec, right: number): Room => ({ l: p.x - 9, r: p.x + right, t: p.y - 9, b: p.y + 9 });
-    const marks = this.sparse(crosses).map(({ at }) => spotted(this.field.toScreen(at), 44));
     const arrows = armies[0].flatMap(({ frame, path }) => {
       const line = (path.length ? leaving(frame, path) : []).map((p) => this.field.toScreen(p));
       return line.slice(1).flatMap((p, i) => {
@@ -157,6 +183,12 @@ export class Pencil {
       });
     });
     const names: Lettering[] = [], ties: Vec[][] = [], written: Room[] = [];
+    if (titled) for (const [side, name] of this.titles.entries()) {
+      const spot = this.titleSpot(bodies[side].flat(), bodies[1 - side].flat(), [story, ...taken], arrows, name);
+      if (!spot) continue;
+      names.push({ side: side as 0 | 1, name: name.toUpperCase(), at: spot.at, room: spot.room, title: true });
+      taken.push(spot.room);
+    }
     const hemmed: { size: number; put: () => void }[] = [];
     for (const [side, pieces] of armies.entries()) for (const [i, { units, frame }] of pieces.entries()) {
       const name = hand.called(units);
@@ -178,11 +210,11 @@ export class Pencil {
       const open = () => spots.filter((p) => shown(lies(p)) && !touches(lies(p), story) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
       const free = open().filter((p) => middling(p, own) < middling(p, others));
       const over = (p: Vec, all: Room[]) => all.filter((other) => touches(lies(p), other)).length;
-      const hidden = (p: Vec) => over(p, marks) * 100 + over(p, arrows);
+      const hidden = (p: Vec) => over(p, arrows) + (faint(lies(p)) ? 2 : 0);
       const put = (at: Vec, tie?: Vec[]) => {
         taken.push(lies(at));
         written.push(lies(at));
-        names.push({ side, name, at, tie });
+        names.push({ side, name, at, room: lies(at), tie });
       };
       const [spot] = free.sort((a, b) => hidden(a) - hidden(b));
       if (spot) {
@@ -190,7 +222,7 @@ export class Pencil {
         continue;
       }
       hemmed.push({ size: frame.width * frame.depth, put: () => {
-        const full = [story, ...marks, ...taken], clear = (room: Room) => full.every((other) => !touches(room, other));
+        const full = [story, ...taken], clear = (room: Room) => full.every((other) => !touches(room, other));
         const tied = own.flatMap(({ l, r, t, b }) => {
           const end = point((l + r) / 2, (t + b) / 2);
           return TIES.map((by) => {
@@ -198,7 +230,7 @@ export class Pencil {
             return { p, tie: [start, end] };
           });
         }).filter(({ p, tie: [a, b] }) => shown(lies(p)) && clear(lies(p)) && ties.every(([c, d]) => !meets(a, b, c, d) && !cuts(c, d, lies(p))) && written.every((other) => !cuts(a, b, other)));
-        const long = ({ p, tie: [a, b] }: { p: Vec; tie: Vec[] }) => apart(a, b) + (nearest(p, others) < 12 ? 30 : 0) + 30 * over(p, arrows) + 25 * others.filter((other) => cuts(a, b, other)).length;
+        const long = ({ p, tie: [a, b] }: { p: Vec; tie: Vec[] }) => apart(a, b) + (nearest(p, others) < 12 ? 30 : 0) + 30 * over(p, arrows) + (faint(lies(p)) ? 50 : 0) + 25 * others.filter((other) => cuts(a, b, other)).length;
         const [best] = tied.sort((a, b) => long(a) - long(b));
         if (best && long(best) <= FAR) {
           ties.push(best.tie);
@@ -214,9 +246,26 @@ export class Pencil {
     return names;
   }
 
+  /** Where the title of an army stands: behind it, or else at one of its sides. */
+  private titleSpot(own: Room[], others: Room[], full: Room[], arrows: Room[], name: string): { at: Vec; room: Room } | undefined {
+    const { on } = this;
+    if (!own.length || !others.length) return undefined;
+    on.save();
+    Object.assign(on, TITLE);
+    const half = on.measureText(name.toUpperCase()).width / 2 + 6;
+    on.restore();
+    const { l, r, t, b } = whole(together(own, 70)), away = whole(others), [x, y] = [(l + r) / 2, (t + b) / 2], below = y > (away.t + away.b) / 2;
+    const rows = [34, 52, 70].flatMap((by) => [0, -0.3, 0.3].map((share) => point(x + share * (r - l), below ? b + by : t - by)));
+    const { clientWidth: wide, clientHeight: high } = on.canvas;
+    const open = [...rows, point(l - half - 30, y), point(r + half + 30, y), point(l - half - 30, below ? b : t), point(r + half + 30, below ? b : t)]
+      .map((at) => ({ at, room: { l: at.x - half, r: at.x + half, t: at.y - 10, b: at.y + 10 } }))
+      .filter(({ room }) => room.l >= 8 && room.r <= wide - 8 && room.t >= 60 && room.b <= high - 84 && full.every((other) => !touches(room, other)) && Math.min(...own.map((other) => between(room, other))) < 90);
+    return open.find(({ room }) => arrows.every((other) => !touches(room, other))) ?? open[0];
+  }
+
   /** Marks that would cover each other become one, for the first of them to happen. */
-  private sparse(meetings: Foresight["meetings"]) {
-    const kept: Foresight["meetings"] = [];
+  private sparse(meetings: Meeting[]) {
+    const kept: Meeting[] = [];
     for (const m of meetings) if (kept.every(({ at }) => apart(at, m.at) > 60 * this.hand.metres)) kept.push(m);
     return kept;
   }
@@ -358,7 +407,26 @@ export class Pencil {
     this.on.fill();
   }
 
-  private clash(at: Vec, seconds: number) {
+  /** The unit a general rides with. */
+  private star(at: Vec, ink: string) {
+    const { on } = this, { x, y } = this.field.toScreen(at);
+    on.beginPath();
+    on.arc(x, y, STAR, 0, 7);
+    Object.assign(on, { fillStyle: ink, strokeStyle: LOOK.paper, lineWidth: 1.6, globalAlpha: 1 });
+    on.fill();
+    on.stroke();
+    on.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const far = STAR * (i % 2 ? 0.3 : 0.74), turned = (i * Math.PI) / 5 - Math.PI / 2;
+      on.lineTo(x + far * Math.cos(turned), y + far * Math.sin(turned));
+    }
+    on.closePath();
+    on.fillStyle = LOOK.paper;
+    on.fill();
+  }
+
+  /** Where two meet. Beside it stand the time and, for those in question, whom they meet, as far as other words leave room. */
+  private clash({ at, seconds, units, shunned }: Meeting, others: string[], full: Room[]) {
     const { on } = this;
     const { x, y } = this.field.toScreen(at);
     const r = 6;
@@ -370,10 +438,19 @@ export class Pencil {
       on.moveTo(x + r, y - r); on.lineTo(x - r, y + r);
       on.stroke();
     }
-    const words = clock(seconds);
+    const whom = others.length === 1 && units.length > 1 ? this.hand.named(others[0]) : undefined;
+    const time = clock(seconds);
     Object.assign(on, { font: `500 14px ${LOOK.figures}`, letterSpacing: "0px", textAlign: "left", textBaseline: "middle", strokeStyle: LOOK.paper, lineWidth: 4, fillStyle: LOOK.ink });
-    on.strokeText(words, x + 12, y);
-    on.fillText(words, x + 12, y);
+    for (const words of whom ? [`${shunned ? "avoid" : "meet"} ${called(whom)}, ${time}`, time] : [time]) {
+      const half = on.measureText(words).width / 2;
+      const room = [point(x + 12 + half, y), point(x - 12 - half, y), point(x, y + 20), point(x, y - 20)].map((p) => roomAt(p, half, 8))
+        .find((room) => room.l >= 4 && room.r <= on.canvas.clientWidth - 4 && full.every((other) => !touches(room, other)));
+      if (!room) continue;
+      full.push(room);
+      on.strokeText(words, room.l, room.t + 8);
+      on.fillText(words, room.l, room.t + 8);
+      return;
+    }
   }
 
   private boxed(a: Vec, b: Vec) {
@@ -390,7 +467,11 @@ export class Pencil {
 /** A rectangle of the page. */
 type Room = { l: number; r: number; t: number; b: number };
 /** A name, its middle on the page, and the hair that ties it to its men if it cannot stand beside them. */
-type Lettering = { side: number; name: string; at: Vec; tie?: Vec[] };
+type Lettering = { side: number; name: string; at: Vec; room: Room; tie?: Vec[]; title?: true };
+/** The letters of an army's title. */
+const TITLE = { font: `600 14px ${LOOK.figures}`, letterSpacing: "2.5px" };
+/** Pixels from the middle of a general's star to its rim. */
+const STAR = 9;
 /** How long a tie may be, in pixels, counting more for every arrow the name covers and every body the tie crosses. Longer ones confuse more than they tell. */
 const FAR = 180;
 /** Where a name may stand from the men it is tied to, in pixels. */
@@ -403,6 +484,7 @@ const cuts = (a: Vec, b: Vec, { l, r, t, b: low }: Room) => meets(a, b, point(l,
 const roomOf = (points: Vec[]): Room => ({
   l: Math.min(...points.map((p) => p.x)), r: Math.max(...points.map((p) => p.x)), t: Math.min(...points.map((p) => p.y)), b: Math.max(...points.map((p) => p.y)),
 });
+const whole = (rooms: Room[]) => roomOf(rooms.flatMap(({ l, r, t, b }) => [point(l, t), point(r, b)]));
 const between = (a: Room, b: Room) => Math.hypot(Math.max(0, a.l - b.r, b.l - a.r), Math.max(0, a.t - b.b, b.t - a.b));
 const touches = (a: Room, b: Room) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 
@@ -448,11 +530,13 @@ const rounded = (line: Vec[]): Vec[] => {
   return fine;
 };
 
+const roomAt = ({ x, y }: Vec, wide: number, high: number): Room => ({ l: x - wide, r: x + wide, t: y - high, b: y + high });
+
 /** The most bodies of a line that still stand together. In the middle of a battle a line may have parted, and its name belongs beside men. */
-function together(all: Room[]): Room[] {
+function together(all: Room[], reach = 40): Room[] {
   const parts: Room[][] = [];
   for (const room of all) {
-    const near = parts.filter((part) => part.some((other) => between(room, other) < 40));
+    const near = parts.filter((part) => part.some((other) => between(room, other) < reach));
     parts.splice(0, parts.length, ...parts.filter((part) => !near.includes(part)), [...near.flat(), room]);
   }
   return parts.reduce((a, b) => (b.length > a.length ? b : a));

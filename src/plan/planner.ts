@@ -1,10 +1,12 @@
 import "./planner.css";
 import { element } from "../app/dom.ts";
-import { stands, type CreatePlanner, type Recording, type Side, type Vec } from "../shared/types.ts";
+import { stands, type CreatePlanner, type Kind, type Recording, type Side, type Vec } from "../shared/types.ts";
 import { foresee, type Foresight } from "./foresight.ts";
 import { byUnit, givesGround, Hand, type Grip, type Orders, type Sheet } from "./gestures.ts";
 import { Pencil } from "./pencil.ts";
 import { called, capital, KIND } from "../shared/called.ts";
+import { mounted } from "../shared/formation.ts";
+import { generalsOf } from "../shared/generals.ts";
 import { gliding, writing } from "../shared/keys.ts";
 import { clock } from "../shared/moment.ts";
 import { drawnUp } from "../view/closer.ts";
@@ -21,10 +23,12 @@ const MAC = /Mac/.test(navigator.platform);
 const BACKWARDS = "They hold until struck, then give ground to here.";
 const CLOSER = MAC ? "Pinch or scroll" : "Turn the wheel";
 
+const FOOT: ReadonlySet<Kind> = new Set(["heavy", "light", "spears", "skirmisher", "bowmen", "pikes"]);
+
 /** Some of the men, as the line at the foot of the map names them. */
 type Name = { side: Side; name: string; about?: string };
 
-export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway) => {
+export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway, foreign) => {
   host.classList.add("planner");
   const canvas = element("canvas"), hint = element("span");
   const undo = element("button", { textContent: "Undo", onclick: () => step(past, future) });
@@ -35,8 +39,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const ink = canvas.getContext("2d")!;
   const hand = new Hand(scenario, 1, midway?.states);
   hand.touch = matchMedia("(pointer: coarse)").matches;
-  const men = drawnUp(scenario);
-  const pencil = new Pencil(ink, field, hand, inksOf(scenario));
+  const men = drawnUp(scenario), generals = generalsOf(scenario);
+  const pencil = new Pencil(ink, field, hand, inksOf(scenario), foreign ? ["The enemy", "Your army"] : ["Your army", "The enemy"], generals);
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
   const unitOf = (id: string) => scenario.units.find((u) => u.id === id)!;
@@ -46,6 +50,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   let recording: Recording | undefined;
   let foresight: Foresight | undefined;
   let hover: Grip = { on: "ground" };
+  /** The side whose general's star lies under the hand. */
+  let starred: Side | undefined;
   let grab: { grip: Grip; before: Sheet; from: Sheet; way: Vec[]; pointer: number; joins?: boolean } | undefined;
   let resting: ReturnType<typeof setTimeout> | undefined;
   let since = performance.now();
@@ -58,12 +64,11 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const all = sheet.picked.includes(id) ? together.filter((one) => sheet.picked.includes(one)) : together;
     const men = Math.round(all.reduce((sum, one) => sum + unitOf(one).men, 0) * stands(scenario, unitOf(id).side));
     const name = hand.called(all);
-    const kinds = new Set(all.map((one) => KIND[unitOf(one).kind]));
-    const [kind] = kinds;
-    const arms = kinds.size === 1 && kind && !name.toLowerCase().includes(kind) ? kind : "men";
+    const kinds = new Set(all.map((one) => unitOf(one).kind)), [kind] = kinds, plain = KIND[kind];
+    const arms = kinds.size === 1 ? (plain && !name.toLowerCase().includes(plain) ? plain : "men") : [...kinds].every(mounted) ? "cavalry" : [...kinds].every((k) => FOOT.has(k)) ? "infantry" : "men";
     const leader = scenario.groups?.[unitOf(id).group ?? ""]?.leader;
     const under = leader && all.includes(leader.with) && !name.includes(leader.name) ? ` under ${leader.name}` : "";
-    return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}` };
+    return { side: unitOf(id).side, name, about: `${(unitOf(id).side === 0) === !foreign ? "Your" : "The enemy's"} ${men.toLocaleString("en")} ${arms}${under}` };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** The same people inside a sentence. */
@@ -91,6 +96,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const words = (): (string | Name)[] => {
     if (atEdge && !grab) return [`The map ends here. ${CLOSER} to look closer, then move over it.`];
     const grip = grab?.grip ?? hover;
+    // Also once he alone is picked, since a finger can't point without picking.
+    if (!grab && starred !== undefined && sheet.picked.every((id) => id === generals[starred!])) return [`${scenario.armies[starred].general} rides here. If this unit breaks, ${(starred === 0) === !foreign ? "your" : "the enemy's"} army gives up once a quarter of its men have broken, not half.`];
     const many = sheet.picked.length > 1;
     if (grip.on === "front") {
       const lead = sheet.picked.map((id) => sheet.orders[id]).find((o) => hand.moves(o.unit)) ?? sheet.orders[sheet.picked[0]];
@@ -106,7 +113,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       return ["They turn and form this front."];
     }
     // Whoever is picked can attack the enemy under the hand, also where somebody else's arrow lies on him.
-    if (!grab && "foe" in grip && grip.foe && !hand.touch && sheet.picked.some((id) => hand.moves(id)) && !(grip.on === "arrow" && sheet.picked.includes(grip.unit))) {
+    if (!grab && "foe" in grip && grip.foe && !hand.touch && sheet.picked.some((id) => hand.moves(id)) && !(grip.on === "arrow" && sheet.picked.includes(grip.unit) && sheet.picked.every((id) => hand.together(sheet.orders, grip.unit).includes(id)))) {
       const foes = hand.together(hand.enemy, grip.foe);
       return [who(grip.foe), sheet.picked.some((id) => foes.includes(sheet.orders[id].target ?? "")) ? "The men you picked attack them." : "Right-click them to attack."];
     }
@@ -116,7 +123,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       if (grab) return ["Drag a box round several to pick them together."];
       if (sheet.picked.length) return [`${lays()} to lay out their front. Drag them to draw their march.`];
       if (!past.length && midway) return ["Drag ", { side: 0, name: "your men" }, " to where they should go now. The rest go on as they were."];
-      if (!past.length) return ["Drag ", { side: 0, name: "your men" }, ` to draw their march. ${hand.touch ? "Tap them, then hold and " : "Click them, then right-"}drag to lay out their front.`];
+      if (!past.length) return ["Drag ", { side: 0, name: foreign ? "the enemy's men" : "your men" }, ` to draw their march. ${hand.touch ? "Tap them, then hold and " : "Click them, then right-"}drag to lay out their front.`];
       return [`Drag a box round several to pick them together. ${hand.touch ? "Spread two fingers to look closer." : `${CLOSER} to look closer. W, A, S and D move the map.`}`];
     }
     const order = sheet.orders[grip.unit];
@@ -248,6 +255,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const p = at(e);
     if (!grab) {
       hover = hand.feel(sheet, p);
+      starred = ([0, 1] as Side[]).find((side) => {
+        const order = generals[side] && (side ? enemy : sheet.orders)[generals[side]];
+        return order && Math.hypot(p.x - order.start.at.x, p.y - order.start.at.y) < 10 * hand.metres;
+      });
       canvas.style.cursor = { ground: "crosshair", body: "grab", arrow: "grab", front: "crosshair" }[hover.on];
       return tell();
     }
@@ -345,6 +356,11 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.round(n * devicePixelRatio));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
     measure();
+    // Names keep clear of the advice as it is while nothing is in hand: its length changes with whatever is pointed at.
+    if (!grab && !sheet.picked.length && hover.on === "ground" && !hover.foe && starred === undefined) {
+      const { left: l, right: r, top: t, bottom: b } = hint.getBoundingClientRect();
+      pencil.advice = { l: l + 6, r: r - 6, t: t + 4, b };
+    }
     ink.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pencil.draw({

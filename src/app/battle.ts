@@ -6,6 +6,7 @@ import { plain } from "../friends/plans.ts";
 import { RULES } from "../rules/kinds.ts";
 import { simulate } from "../rules/simulate.ts";
 import { handheld } from "../shared/handheld.ts";
+import { generalsOf } from "../shared/generals.ts";
 import { clock, duration, moment } from "../shared/moment.ts";
 import { type Attempt, Attempts, stem } from "../replay/attempts.ts";
 import { compare } from "../replay/compare.ts";
@@ -201,6 +202,8 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     };
     const texts = heading(scenario.title, scenario.armies[0].story, scenario.date);
     if ((!note || seal) && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
+    const marked = generalsOf(scenario).flatMap((unit, side) => (unit ? scenario.armies[side].general : []));
+    if (marked.length) texts.append(element("p", { textContent: `A star marks ${marked.length > 1 ? "each general" : marked[0]}. If his unit breaks, his army gives up at a quarter broken, not half.` }));
     if (away) texts.append(element("button", { className: "back", textContent: away.label, onclick: away.go }));
     if (field.flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: BLOCKS[field.flat] }));
     drawing(scenario, attempts.draft, orders, shown, texts, [unfold(null, 0)]);

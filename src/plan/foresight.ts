@@ -5,7 +5,8 @@ const OPENING: ReadonlySet<Cause> = new Set(["hold", "path", "target", "meets", 
 
 /** One unit's way until it first meets an enemy or acts for itself. `unit` is its index in the scenario, `arrives` when it stops, `foe` the enemy who ends its way. */
 export type Move = { unit: number; id: string; side: Side; until: number; arrives: number; track: Vec[]; foe?: { id: string; shunned: boolean } };
-type Meeting = { at: Vec; seconds: number };
+/** Where two units meet, by their ids, or where one of them turns aside. */
+export type Meeting = { at: Vec; seconds: number; units: string[]; shunned?: boolean };
 /** What the player is shown before the battle: every opening move, but not how the fights end. */
 export type Foresight = { moves: Move[]; meetings: Meeting[]; from: number; until: number };
 
@@ -21,7 +22,7 @@ export const foresee = (recording: Recording, scenario: Scenario, from = 0): For
       const foe = scenario.units[unit === h.unit ? h.foe : h.unit];
       if (foe) foes.set(unit, { id: foe.id, shunned: false });
     }
-    if (fresh.length) meetings.push({ at: h.at, seconds: h.time });
+    if (fresh.length) meetings.push({ at: h.at, seconds: h.time, units: [h.unit, h.foe].flatMap((u) => scenario.units[u]?.id ?? []) });
   }
   scenario.units.forEach((_, unit) => {
     const leaves = recording.frames.findIndex((frame, i) => i * recording.step > from && !OPENING.has(frame[unit].because)) * recording.step;
