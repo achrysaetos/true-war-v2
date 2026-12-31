@@ -65,7 +65,7 @@ export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = 
 const WATCH: typeof GATE = {
   ...GATE,
   "thespians-2": { ...GATE["thespians-2"], at: at(100, 40) },
-  thebans: { at: at(165, -25), facing: -Math.PI / 4, path: all([230, -90]) },
+  thebans: { at: at(230, -90), facing: -Math.PI / 4, path: [] },
 };
 const watched = leonidas.map(({ start, path, ...o }): Order => {
   const { path: way = path, ...stands } = WATCH[o.unit] ?? {};
@@ -100,7 +100,7 @@ export const thermopylae: Scenario = {
       name: "Greece", general: "Leonidas",
       story:
         "You are Leonidas, on the third day at the Hot Gates. The Great King's army comes along the shore, nation after nation, and a path over the mountain brings his Immortals down behind you, half of them over the hill by the wall and half by the coast road. If you fall, your men soon lose heart. Hold the pass until evening, 7:00 from now.",
-      strength: 3936, zone: { min: at(-200, -60), max: at(600, 240) }, plan: leonidas,
+      strength: 3936, zone: { min: at(-200, -125), max: at(600, 240) }, plan: leonidas,
     },
     {
       name: "Persia", general: "Xerxes",
