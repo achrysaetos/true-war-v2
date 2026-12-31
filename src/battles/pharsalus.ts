@@ -44,27 +44,47 @@ const { units, plan, men } = deploy(armies, SCALE, CORNER);
 /** Everyone where version 1 drew him up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** Caesar's plan: the lines go forward, the few riders draw the great mass of horse past six cohorts who wait bent back behind the wing. */
-export const caesar: Plan = plan(0, (id, at) => {
-  if (/front/.test(id)) return { path: [v(at.x, at.y + 180)] };
-  if (/second/.test(id)) return { path: [v(at.x, at.y + 200)] };
-  // Caesar himself keeps the right of the third line near the open side
-  if (id.startsWith("third")) return { path: [v(at.x, at.y + (id === "third-3" ? 90 : 220))] };
-  if (id === "horse") return { path: [v(at.x - 10, at.y - 150)] };
-  if (id === "runners") return { path: [v(490, 150)], target: "labienus-2" };
-  return {};
+/** Caesar's plan: the few riders draw the great mass of horse on to six cohorts who wait beside the wing. The line gives ground where Pompey's left comes on, and the third line closes round him. */
+const orders: Record<string, Partial<Order>> = {
+  "centre-front-2": { path: [v(308, 95)] },
+  "centre-second-2": { path: [v(227, 156)] },
+  "right-front-1": { path: [v(532, 191)] },
+  "right-front-2": { path: [v(267, 107)] },
+  "right-second-1": { path: [v(303, 87)] },
+  "right-second-2": { path: [v(426, 235)] },
+  "third-1": { path: [v(520, 303)] },
+  "third-2": { path: [v(469, 87)], target: "pompey-left-front-1" },
+  "third-3": { path: [v(271, 247)], target: "pompey-left-second-1" },
+  fourth: { path: [v(548, 278)], target: "pompey-left-front-1" },
+  horse: { path: [v(549, 130), v(534, 371)] },
+  runners: { path: [v(494, 151)], target: "labienus-2" },
+};
+export const caesar: Plan = plan(0, (id, at) => orders[id] ?? (id.startsWith("left") ? { path: [v(at.x, at.y + 30)] } : {}));
+
+/** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides round their open side. Only the left wing, where Pompey is, goes on a little behind the horse. */
+const ride: Record<string, Partial<Order>> = {
+  "labienus-1": { path: [v(614, 302)], target: "right-second-2" },
+  "labienus-2": { path: [v(714, 340)], target: "right-second-2" },
+  "labienus-3": { path: [v(585, 312)], target: "right-second-2" },
+  "labienus-4": { path: [v(646, 340)], target: "right-front-2" },
+  archers: { path: [v(645, 245)] },
+  slingers: { path: [v(665, 248)] },
+};
+const pompey = plan(1, (id, at) => {
+  const on = (id.startsWith("pompey-left") ? 45 : 0) + (id.includes("third") ? 60 : 0);
+  return ride[id] ?? (on ? { path: [v(at.x, at.y - on)] } : {});
 });
 
-/** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides at their open side: half of it round the end, half through the gap beside the Tenth. */
-const ride: Record<string, Partial<Order>> = {
-  "labienus-1": { path: [v(600, 300)], target: "right-second-2" },
-  "labienus-2": { path: [v(690, 330), v(660, 190), v(540, 170)], target: "right-second-2" },
-  "labienus-3": { path: [v(560, 380), v(480, 280)], target: "third-3" },
-  "labienus-4": { path: [v(560, 400), v(500, 330)], target: "right-second-2" },
-  archers: { path: [v(590, 295)] },
-  slingers: { path: [v(590, 345)] },
+/** What Caesar does otherwise when the player leads Pompey. */
+const AGAINST: Record<string, Partial<Order>> = {
+  "centre-front-2": { path: [v(241, 131)] },
+  "centre-second-2": { path: [v(225, 174)] },
+  "right-front-2": { path: [v(266, 108)] },
+  "right-second-1": { path: [v(311, 111)] },
+  fourth: { path: [v(551, 282)] },
+  horse: { path: [v(549, 132), v(489, 352)], target: "slingers" },
+  runners: { path: [v(490, 150)] },
 };
-const pompey = plan(1, (id, at) => ride[id] ?? (/second|third/.test(id) ? { path: [v(at.x, at.y - (id.includes("third") ? 40 : 20))] } : {}));
 
 export const pharsalus: Scenario = {
   id: "pharsalus",
@@ -72,9 +92,15 @@ export const pharsalus: Scenario = {
   date: "9 August 48 BC",
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 330 },
-  // Against a player, Caesar keeps the last cohorts of his third line near the open side, and the middle ones a little farther back.
-  other: { plan: caesar.map((o) => (o.unit === "third-3" ? { ...o, path: [v(475, 185)] } : o.unit === "third-2" ? { ...o, path: [v(o.start.at.x, 380)] } : o)) },
+  goal: { holds: 1, until: 420 },
+  // A player who leads Pompey has twice the men, so he has to win before evening. Against him Caesar keeps his third line back.
+  other: {
+    goal: { holds: 0, until: 420 },
+    plan: caesar.map((o) =>
+      o.unit in AGAINST ? { ...o, ...AGAINST[o.unit] }
+      : /right-second-2|third/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
+      : o),
+  },
   armies: [
     {
       name: "Caesar", general: "Caesar",
@@ -85,7 +111,7 @@ export const pharsalus: Scenario = {
     {
       name: "Pompey", general: "Pompey",
       story:
-        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them.",
+        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them. Break him before evening, 7:00 from now.",
       strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey,
     },
   ],
@@ -99,7 +125,7 @@ export const pharsalus: Scenario = {
     horse: { name: "Gallic and German horse" },
     "pompey-right": { name: "Right wing by the river", leader: { name: "Lentulus", with: "pompey-right-front-1" } },
     scipio: { name: "Centre", leader: { name: "Scipio", with: "scipio-front-1" } },
-    "pompey-left": { name: "Left wing", leader: { name: "Ahenobarbus", with: "pompey-left-front-1" } },
+    "pompey-left": { name: "Left wing", leader: { name: "Pompey", with: "pompey-left-front-1" } },
     labienus: { name: "Horse of Labienus", leader: { name: "Labienus", with: "labienus-1" } },
     archers: { name: "Archers and slingers" },
     "pontic-horse": { name: "Pontic horse" },

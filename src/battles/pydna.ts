@@ -68,13 +68,18 @@ const orders: Record<string, Partial<Order>> = {
   "second-principes-1": { path: [v(420, 200)], target: "white-1" },
   "second-principes-2": { path: [v(420, 200)], target: "bronze-5" },
   "second-principes-3": { path: [v(425, 190)], target: "bronze-5" },
-  "velites-1": { path: [v(150, 190)] },
+  "second-hastati-3": { path: [v(318, 322)] },
+  "second-triarii": { target: "bronze-2" },
+  "horse-left": { target: "white-4" },
+  "velites-1": { path: [v(97, 199)] },
   "velites-2": { path: [v(560, 160)] },
 };
 export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : {}));
 
 /** Each body goes at the Romans as it comes from the camp: the Guard first, the Bronze-shields next, the White-shields last. */
 const perseus = plan(1, (id, at) => {
+  // the first of the Bronze-shields slant toward the gap
+  if (id === "bronze-1") return { path: [v(506, 203)] };
   const far = { guard: 280, bronze: 300, white: 400, thracians: 240, paeonians: 230, gauls: 330, cretans: 330 }[id.split("-")[0]];
   return far ? { path: [v(at.x, at.y - far)], ...(/gauls|cretans/.test(id) && { target: "allies-left-front" }) } : {};
 });
@@ -85,16 +90,21 @@ export const pydna: Scenario = {
   date: "22 June 168 BC",
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
-  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope, and half of the right wing waits.
+  goal: { holds: 1, until: 420 },
+  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope, and half of the right wing and the end of the second legion wait.
   other: {
     goal: { holds: 0, until: 420 },
-    plan: paullus.map((o) => (o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] } : /elephants-2|allies-right-second/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] } : o)),
+    plan: paullus.map((o) =>
+      o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] }
+      : o.unit === "velites-1" ? { ...o, path: [v(150, 190)] }
+      : /elephants-2|allies-right-second|second-hastati-3|second-triarii|horse-left/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
+      : o),
   },
   armies: [
     {
       name: "Rome", general: "Paullus",
       story: 
-        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right.",
+        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right. Beat him before evening, 7:00 from now.",
       strength: men(0), zone: { min: v(20, 20), max: v(898, 400) }, plan: paullus,
     },
     {

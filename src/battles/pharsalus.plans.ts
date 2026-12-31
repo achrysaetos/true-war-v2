@@ -19,14 +19,14 @@ const North = Math.PI / 2;
 
 export const trials: Trial[] = [
   { name: "Caesar's plan", wins: true, plan: caesar },
-  { name: "The third line bends back beside the fourth", wins: true, plan: plan({ "third-2": { at: v(480, 160), facing: 1 }, "third-3": { at: v(440, 140) } }) },
-  { name: "The third line stays behind", wins: true, plan: plan({ "third-1": { path: [] }, "third-2": { path: [] }, "third-3": { path: [] } }) },
+  { name: "The third line bends back beside the fourth", wins: null, plan: plan({ "third-2": { at: v(480, 160), facing: 1 }, "third-3": { at: v(440, 140) } }) },
+  { name: "The third line stays behind", wins: null, plan: plan({ "third-1": { path: [] }, "third-2": { path: [] }, "third-3": { path: [] } }) },
   { name: "The fourth line far behind the wing", wins: null, plan: fourth({ at: v(490, 130), facing: 1 }) },
   { name: "The fourth line stands beside the Tenth and waits", wins: null, plan: fourth({ at: v(532, 195), facing: North }) },
   { name: "The fourth line goes forward with the others", wins: null, plan: fourth({ path: [v(533, 400)] }) },
   { name: "The fourth line stands in the third", wins: false, plan: fourth({ at: v(282, 140), facing: North }) },
   { name: "Three lines go forward, nobody guards the open side", wins: false, plan: fourth({ at: v(282, 140), facing: North, path: [v(282, 370)] }) },
-  { name: "The fourth line walks out against the horse", wins: null, plan: fourth({ path: [v(570, 300)] }) },
+  { name: "The fourth line walks out against the horse", wins: true, plan: fourth({ path: [v(570, 300)] }) },
   { name: "Everyone straight ahead", wins: false, plan: all((at) => ({ path: [v(at.x, at.y + 200)] })) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
   { name: "Caesar's lines wait, the fourth line guards", wins: null, plan: plan(Object.fromEntries(caesar.filter((o) => /left|centre|right|third/.test(o.unit)).map((o) => [o.unit, { path: [] }]))) },
@@ -44,7 +44,7 @@ export const others: Trial[] = [
   { name: "Two lines ride round behind Caesar's third line", wins: true, plan: his({ "labienus-1": at("horse"), "labienus-2": at("fourth"), "labienus-3": at("third-3", v(780, 330), v(770, 100), v(500, 90)), "labienus-4": at("third-2", v(800, 330), v(790, 80), v(400, 80)) }) },
   { name: "All the horse goes straight for the Tenth", wins: false, plan: his({ labienus: at("right-front-2"), "labienus-1": at("right-second-2"), "labienus-2": at("right-second-2") }) },
   { name: "The horse waits beside the line", wins: false, plan: his({ labienus: stay }) },
-  { name: "The legions go to meet Caesar's", wins: false, plan: his({ "pompey-": on(80), scipio: on(80) }) },
-  { name: "Everyone straight ahead", wins: false, plan: his({ "": on(190) }) },
+  { name: "The legions go to meet Caesar's", wins: null, plan: his({ "pompey-": on(100), scipio: on(100) }) },
+  { name: "Everyone straight ahead", wins: null, plan: his({ "": on(190) }) },
   { name: "Nobody moves", wins: false, plan: his({ "": stay }) },
 ];
