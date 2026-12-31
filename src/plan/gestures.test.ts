@@ -155,7 +155,7 @@ test("a box picks units, and what is done to one is done to all", () => {
   const moved = front(fresh, boxed.picked, v(300, 150));
   near(moved.orders.b.start.at, v(350, 150), 0.01);
   const sent = drag(boxed, tip(boxed, "a"), v(200, 500));
-  near(sent.orders.b.path.at(-1)!, v(300, 500));
+  near(sent.orders.b.path.at(-1)!, v(200, 500));
   assert.equal(sent.orders.a.target, "foe");
   assert.equal(sent.orders.b.target, "foe");
 });
@@ -452,4 +452,13 @@ test("a hollow square laid out again is the same square, turned to its new front
   looksOut(sides.map((o) => ({ at: sent[o.unit].path.at(-1)!, ...sent[o.unit].end! })), 40);
   const line = square.drag({ ...sheet, picked: ["a"] }, { on: "front" }, [v(600, 200), v(660, 200)]).orders.a.start;
   assert.ok(Math.abs(line.width - 60) < 0.1, "one side of it alone is a line");
+});
+
+test("several lines sent at an enemy line all end on it, each across from its own place", () => {
+  const all = [...line, "rider"];
+  for (const orders of [general.drag({ ...start, picked: all }, { on: "front" }, [v(500, 600)]).orders, pull({ ...start, picked: all }, v(500, 220), v(500, 420), v(500, 600)).orders]) {
+    assert.ok(orders.rider.target === "foe-0" && line.every((id) => orders[id].target));
+    near(orders.rider.path.at(-1)!, v(450, 600), 8);
+    assert.ok(Math.abs(orders["front-2"].path.at(-1)!.x - 550) < 60);
+  }
 });

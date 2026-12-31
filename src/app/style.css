@@ -88,6 +88,6 @@ i.asked::after { content: ""; position: absolute; left: -9px; bottom: 26px; bord
   #page header p { max-width: none; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  #page header p { max-width: 240px; }
+  #page header p { max-width: 270px; }
   #page header .stays ~ p:last-child:not(:nth-of-type(2)) { display: none; }
 }
