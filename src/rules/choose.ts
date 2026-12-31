@@ -7,9 +7,9 @@ import { hold } from "./hold.ts";
 import { RULES } from "./kinds.ts";
 import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } from "./missiles.ts";
 import { flee, leave, wayHome } from "./rout.ts";
-import { backUp, crowdedBy, friendAhead, screened } from "./support.ts";
+import { backUp, crowdedBy, friendAhead, goesOn, screened } from "./support.ts";
 import { length } from "./trig.ts";
-import { barred, follow, gait, go, lookAt, reshape, stride } from "./walk.ts";
+import { barred, charged, follow, go, lookAt, reshape, stride } from "./walk.ts";
 
 /** What each unit does about what it meets: its order, and the fixed reflexes, in a fixed order. */
 
@@ -197,7 +197,7 @@ function keepAway(war: Battle, b: Body, say: Say) {
 function stayBehind(war: Battle, i: number, b: Body) {
   if (b.mate >= 0 && war.time < b.stays && war.time >= b.alone) {
     const mate = war.bodies[b.mate];
-    const busy = mate.fled < 0 && (war.before[b.mate].pinned || war.before[b.mate].doing === "support");
+    const busy = mate.fled < 0 && (war.before[b.mate].pinned || war.before[b.mate].doing === "support" || goesOn(war, b, b.mate));
     // Another enemy than his takes it away from him.
     const free = (!b.held || b.frontFoe === mate.lastFoe) && (b.striker < 0 || b.striker === mate.lastFoe);
     if (busy && free && gap(b, mate, 14) < Infinity) return backUp(war, i, b, b.mate);
@@ -273,7 +273,9 @@ function goOn(war: Battle, i: number, b: Body, shot: number, say: Say) {
   const ahead = b.kind.shy ? -1 : friendAhead(war, i, b);
   if (ahead >= 0) return backUp(war, i, b, ahead);
   if (!follow(war, b, b.unit.column && !b.formed ? Math.min(war.march[b.unit.side], stride(war, i, b)) : stride(war, i, b), true)) return false;
-  return b.left || say(gait(war, i, b), "path", shot);
+  if (b.left) return true;
+  const foe = charged(war, i, b);
+  return foe < 0 ? say("march", "path", shot) : say("charge", "path", foe);
 }
 
 /** Goes for the enemy it was sent against, until he breaks. */
@@ -293,6 +295,8 @@ function hunt(war: Battle, i: number, b: Body, shot: number, say: Say) {
     const mark = nextMark(war, i, b);
     if (mark >= 0) return stalk(war, i, b, mark, shot, say);
   }
+  // Out to strike one who came near its place, it stays with him.
+  if (b.because === "strikes" && b.prey >= 0 && !called) return false;
   const next = nextEnemy(war, i, b);
   if (next >= 0 && (called || worthLeaving(war, b, next))) return attack(war, i, b, next, called ? "horn" : "next");
   b.prey = -1;

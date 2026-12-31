@@ -23,7 +23,7 @@ export function friendAhead(war: Battle, i: number, b: Body): number {
 /** Whether a unit has to wait behind a friend. Once it does, it takes more to send it on. */
 function inTheWay(war: Battle, b: Body, j: number) {
   const f = war.bodies[j];
-  if (f.fled >= 0 || f.kind.shy || !(war.before[j].pinned || war.before[j].doing === "support") || f.fx * b.fx + f.fy * b.fy < 0.6) return false;
+  if (f.fled >= 0 || f.kind.shy || !(war.before[j].pinned || war.before[j].doing === "support" || goesOn(war, b, j)) || f.fx * b.fx + f.fy * b.fy < 0.6) return false;
   // As the friend sees it, so that turning to line up with him changes nothing.
   const { back, right, shared } = behind(b, f);
   if (back < 1 || seenBy(b, f)[0] < 1) return false;
@@ -34,12 +34,21 @@ function inTheWay(war: Battle, b: Body, j: number) {
   return Math.min(shared, 2 * f.halfWidth) > least || closed(b, f, right, stays);
 }
 
+/** Whether the friend it waits behind has only begun to walk on. It keeps behind him until he is clear of it. */
+export function goesOn(war: Battle, b: Body, j: number) {
+  const f = war.bodies[j];
+  return b.because === "supports" && b.mate === j && war.before[j].doing === "march" && gap(b, f, 5) < Infinity && blocks(b, f);
+}
+
 /** Whether water, cliffs or walls leave a unit no way past the side of a friend on which it stands. */
 function closed(b: Body, f: Body, right: number, stays: boolean) {
   if (!b.ways) return false;
   const free = b.ways.beside(f, f.fx, f.fy, f.halfDepth, f.halfDepth, f.halfWidth + b.full);
   return free[right > 0 ? 1 : 0] - f.halfWidth < b.full * (stays ? 1 : 0.75);
 }
+
+/** Whether there is no way past a friend on either side. */
+export const blocks = (b: Body, f: Body) => closed(b, f, 1, true) && closed(b, f, -1, true);
 
 /** The friend who fights the same enemy on the same ground, where water, cliffs or walls leave no room for both. The narrower and weaker gives way. */
 export function crowdedBy(war: Battle, i: number, b: Body): number {
@@ -61,10 +70,12 @@ export function backUp(war: Battle, i: number, b: Body, j: number): true {
   if (war.before[j].doing === "support") return trail(war, i, b, j);
   // It lines up behind him and keeps step.
   const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
-  // It steps back only when he is driven into it.
-  const pace = clamp((room > 0 ? room : Math.min(0, room + 1.5)) / 2, -RULES.press * 2, RULES.press * 2);
+  // If he is driven back into it, he pushes it back himself.
+  const pace = clamp(room / 2, 0, RULES.press * 2);
   b.vx = f.fx * pace;
   b.vy = f.fy * pace;
+  // Where there is no way past him it turns with him only a little, or the whole queue would swing round with its first.
+  if (f.fx * b.fx + f.fy * b.fy < 0.97 && blocks(b, f)) return settleBehind(war, b, j);
   b.wx = f.fx;
   b.wy = f.fy;
   return settleBehind(war, b, j);

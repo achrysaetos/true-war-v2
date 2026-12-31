@@ -823,3 +823,24 @@ test("in no battle does a unit that has gone for the next enemy ride back to the
     });
   }
 });
+
+test("foot marches from afar, walks near the enemy and charges the last metres", () => {
+  const { recording, track, when } = field({ id: "comes", side: 0, at: v(400, 100), path: [v(400, 420)] }, { id: "waits", side: 1, at: v(400, 400) });
+  const paces = track("comes").map((s, f, all) => ({ s, pace: f ? Math.hypot(s.at.x - all[f - 1].at.x, s.at.y - all[f - 1].at.y) / recording.step : 0 }));
+  const met = Math.round(when("comes", "contact") / recording.step);
+  const [charge, walk] = [paces.findIndex(({ s }) => s.doing === "charge"), paces.findIndex(({ pace }, f) => f > 5 && pace < 2.5)];
+  assert.ok(walk > 0 && charge > walk && met > charge, `walks at ${walk}, charges at ${charge}, strikes at ${met}`);
+  near(paces[walk - 2].pace, 3, 0.01, "march");
+  near(paces[charge - 2].pace, 3 * RULES.foot.walks, 0.01, "walk");
+  near(paces[charge + 2].pace, 3 * RULES.foot.charges, 0.01, "charge");
+  assert.ok(track("comes")[charge].foe === 1 && (met - charge) * recording.step < 6);
+});
+
+test("two lines on the same ground do no more harm than one", () => {
+  const hurt = (...more: Put[]) => {
+    const { recording, track } = field({ id: "red", side: 1, at: v(400, 322), men: 2000, width: 40 }, { id: "blue", side: 0, at: v(400, 300) }, ...more);
+    return 1 - at(recording, track("red"), 8).morale;
+  };
+  const [one, two] = [hurt(), hurt({ id: "second", side: 0, at: v(400, 299) })];
+  assert.ok(one > 0 && two < one * 1.1, `${two} against ${one}`);
+});

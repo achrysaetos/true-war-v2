@@ -85,10 +85,16 @@ test("a charge that strikes home is one blow above everything else, from high up
   assert.equal(named(watch(charge(0, 2, "rear"), { from: 4.5, to: 6 }).shots, "strike.foot").length, 1);
 });
 
-test("foot that runs at a front is only a harder crash", () => {
+test("men who run shout even if they never strike, and those who spring from hiding shout as they strike", () => {
+  const runs = staged({ changes: [(t) => ({ doing: t > 3 && t < 5 ? "charge" : "stand", foe: 2 })] });
+  assert.equal(named(watch(runs, { from: 2, to: 7 }).shots, "cry").length, 1);
+  const springs = staged({ happenings: [{ time: 5, kind: "charge", unit: 0, foe: 2, at: { x: 500, y: 350 } }] });
+  assert.equal(named(watch(springs, { from: 4, to: 7 }).shots, "cry").length, 1);
+});
+
+test("foot that runs at a front clashes, and nothing steps back for it", () => {
   const { shots } = watch(charge(0, 2, "contact"), { from: 4.5, to: 6 });
-  assert.equal(named(shots, "strike").length, 0);
-  assert.equal(named(shots, "crash.foot").length, 1);
+  assert.deepEqual([...named(shots, "strike"), ...named(shots, "crash")].map((s) => [s.sound, s.key, s.turns]), [["strike.foot", false, false]]);
 });
 
 test("whoever breaks gives way with the same sound, far above a unit that wavers", () => {
@@ -129,6 +135,18 @@ test("a battle starts quiet, grows to its height and falls away", () => {
   for (const height of [60, 900]) {
     const [early, middle, late, after] = [5, 20, 55, 85].map((from) => all(watch(grows, { from, to: from + 3, height })));
     assert.ok(early < middle && middle < 0.7 * late && after < 0.4 * late, [early, middle, late, after].join(" "));
+  }
+});
+
+test("a line that walks up to the enemy is heard to come nearer, falls silent and then runs", () => {
+  /** Walks 1.5 m a second from 150 m away and runs the last 20. */
+  const gap = (t: number) => Math.max(0, t < 80 ? 150 - 1.5 * t : 30 - 4 * (t - 80)), doing = (t: number) => (t < 80 ? "march" : gap(t) > 0 ? "charge" : "fight");
+  const recording = staged({ seconds: 100, changes: [(t) => ({ at: { x: 500, y: 350 - gap(t) }, doing: doing(t), foe: 2 }), undefined, { at: { x: 500, y: 362 }, foe: 0 }], happenings: [{ time: 87.6, kind: "charge", unit: 0, foe: 2, at: { x: 500, y: 356 } }] });
+  for (const height of [60, 900]) {
+    const at = (from: number) => watch(recording, { from, to: from + 2, height }), [far, middle, near] = [20, 55, 77].map((t) => at(t).scores.at(-1)!);
+    assert.ok(loud(far, "closing") < loud(middle, "closing") && 1.5 * loud(middle, "closing") < loud(near, "closing"));
+    assert.ok(loud(far, "murmur") > 1.2 * loud(near, "murmur"));
+    assert.ok(all(at(79.5)) > 1.3 * all(at(77)), "the run breaks out of the walk");
   }
 });
 
