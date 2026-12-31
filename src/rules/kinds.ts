@@ -101,6 +101,8 @@ export const RULES = {
   crowd: 6,
   /** How fast a unit leans into the enemy before it. The heavier side drives the other back. */
   press: 1.4,
+  /** How much longer than the straight line an arrow without a bend is at the most. */
+  straight: 1.08,
   /** How fast friends who stand or fight on the same ground sort themselves out. */
   shuffle: 4,
   /** Speed while giving ground along an arrow drawn backwards. */

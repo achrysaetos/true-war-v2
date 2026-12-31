@@ -112,6 +112,25 @@ test("a block that turns quickly keeps its shape", () => {
   }
 });
 
+test("a line that walks to its side turns man by man, keeps its shape and fronts again", () => {
+  const unit = pharsalus.units.findIndex((u) => u.id === "third-3"), start = simulate(pharsalus, [pharsalus.armies[0].plan, pharsalus.armies[1].plan]).frames[0], { first, count } = musterRoll(pharsalus)[unit];
+  const men = new Drill(pharsalus), page = new Uint32Array(men.people * WORDS), { facing, at } = start[unit], right = facing - Math.PI / 2;
+  // forty seconds to its right, and then it stands
+  const frames = Array.from({ length: 140 }, (_, k) => start.map((s, u) => (u !== unit ? s : { ...s, doing: k < 100 ? "march" as const : "stand" as const, at: { x: at.x + Math.cos(right) * 0.6 * Math.min(k, 100), y: at.y + Math.sin(right) * 0.6 * Math.min(k, 100) } })));
+  men.take({ step: 0.4, frames, happenings: [], outcome: { winner: null, time: 56, why: "", lost: [0, 0] } });
+  /** The share of the men who look within 40 degrees of a way. */
+  const look = (way: number): number => {
+    men.write(page);
+    return Array.from({ length: count }, (_, k) => Math.PI / 2 - (page[(first + k) * WORDS + 2] & 255) / 256 * Math.PI * 2).filter((f) => Math.cos(f - way) > 0.76).length / count;
+  };
+  men.raise(20 * pharsalus.scale);
+  for (let k = 0; k < 12; k++) men.step(STEP);
+  assert.ok(look(right) > 0.9, `${look(right)} look along the way`);
+  men.raise(38 * pharsalus.scale);
+  while (men.tick / RATE < 54 * pharsalus.scale) men.step(STEP);
+  assert.ok(look(facing) > 0.9, `${look(facing)} look to the front again`);
+});
+
 test("winners who have no enemy left come out of their ranks and shout", () => {
   const { winner, time } = recording.outcome, u = cannae.units.findIndex((c, k) => c.side === winner && recording.frames.at(-1)![k].doing === "stand"), { first, count } = roll[u], at = () => Array.from({ length: count }, (_, k) => [places[(first + k) * WORDS], places[(first + k) * WORDS + 1]]);
   drill.raise(time * cannae.scale - 1);

@@ -36,7 +36,7 @@ const heat = (at: number, x: number, y: number, reach: number): number => told.f
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
 /** What a viewer must have seen: who decides the end, a general's fall, and the first charge of an army's beasts and chariots, any of them. */
 const { scale } = scenario, promised = [
-  ...news.filter((n) => n.matter === "end").map((n) => ({ at: n.tick / 10, units: [n.unit], what: `the end, by ${scenario.units[n.unit].id},` })),
+  ...news.filter((n) => n.matter === "end" || n.matter === "evening").map((n) => ({ at: n.tick / 10, units: [n.unit], what: `the end, by ${scenario.units[n.unit].id},` })),
   ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, units: [f.unit], what: `the fall of ${f.name}` })),
   ...["elephants", "chariots"].flatMap((kind) => [0, 1].flatMap((side) => {
     const first = course.happenings.find((h) => (h.kind === "contact" || h.kind === "charge") && h.foe >= 0 && scenario.units[h.unit].kind === kind && scenario.units[h.unit].side === side);
@@ -104,13 +104,15 @@ for (; second < end; film += 1 / FPS) {
   if (director.about !== last && idle > 3) console.log(`                    idle for ${idle.toFixed(0)} s`);
   if (director.about !== last) idle = 0;
   promised.forEach(({ at, units }, i) => {
-    // near enough to tell that something happens to them
-    if (Math.abs(second - at) < 12 && distance < 1500 && units.some((unit) => { const u = told.units[Math.min(end, Math.floor(second))][unit]; return [-0.4, -0.2, 0, 0.2, 0.4].some((k) => director.sees(u.x + Math.cos(u.facing) * u.width * k, u.y - Math.sin(u.facing) * u.width * k)); })) seen[i] += 1 / FPS;
+    if (Math.abs(second - at) >= 12 || distance >= 1500) return;
+    // near enough to tell that something happens to them; from close by a unit's place says little, and its men are looked for
+    if (distance < 40 && !quick) frame % LOOK === 1 && units.some((unit) => pictured({ matter: "beasts", unit } as Tiding, second)) && (seen[i] += LOOK / FPS);
+    else if (units.some((unit) => { const u = told.units[Math.min(end, Math.floor(second))][unit]; return [-0.4, -0.2, 0, 0.2, 0.4].some((k) => director.sees(u.x + Math.cos(u.facing) * u.width * k, u.y - Math.sin(u.facing) * u.width * k)); })) seen[i] += 1 / FPS;
   });
   // a picture that wanders off with the men it follows is said once more
   if (director.about !== last || Math.hypot(x - put.x, y - put.y) > Math.max(100, put.distance)) put = { x, y, distance }, console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  ${speed.toFixed(1)}x  ${distance.toFixed(0)} m at ${x.toFixed(0)},${y.toFixed(0)}  ${(last = director.about)}`);
 }
-for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${(n.matter === "fall" || n.matter === "end") ? "UNTOLD" : "NEVER"} ${n.title}`);
+for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${["fall", "end", "evening"].includes(n.matter) ? "UNTOLD" : "NEVER"} ${n.title}`);
 promised.forEach(({ at, what }, i) => console.log(`${seen[i] < 2 ? "UNSEEN" : "seen"} ${what} at ${at.toFixed(0)} s, ${seen[i].toFixed(0)} s in the picture`));
 console.log(`idle for ${idled.toFixed(0)} s; the film takes ${(film / 60).toFixed(1)} min; under 40 m, 200 m, 900 m and above: ${close.map((n) => `${Math.round((n / film / FPS) * 100)}%`).join(", ")}; slowest look ${most.toFixed(0)} ms`);
 // a film is for seeing men: from too high they are specks, and beside men who only stand there is nothing to see

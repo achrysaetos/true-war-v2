@@ -13,7 +13,7 @@ export function turnTo(war: Battle, orders: Order[]) {
     const [fx, fy] = end && !path.length ? [cos(end.facing), sin(end.facing)] : [b.fx, b.fy];
     const quarry = target ? war.scenario.units.findIndex((u) => u.id === target) : -1;
     Object.assign(b, {
-      order, route: path, next: 0, stuck: 0, via: null, looks: 0,
+      order, route: path, next: 0, level: null, stuck: 0, via: null, looks: 0,
       // It is under way already, so an arrow backwards means now. Only from a fight does it go step by step.
       gives: b.held && givesWay(order, b), struck: true,
       forms: !!end && !path.length,

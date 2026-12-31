@@ -56,6 +56,8 @@ export const flight = (a: Spot, b: Spot): number => clamp(path(a as Pose, b as P
 /** Battle seconds that pass on the way from one scene to the next. */
 export const passage = (a: Pick<Scene, "spot" | "pace">, b: Pick<Scene, "spot" | "pace">, from: Spot = a.spot): number => flight(from, b.spot) * clamp((Math.min(a.pace, 4) + Math.min(b.pace, 4)) / 2, 1, 4);
 
+/** Whether news tells of the end of the battle. */
+const closes = (n: Tiding): boolean => n.matter === "end" || n.matter === "evening";
 /** News of two bodies who meet. */
 const STRUGGLES: ReadonlySet<Tiding["matter"]> = new Set(["strike", "meet", "lines", "beasts"]);
 /** Along the front of a unit, in shares of its width. */
@@ -68,7 +70,7 @@ export const together = (a: Tiding, b: Tiding, ticks: number): boolean => Math.a
  * others, and what is left between them goes to the fights that are best worth seeing. News that finds no room is told only if the camera happens to see it.
  */
 export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], leaders: ReadonlyMap<number, { man: number; mounted: boolean }>): Scene[] {
-  const tps = rec.roster.ticks_per_second, last = rec.end / tps, over = news.find((n) => n.matter === "end"), ends = over ? over.tick / tps : last;
+  const tps = rec.roster.ticks_per_second, last = rec.end / tps, over = news.find(closes), ends = over ? over.tick / tps : last;
   // the slower the battle, the faster it is shown from the air, but never from among the men
   const mean = last / Math.min(SHORTEST + SHOWN * last, LONGEST), AIR = clamp(mean, 1.7, 4), HIGH_UP = clamp(mean * 1.8, 3, 9);
   const cards = rec.roster.units, unit = (t: number, i: number): UnitMoment => look.unit(clamp(t, 0, last), i)!;
@@ -122,6 +124,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         const he = leaders.get(i);
         return [...(he ? [rise(near(down, at + AFTER * NEAR, u.x, u.y, (takes) => takes.him(he.man, he.mounted), [n]), "what it did", wake(i, at), facing(i))] : []), [seen("a fall", wake(i, at), facing(i), 2, 5)]];
       }
+      case "evening": return [[seen("the last fight", body(i), facing(i))], [seen("the last fight", body(i), facing(i), 1, 4)]];
       case "break": case "end": {
         return [rise(near(down, at + AFTER * NEAR, u.x, u.y, (takes) => takes.brink(i, at), [n], 22), "what it did", wake(i, at), facing(i)), [seen("men who run", wake(i, at), facing(i), 2, 5)], [air("men who run", wake(i, at), facing(i), at + 1, at + 5 * AIR, [n])]];
       }
@@ -169,12 +172,12 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const rank = (n: Tiding): number => (n.matter === "general" ? LED : n.weight) + (n.matter === "fall" && over && ends - n.tick / tps < 25 ? 0.1 : 0);
   for (const n of [...news].sort((a, b) => rank(b) - rank(a) || a.tick - b.tick)) {
     // the same men are not filmed for two pieces of news at once: the second is told over the first one's picture
-    const same = n.matter !== "end" && kept.some((s) => s.news.some((o) => together(o, n, 8 * tps)));
+    const same = !closes(n) && kept.some((s) => s.news.some((o) => together(o, n, 8 * tps)));
     if (same) continue;
     // a commander's fall ends his army a moment later, and both are one story
     const block = ways(n).find(fits);
     if (block) keep(block);
-    else if (n.matter === "end") (kept.find((s) => s.to >= ends) ?? kept.at(-1))?.news.push(n);
+    else if (closes(n)) (kept.find((s) => s.to >= ends) ?? kept.at(-1))?.news.push(n);
   }
 
   /** What has been filmed, for the camera to look elsewhere, and the seconds of film since the whole field was seen. */

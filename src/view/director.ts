@@ -113,7 +113,7 @@ export class Director {
   says(second: number): Tiding | undefined {
     if (this.filmed < this.spoke + NEXT || this.at < 0) return undefined;
     const tps = this.rec.roster.ticks_per_second, scene = this.scenes[this.at], after = (n: Tiding): number => second - n.tick / tps;
-    const own = scene.news.find((n) => !this.told.has(n) && after(n) >= 0 && this.flown > THERE && (scene.spot.distance < 60 || n.matter === "end" || n.matter === "fall" || this.shows(n)));
+    const own = scene.news.find((n) => !this.told.has(n) && after(n) >= 0 && this.flown > THERE && (scene.spot.distance < 60 || n.matter === "end" || n.matter === "evening" || n.matter === "fall" || this.shows(n)));
     const n = own ?? (this.flown >= 1 && this.camera.now.distance < NEARBY && scene.to - second > READ * scene.pace && !scene.news.some((o) => !this.told.has(o))
       ? this.news.find((o) => !this.planned.has(o) && !this.told.has(o) && after(o) >= 0 && after(o) < FRESH && !this.news.some((p) => this.told.has(p) && together(p, o, SAME * tps)) && this.shows(o)) : undefined);
     if (!n) return undefined;

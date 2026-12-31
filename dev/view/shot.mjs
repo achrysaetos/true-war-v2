@@ -1,5 +1,5 @@
 // Stills of the battle without a graphics chip. `npx vite --port 5199` first, then
-//   node dev/view/shot.mjs OUT_DIR [--battle=cannae] [--plan=N] [--land=thermopylae --scale=1.5 --field=1000,700 --middle=0,0] [--own='{"ground":…}' as src/own/own.ts has it] [--size=1280x800] plan@0 watch@60 watch@90:x,y,distance,heading,pitch
+//   node dev/view/shot.mjs OUT_DIR [--battle=cannae] [--other=1] [--again=2, his next plan] [--plan=N] [--land=thermopylae --scale=1.5 --field=1000,700 --middle=0,0] [--own='{"ground":…}' as src/own/own.ts has it] [--size=1280x800] plan@0 watch@60 watch@90:x,y,distance,heading,pitch
 // A time without a place is seen as the film shows it. The film only runs forward, so give such times in order.
 // --stage=beasts shows the small fight in beasts.ts instead of a battle.
 // --film=3 takes the whole film, a picture every 3 seconds of it, and --from=60 leaves out its first minute.
@@ -13,7 +13,7 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 1500)));
   page.on("pageerror", (e) => console.log("page", e.message));
-  await page.goto(`http://localhost:${option("port", "5199")}/dev/view/index.html?${["battle", "stage", "other", "plan", "land", "scale", "field", "middle", "own"].filter((k) => option(k)).map((k) => `${k}=${encodeURIComponent(option(k))}`).join("&")}`);
+  await page.goto(`http://localhost:${option("port", "5199")}/dev/view/index.html?${["battle", "stage", "other", "again", "plan", "land", "scale", "field", "middle", "own"].filter((k) => option(k)).map((k) => `${k}=${encodeURIComponent(option(k))}`).join("&")}`);
   await page.waitForFunction("window.ready", null, { timeout: 40000 });
   const keep = async (name, { url, ...rest }) => {
     // the page's own screenshot leaves the drawing black, so the drawing is laid under the words as a picture

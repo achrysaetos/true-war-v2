@@ -1,16 +1,16 @@
 import { called, capital, whose } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import { KINDS } from "../rules/kinds.ts";
-import type { Cause, Recording, Scenario } from "../shared/types.ts";
+import type { Cause, Outcome, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle, Division } from "./chronicle.ts";
 import type { UnitMoment } from "./footage.ts";
 
 /**
  * What a piece of news is about, since that says how it is filmed: a general brought in, an army on its way, men on a long way round or off the
  * field, men doing something by themselves, two bodies that meet, one that strikes another from the side or from behind, the main lines, beasts
- * and chariots, men who rise from hiding, an army with the enemy all round it, a wing that breaks, a general's fall, and the end.
+ * and chariots, men who rise from hiding, an army with the enemy all round it, a wing that breaks, a general's fall, and the end: an army that breaks, or evening, or men who got past.
  */
-export type Matter = "general" | "march" | "ride" | "act" | "meet" | "strike" | "lines" | "beasts" | "ambush" | "ring" | "break" | "fall" | "end";
+export type Matter = "general" | "march" | "ride" | "act" | "meet" | "strike" | "lines" | "beasts" | "ambush" | "ring" | "break" | "fall" | "end" | "evening";
 /** A moment the battle turns on, and the line in which the viewer is told of it. */
 export interface Tiding {
   tick: number;
@@ -286,8 +286,9 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     const row = began > APPROACH + PRESENTED[1] ? course.frames.findIndex((f) => f.reduce((n, u, i) => n + (cards[i].side === side && foot(i) && u.doing === "march" ? 1 : 0), 0) > cards.filter((u, i) => u.side === side && foot(i)).length / 2) : -1, s = Math.max(row * course.step * K, PRESENTED[1] + QUIET);
     if (row >= 0) lesser.unshift(news(s, "march", [cards.reduce((most, u, i) => (u.side === side && foot(i) && (most < 0 || u.count > cards[most].count) ? i : most), -1)], 0.8, `${armyOf(armies[side].name)} marches against ${armyOf(armies[1 - side].name)}`));
   }
-  const { winner, time } = course.outcome;
-  if (winner !== null) add(time * K, "end", [deciding(1 - winner)], END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
+  const { winner, time, why } = course.outcome, { name } = armies[1 - (winner ?? 0)];
+  if (winner !== null && broke(course.outcome)) add(time * K, "end", [deciding(1 - winner)], END, `${armyOf(name)} ${/ and |s$/.test(name) && !/^The army/.test(name) ? "have" : "has"} broken`);
+  else if (winner !== null) add(time * K, "evening", [holding(winner)], END, why.replace(/\.$/, ""));
   for (const n of lesser) if (n.tick < (over - LAST) * tps && found.every((o) => Math.abs(o.tick - n.tick) >= QUIET * tps)) found.push(n);
   return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
 
@@ -297,6 +298,11 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     return his?.unit ?? lost.at(-1)?.unit ?? cards.findIndex((u) => u.side === side);
   }
 
+  /** The unit in the thick of it when evening comes, or the largest that still stands if nobody fights any more. */
+  function holding(side: number): number {
+    const row = rec.units[Math.min(Math.round(over), rec.units.length - 1)].filter((u) => cards[u.unit].side === side && !u.broken && u.standing);
+    return row.sort((a, b) => Number(b.contact > 0) - Number(a.contact > 0) || b.standing - a.standing)[0]?.unit ?? cards.findIndex((u) => u.side === side);
+  }
   function rides(unit: number): boolean {
     const { mounted, drives } = rec.roster.kinds[cards[unit].kind];
     return mounted && !drives && units[unit].kind !== "camels";
@@ -311,6 +317,8 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
   }
 }
 
+/** Whether a battle ended because an army broke, and not because evening came or someone got past. */
+const broke = ({ why }: Outcome): boolean => !/evening|got past/i.test(why);
 /** "Rome's army". */
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */

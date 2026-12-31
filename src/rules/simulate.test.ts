@@ -87,6 +87,25 @@ test("a unit walks through its points and ends the way it was drawn", () => {
   near(end.width, 60, 0.1, "width");
 });
 
+test("along an arrow without a bend a unit keeps the front drawn for its end, and round a corner it looks where it goes", () => {
+  const far: Put = { id: "far", side: 1, at: v(700, 550) };
+  const way = (put: Partial<Put>, areas: Area[] = []) => {
+    const { track, recording } = battle(areas, { id: "a", side: 0, at: v(300, 100), width: 60, end: { facing: UP, width: 60 }, ...put }, far);
+    const until = track("a").findIndex((s, k) => k > 5 && s.because === "hold");
+    return { turned: Math.max(...track("a").slice(0, until).map((s) => Math.abs(s.facing - UP))), arrived: track("a")[until], step: recording.step };
+  };
+  for (const to of [v(500, 100), v(100, 120), v(420, 220), v(300, 180)]) {
+    const { turned, arrived } = way({ path: [to] });
+    assert.ok(turned < 0.01, `turned by ${turned} on its way to ${to.x},${to.y}`);
+    near(arrived.at.x, to.x, 1.5, "x");
+    near(arrived.at.y, to.y, 1.5, "y");
+  }
+  assert.ok(way({ path: [v(300, 250), v(500, 250)] }).turned > 1.4, "a bent arrow turns it");
+  // A gate 24 m wide lets no line of 60 m through with its front to the side.
+  const wall = (y: number, h: number): Area => ({ kind: "cliff", outline: [v(400, y), v(410, y), v(410, y + h), v(400, y + h)] });
+  assert.ok(way({ facing: 0, end: { facing: 0, width: 60 }, path: [v(550, 100)] }, [wall(0, 88), wall(112, 200)]).turned > 1, "ground in the way");
+});
+
 test("friends whose arrows cross walk through each other without delay", () => {
   const alone = field({ id: "a", side: 0, at: v(100, 100), path: [v(300, 100)] }, { id: "far", side: 1, at: v(700, 550) });
   const crossed = field(
