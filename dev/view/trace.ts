@@ -3,8 +3,9 @@
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
 // STARE marks a near shot of twenty-five seconds or more.
 // ELSEWHERE marks news told over a picture of something else, NEVER news that is not told, UNTOLD the same of a general's fall or the meeting of the lines, and "idle" the seconds of a near shot in which nobody fights there though others fight.
+import { foesOf } from "../../src/app/returns.ts";
 import { battles } from "../../src/battles/all.ts";
-import { addressOf, led } from "../../src/shared/led.ts";
+import { addressOf } from "../../src/shared/led.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
@@ -15,7 +16,7 @@ import { Muster } from "../../src/view/muster.ts";
 import { WORDS } from "../../src/view/footage.ts";
 import { tidings } from "../../src/view/tidings.ts";
 
-const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "--quick"), quick = process.argv.includes("--quick"), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address === addressOf(battle, 1) ? 1 : 0, scenario = led(battle, side);
+const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "--quick"), quick = process.argv.includes("--quick"), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address.startsWith(addressOf(battle, 1)) ? 1 : 0, { scenario } = foesOf(battle, side)[(Number(address.split("/").at(-1)) || 1) - 1];
 const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });

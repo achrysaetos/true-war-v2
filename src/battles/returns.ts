@@ -90,7 +90,6 @@ const chosen: Record<string, [Trial[], ...Chosen[]]> = {
   ],
   plataea: [plataea.others,
     ["his horse stays at home", "Now his horse stays where it is.", { "": "own", horse: "hold" }],
-    ["his Greeks at the Athenians", "Now all his Greeks go for the Athenians together.", { "": "All the Greeks of the King at the Athenians" }],
     ["his Persians draw back", "Now his Persians draw back, while the others go for the Athenians.", { "": "The Persians draw back while the Athenians are beaten" }],
   ],
   issus: [issus.others,
