@@ -449,7 +449,7 @@ export class Director {
     // nor does it climb away from where a great clash or a general's first blow is a moment off
     const near = this.queue[0]!.of === undefined ? this.appointment(seconds) : undefined, calls = this.called(seconds, this.queue[0]!);
     // and of two calls close together the greater is followed
-    const called = near && this.once(near) && near.tick / this.tps - seconds < (calls ? NEXT : 28) ? near : calls;
+    const called = near && this.once(near) && near.tick / this.tps - seconds < (calls ? NEXT : Math.max(28, this.detour(seconds, this.queue[0]!, near))) ? near : calls;
     if (called) this.queue = this.keep(called);
     this.next();
   }
@@ -830,6 +830,11 @@ export class Director {
     };
   }
 
+  /** Battle seconds that a shot takes with the ways there and on to a turning point. */
+  private detour(now: number, spot: Spot, m: Turning): number {
+    const there = spot.pose(now, 0, 0);
+    return this.cost(this.camera.now, there) + spot.stay + this.cost(there, this.above(m).pose(now, 0, 0)) + BEFORE;
+  }
   /** Battle seconds that pass while the camera flies there, since time slows as it comes down. */
   private cost(a: Pose, b: Pose): number {
     const way = path(a, b), time = Math.max(way.length * PACE, 2.4);
