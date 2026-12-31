@@ -36,15 +36,24 @@ const persia = redrawn(gaugamela);
 const stay = () => ({}), on = (metres: number) => (p: Vec) => ({ path: [v(p.x, p.y - metres)] }), to = (target: string, ...path: Vec[]) => () => ({ path, target });
 const wedge = { "left-foot-2": () => ({ path: [v(690, 760)] }), "left-foot-1": () => ({ path: [v(790, 760)] }) };
 
+/** Everybody near Alexander rides for him alone. */
+const hunt = { bessus: to("companions-2"), "chariots-left": to("companions-1") };
+/** A third of the horse of the right rides round the end of the line into the back of the Companions. */
+const round = { "mazaeus-3": () => ({ path: [v(380, 60), v(600, 60)] }) };
+
 /** For a player who leads Darius. */
 export const others: Trial[] = [
   { name: "Darius's plan", wins: false, plan: persia({}) },
   { name: "Nobody moves", wins: false, plan: persia({ "": stay }) },
-  { name: "The Persians on foot fill the hole beside the king", wins: true, plan: persia(wedge) },
+  { name: "The Persians on foot fill the hole beside the king", wins: null, plan: persia(wedge) },
+  { name: "The hole filled, Bessus and the chariots at Alexander", wins: null, plan: persia({ ...wedge, ...hunt }) },
+  { name: "Bessus and the chariots at Alexander, Mazaeus round the camp", wins: true, plan: persia({ ...hunt, ...round }) },
+  { name: "The king draws back behind the filled hole, Bessus at Alexander, Mazaeus round the camp", wins: true, plan: persia({ ...wedge, ...hunt, ...round, darius: on(-60) }) },
+  { name: "The king goes forward, Bessus at Alexander, Mazaeus round the camp", wins: true, plan: persia({ darius: on(450), mardians: on(450), bessus: to("companions-2"), ...round }) },
   { name: "The hole filled, the horse beside the king stays with him", wins: null, plan: persia({ ...wedge, "left-horse": stay, kinsmen: stay }) },
   { name: "The horse beside the king stays with him", wins: null, plan: persia({ "left-horse": stay, kinsmen: stay }) },
-  { name: "Every man straight ahead", wins: true, plan: persia({ "": on(600) }) },
-  { name: "The king goes forward too", wins: true, plan: persia({ darius: on(450), mardians: on(450) }) },
+  { name: "Every man straight ahead", wins: false, plan: persia({ "": on(600) }) },
+  { name: "The king goes forward too", wins: null, plan: persia({ darius: on(450), mardians: on(450) }) },
   { name: "Only the wings attack", wins: null, plan: persia({ "left-horse": stay, kinsmen: stay, "right-foot": stay, chariots: stay }) },
   { name: "Mazaeus rides for Alexander", wins: null, plan: persia({ mazaeus: to("companions-1", v(420, 500), v(600, 420)) }) },
   { name: "The chariots stay behind", wins: null, plan: persia({ chariots: stay }) },

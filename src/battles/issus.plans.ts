@@ -19,7 +19,7 @@ export const groups: [string, RegExp][] = [
 export const trials: Trial[] = [
   { name: "Alexander's plan", wins: true, plan: alexander },
   { name: "Nobody moves", wins: false, plan: drawnUp },
-  { name: "Everyone straight ahead", wins: null, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
+  { name: "Everyone straight ahead", wins: false, plan: draw(Object.fromEntries(drawnUp.map(({ unit, start: { at } }) => [unit, { path: [v(at.x, at.y + 300)] }]))) },
   { name: "The Thessalians stay on the right", wins: null, plan: ride(each(["thessalians-1", "thessalians-2"], () => ({ path: [] }))) },
   { name: "Alexander stays with the line", wins: null, plan: ride(each(["companions-1", "companions-2"], () => ({ path: [] }))) },
   { name: "Alexander straight at Darius", wins: false, plan: draw(each(["companions-1", "companions-2"], () => ({ path: [], target: "darius" }))) },
@@ -27,13 +27,15 @@ export const trials: Trial[] = [
   { name: "The hired Greeks stay behind", wins: null, plan: without(/reserve/) },
   { name: "The hired Greeks help only against the horse", wins: true, plan: without(/reserve-3/) },
   { name: "Shield-bearers follow Alexander to the king", wins: true, plan: ride({ "hypaspists-2": { path: [v(620, 240), v(640, 380), v(580, 440)], target: "darius" } }) },
-  { name: "Half the Thessalians stay on the right", wins: true, plan: without(/thessalians-2/) },
+  { name: "Half the Thessalians stay on the right", wins: null, plan: without(/thessalians-2/) },
   { name: "Half the Companions ride along the sea", wins: null, plan: ride({ "companions-2": { path: [v(420, 30), v(230, 40), v(60, 140), v(60, 300), v(300, 430)], target: "darius" } }) },
   { name: "Only the left fights, against the horse", wins: false, plan: without(/phalanx|hyp|comp|lanc|arch|reserve-3/) },
 ];
 
 const persia = redrawn(issus);
 const stay = () => ({}), at = (target: string, ...path: Vec[]) => () => ({ path, target }), go = (...path: Vec[]) => () => ({ path });
+/** Darius's best horse leaves the sea and half of it rides behind his line to where Alexander will come. */
+const behind = { nabarzanes: stay, "nabarzanes-rear-1": at("companions-1", v(336, 443), v(601, 497)), "nabarzanes-rear-2": at("companions-2", v(330, 480), v(593, 466)) };
 
 /** For a player who leads Darius. */
 export const others: Trial[] = [
@@ -47,7 +49,10 @@ export const others: Trial[] = [
   { name: "The horse waits, then the king's Greeks cross", wins: null, plan: persia({ nabarzanes: stay, greeks: (p) => ({ path: [v(p.x, p.y - 160)] }) }) },
   { name: "The horse waits, kinsmen and levies stop Alexander", wins: null, plan: persia({ nabarzanes: stay, kinsmen: at("companions-1", v(600, 430)), "left-horse": at("companions-2"), "levies-1": go(v(610, 440)) }) },
   { name: "Half the horse rides behind the line at Alexander", wins: null, plan: persia({ nabarzanes: stay, kinsmen: at("companions-1", v(600, 430)), "left-horse": at("companions-2"), "levies-1": go(v(610, 440)), "cardaces-rear-1": go(v(620, 420)), "nabarzanes-rear-1": at("companions-1", v(330, 460), v(560, 480)), "nabarzanes-rear-2": at("companions-2", v(330, 480), v(600, 500)) }) },
-  { name: "Every reserve against Alexander", wins: true, plan: persia({ nabarzanes: stay, kinsmen: at("companions-1"), "left-horse": at("companions-2"), "nabarzanes-rear-1": at("companions-1", v(336, 443), v(601, 497)), "nabarzanes-rear-2": at("companions-2", v(330, 480), v(593, 466)), "cardaces-rear-1": go(v(636, 420)), "levies-1": go(v(667, 459)), "levies-2": go(v(531, 496)), "levies-3": go(v(441, 492)) }) },
+  { name: "Every reserve against Alexander", wins: true, plan: persia({ nabarzanes: stay, kinsmen: at("companions-1"), "left-horse": stay, "nabarzanes-rear-1": at("companions-1", v(336, 443), v(601, 497)), "nabarzanes-rear-2": at("companions-2", v(330, 480), v(593, 466)), "cardaces-rear-1": go(v(636, 420)), "levies-1": go(v(667, 459)), "levies-2": go(v(531, 496)), "levies-3": go(v(441, 492)) }) },
+  { name: "Half the horse rides behind the line, the left waits", wins: true, plan: persia({ ...behind, "left-horse": stay, "levies-1": go(v(667, 459)) }) },
+  { name: "Half the horse behind the line, the levies and the Greeks forward", wins: true, plan: persia({ ...behind, "levies-1": go(v(667, 459)), greeks: (p) => ({ path: [v(p.x, p.y - 160)] }) }) },
+  { name: "The horse waits, kinsmen and one levy at Alexander", wins: null, plan: persia({ nabarzanes: stay, kinsmen: at("companions-1"), "levies-1": go(v(667, 459)) }) },
   { name: "All the horse by the sea at one place", wins: null, plan: persia({ nabarzanes: at("thessalians-1", v(150, 250)) }) },
   { name: "The men on the mountain come down", wins: null, plan: persia({ mountain: at("agrianians") }) },
 ];

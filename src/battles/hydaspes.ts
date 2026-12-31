@@ -40,31 +40,41 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he goes for the horse on the Indian left himself, Coenus rides round the far end of the line into its back, the pikes wait for the elephants with javelins before them, and Craterus wades over behind Porus. */
 const orders: Record<string, Partial<Order>> = {
-  dahae: { target: "horse-left-1" },
-  "companions-1": { path: [v(1421, 318)], target: "horse-left-2" },
-  "companions-2": { path: [v(1468, 473)], target: "horse-left-1" },
-  "eastern-horse-1": { path: [v(1315, 488)], target: "chariots-left" },
-  "eastern-horse-2": { path: [v(1300, 420)], target: "archers-left-1" },
-  coenus: { path: [v(283, 334), v(295, 571), v(503, 636), v(638, 637)], target: "archers-centre-2" },
-  archers: { path: [v(1007, 428)], target: "elephants-left" },
-  agrianians: { path: [v(908, 133)], target: "elephants-centre" },
-  "shield-bearers-1": { path: [v(1068, 290)], target: "elephants-left" },
-  "shield-bearers-2": { path: [v(1130, 215)], target: "foot-left-2" },
-  "craterus-1": { path: [v(1493, 1010), v(1338, 861)], target: "archers-left-1" },
-  "craterus-2": { path: [v(1445, 1078), v(1239, 920)], target: "archers-left-2" },
-  "craterus-horse": { path: [v(1640, 1010), v(1480, 860)], target: "archers-left-2" },
-  "taxilans-1": { path: [v(1560, 1040)], target: "camp-elephants" },
-  "taxilans-2": { path: [v(1560, 1060)], target: "camp-foot" },
+  "companions-1": { path: [v(1450, 197)], target: "horse-left-2" },
+  "companions-2": { path: [v(1468, 405)], target: "horse-left-1" },
+  dahae: { path: [v(1402, 362)], target: "elephants-left" },
+  "eastern-horse-1": { path: [v(1285, 459)], target: "foot-left-1" },
+  "eastern-horse-2": { path: [v(1258, 419)] },
+  coenus: { path: [v(283, 334), v(295, 571), v(503, 636)], target: "foot-right-2" },
+  "shield-bearers-1": { path: [v(1091, 295)], target: "foot-left-2" },
+  "shield-bearers-2": { path: [v(985, 244)] },
+  "phalanx-1": { path: [v(836, 219)] },
+  "phalanx-2": { path: [v(884, 205)], target: "foot-left-1" },
+  archers: { path: [v(998, 402)], target: "elephants-left" },
+  agrianians: { path: [v(911, 133)], target: "elephants-centre" },
+  "craterus-1": { path: [v(1513, 988), v(1358, 858)], target: "archers-left-1" },
+  "craterus-2": { path: [v(1443, 1065), v(1237, 1057)], target: "archers-left-2" },
+  "craterus-horse": { path: [v(1638, 988), v(1478, 838)], target: "archers-left-2" },
+  "taxilans-1": { path: [v(1577, 998)], target: "camp-elephants" },
+  "taxilans-2": { path: [v(1590, 1010)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
 /** Against a player who leads Porus, the shield-bearers wait with the pikes while horse and horse archers go for the elephants nearest him. A mere rush seldom beats that. */
 const waits: Record<string, Partial<Order>> = {
   dahae: { target: "elephants-left" },
-  "eastern-horse-2": { path: [v(1300, 420)], target: "elephants-left" },
+  "eastern-horse-2": { path: [v(1316, 431)], target: "elephants-left" },
   "shield-bearers-1": {},
-  "shield-bearers-2": {},
-  archers: { path: [v(1001, 453)], target: "archers-left-1" },
+  "shield-bearers-2": { path: [v(1050, 314)] },
+  archers: { path: [v(1036, 396)], target: "archers-left-1" },
+  "companions-2": { path: [v(1447, 361)], target: "horse-left-1" },
+  "eastern-horse-1": { path: [v(1291, 528)], target: "horse-left-1" },
+  "phalanx-1": { path: [v(851, 216)] },
+  "phalanx-2": { path: [v(899, 175)], target: "foot-left-1" },
+  agrianians: { path: [v(946, 76)], target: "elephants-centre" },
+  "craterus-1": { path: [v(1499, 989), v(1344, 859)], target: "archers-left-1" },
+  "craterus-2": {},
+  "taxilans-2": { path: [v(1582, 1032)] },
 };
 const patient: Plan = drawnUp.map((o) => ({ ...o, ...(waits[o.unit] ?? orders[o.unit]) }));
 
@@ -102,7 +112,7 @@ export const hydaspes: Scenario = {
   ],
   units,
   // Every hour brings more of Alexander's men over the river, so whoever leads Porus has to break him and not only stand.
-  other: { goal: { holds: 0, until: 300 }, plan: patient },
+  other: { goal: { holds: 0, until: 285 }, plan: patient },
   groups: {
     companions: { name: "Companion cavalry", zone: BANK, leader: { name: "Alexander", with: "companions-1" } },
     dahae: { name: "Dahan horse archers", zone: BANK },
