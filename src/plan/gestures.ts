@@ -28,6 +28,9 @@ const CLOSE = 45;
 /** Within four degrees counts as straight. */
 const STRAIGHT = Math.PI / 45;
 
+/** How much longer than the straight way an arrow has to be to count as bent, which the rules read the same way, and to wheel a line all the way. */
+const [BENT, WHEELS] = [1.08, 1.2];
+
 /** Metres one line may stand before another and still be level with it. */
 const LEVEL = 3;
 
@@ -121,6 +124,16 @@ export class Hand {
       far += apart(line[i - 1], line[i]);
     }
     return aimed || far - gone < 40 * this.metres ? undefined : gone;
+  }
+
+  /** The seconds a unit walks along its arrow when nothing stops it. */
+  marches({ unit, start, path }: Order): number {
+    return path.reduce((sum, p, i) => sum + apart(p, path[i - 1] ?? start.at), 0) / (KINDS[this.units.get(unit)!.kind].speed || 1);
+  }
+
+  /** Where a unit stands at the end of its arrow, if it is known. */
+  arrived({ unit, start, path, target, end = givesGround(start, path, target) ? start : undefined }: Order): Block | undefined {
+    return end && path.length ? this.block({ unit, start: { ...end, at: path.at(-1)! }, path: [] }) : undefined;
   }
 
   /** How far from its body a unit that holds its ground reaches out, by blade or by missile. */
@@ -328,15 +341,18 @@ export class Hand {
     return wrap(Math.abs(wrap(facing - near)) < STRAIGHT ? near : facing);
   }
 
-  /** Taken by a man far from the middle, the arrow still leaves from the middle and comes to the hand on the way. */
+  /**
+   * Whoever is taken goes where the hand goes, and the others keep their places beside him, so the arrow runs beside the hand
+   * when that is not in the middle. Led onto an enemy, the middle goes at him.
+   */
   private lead(sheet: Sheet, unit: string, hand: Vec[]): Orders {
     const { frame } = this.pieceOf(sheet.orders, unit);
     const aside = minus(frame.at, hand[0]);
     // A click by an unsteady hand strikes out no orders.
     if (hand.every((p) => this.isHome(frame, add(p, aside)))) return sheet.orders;
     const gone = hand.map((p) => apart(p, hand[0]));
-    const far = Math.max(...gone);
-    return this.send(sheet, unit, [frame.at], hand.slice(1).map((p, i) => add(p, aside, 1 - Math.min(1, gone[i + 1] / far))));
+    const far = Math.max(...gone), attacks = !!this.enemyAt(hand.at(-1)!);
+    return this.send(sheet, unit, [frame.at], hand.slice(1).map((p, i) => add(p, aside, attacks ? 1 - Math.min(1, gone[i + 1] / far) : 1)));
   }
 
   /** Sends everyone picked to a place as they stand. On our own ground they are set down there. */
@@ -661,8 +677,8 @@ export class Hand {
     const { frame } = this.pieceOf(orders, unit);
     // A march bent onto an enemy ends there, because nobody walks on through him.
     if (rest.length && hand.length && this.enemyAt(hand.at(-1)!)) return this.send({ orders, picked }, unit, kept, hand);
-    const bent = this.draw(kept, hand);
-    const drawn = rest.length ? [...bent, ...this.draw([bent.at(-1) ?? frame.at], rest)] : bent;
+    const led = this.draw(kept, hand);
+    const drawn = rest.length ? [...led, ...this.draw([led.at(-1) ?? frame.at], rest)] : led;
     const going = (picked.includes(unit) ? picked : this.together(orders, unit)).filter((id) => this.moves(id));
     if (!going.length) return orders;
     const places = going.map((id) => minus(orders[id].start.at, frame.at));
@@ -690,7 +706,8 @@ export class Hand {
       const path = this.isOpen([start.at, ...line]) ? line : this.draw([start.at], line);
       const target = rest.length ? old : KINDS[this.units.get(id)!.kind].attack > 0 && foe ? nearest(path.at(-1) ?? start.at, foe).unit : undefined;
       // Called back in the middle of a battle, they face the enemy again when they get there.
-      const end = this.now && !target && givesGround(start, path) ? { facing: start.facing, width: start.width } : rest.length ? front : undefined;
+      const end = target || (!this.now && givesGround(start, path)) || !path.length ? undefined
+        : rest.length && front ? front : { facing: wrap(start.facing + (turns.at(-1) ?? 0)), width: start.width };
       next[id] = { ...order, path, ...(end && { end }), ...(target && { target }) };
     }
     return next;
@@ -710,27 +727,34 @@ export class Hand {
     }, orders);
   }
 
-  /** How far the line has turned at every point of its arrow. */
+  /**
+   * How far the line has turned at every point of its arrow. On a straight one it keeps its front, and the more the arrow
+   * bends the more it wheels, as far as the way is long enough for nobody to walk against the march. So it changes little
+   * when the hand moves little.
+   */
   private wheel(frame: Block, path: Vec[], places: Vec[]): number[] {
-    const straight = path.map(() => 0);
+    if (path.length === 0 || givesGround(frame, path)) return path.map(() => 0);
     const line = [frame.at, ...path];
-    if (path.length === 0 || givesGround(frame, path)) return straight;
+    const share = Math.min(1, Math.max(0, bent(line) - BENT) / (WHEELS - BENT));
+    if (!share) return path.map(() => 0);
     const ways = path.map((p, i) => angleOf(minus(p, line[i])));
     // The last twitch of the hand should not swing a whole line about.
-    let last = line.length - 2;
-    while (last > 0 && apart(line[last], line.at(-1)!) < 40 * this.metres) last--;
-    ways[ways.length - 1] = angleOf(minus(line.at(-1)!, line[last]));
-    const turns = ways.map((way, i) => {
-      const next = ways[Math.min(i + 1, ways.length - 1)];
-      const by = wrap(way + wrap(next - way) / 2 - frame.facing);
-      return Math.abs(by) < STRAIGHT * 2 ? 0 : by;
-    });
-    // A wide line on a short, sharp turn: the inner end would have to walk backwards, which means something else.
-    const backwards = places.some((from) => {
-      const to = add(path[0], turn(from, turns[0]));
-      return givesGround({ ...frame, at: add(frame.at, from) }, [to]);
-    });
-    return backwards ? straight : turns;
+    ways[ways.length - 1] = angleOf(minus(line.at(-1)!, before(line, 60 * this.metres)));
+    const turns = [0];
+    for (const [i, way] of ways.entries()) {
+      const wanted = wrap(way + wrap(ways[Math.min(i + 1, ways.length - 1)] - way) / 2 - frame.facing) * share;
+      const [from, leg] = [turns[i], minus(line[i + 1], line[i])];
+      const goes = (share: number) => places.every((p) =>
+        dot(add(leg, minus(turn(p, from + wrap(wanted - from) * share), turn(p, from))), leg) >= 0.1 * dot(leg, leg));
+      let [free, stuck] = [0, 1];
+      while (free < 1 && goes(Math.min(1, free + 1 / 12))) free = Math.min(1, free + 1 / 12);
+      if (free < 1) {
+        stuck = Math.min(1, free + 1 / 12);
+        for (let k = 0; k < 6; k++) if (goes((free + stuck) / 2)) free = (free + stuck) / 2; else stuck = (free + stuck) / 2;
+      }
+      turns.push(from + wrap(wanted - from) * free);
+    }
+    return turns.slice(1);
   }
 
   /** Whether an arrow was pulled back to where it came from. */
@@ -755,6 +779,17 @@ export class Hand {
   }
 }
 
+/** How many times longer a line is than the straight way to its end. */
+const bent = (line: Vec[]) => line.slice(1).reduce((sum, p, i) => sum + apart(p, line[i]), 0) / Math.max(1, apart(line[0], line.at(-1)!));
+/** The point of a line that lies so far before its end. */
+const before = (line: Vec[], far: number): Vec => {
+  for (let i = line.length - 1; i > 0; i--) {
+    const leg = apart(line[i], line[i - 1]);
+    if (leg >= far) return add(line[i], minus(line[i - 1], line[i]), far / leg);
+    far -= leg;
+  }
+  return line[0];
+};
 const middle = (points: Vec[]) => points.reduce((sum, p) => add(sum, p, 1 / points.length), point(0, 0));
 const nearest = (p: Vec, orders: Order[]) =>
   orders.reduce((best, o) => (apart(p, o.start.at) < apart(p, best.start.at) ? o : best));

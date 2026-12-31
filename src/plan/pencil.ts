@@ -2,7 +2,7 @@ import { corners as around } from "../shared/formation.ts";
 import { called } from "../shared/called.ts";
 import { clock, moment } from "../shared/moment.ts";
 import type { FieldView, Recording, Vec, Zone } from "../shared/types.ts";
-import { add, apart, heading, inside, minus, point, type Block } from "./geometry.ts";
+import { add, apart, heading, inside, minus, point, wrap, type Block } from "./geometry.ts";
 import { type Grip, type Hand, type Orders, type Sheet } from "./gestures.ts";
 import type { Foresight, Meeting } from "./foresight.ts";
 
@@ -14,6 +14,8 @@ type Scene = {
   /** Where the hand began to lay out a front, and where it is. */
   front?: [Vec, Vec];
   recording: Recording; foresight: Foresight; seconds: number;
+  /** How far what would come of the drawing has come into view, from 0 to 1. While the hand moves it is hidden, or it would change with every step. */
+  shown: number;
   /** The orders as they were, when drawing in the middle of a battle. */
   first?: Orders;
 };
@@ -51,16 +53,21 @@ export class Pencil {
     // One dotted way for each line, that of the unit nearest its middle.
     const guides = new Set([...pieces, ...hand.enemies].map((piece) => hand.guide(piece)));
     const foe = grip.on === "ground" && !s.held && grip.foe ? hand.enemies.find(({ units }) => units.includes(grip.foe!))?.units ?? [] : [];
-    // What will happen is shown for those in question and whoever they meet, and for everyone while something is drawn.
+    // What will happen is shown for those in question and whoever they meet, and for enemies near the place they are sent to.
     const asked = new Set([...picked, ...own, ...foe]);
-    const everyone = !!s.held && s.held.on !== "ground";
-    const seen = new Set(asked);
-    for (const { id, foe } of s.foresight.moves) if (foe) {
+    const drawing = !!s.held && s.held.on !== "ground";
+    const seen = new Set(s.shown ? asked : []);
+    if (s.shown) for (const { id, foe } of s.foresight.moves) if (foe) {
       if (asked.has(id)) seen.add(foe.id);
       if (asked.has(foe.id)) seen.add(id);
     }
-    const moves = everyone ? s.foresight.moves : s.foresight.moves.filter(({ id }) => seen.has(id));
-    for (const move of moves) if (guides.has(move.id) || foe.includes(move.id) || (!everyone && !asked.has(move.id))) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
+    if (s.shown && drawing) {
+      const ends = pieces.filter(({ units, path }) => path.length && units.some((id) => picked.includes(id))).map(({ path }) => path.at(-1)!);
+      const then = moment(s.recording, s.seconds);
+      for (const { id, unit, side } of s.foresight.moves) if (side && ends.some((p) => apart(p, then[unit].at) < NEARBY * hand.metres)) seen.add(id);
+    }
+    const moves = s.foresight.moves.filter(({ id }) => seen.has(id));
+    for (const move of moves) if (guides.has(move.id) || foe.includes(move.id) || !asked.has(move.id)) this.track(move.track, this.inks[move.side], (foe.includes(move.id) ? 1 : 0.5) * s.shown);
     const foes = new Set<string>();
     /** Where arrows are cut short, marked at all times and not only when the preview gets there. */
     const cuts: Meeting[] = [];
@@ -70,7 +77,7 @@ export class Pencil {
       if (piece.path.length) {
         const [line, alpha, thick] = [leaving(piece.frame, piece.path), strong ? 0.92 : 0.6, strong ? 10 : 7];
         const guide = hand.guide(piece);
-        const walked = strong || everyone ? hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!) : undefined;
+        const walked = s.shown && strong ? hand.walked(piece, orders[guide], s.foresight.moves.find((m) => m.id === guide)!) : undefined;
         const hollow = hand.givesGround(piece);
         if (walked === undefined) this.arrow(line, this.inks[0], alpha, thick, hollow);
         else {
@@ -92,9 +99,11 @@ export class Pencil {
     if (!s.held) this.names(orders, !s.first);
     if (s.seconds > s.foresight.from) for (const move of moves) {
       const now = moment(s.recording, Math.min(s.seconds, move.until))[move.unit];
-      if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side]);
+      // Those who are being sent are shown where they will stand, which follows the hand.
+      if (drawing && picked.includes(move.id) && orders[move.id].path.length) continue;
+      if (move.until && now.doing !== "gone") this.ghost(now, this.inks[move.side], s.shown);
     }
-    const met = s.foresight.meetings.filter((m) => s.seconds >= m.seconds && (everyone || m.units.some((id) => asked.has(id))));
+    const met = !s.shown ? [] : s.foresight.meetings.filter((m) => s.seconds >= m.seconds && m.units.some((id) => asked.has(id)));
     const crosses = this.sparse([...cuts, ...met]);
     const full = s.held ? [] : this.lettered!.names.map(({ room }) => room);
     for (const { at } of crosses) full.push(roomAt(this.field.toScreen(at), 8, 8));
@@ -104,8 +113,11 @@ export class Pencil {
       if (block) this.star(block.at, this.inks[side]);
     }
 
-    for (const { unit, path, end } of Object.values(orders)) if (end && path.length)
-      this.formed(hand.block({ unit, start: { ...end, at: path.at(-1)! }, path: [] }), picked.includes(unit) || own.includes(unit) ? 1 : 0.6);
+    for (const order of Object.values(orders)) {
+      const block = hand.arrived(order), strong = picked.includes(order.unit) || own.includes(order.unit);
+      // A front that was laid out is always seen, and one that goes along as it stands only for those in question.
+      if (block && (strong || Math.abs(block.width - order.start.width) > 1 || Math.abs(wrap(block.facing - order.start.facing)) > 0.05)) this.formed(block, strong ? 1 : 0.6);
+    }
     // The men stand where they are, so a new front is drawn beside them.
     if (s.first) for (const [id, o] of Object.entries(orders)) if (o.start !== s.first[id].start) this.ghost(hand.block(o), this.inks[0]);
     for (const id of foe) this.outline(this.grown(hand.foe(id), 3), this.inks[1], 1.5, 0.9);
@@ -308,13 +320,13 @@ export class Pencil {
     this.on.stroke();
   }
 
-  private ghost(b: Block, ink: string) {
+  private ghost(b: Block, ink: string, alpha = 1) {
     this.path(corners(b), true);
-    Object.assign(this.on, { fillStyle: ink, globalAlpha: 0.2 });
+    Object.assign(this.on, { fillStyle: ink, globalAlpha: 0.2 * alpha });
     this.on.fill();
     const [l, r] = corners(b);
     this.path([l!, r!]);
-    Object.assign(this.on, { strokeStyle: ink, lineWidth: 2, globalAlpha: 0.7 });
+    Object.assign(this.on, { strokeStyle: ink, lineWidth: 2, globalAlpha: 0.7 * alpha });
     this.on.stroke();
   }
 
@@ -472,6 +484,8 @@ type Lettering = { side: number; name: string; at: Vec; room: Room; tie?: Vec[];
 const TITLE = { font: `600 14px ${LOOK.figures}`, letterSpacing: "2.5px" };
 /** Pixels from the middle of a general's star to its rim. */
 const STAR = 9;
+/** Pixels from where men are sent within which the enemy matters to them. */
+const NEARBY = 110;
 /** How long a tie may be, in pixels, counting more for every arrow the name covers and every body the tie crosses. Longer ones confuse more than they tell. */
 const FAR = 180;
 /** Where a name may stand from the men it is tied to, in pixels. */

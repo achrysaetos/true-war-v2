@@ -4,7 +4,8 @@ import { capital } from "../shared/called.ts";
 import { corners } from "../shared/formation.ts";
 import { handheld } from "../shared/handheld.ts";
 import type { FieldView, Part, Recording, Scenario, Side, Vec } from "../shared/types.ts";
-import { lostBy } from "./measure.ts";
+import { astray, lessonOf, standing } from "./lesson.ts";
+import { chased, lostBy } from "./measure.ts";
 import { type Moment, moments, nameOf, tell } from "./moments.ts";
 import { spoken } from "./spoken.ts";
 
@@ -18,6 +19,8 @@ export interface Onward {
   go(): void;
   /** It is the way most players take from here, instead of back to the plan. */
   main?: boolean;
+  /** Why to take it, in a few words. */
+  why?: string;
 }
 interface Ways {
   /** Back to the plan. */
@@ -32,6 +35,8 @@ interface Ways {
   compare?(): void;
   /** Further ways on. */
   onward?: Onward[];
+  /** After a defeat: the battle that the plan the player started from would have won, and whose plan it is. */
+  lesson?: { recording: Recording; whose: string; watch(time: number): void };
   /** One more thing to say about how it ended. */
   note?: string;
 }
@@ -60,6 +65,9 @@ const HOOK = 6;
 const ARC = 0.18;
 const SHORT = 0.88;
 
+/** The rules' own word on the end, and why the fall of a general brought it about. */
+const fellFirst = (why: string) => (why.endsWith("lost heart.") ? `${why} Without its general an army gives up once a quarter of its men have broken, not half.` : why);
+
 const set = (e: Element, values: Record<string, string | number>) => Object.entries(values).forEach(([k, v]) => e.setAttribute(k, String(v)));
 
 /** After the battle: who won, and the one or two moments that decided it, drawn on the field itself. */
@@ -67,38 +75,55 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const { armies } = scenario;
   const { winner, why } = recording.outcome;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const told = moments(scenario, recording);
+  interface Told {
+    moment: Moment;
+    of: Recording;
+    /** Whose battle it is, when it is not the player's. */
+    whose?: string;
+  }
+  const mine = moments(scenario, recording).map((moment): Told => ({ moment, of: recording }));
+  const { lesson } = ways, his = lesson && lessonOf(scenario, lesson.recording, recording);
+  const told: Told[] = [...mine, ...(his ? [{ moment: his, of: lesson.recording, whose: lesson.whose }] : [])];
 
   const box = element("section", { className: "ending" });
   const count = (side: Side) => lostBy(scenario, recording, side).toLocaleString("en");
   box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><div class="words"><header><h1></h1><p></p></header><footer><div class="told"><ol></ol><div class="here"><button class="again">Watch this moment</button><button class="branch">New orders from here</button></div></div><div class="ways"><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer></div>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title.replace(/^The /, "the ")}`;
-  find("p").textContent = `${why} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
+  const fled = chased(scenario, recording);
+  find("p").textContent = `${fellFirst(why)} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.${fled ? ` ${armies[1 - winner!].name} lost ${fled.toLocaleString("en")} of these in flight.` : ""}`;
   if (ways.note) find("header").append(element("p", { className: "note", textContent: ways.note }));
   const plan = find<HTMLButtonElement>(".main");
   plan.onclick = ways.plan;
-  for (const { label, go, main } of ways.onward ?? []) {
-    const button = element("button", { textContent: label, onclick: go });
-    if (main) {
+  // Of several, the first that is meant for most players is the main one, and the only one that gives its reason.
+  const onward = ways.onward ?? [], foremost = onward.find((o) => o.main);
+  for (const way of onward) {
+    const button = element("button", { textContent: way.label, onclick: way.go });
+    if (way === foremost) {
       plan.classList.remove("main");
       button.className = "main";
       plan.after(button);
+      if (way.why) find(".ways").prepend(element("p", { className: "why", textContent: way.why }));
     } else plan.before(button);
   }
   find<HTMLElement>(".here").hidden = !told.length;
-  find<HTMLButtonElement>(".again").onclick = () => ways.watch(from(told[shown]));
+  find<HTMLButtonElement>(".again").onclick = () => (told[shown].whose ? lesson! : ways).watch(from(told[shown].moment));
   const branch = find<HTMLButtonElement>(".branch");
-  branch.onclick = () => ways.branch?.(from(told[shown]));
+  branch.onclick = () => ways.branch?.(from(told[shown].moment));
   const beside = find<HTMLButtonElement>(".beside");
   beside.hidden = !ways.compare;
   beside.onclick = () => ways.compare?.();
 
-  const choices = told.map((moment, i) => {
+  const choices = told.map(({ moment, of, whose }, i) => {
     const { what, then } = tell(scenario, moment);
     const [title, rest] = [element("strong"), element("span")], choice = element("button", { onclick: () => ((alone = true), show(i)) }, title, rest);
     title.append(...spoken(scenario, what));
     rest.append(...spoken(scenario, then));
+    if (whose) {
+      choice.prepend(element("em", { textContent: `With ${whose}` }));
+      const [one, two] = astray(moment, of, recording).filter((u, k, all) => all.findIndex((o) => nameOf(scenario, o) === nameOf(scenario, u)) === k);
+      rest.append(...(one === undefined ? [" Yours had broken by then."] : spoken(scenario, [" Dashed is where you had ", one, ...(two === undefined ? [] : [" and ", two]), "."])));
+    }
     find("ol").append(element("li", {}, choice));
     return choice;
   });
@@ -122,7 +147,9 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   const frame = () => {
     const part = free();
     if (!told.length || !handheld({ x: box.clientWidth, y: box.clientHeight })) return false;
-    field.frame(scene(recording, told[shown]), { left: part.left + ROUND, top: part.top + ROUND, right: part.right - ROUND, bottom: Math.max(part.top + ROUND + 40, part.bottom - ROUND) });
+    const { moment, of, whose } = told[shown], mine = standing(recording, moment.time);
+    const stood = whose ? astray(moment, of, recording).flatMap((u) => corners(mine[u], mine[u].depth)) : [];
+    field.frame([...scene(of, moment), ...stood], { left: part.left + ROUND, top: part.top + ROUND, right: part.right - ROUND, bottom: Math.max(part.top + ROUND + 40, part.bottom - ROUND) });
     return true;
   };
 
@@ -130,11 +157,12 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   function show(i: number) {
     shown = i;
     stood = 0;
-    time = still ? told[i].time : from(told[i]);
+    const { moment, of, whose } = told[i];
+    time = still ? moment.time : from(moment);
     choices.forEach((c, n) => c.setAttribute("aria-pressed", String(n === i)));
     // From the very start it would be the plan itself.
-    branch.hidden = !ways.branch || !from(told[i]);
-    draw = marks(find<SVGSVGElement>("svg"), field, scenario, recording, told[i], free);
+    branch.hidden = !ways.branch || !!whose || !from(moment);
+    draw = marks(find<SVGSVGElement>("svg"), field, scenario, of, moment, free, whose ? recording : undefined);
   }
 
   field.look("plan");
@@ -143,10 +171,10 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   else time = recording.outcome.time;
   return {
     tick(seconds) {
-      const moment = told[shown];
+      const { moment, of } = told[shown] ?? { of: recording };
       if (moment && time < moment.time) time = Math.min(moment.time, time + (seconds * (moment.time - from(moment))) / RUN);
       else if ((stood += seconds) > STAND && !alone && shown + 1 < told.length) show(shown + 1);
-      field.show(recording, time);
+      field.show(of, time);
       const framed = frame();
       const slide = draw(time);
       slid += ((framed ? 0 : slide) - slid) * (still ? 1 : Math.min(1, seconds * 4));
@@ -160,9 +188,9 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   };
 }
 
-/** Ink over the field: the last stretch of the way the strikers came or the arc of their shots, a ring where the blow fell, their names, and paper over the rest. */
-function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { frames, step }: Recording, moment: Moment, free: () => Part) {
-  const { units } = scenario;
+/** Ink over the field: the last stretch of the way the strikers came or the arc of their shots, a ring where the blow fell, their names, and paper over the rest. In dashes, where the player had the strikers in a battle of his own, `other`. */
+function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, shown: Recording, moment: Moment, free: () => Part, other?: Recording) {
+  const { units } = scenario, { frames, step } = shown;
   const last = Math.round(moment.time / step);
   const veil = svg("rect", { class: "veil" });
   const light = svg("radialGradient");
@@ -181,6 +209,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     label.textContent = capital(nameOf(scenario, unit).replace(/^the /, ""));
     return label;
   };
+  const ghosts = (other ? astray(moment, shown, other) : []).map((unit) => ({ unit, shape: svg("polygon", { class: `ghost side-${units[unit].side}` }) }));
   const shot = moment.blow === "volley";
   const routes = moment.strikers.slice(0, ARROWS).map((unit) => ({ unit, shape: svg("path", { class: `${shot ? "shot" : "route"} side-${units[unit].side}` }), track: stretch(track(frames.slice(0, last + 1).map((f) => f[unit].at))) }));
   const struck = name(moment.struck[0]);
@@ -189,7 +218,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
   const labels = new Map(wings.slice(0, wings.length === 2 ? 2 : 1).map((u) => [u, name(u)]));
   /** Whom a unit goes for among those struck. */
   const aimOf = (unit: number, frame: number) => (moment.struck.includes(frames[frame][unit].foe) ? frames[frame][unit].foe : moment.struck[0]);
-  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.flatMap((r) => labels.get(r.unit) ?? []));
+  sheet.replaceChildren(light, veil, ...outlines.map((o) => o.shape), ...ghosts.map((g) => g.shape), ...routes.map((r) => r.shape), outer, ring, struck, ...routes.flatMap((r) => labels.get(r.unit) ?? []));
 
   /** Draws the ink for a time, and answers how far the picture should stand below its place for the blow to be seen whole. */
   return (time: number) => {
@@ -204,6 +233,10 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     for (const r of [ring, outer]) set(r, { cx: at.x, cy: at.y, r: r === ring ? radius : radius + 5 });
     sheet.classList.toggle("struck", frame === last);
     for (const { unit, shape } of outlines) set(shape, { points: line(corners(now[unit], now[unit].depth).map(field.toScreen)) });
+    for (const { unit, shape } of ghosts) {
+      const stood = standing(other!, time)[unit];
+      set(shape, { points: line(corners(stood, stood.depth).map(field.toScreen)) });
+    }
     const spots = frames[last].filter((u) => u.doing !== "gone").map((u) => field.toScreen(u.at));
     const crowd = (y: number) => spots.filter((p) => Math.abs(p.x - at.x) < 80 && Math.abs(p.y - y) < 24).length;
     const [over, under] = [-radius - 14, radius + 26];
@@ -221,7 +254,7 @@ function marks(sheet: SVGSVGElement, field: FieldView, scenario: Scenario, { fra
     });
     const taken: Box[] = [];
     /** Those in the fight, whom a name should leave to be seen. */
-    const men = [...new Set([...moment.struck, ...moment.strikers])].flatMap((u) => [frames[last][u].at, ...corners(frames[last][u], frames[last][u].depth)].map(field.toScreen));
+    const men = [...[...new Set([...moment.struck, ...moment.strikers])].map((u) => frames[last][u]), ...ghosts.map((g) => standing(other!, moment.time)[g.unit])].flatMap((s) => [s.at, ...corners(s, s.depth)].map(field.toScreen));
     /** Writes a name at the one of some places where it lies over no ink and hides the fewest, not far from the first of them. */
     const write = (label: SVGElement, places: Vec[]) => {
       const half = (label as SVGTextElement).getComputedTextLength() / 2;

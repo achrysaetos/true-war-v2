@@ -61,8 +61,10 @@ export const GATE: Record<string, { at: Vec; facing?: number; path?: Vec[] }> = 
   "thespians-2": { at: at(60, 85), facing: WEST, path: [] },
   thebans: { at: at(45, 112) },
 };
-const gate = leonidas.map(({ start, path, ...o }): Order => {
-  const { path: way = path, ...stands } = GATE[o.unit] ?? {};
+/** The same against Xerxes, but the Thebans watch the hill behind the wall, the short way for the Immortals. The coast road stays open. */
+const WATCH: typeof GATE = { ...GATE, "thespians-2": { ...GATE["thespians-2"], at: at(60, 60) }, thebans: { at: at(165, -25), facing: -Math.PI / 4, path: all([260, -110]) } };
+const watched = leonidas.map(({ start, path, ...o }): Order => {
+  const { path: way = path, ...stands } = WATCH[o.unit] ?? {};
   return { ...o, start: { ...start, ...stands }, path: way };
 });
 
@@ -97,13 +99,13 @@ export const thermopylae: Scenario = {
     {
       name: "Persia", general: "Xerxes",
       story:
-        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him. Clear the pass before evening, 7:00 from now.",
+        "You are Xerxes, on the third day at the Hot Gates. Leonidas has sent his allies home and stands in the gate of an old wall, on a road as narrow as a street. A path over the mountain takes your Immortals round behind him, but his Thebans watch the hill above the wall. Clear the pass before evening, 7:00 from now.",
       strength: 10700, zone: { min: at(-790, -430), max: at(860, 0) }, plan: xerxes,
     },
   ],
   units,
   // Out in front of the wall Leonidas falls to any plan, so whoever leads Persia finds him in the gate.
-  other: { plan: gate },
+  other: { plan: watched },
   groups: {
     spartans: { name: "Spartans", leader: { name: "Leonidas", with: "spartans" } },
     thespians: { name: "Thespians", leader: { name: "Demophilus", with: "thespians-1" } },

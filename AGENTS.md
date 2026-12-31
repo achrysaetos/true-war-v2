@@ -16,7 +16,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 | `src/plan` | `createPlanner`: marks and drags over the field, the preview | Plan battles by clicking and dragging |
 | `src/view` | `createField`: soldiers, ground, camera, sound | Bring battles to life on paper |
 | `src/view/sound` | What is heard, worked out from the recording and the camera | Make battles sound real |
-| `src/end` | `createEnding`: who won, and the moments that decided it, drawn over the field | Show why a battle was won |
+| `src/end` | `createEnding`: who won, and the moments that decided it, drawn over the field. After a defeat `lesson.ts` picks what the commander's own plan did with the same men. Where a win leads, and why, is in `src/app/next.ts` | Show why a battle was won |
 | `src/replay` | Rewind and branching: every attempt at a battle and how it grew from another, new orders from a moment (`standing`, `newOrders`), the tree of tries, two attempts laid over each other. A `Turn` in `src/shared` holds orders given in the middle of a battle | Bring back replay tools |
 | `src/friends` | Challenges and sealed plans between two players, all of it in links. `plans.ts` and `letters.ts` pack a plan into the 128 characters that an address inside claude.ai hands on. `build.ts` puts the rules and battles of each build into `rules/NAME.js`, which the published page must keep for ever: an old link is fought by its old file | Challenge a friend |
 | `src/own` | Battles of the player's own: the armies and soldiers of every battle in `all.ts`, raised to equal worth, and a general who fights out the plans he knows and picks one. A new battle's soldiers need a line in `soldiers.ts` (the type check asks for it). An open battlefield can be lent to others by a line in `fields.ts` | Let players build battles |
@@ -33,6 +33,8 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
   `openBattle` a `Match`: the scenario as the player leads it, the name its plan is kept under, and further ways on from the ending.
 - Side 0 is always the player's. `led` in `src/shared` turns a battle round, and the recording stays the same. `Scenario.other` gives whoever
   leads that side a goal or an enemy plan of its own where the battle needs one to be a puzzle, and `others` in `NAME.plans.ts` its trials.
+- `src/battles/puzzles.ts` lists the sides that beat the computer without a thought. They are offered against a friend only, though their
+  addresses still open. After changing a battle or the rules, `npm run rush` shows which could come back and which should join them.
 - Change files in your own folder. If `src/shared` lacks something, ask its owner or send a small change with the merge.
 - Code under `src/rules`, `src/shared` and `src/battles` runs without a browser and imports with the `.ts` ending.
 - No `Math.random`, no clocks and no iteration order that depends on anything but the scenario in `src/rules`.
