@@ -55,7 +55,7 @@ const orders: Record<string, Partial<Order["start"]> & Partial<Order>> = {
   "camels-1": { path: [v(430, 400)] },
   "camels-2": { path: [v(650, 400)] },
   "camels-3": { path: [v(870, 400)] },
-  // The archers whom Publius goes for lead his horse away from his cohorts, and then ride round to the square. The lancers strike the cohorts he leaves behind, and the allied horse that comes for the camels in the west.
+  // The archers whom Publius goes for lead his horse away from his cohorts, and then ride round to the square. The lancers strike the cohorts he leaves behind and the allied horse in the west.
   "east-front-1": { path: [v(921, 540), v(1040, 440), v(1090, 280), v(1200, 330), v(1180, 760)], target: "square-left-1" },
   "lancers-1": { at: v(990, 380), target: "publius-foot-1" },
   "lancers-2": { at: v(540, 440), target: "allied-horse-2" },
@@ -65,18 +65,17 @@ export const surena: Plan = drawnUp.map((o) => {
   return { ...o, start: { ...o.start, at, facing }, ...rest };
 });
 
-/** The hollow square stands. Publius rides at the archers on his side with his cohorts, his archers and the light infantry behind him, half the cohorts within go for the archers in front, and the allied horse for the camels. */
+/** The hollow square stands. Publius rides at the archers on his side with half his cohorts, his archers and the light infantry behind him. The allied horse keeps the lancers off him, and half the cohorts within go for the archers in the west. */
 const at = (target: string) => ({ target });
 const sallies: Record<string, Partial<Order>> = {
-  "publius-horse": at("east-front-1"),
+  "publius-horse": at("east-rear-2"),
   "publius-foot-1": at("east-front-1"),
-  "publius-foot-2": at("east-front-1"),
   "publius-archers": at("east-rear-2"),
   "light-1": at("east-front-1"),
   "light-2": at("east-front-1"),
-  "reserve-2": at("centre-front-2"),
-  "allied-horse-1": at("camels-3"),
-  "allied-horse-2": at("camels-1"),
+  "allied-horse-1": at("lancers-1"),
+  "allied-horse-2": at("lancers-2"),
+  "reserve-2": at("west-front-2"),
 };
 const crassus = plan(1, (id) => sallies[id] ?? {});
 
