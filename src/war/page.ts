@@ -48,7 +48,7 @@ export function matchOf(war: War, at: number): Match {
   const back = { label: "Back to the army", go: go(address(war, at)) };
   return {
     scenario,
-    back,
+    back: [back],
     keep: `${war.id}-${at + 1}`,
     stake: ({ outcome }, turned) => {
       if (outcome.winner !== 0) return "Your army is as it was before the battle.";

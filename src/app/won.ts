@@ -24,6 +24,15 @@ export function win(name: string, how: Win) {
   }
 }
 
+/** Whether plans of this name were ever drawn or fought here. */
+export function known(name: string): boolean {
+  try {
+    return localStorage.getItem(`plan-${name}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Nobody has fought here yet. */
 export function newcomer(): boolean {
   try {

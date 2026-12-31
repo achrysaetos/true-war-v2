@@ -1,13 +1,12 @@
 import type { Door, Leaf } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
-import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
-import { TODAY } from "../friends/post.ts";
-import { addressOf, led } from "../shared/led.ts";
+import { againstOwn, came, friends } from "../friends/desk.ts";
+import { addressOf } from "../shared/led.ts";
 import type { Ground } from "../shared/types.ts";
 import { hannibal } from "../war/hannibal.ts";
 import { army, chapterAt, matchOf } from "../war/page.ts";
 import { openBattle, type Page } from "./battle.ts";
-import { keepOf, nextOf } from "./next.ts";
+import { battleAt } from "./returns.ts";
 import { chooser } from "../own/chooser.ts";
 import { battleOwn, placeEnemy } from "../own/pages.ts";
 import { kept } from "../own/kept.ts";
@@ -32,7 +31,7 @@ interface Field {
 
 /**
  * What stands first in an address, and where the rest of it leads: #cannae is the battle, #cannae/rome the same battle led
- * from the other side. A part of the game with an address of its own gets a line here. Null means there is no such place.
+ * from the other side, and #cannae/2 the battle against the plan that its general came back with. A part of the game with an address of its own gets a line here. Null means there is no such place.
  */
 const ways: Record<string, (rest: string[]) => Place | null> = {
   friend: ([what]) => ({ open: what === "own" ? againstOwn : friends }),
@@ -44,9 +43,9 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
   },
   ...Object.fromEntries(battles.map((battle) => [
     battle.id,
-    ([name]: string[]) => {
-      const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
-      return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: keepOf(battle, side), next: () => nextOf(battle, side), onward: challenge(TODAY, battle, side) }) };
+    (rest: string[]) => {
+      const side = `${battle.id}/${rest[0]}` === addressOf(battle, 1) ? 1 : 0;
+      return { over: battle.id, open: () => openBattle(battleAt(battle, side, Number(rest[side]))) };
     },
   ])),
   // #hannibal is the army now, #hannibal/2 the army before the second battle, and #hannibal/2/battle that battle.
