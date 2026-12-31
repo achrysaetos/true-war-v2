@@ -9,7 +9,7 @@ import * as land from "./land.ts";
 import * as v from "./voice.ts";
 
 export type LoopName =
-  | "clashNear" | "clashFar" | "roarMine" | "roarTheirs" | "alarm" | "march" | "closing" | "rout" | "hoovesNear" | "hoovesFar" | "murmur"
+  | "clashNear" | "clashFar" | "roarMine" | "roarTheirs" | "alarm" | "march" | "rout" | "hoovesNear" | "hoovesFar" | "murmur"
   | "arrows" | "drums" | "treads" | "wheels" | "wind" | "river" | "waves" | "leaves" | "rain" | "cicadas" | "pencil";
 export type ShotName =
   | "blades" | "shieldWood" | "shieldBoss" | "helmet" | "mail" | "flesh" | "javelinShield" | "passJavelin" | "passSling" | "passArrow" | "arrowShield" | "body" | "hoof" | "footGeared" | "footLight"
@@ -174,21 +174,12 @@ function recipesFor(armies: Armies): Record<string, Recipe> {
     roarMine: roar(armies[0], 1, 1.25, (b) => filterLoop(b, "high", 350)),
     roarTheirs: roar(armies[1], 0.74, 0.94, (b) => filterLoop(b, "low", 1800)),
     alarm: loop(0.13, (r, hurt, shout, wail, pant) => scatter(r, 9, 30, [[hurt, 45], [shout, 25], [wail, 25], [pant, 10]], { uneven: 0.7, swell: 0.35, low: 0.98, high: 1.28 }), ["hurt", "shout", "wail", "pant"]),
-    // Without a shared beat many feet wash together like the sea. Two steps a second.
+    // Without a shared beat many feet wash together like the sea. Eighteen steps in nine seconds, two a second.
     march: loop(0.1, (r, geared, light) => {
-      const out = seconds(6);
-      for (let step = 0; step < 12; step++) for (let man = 0; man < 26; man++) mix(out, choose(r, [[geared, 80], [light, 20]]), 0.2 + step / 2 + gauss(r) * 0.06, between(r, 0.3, 1), between(r, 0.8, 1.05), true);
+      const out = seconds(9);
+      for (let step = 0; step < 18; step++) for (let man = 0; man < 26; man++) mix(out, choose(r, [[geared, 80], [light, 20]]), 0.2 + step / 2 + gauss(r) * 0.06, between(r, 0.3, 1), between(r, 0.8, 1.05), true);
       return filterLoop(filterLoop(out, "high", 110), "low", 1800);
     }, ["footGeared", "footLight"]),
-    // A line that nears the enemy: the same step, harder, and the shields struck on every second one.
-    closing: loop(0.12, (r, geared, wood) => {
-      const out = seconds(4);
-      for (let step = 0; step < 8; step++) {
-        for (let man = 0; man < 30; man++) mix(out, pick(r, geared), 0.2 + step / 2 + gauss(r) * 0.035, between(r, 0.4, 1), between(r, 0.7, 0.95), true);
-        if (step % 2) for (let man = 0; man < 26; man++) mix(out, pick(r, wood), 0.22 + step / 2 + gauss(r) * 0.05, between(r, 0.1, 0.35), between(r, 0.5, 0.7), true);
-      }
-      return filterLoop(filterLoop(out, "high", 60), "low", 2000);
-    }, ["footGeared", "shieldWood"]),
     rout: loop(0.12, (r, light, geared, pant, hurt, body) => {
       const out = scatter(r, 9, 170, [[light, 70], [geared, 30]], { uneven: 0.4, low: 1, high: 1.25 });
       mix(out, scatter(r, 9, 16, [[pant, 60], [hurt, 12], [body, 4]], { uneven: 0.7 }), 0, 0.8, 1, true);

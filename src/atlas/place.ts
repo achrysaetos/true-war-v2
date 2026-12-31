@@ -41,7 +41,7 @@ export interface BattlePlace extends Spot {
   strays?: true;
   /** Names on the map that only matter near this battle. */
   names?: Name[];
-  /** Its map draws rivers from OpenStreetMap, whose licence asks that people see where they are from. */
+  /** Its map or its field has a river from OpenStreetMap, whose licence asks that people see where they are from. */
   osm?: true;
 }
 

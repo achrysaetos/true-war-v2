@@ -1,5 +1,6 @@
 /**
- * Leads every side of every battle without a thought: everyone at the enemy general, or each group at the enemy nearest to it. Shows which
+ * Leads every side of every battle without a thought: everyone at the enemy general, each group at the enemy nearest to it, everyone at one
+ * enemy, or each unit at an enemy of its own. In the last two chance picks the enemy, another in each copy. Shows which
  * sides are too easy to be offered against the computer, and which of those in `puzzles.ts` could come back. `npm run rush [-- cannae zama] [--copies 60]`
  */
 import { availableParallelism } from "node:os";
@@ -18,6 +19,8 @@ const { values: { copies }, positionals } = parseArgs({ options: { copies: { typ
 const OFF = 15, EASILY = 0.8, HARDLY = 0.5;
 const sides = battles.filter(({ id }) => !positionals.length || positionals.includes(id)).flatMap((battle) => ([0, 1] as Side[]).map((side) => ({ battle, side, address: addressOf(battle, side) })));
 
+interface Won { general?: number; nearest: number; one: number; scattered: number }
+
 /** Sends every group at one enemy. */
 function rush({ armies: [{ plan }], units }: Scenario, whom: (from: Vec) => string): Plan {
   const group = (id: string) => units.find((u) => u.id === id)!.group ?? id;
@@ -27,38 +30,43 @@ function rush({ armies: [{ plan }], units }: Scenario, whom: (from: Vec) => stri
   });
 }
 
-/** The share of copies that each rush wins. */
-function tried(n: number): number[] {
+/** The share of copies that each careless attack wins. */
+function tried(n: number): Won {
   const { battle, side } = sides[n], scenario = led(battle, side), { armies: [, foe], units, groups = {} } = scenario;
   const seen = foe.plan.filter((o) => !units.find((u) => u.id === o.unit)!.ambush);
   const nearest = (from: Vec) => seen.reduce((a, b) => (Math.hypot(b.start.at.x - from.x, b.start.at.y - from.y) < Math.hypot(a.start.at.x - from.x, a.start.at.y - from.y) ? b : a)).unit;
-  const general = Object.values(groups).find(({ leader }) => leader?.name === foe.general && foe.plan.some((o) => o.unit === leader.with))?.leader!.with;
-  return [...(general ? [() => general] : []), nearest].map((whom) => {
-    const plan = rush(scenario, whom);
-    return Array.from({ length: Number(copies) }, (_, i) => simulate(scenario, [redraw(plan, i + 1, OFF), foe.plan]).outcome.winner === 0).filter(Boolean).length / Number(copies);
-  });
+  const general = Object.values(groups).find(({ leader }) => leader?.name === foe.general && foe.plan.some((o) => o.unit === leader.with))?.leader?.with;
+  const won = (plan: (copy: number) => Plan) => Array.from({ length: Number(copies) }, (_, i) => simulate(scenario, [redraw(plan(i), i + 1, OFF), foe.plan]).outcome.winner === 0).filter(Boolean).length / Number(copies);
+  // Steps of the golden section spread the picks evenly over the enemy's units.
+  const pick = (i: number) => seen[Math.floor(((i * 0.618034) % 1) * seen.length)].unit;
+  return {
+    general: general === undefined ? undefined : won(() => rush(scenario, () => general)),
+    nearest: won(() => rush(scenario, nearest)),
+    one: won((copy) => rush(scenario, () => pick(copy))),
+    scattered: won((copy) => scenario.armies[0].plan.map(({ unit, start }, i) => ({ unit, start, path: [], target: pick(copy * 41 + i * 7) }))),
+  };
 }
 
 if (!isMainThread) parentPort!.on("message", (n: number) => parentPort!.postMessage(tried(n)));
 else {
-  const won: number[][] = [];
+  const won: Won[] = [];
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(sides.length, availableParallelism()) }, () => new Promise<void>((finish, fail) => {
     const hand = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
     const give = () => {
       if (next === sides.length) return void hand.terminate().then(() => finish());
       const n = next++;
-      hand.once("message", (shares: number[]) => ((won[n] = shares), give()));
+      hand.once("message", (shares: Won) => ((won[n] = shares), give()));
       hand.postMessage(n);
     };
     hand.once("error", fail);
     give();
   })));
   const percent = (share: number | undefined) => (share === undefined ? "-" : `${Math.round(100 * share)}%`).padStart(5);
-  console.log(`${"".padEnd(22)}at the general  at the nearest`);
+  console.log(`${"".padEnd(22)}at the general  the nearest  at one  scattered`);
   sides.forEach(({ battle: { armies }, side, address }, n) => {
-    const best = Math.max(...won[n]), [near, general] = [...won[n]].reverse(), easy = EASY.has(address);
+    const { general, nearest, one, scattered } = won[n], best = Math.max(general ?? 0, nearest, one, scattered), easy = EASY.has(address);
     const says = easy ? (best <= HARDLY ? "COULD COME BACK" : best < EASILY ? "for friends, but less easy than it was" : "for friends") : best >= EASILY ? "TOO EASY" : "";
-    console.log(`${address.padEnd(22)}${percent(general).padEnd(16)}${percent(near).padEnd(10)}${armies[side].name}, ${armies[side].general}  ${says}`);
+    console.log(`${address.padEnd(22)}${percent(general).padEnd(16)}${percent(nearest).padEnd(13)}${percent(one).padEnd(8)}${percent(scattered).padEnd(11)}${armies[side].name}, ${armies[side].general}  ${says}`);
   });
 }

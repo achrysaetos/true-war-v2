@@ -80,6 +80,8 @@ export class Atlas {
   /** Whose maps these are, in the corner where maps say so. */
   private credit = h("small", { class: "map-credit" });
   private marks = h("div", { class: "marks-on-map" });
+  /** Said when the way down has ended and the field is still on its way over a slow line. */
+  private waiting = h("p", { class: "waiting", role: "status" });
   private pins = new Map<Site, HTMLElement>();
   private lines = new Map<Site, HTMLElement>();
   /** How wide each battle's name is, measured once, and where the names stand now. */
@@ -138,7 +140,7 @@ export class Atlas {
     }
     this.leaf.append(h("h1", {}, "True War"), this.page, h("nav", { "aria-label": "Battles", class: this.sites.length > 5 ? "many" : "", style: `--rows: ${Math.ceil(this.sites.length / 2)}` }, ...this.lines.values()));
     if (doors.length) this.leaf.append(h("nav", { class: "doors", "aria-label": "More" }, ...doors.map(({ label, address }) => h("button", { onclick: () => open(address) }, label))));
-    this.el.append(this.canvas, this.ink.el as unknown as HTMLElement, this.marks, h("div", { class: "margin" }), this.credit, this.leaf);
+    this.el.append(this.canvas, this.ink.el as unknown as HTMLElement, this.marks, h("div", { class: "margin" }), this.credit, this.leaf, this.waiting);
     this.el.hidden = true;
     const settle = () => {
       // On a phone held upright the map has no corner to spare.
@@ -284,7 +286,8 @@ export class Atlas {
       out("https://github.com/tilezen/joerd/blob/master/docs/attribution.md", "Terrain Tiles"),
       ". Rivers from Natural Earth",
       ...(p.osm ? [" and © ", out("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors")] : []),
-      ".",
+      ". ",
+      h("a", { href: "#credits" }, "Credits"),
     );
   }
 
@@ -327,8 +330,9 @@ export class Atlas {
       await Promise.race([Promise.all(load), new Promise((r) => setTimeout(r, 1200))]);
       // The battle may have failed to open in the meantime.
       if (this.el.classList.contains("falling")) await this.fly(this.field(place), FALL, true);
+      if (!this.ready && this.el.classList.contains("falling")) this.waiting.textContent = "Drawing the battlefield…";
     };
-    await Promise.all([down(), opened.then(() => (this.ready = true))]);
+    await Promise.all([down(), opened.then(() => (this.ready = true)).finally(() => (this.waiting.textContent = ""))]);
     if (this.through < 1) await new Promise<void>((r) => (this.uncovered = r));
     this.close();
   }

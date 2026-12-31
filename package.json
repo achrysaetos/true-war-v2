@@ -39,7 +39,6 @@
     ],
     "ignoreExportsUsedInFile": true,
     "ignoreDependencies": [
-      "@fontsource/.*",
       "playwright"
     ],
     "exclude": [
