@@ -47,24 +47,24 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Hannibal's plan: the foot holds the legions, the horse beats both wings and closes on their sides, and Mago comes out of the thorns behind them. */
 const paths: Record<string, Vec[]> = {
-  "africans-1": [at(-17, 100)],
-  "africans-2": [at(-67, 97)],
-  "celts-1": [at(-67, 81)],
-  "celts-2": [at(-75, 45)],
-  "celts-3": [at(-71, -7)],
-  "celts-4": [at(-110, -45)],
-  "iberians-1": [at(-62, -96)],
-  "iberians-2": [at(-35, -127)],
-  "light-1": [at(-20, 165)],
-  "light-3": [at(-28, -201)],
-  "elephants-left": [at(29, 85)],
-  "elephants-right": [at(20, -133)],
-  "heavy-left": [at(75, 200), at(20, 60)],
-  "heavy-right": [at(79, -188), at(19, -58)],
-  "numidians-left": [at(20, 265), at(140, 200), at(170, 60)],
+  "africans-1": [at(-31, 95)],
+  "africans-2": [at(-107, 99)],
+  "celts-1": [at(-80, 92)],
+  "celts-2": [at(-86, 64)],
+  "celts-3": [at(-60, 1)],
+  "celts-4": [at(-73, -8)],
+  "iberians-1": [at(-38, -114)],
+  "iberians-2": [at(-46, -186)],
+  "light-1": [at(-41, 154)],
+  "light-3": [at(-7, -191)],
+  "heavy-left": [at(85, 234), at(45, 67)],
+  "numidians-left": [at(20, 265), at(140, 200), at(194, 53)],
+  "heavy-right": [at(80, -195), at(20, -65)],
   "numidians-right": [at(20, -280), at(140, -200), at(169, -71)],
-  "mago-foot": [at(-30, -230), at(-170, -60)],
+  "mago-foot": [at(-30, -230), at(-154, -38)],
   "mago-horse": [at(265, -221), at(245, -51), at(117, 31), at(-55, 29)],
+  "elephants-left": [at(85, 110)],
+  "elephants-right": [at(0, -113)],
 };
 const hannibal = plan(0, (id) => ({ path: paths[id] ?? [] }));
 
@@ -78,29 +78,35 @@ const advance: Record<string, Vec[]> = {
   "celts-4": [at(55, -61)],
   "iberians-1": [at(59, -173)],
   "iberians-2": [at(55, -157)],
+  "light-1": [at(-20, 165)],
+  "light-3": [at(-28, -201)],
   "elephants-left": [at(20, 112)],
+  "elephants-right": [at(20, -133)],
+  "heavy-left": [at(75, 200), at(20, 60)],
+  "heavy-right": [at(79, -188), at(19, -58)],
+  "numidians-left": [at(20, 265), at(140, 200), at(170, 60)],
+  "numidians-right": [at(20, -280), at(140, -200), at(169, -71)],
+  "mago-foot": [at(-30, -230), at(-170, -60)],
   "mago-horse": [at(240, -250), at(220, -80), at(90, 0), at(-80, 0)],
 };
-const onward = plan(0, (id) => ({ path: advance[id] ?? paths[id] ?? [] }));
+const onward = plan(0, (id) => ({ path: advance[id] ?? [] }));
 
-/** Sempronius's plan: all his foot close together through the Gauls, as ten thousand of it did that day. The weaker horse stands back behind the line. */
+/**
+ * Sempronius's plan: his middle goes through the Gauls, as ten thousand of his foot did that day. The rest guards both ends of his line,
+ * where Hannibal's stronger horse will come, and most of the triarii stand between the left end and the river.
+ */
 const charge: Record<string, Vec[]> = {
-  "allies-right-1": [at(-191, 66)],
-  "allies-right-2": [at(-201, 80)],
-  "legions-1": [at(-160, -10)],
-  "legions-2": [at(-173, 21)],
-  "allies-left-1": [at(-160, -58)],
-  "allies-left-2": [at(-160, -34)],
-  "triarii-1": [at(-90, -43)],
-  "triarii-2": [at(-73, -20)],
-  "triarii-3": [at(-105, 29)],
-  "velites-1": [at(-46, -101)],
-  "velites-2": [at(-46, 3)],
-  "velites-3": [at(-50, 131)],
-  "horse-right": [at(188, 83)],
-  "horse-left": [at(148, -51)],
+  "allies-right-2": [at(-179, 116)],
+  "legions-1": [at(-221, -97)],
+  "legions-2": [at(-209, 59)],
+  "allies-left-1": [at(9, -126)],
+  "allies-left-2": [at(-238, -9)],
+  "triarii-1": [at(235, -224)],
+  "triarii-2": [at(132, -201)],
+  "velites-3": [at(-19, 304)],
+  "horse-left": [at(70, -318)],
 };
-const sempronius = plan(1, (id) => ({ path: charge[id] }));
+const sempronius = plan(1, (id) => ({ path: charge[id] ?? [] }));
 
 /** Hannibal's camp side, the thorns by the stream, and the bank the Romans came over. */
 const CAMP = { min: v(10, 10), max: v(330, 750) }, THORNS = { min: v(400, 20), max: v(900, 120) }, BANK = { min: v(360, 200), max: v(1020, 750) };
@@ -111,13 +117,13 @@ export const trebia: Scenario = {
   date: "December 218 BC",
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  goal: { holds: 1, until: 155 },
+  goal: { holds: 1, until: 125 },
   other: { goal: { holds: 1, until: 175 }, plan: onward },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. Your Numidians have drawn the consul Sempronius out before breakfast and through an icy river, and his men are cold, wet and hungry. Your brother Mago lies hidden in the thorns beside them with two thousand picked men. It is the shortest day of the year: break them before dark, 2:35 from now, or they get away.",
+        "You are Hannibal. Your Numidians have drawn the consul Sempronius out before breakfast and through an icy river, and his men are cold, wet and hungry. Your brother Mago lies hidden in the thorns beside them with two thousand picked men. It is the shortest day of the year: break them before dark, 2:05 from now, or they get away.",
       strength: men(0), zone: { min: at(-310, -430), max: at(420, 310) }, plan: hannibal,
     },
     {

@@ -58,7 +58,12 @@ const shortest = outOfTheWood((at, to) => v(at.x + (to.x - at.x) * 0.7, at.y + (
 const DEEPER: Record<string, Vec> = { "cherusci-west-1": v(357, 290), "cherusci-west-2": v(442, 276), "marsi-1": v(1010, 257), "marsi-2": v(1131, 275) };
 
 /** Every step along the road is a step toward the Rhine. */
-const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
+export const marchOn = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
+/** Something moves among the trees. Varus halts the middle of the column and sends men of the Seventeenth to look, and everyone else marches on. */
+const HALT: Record<string, Vec[]> = {
+  "seventeen-1": [v(363, 261)], "seventeen-3": [v(568, 279)], "eighteen-2": [], "eighteen-3": [v(624, 298)], baggage: [], servants: [],
+};
+const varus = marchOn.map((o) => (o.unit in HALT ? { ...o, path: HALT[o.unit] } : o));
 
 export const teutoburg: Scenario = {
   id: "teutoburg",
@@ -66,7 +71,7 @@ export const teutoburg: Scenario = {
   date: "September AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 285 },
+  goal: { holds: 1, until: 225 },
   // Against a player, the Western Cherusci and the Marsi come a little deeper, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
   other: {
     goal: { holds: 1, until: 360 },
@@ -80,7 +85,7 @@ export const teutoburg: Scenario = {
     {
       name: "Germania", general: "Arminius",
       story:
-        "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another. Break them before night, 4:45 from now.",
+        "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another. Break them before night, 3:45 from now.",
       strength: men(0), zone: { min: v(10, 10), max: v(1290, 255) }, plan: arminius,
     },
     {
@@ -102,7 +107,7 @@ export const teutoburg: Scenario = {
     horse: { name: "Roman cavalry", leader: { name: "Vala", with: "horse" } },
     cohort: { name: "Auxiliaries" },
     seventeen: { name: "Seventeenth Legion", leader: { name: "Eggius", with: "seventeen-1" } },
-    eighteen: { name: "Eighteenth Legion", leader: { name: "Varus", with: "eighteen-2" } },
+    eighteen: { name: "Eighteenth Legion", leader: { name: "Varus", with: "eighteen-3" } },
     baggage: { name: "Baggage and families" },
     nineteen: { name: "Nineteenth Legion", leader: { name: "Ceionius", with: "nineteen-1" } },
   },

@@ -1,4 +1,4 @@
-import type { Plan, Scenario, Side, Vec } from "../shared/types.ts";
+import type { Order, Plan, Scenario, Side, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
 import { cut, deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
@@ -48,10 +48,17 @@ const HELP: Record<string, Vec> = {
   "labienus-1": v(565, 479), "labienus-2": v(558, 496), "brutus-1": v(482, 280), "brutus-2": v(605, 339), "fabius-1": v(739, 297), "fabius-2": v(539, 280),
 };
 
-/** What a player who leads the Gauls meets: the cohorts stand closer to the wall, and part of the horse goes farther out. */
-const ELSE: Record<string, Vec[]> = {
-  "labienus-1": [v(568, 478)], "labienus-2": [v(552, 498)], "brutus-1": [v(501, 312)], "brutus-2": [v(624, 309)], "fabius-1": [v(740, 301)], "fabius-2": [v(553, 282)],
-  "horse-1": [v(190, 790), v(540, 747)], "horse-2": [v(200, 743), v(481, 890)],
+/** What a player who leads the Gauls meets: some of the guards and the cohorts shift along both lines, and the horse rides round behind the last wave. */
+const AGAINST: Record<string, Partial<Order>> = {
+  "reginus-1": { path: [v(519, 491)] },
+  "reginus-3": { path: [v(626, 479)] },
+  "caninius-4": { path: [v(517, 293)] },
+  "labienus-1": { path: [v(818, 441)] },
+  "labienus-2": { path: [v(571, 493)] },
+  "brutus-2": { path: [v(433, 463)] },
+  "fabius-1": { path: [v(766, 300)] },
+  "horse-1": { path: [v(190, 790), v(540, 747)], target: "second-bows-3" },
+  "horse-2": { path: [v(168, 785), v(428, 877)], target: "third-front-2" },
 };
 
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
@@ -78,7 +85,7 @@ export const alesia: Scenario = {
   ground: groundOf("alesia", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 0, until: 420 },
   // The Gauls' good plans break through early. Sending everybody at the wall does so too, but late.
-  other: { goal: { holds: 0, until: 330 }, plan: caesar.map((o) => (ELSE[o.unit] ? { ...o, path: ELSE[o.unit] } : o)) },
+  other: { goal: { holds: 0, until: 290 }, plan: plan(0, (id) => AGAINST[id] ?? {}) },
   armies: [
     {
       name: "Rome", general: "Caesar",
@@ -89,7 +96,7 @@ export const alesia: Scenario = {
     {
       name: "Gaul", general: "Vercingetorix",
       story:
-        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 5:30 from now.",
+        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 4:50 from now.",
       strength: men(1), zone: { min: v(300, 560), max: v(1190, 890) }, plan: vercingetorix,
     },
   ],

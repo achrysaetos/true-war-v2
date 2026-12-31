@@ -1,5 +1,5 @@
 import type { Vec } from "../shared/types.ts";
-import { arminius, drawnUp, teutoburg } from "./teutoburg.ts";
+import { arminius, drawnUp, marchOn, teutoburg } from "./teutoburg.ts";
 import { redrawn, type Trial } from "./trials.ts";
 import { v } from "./drawn-up.ts";
 
@@ -16,17 +16,20 @@ export const groups: [string, RegExp][] = [
 export const trials: Trial[] = [
   { name: "Arminius's plan", wins: true, plan: arminius },
   { name: "Everyone straight ahead", wins: false, plan: fresh({ "": on(200) }) },
-  { name: "The Bructeri leave the baggage alone", wins: null, plan: plan({ "bructeri-2": go("eighteen-3") }) },
+  { name: "The Bructeri leave the baggage alone", wins: true, plan: plan({ "bructeri-2": go("eighteen-3") }) },
   { name: "The Marsi help against the Eighteenth", wins: true, plan: plan({ marsi: go("eighteen-3") }) },
-  { name: "Only the Cherusci attack", wins: null, plan: plan({ chatti: stay, bructeri: stay, marsi: stay }) },
+  { name: "The Chatti go past the horse at the Seventeenth", wins: true, plan: plan({ chatti: go("seventeen-1") }) },
+  { name: "Arminius's companions wait in the wood", wins: true, plan: plan({ companions: stay }) },
+  { name: "Only the Cherusci attack", wins: false, plan: plan({ chatti: stay, bructeri: stay, marsi: stay }) },
   { name: "Only the Chatti and the Marsi attack, at the two ends", wins: false, plan: plan({ cherusci: stay, companions: stay, youths: stay, bructeri: stay }) },
   { name: "Everyone at the head of the column", wins: null, plan: fresh({ "": go("cohort"), companions: go("seventeen-1") }) },
   { name: "Everyone at the Nineteenth", wins: null, plan: fresh({ "": go("nineteen-1") }) },
-  { name: "Everyone at the baggage", wins: true, plan: fresh({ "": go("baggage") }) },
+  { name: "Everyone at the baggage", wins: null, plan: fresh({ "": go("baggage") }) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
 
-const his = redrawn(teutoburg);
+/** New orders for part of a column that marches on. */
+const his = redrawn({ ...teutoburg, armies: [teutoburg.armies[0], { ...teutoburg.armies[1], plan: marchOn }] });
 /** A stretch of the column turned into a line toward the wood. */
 const line = (at: Vec, id: string) => ({ facing: -Math.PI / 2, ...(/seventeen|eighteen|nineteen|cohort/.test(id) && { width: 56 }) });
 /** The three parts of a legion side by side, facing the wood. */
@@ -35,7 +38,8 @@ const together = { seventeen: beside(340, 338), eighteen: beside(530, 338), nine
 
 /** For a player who leads Varus. */
 export const others: Trial[] = [
-  { name: "Varus marches on", wins: false, plan: his({}) },
+  { name: "Varus's plan", wins: false, plan: teutoburg.armies[1].plan },
+  { name: "The column marches on", wins: false, plan: marchOn },
   { name: "Everyone stands and turns to the wood", wins: null, plan: his({ "": line, baggage: stay }) },
   { name: "Everyone turns to the wood, and the Nineteenth goes for the Bructeri", wins: null, plan: his({ "": line, baggage: stay, nineteen: go("bructeri-1") }) },
   { name: "Three legions side by side, close to the head of the column", wins: true, plan: his(together) },

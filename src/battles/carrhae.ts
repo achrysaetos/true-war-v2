@@ -65,14 +65,18 @@ export const surena: Plan = drawnUp.map((o) => {
   return { ...o, start: { ...o.start, at, facing }, ...rest };
 });
 
-/** The hollow square stands. All the horse rides out: Publius at the archers on his side with his cohorts behind him, the allied horse for the camels. */
-const publius = { target: "east-front-1" };
+/** The hollow square stands. Publius rides at the archers on his side with his cohorts, his archers and the light infantry behind him, half the cohorts within go for the archers in front, and the allied horse for the camels. */
+const at = (target: string) => ({ target });
 const sallies: Record<string, Partial<Order>> = {
-  "publius-horse": publius,
-  "publius-foot-1": publius,
-  "publius-foot-2": publius,
-  "allied-horse-1": { path: [v(790, 700)], target: "camels-3" },
-  "allied-horse-2": { path: [v(500, 790), v(470, 600)], target: "camels-1" },
+  "publius-horse": at("east-front-1"),
+  "publius-foot-1": at("east-front-1"),
+  "publius-foot-2": at("east-front-1"),
+  "publius-archers": at("east-rear-2"),
+  "light-1": at("east-front-1"),
+  "light-2": at("east-front-1"),
+  "reserve-2": at("centre-front-2"),
+  "allied-horse-1": at("camels-3"),
+  "allied-horse-2": at("camels-1"),
 };
 const crassus = plan(1, (id) => sallies[id] ?? {});
 
