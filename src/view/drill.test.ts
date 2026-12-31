@@ -178,6 +178,24 @@ test("a unit that falters crumbles from the back, one that is only uneasy keeps 
   assert.ok(falters > steady * 1.5 && falters > uneasy + 5, `${falters} for ${steady} and ${uneasy}`);
 });
 
+test("men who wait stand ready and shout once the enemy is near, and not before", () => {
+  const [foot, enemy] = ["centre-5", "legions-centre-1"].map((id) => cannae.units.findIndex((u) => u.id === id)), start = recording.frames[0], middle = cannae.ground.width / 2;
+  const page = new Uint32Array(drill.people * WORDS), front = 60 + start[foot].depth / 2 + start[enemy].depth / 2, pace = 1.5, step = 0.4;
+  // the enemy comes on at a walk from 80 metres of the rules and is still coming at the end
+  const frames = Array.from({ length: 125 }, (_, k) => start.map((s, u) =>
+    u === foot ? { ...s, at: { x: middle, y: 60 }, facing: Math.PI / 2 } : u === enemy ? { ...s, at: { x: middle, y: front + 80 - k * step * pace }, facing: -Math.PI / 2, doing: "march" as const } : { ...s, doing: "gone" as const }));
+  drill.take({ step, frames, happenings: [], outcome: { winner: null, time: 50, why: "", lost: [0, 0] } });
+  drill.raise(0);
+  const busy = (metres: number): number => {
+    while (drill.tick / RATE < ((80 - metres) / pace) * cannae.scale) drill.step(STEP);
+    drill.write(page);
+    return Array.from({ length: roll[foot].count }, (_, k) => (page[(roll[foot].first + k) * WORDS + 2] >>> 8) & 255).filter((a) => a === Action.Guard || a === Action.Shout).length / roll[foot].count;
+  };
+  const [far, near] = [60, 6].map(busy);
+  assert.equal(far, 0);
+  assert.ok(near > 0.3, `${near} of them`);
+});
+
 test("riders whose charge strikes home are among the enemy at once", () => {
   const [horse, foot] = ["hasdrubal-1", "triarii-3"].map((id) => cannae.units.findIndex((u) => u.id === id)), start = recording.frames[0], facing = -Math.PI / 2, lands = 20, middle = cannae.ground.width / 2;
   // they stop as far off as the rules keep two bodies apart
