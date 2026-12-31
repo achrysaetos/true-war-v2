@@ -15,14 +15,14 @@ export const groups: [string, RegExp][] = [
 
 export const trials: Trial[] = [
   { name: "Arminius's plan", wins: true, plan: arminius },
-  { name: "Everyone straight ahead", wins: null, plan: fresh({ "": on(200) }) },
-  { name: "The Bructeri leave the baggage alone", wins: true, plan: plan({ "bructeri-2": go("eighteen-3") }) },
-  { name: "The Marsi help against the Eighteenth", wins: null, plan: plan({ marsi: go("eighteen-3") }) },
+  { name: "Everyone straight ahead", wins: false, plan: fresh({ "": on(200) }) },
+  { name: "The Bructeri leave the baggage alone", wins: null, plan: plan({ "bructeri-2": go("eighteen-3") }) },
+  { name: "The Marsi help against the Eighteenth", wins: true, plan: plan({ marsi: go("eighteen-3") }) },
   { name: "Only the Cherusci attack", wins: null, plan: plan({ chatti: stay, bructeri: stay, marsi: stay }) },
   { name: "Only the Chatti and the Marsi attack, at the two ends", wins: false, plan: plan({ cherusci: stay, companions: stay, youths: stay, bructeri: stay }) },
-  { name: "Everyone at the head of the column", wins: true, plan: fresh({ "": go("cohort"), companions: go("seventeen-1") }) },
+  { name: "Everyone at the head of the column", wins: null, plan: fresh({ "": go("cohort"), companions: go("seventeen-1") }) },
   { name: "Everyone at the Nineteenth", wins: null, plan: fresh({ "": go("nineteen-1") }) },
-  { name: "Everyone at the baggage", wins: null, plan: fresh({ "": go("baggage") }) },
+  { name: "Everyone at the baggage", wins: true, plan: fresh({ "": go("baggage") }) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
 
@@ -42,6 +42,6 @@ export const others: Trial[] = [
   { name: "The same, and the horse goes for the Chatti", wins: true, plan: his({ ...together, horse: go("chatti-1") }) },
   { name: "The same, with the auxiliaries behind the legions", wins: true, plan: his({ ...together, cohort: (at) => ({ ...line(at, "cohort"), at: v(510, 385) }) }) },
   { name: "Two short lines, one behind the other", wins: null, plan: his({ seventeen: beside(480, 338), eighteen: beside(480, 385), nineteen: beside(900, 338), cohort: (at) => ({ ...line(at, "cohort"), at: v(420, 338) }), horse: line }) },
-  { name: "Everyone into the wood", wins: false, plan: his({ "": (at) => ({ path: [v(at.x, at.y - 170)] }) }) },
+  { name: "Everyone into the wood", wins: null, plan: his({ "": (at) => ({ path: [v(at.x, at.y - 170)] }) }) },
   { name: "The column halts", wins: null, plan: his({ "": stay }) },
 ];

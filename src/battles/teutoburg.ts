@@ -50,10 +50,12 @@ const prey: Record<string, string> = {
 };
 const outOfTheWood = (arrow: (at: Vec, to: Vec) => Vec): Plan =>
   plan(0, (id, at) => ({ path: [arrow(at, placed.find((p) => p.unit.id === prey[id])!.at)], target: prey[id] }));
-/** Straight out, a little ahead of men who are marching on. */
-export const arminius = outOfTheWood((at, to) => v(to.x - 40, at.y + (to.y - at.y) * 0.4));
+/** Straight out, a little ahead of men who are marching on. Segimer goes as far as the road. */
+export const arminius = outOfTheWood((at, to) => v(to.x - 40, at.y + (to.y - at.y) * 0.4)).map((o) => (o.unit === "cherusci-east-1" ? { ...o, path: [v(528, 266)] } : o));
 /** Against a player who leads Varus: everyone by the shortest way, which gives a line that is ready its chance. */
 const shortest = outOfTheWood((at, to) => v(at.x + (to.x - at.x) * 0.7, at.y + (to.y - at.y) * 0.7));
+
+const DEEPER: Record<string, Vec> = { "cherusci-west-1": v(357, 290), "cherusci-west-2": v(442, 276), "marsi-1": v(1010, 257), "marsi-2": v(1131, 275) };
 
 /** Every step along the road is a step toward the Rhine. */
 const varus = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
@@ -64,11 +66,12 @@ export const teutoburg: Scenario = {
   date: "September AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 330 },
-  // Against a player, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
+  goal: { holds: 1, until: 360 },
+  // Against a player, the Western Cherusci and the Marsi come a little deeper, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
   other: {
     plan: shortest.map((o) =>
       /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
+      : o.unit in DEEPER ? { ...o, path: [DEEPER[o.unit]] }
       : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 30) } }
       : o),
   },

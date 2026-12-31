@@ -82,8 +82,16 @@ export const pharsalus: Scenario = {
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 420 },
-  // Against a player, Caesar keeps the last cohorts of his third line near the open side, and the middle ones a little farther back.
-  other: { plan: caesar.map((o) => (o.unit === "third-3" ? { ...o, path: [v(475, 185)] } : o.unit === "third-2" ? { ...o, path: [v(o.start.at.x, 380)] } : o)) },
+  // A player who leads Pompey has twice the men, so he has to win before evening. Against him Caesar keeps his third line back.
+  other: {
+    goal: { holds: 0, until: 420 },
+    plan: caesar.map((o) =>
+      o.unit === "centre-front-2" ? { ...o, path: [v(241, 131)] }
+      : o.unit === "right-second-1" ? { ...o, path: [v(311, 111)] }
+      : o.unit === "horse" ? { ...o, path: [v(549, 132), v(492, 354)], target: "slingers" }
+      : /right-second-2|third/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
+      : o),
+  },
   armies: [
     {
       name: "Caesar", general: "Caesar",
@@ -94,7 +102,7 @@ export const pharsalus: Scenario = {
     {
       name: "Pompey", general: "Pompey",
       story:
-        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them.",
+        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them. Break him before evening, 7:00 from now.",
       strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey,
     },
   ],
