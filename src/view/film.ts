@@ -29,6 +29,8 @@ const SHORTEST = 60, SHOWN = 0.35, LONGEST = 285;
 const NEAR = 1.1;
 /** Seconds of film before a man falls or a line gives way at which the camera is down there, and for which it stays after. */
 const EVE = 4.5, AFTER = 2.6;
+/** Battle seconds before two lines meet from which the camera watches them come on, that it stays when they have, and how fast they pass. */
+const CLOSING = 13, CLOSED = 4, TENSE = 1.3;
 /** Seconds of film that show what it did, that a blow is awaited and watched from the air, and for which a fight, two men in it or the whole field are looked at. */
 const DEED = 6, AWAITED = 3, STRUCK = 6.5, FIGHT = 8, CLOSE = 8, WIDE = 5;
 /** Seconds of film after which the whole field is seen again, and the shortest scene. */
@@ -143,7 +145,11 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
       case "strike": case "meet": case "lines": {
         // until they are there the camera waits where they will meet
         const place = foe === undefined || foe < 0 ? body(i) : between(i, foe), meeting = (t: number): Aim => place(Math.max(t, at));
-        return foe === undefined || foe < 0 ? [[seen("the blow", body(i), facing(i))]] : [[seen("the blow", meeting, facing(foe))], [seen("the blow", meeting, facing(foe), 1, 5)], [air("the blow", meeting, facing(foe), at + 5, at + 5 + 5 * AIR, [n], pair)], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", meeting, facing(foe), at + off, at + off + STRUCK * AIR, [n], pair)])];
+        if (foe === undefined || foe < 0) return [[seen("the blow", body(i), facing(i))]];
+        // the greatest meeting is awaited down there, unless they have been at it for a while
+        const fresh = !rec.events.some((e) => e.what === "contact" && e.unit === i && e.tick / tps < at - CLOSED);
+        const awaited = n.matter === "lines" && at > CLOSING && fresh ? [rise({ ...near(at - CLOSING, at + CLOSED, meeting(at).x, meeting(at).y, (takes) => takes.clash([i, foe], place, facing(foe)), [n], 40), pace: TENSE }, "the blow", place, facing(foe), STRUCK, pair)] : [];
+        return [...awaited, [seen("the blow", meeting, facing(foe))], [seen("the blow", meeting, facing(foe), 1, 5)], [air("the blow", meeting, facing(foe), at + 5, at + 5 + 5 * AIR, [n], pair)], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", meeting, facing(foe), at + off, at + off + STRUCK * AIR, [n], pair)])];
       }
       case "general": {
         const he = leaders.get(i), from = clamp(at, 7, Math.max(7, fought - 12));
@@ -173,13 +179,13 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   /** What a film is made around: a general's fall is a greater thing to see than the end that it brings, and beasts charge for the first time only once. */
   const rank = (n: Tiding): number => (n.matter === "general" ? LED : n.weight) + (n.matter === "fall" && over && ends - n.tick / tps < 25 ? 0.1 : 0) + (n.matter === "beasts" ? 0.02 : 0);
   const greatest = [...news].sort((a, b) => rank(b) - rank(a) || a.tick - b.tick);
-  // the generals' falls and the end come before everything, then the great blows, and then the rest. Within each of these every moment gets its scene before any of them gets the view from above of what it did
-  const tier = (n: Tiding): number => (n.matter === "fall" || closes(n) ? 0 : rank(n) >= GREAT ? 1 : 2);
+  // the generals' falls, the end, the first charge of beasts and the meeting of the lines come before everything, then the great blows, and then the rest. Within each of these every moment gets its scene before any of them gets the view from above of what it did
+  const tier = (n: Tiding): number => (n.matter === "fall" || n.matter === "lines" || (n.matter === "beasts" && rank(n) >= GREAT) || closes(n) ? 0 : rank(n) >= GREAT ? 1 : 2);
   for (const k of [0, 1, 2]) {
     const rises: Scene[][] = [];
     for (const n of greatest) {
       // the same men are not filmed for two pieces of news at once: the second is told over the first one's picture
-      if (tier(n) !== k || (k && kept.some((s) => s.news.some((o) => together(o, n, 8 * tps))))) continue;
+      if (tier(n) !== k || ((k || n.matter === "lines" || n.matter === "beasts") && kept.some((s) => s.news.some((o) => together(o, n, 8 * tps))))) continue;
       const way = ways(n).find((w) => fits(w.slice(0, 1)));
       if (way) keep(way.slice(0, 1)), rises.push(way.slice(1));
     }
