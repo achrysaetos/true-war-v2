@@ -9,7 +9,7 @@ import { aim, cleared, evade, inSight, nextMark, perches, refill, shy, stalk } f
 import { flee, leave, wayHome } from "./rout.ts";
 import { backUp, crowdedBy, friendAhead, screened } from "./support.ts";
 import { length } from "./trig.ts";
-import { barred, follow, gait, go, lookAt, reshape } from "./walk.ts";
+import { barred, follow, gait, go, lookAt, reshape, stride } from "./walk.ts";
 
 /** What each unit does about what it meets: its order, and the fixed reflexes, in a fixed order. */
 
@@ -272,7 +272,7 @@ function goOn(war: Battle, i: number, b: Body, shot: number, say: Say) {
   }
   const ahead = b.kind.shy ? -1 : friendAhead(war, i, b);
   if (ahead >= 0) return backUp(war, i, b, ahead);
-  if (!follow(war, b, b.unit.column && !b.formed ? war.march[b.unit.side] : b.kind.speed, true)) return false;
+  if (!follow(war, b, b.unit.column && !b.formed ? Math.min(war.march[b.unit.side], stride(war, i, b)) : stride(war, i, b), true)) return false;
   return b.left || say(gait(war, i, b), "path", shot);
 }
 

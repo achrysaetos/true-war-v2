@@ -125,13 +125,32 @@ export function lookAt(b: Body, foe: Body) {
 }
 
 export function gait(war: Battle, i: number, b: Body): Doing {
-  if (!b.kind.charge || b.run < RULES.run) return "march";
+  const runs = b.doing === "charge";
+  if (!b.kind.charge || b.run < RULES.run || (!b.kind.mounted && lined(war, i, b, runs ? 0.8 : 0.5))) return "march";
   for (const j of war.foes[i]) {
     const foe = war.bodies[j];
     if (foe.fled >= 0) continue;
-    for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (b.doing === "charge" ? 20 : 15)) return "charge";
+    for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (runs ? 30 : 15)) return "charge";
   }
   return "march";
+}
+
+/** Whether a friend stands or walks close before a unit, so that it would only run into his back. `share` is how much of the narrower front that takes. */
+function lined(war: Battle, i: number, b: Body, share: number): boolean {
+  return war.friends[i].some((j) => {
+    const f = war.bodies[j];
+    if (f.fled >= 0 || f.kind.shy || f.kind.mounted || f.fx * b.fx + f.fy * b.fy < 0.6) return false;
+    const [ahead, left] = seenBy(b, f);
+    return ahead > 1 && b.halfWidth + f.halfWidth - Math.abs(left) > share * Math.min(b.halfWidth, f.halfWidth);
+  });
+}
+
+/** How fast a unit goes for its enemy or along its arrow. Foot walks, to keep its line, and runs only at the end or to help friends who fight. */
+export function stride(war: Battle, i: number, b: Body): number {
+  const { speed, mounted, shy, charge, beast } = b.kind;
+  const { walks, charges } = RULES.foot;
+  if (mounted || shy || beast || !charge) return speed;
+  return speed * (gait(war, i, b) === "charge" ? charges : b.because === "path" || b.because === "target" ? walks : 1);
 }
 
 /** Turns a unit towards the way it wants to face, as fast as it can. */
