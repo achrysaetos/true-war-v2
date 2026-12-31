@@ -153,17 +153,6 @@ function lined(war: Battle, i: number, b: Body, share: number): boolean {
   });
 }
 
-/** How fast a unit goes for its enemy or along its arrow. Near the enemy foot walks, to keep its line, and runs only at the end or to help friends who fight. */
-export function stride(war: Battle, i: number, b: Body): number {
-  const { speed, mounted, shy, charge, beast } = b.kind;
-  const { walks, near, charges } = RULES.foot;
-  if (mounted || shy || beast || !charge) return speed;
-  if (gait(war, i, b) === "charge") return speed * charges;
-  if (b.because !== "path" && b.because !== "target") return speed;
-  const [foe] = war.closest(b, war.sides[1 - b.unit.side], (f) => gapTo(f, b.x, b.y), near);
-  return foe < 0 ? speed : speed * walks;
-}
-
 /** Turns a unit towards the way it wants to face, as fast as it can. */
 function turn(b: Body) {
   const across = b.fx * b.wy - b.fy * b.wx;
