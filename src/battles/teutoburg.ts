@@ -52,19 +52,20 @@ const outOfTheWood = (arrow: (at: Vec, to: Vec) => Vec): Plan =>
   plan(0, (id, at) => ({ path: [arrow(at, placed.find((p) => p.unit.id === prey[id])!.at)], target: prey[id] }));
 /** Straight out, a little ahead of men who are marching on. Segimer goes as far as the road. */
 export const arminius = outOfTheWood((at, to) => v(to.x - 40, at.y + (to.y - at.y) * 0.4)).map((o) => (o.unit === "cherusci-east-1" ? { ...o, path: [v(528, 266)] } : o));
-/** What a player who leads Varus meets: the Cherusci and Arminius fall on the middle of the column by the shortest way, and the young men and the Marsi stay near the trees, half the Chatti wait in them, and the other half go for the rear. */
+/** What a player who leads Varus meets: the Cherusci and Arminius fall on the middle of the column by the shortest way, the young men come out more slowly, half the Chatti wait among the trees with half the Bructeri and the Marsi until the column is held, and the other half go for its rear. */
 const AGAINST: Record<string, Partial<Order>> = {
   companions: { path: [v(487, 285)], target: "seventeen-3" },
   "cherusci-west-1": { path: [v(360, 201)] },
   "cherusci-west-2": { path: [v(461, 297)], target: "seventeen-2" },
   "cherusci-east-1": { path: [v(571, 287)], target: "eighteen-1" },
   "cherusci-east-2": { path: [v(631, 287)], target: "eighteen-2" },
-  "youths-1": { path: [v(339, 248)] },
-  "youths-2": { path: [v(509, 203)] },
+  "youths-1": { path: [v(315, 292)] },
+  "youths-2": { path: [v(474, 284)], target: "seventeen-2" },
   "chatti-2": { path: [v(212, 218)], target: "nineteen-3" },
-  "bructeri-1": { path: [v(729, 265)], target: "seventeen-3" },
+  "bructeri-1": { path: [v(728, 257)], target: "seventeen-3" },
   "bructeri-2": { target: "eighteen-3" },
-  "marsi-1": { path: [v(1052, 102)] },
+  "marsi-1": { path: [v(897, 84)], target: "seventeen-1" },
+  "marsi-2": { target: "servants" },
 };
 
 /** Every step along the road is a step toward the Rhine. */
