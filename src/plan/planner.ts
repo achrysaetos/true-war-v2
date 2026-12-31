@@ -63,8 +63,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const arms = kinds.size === 1 && kind && !name.toLowerCase().includes(kind) ? kind : "men";
     const leader = scenario.groups?.[unitOf(id).group ?? ""]?.leader;
     const under = leader && all.includes(leader.with) && !name.includes(leader.name) ? ` under ${leader.name}` : "";
-    const worth = [...new Set(all.flatMap((one) => unitOf(one).worth ?? []))].map((w) => `, ${w}`).join("");
-    return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}${worth}` };
+    return { side: unitOf(id).side, name, about: `${men.toLocaleString("en")} ${arms}${under}` };
   };
   const when = (time: number) => `${midway ? "at" : "after"} ${clock(time)}`;
   /** The same people inside a sentence. */

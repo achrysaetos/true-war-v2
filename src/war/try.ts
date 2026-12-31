@@ -9,6 +9,7 @@ const first = (...ids: string[]) => (roll: Roll) => [...ids, ...Object.keys(roll
 const ways: Record<string, (roll: Roll) => string[]> = {
   "nobody takes new men": () => [],
   "the weakest first": first(),
+  "the strongest first": (roll) => first()(roll).reverse(),
   ...Object.fromEntries(Object.entries(war.bodies).map(([id, name]) => [`${name} first`, first(id)])),
 };
 /** In every battle he leads the army of the war, which at Zama is the other one. */
