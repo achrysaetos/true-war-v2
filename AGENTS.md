@@ -47,6 +47,7 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
 - `dev` holds tools run by hand, each explained at its top. They open their browser with `dev/browser.mjs`.
 - Pages are built with `element` and `svg` in `src/app/dom.ts`. Places on the plane are added, turned and measured in `src/plan/geometry.ts`.
 - Tests sit beside the code as `NAME.test.ts`.
+- `src/app/credits.ts` names what came from others: heights, rivers, fonts. Whatever else is taken in needs a line there. Its page is `#credits`.
 
 ## What comes over from version 1
 
