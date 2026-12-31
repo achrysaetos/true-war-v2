@@ -37,25 +37,20 @@ const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, 
 
 /** Where the middle of both lines is. */
 export const MIDDLE = 163;
-/** The two thin tribes follow a little behind, and the wings draw apart as they go, so that they strike the King's weaker men before his best ones have broken the middle. */
+/** The two thin tribes follow a little behind and the ends of the line go a little ahead, so that the wings strike the King's weaker men before his best ones have broken the middle. */
 const miltiades = march(0, {
-  plataeans: [[-641, -700], [-566, -83]],
-  "outer-left": [[-429, -449], [-524, -30]],
-  "inner-left": [[-179, -525], [-273, -269]],
-  leontis: [[-73, -603], [196, -148]],
-  antiochis: [[310, -585], [112, -226]],
-  "inner-right": [[503, -703], [488, -105]],
-  "outer-right": [[768, -481], [686, -21]],
+  plataeans: [[-583, -109]],
+  "outer-left": [[-424, -15]],
+  "inner-left": [[-183, -203]],
+  leontis: [[151, -211]],
+  antiochis: [[360, -6]],
+  "inner-right": [[508, -88]],
+  "outer-right": [[730, 162]],
 }, {
-  plataeans: [-555, -1566], "outer-left": [-343, -1663], "inner-left": [-93, -1692],
-  leontis: [-64, -1711], antiochis: [299, -1743],
-  "inner-right": [489, -1668], "outer-right": [712, -1495],
+  plataeans: [-560, -1592], "outer-left": [-387, -1592], leontis: [53, -1730], antiochis: [273, -1730], "outer-right": [713, -1592],
 });
 /** The line stands in its place and shoots, and the best men draw the thin middle in, a few steps back once it strikes them. */
-const datis = march(1, { sacae: [[-12, -213]], persians: [[196, -148]] }, {
-  "outer-inland": [-506, -212], "inner-inland": [-289, -183], sacae: [-15, -163],
-  persians: [193, -195], "inner-sea": [443, -166], "outer-sea": [694, -159], horse: [1010, 1174],
-});
+const datis = march(1, { sacae: [[-15, -120]], persians: [[215, -120]] });
 
 export const marathon: Scenario = {
   id: "marathon",

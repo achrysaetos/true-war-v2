@@ -38,49 +38,38 @@ const armies: Division[] = [
 ];
 const { units, plan } = deploy(armies, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF });
 
-/** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
-const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}) =>
-  plan(side, (id) => ({ path: ways[id].map((p) => at(...p)), ...(id in posts && { at: at(...posts[id]) }) }));
+/** Everyone where he stands, sent along the path of his unit. */
+const march = (side: Side, ways: Record<string, Place[]>) => plan(side, (id) => ({ path: ways[id].map((p) => at(...p)) }));
 
 /** The Spartans stand under the arrows until the Persians are close, and the other half of the army marches to join them. */
 const pausanias = march(0, {
   tegeans: [],
   perioikoi: [],
   spartans: [],
-  amompharetus: [[844, -1251]],
+  amompharetus: [[838, -1208]],
   "helots-west": [],
   "helots-east": [],
-  "athenians-left": [[20, -1191]],
-  "athenians-right": [[406, -1073]],
-  archers: [[351, -1185]],
-  "corinthians-left": [[96, -1158], [366, -996]],
-  "corinthians-right": [[184, -1188], [436, -973]],
-  megarians: [[-520, -593], [-424, -275]],
-}, {
-  tegeans: [520, -1102], perioikoi: [591, -1123], spartans: [737, -1127], amompharetus: [748, -955],
-  "helots-west": [559, -1177], "helots-east": [731, -1184],
-  "athenians-left": [-483, -530], "athenians-right": [-345, -582], archers: [-421, -598],
-  "corinthians-left": [-983, -1068], "corinthians-right": [-890, -1213], megarians: [-1134, -974],
+  "athenians-left": [[3, -1170]],
+  "athenians-right": [[401, -1036]],
+  archers: [[326, -1187]],
+  "corinthians-left": [[68, -1142], [407, -1041]],
+  "corinthians-right": [[187, -1179], [437, -975]],
+  megarians: [[-565, -584], [-418, -273]],
 });
 /** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
 const gathered = march(0, {
-  tegeans: [[532, -1050]],
-  perioikoi: [[471, -1382]],
-  spartans: [[899, -1317]],
-  amompharetus: [[969, -1076]],
-  "helots-west": [[681, -598]],
-  "helots-east": [[471, -1241]],
-  "athenians-left": [[460, -903]],
-  "athenians-right": [[312, -1186]],
-  archers: [[394, -988]],
-  "corinthians-left": [[313, -1063], [744, -731]],
-  "corinthians-right": [[63, -1261], [405, -705]],
-  megarians: [[-404, -931], [379, -1215]],
-}, {
-  tegeans: [487, -1186], perioikoi: [547, -1138], spartans: [721, -1061], amompharetus: [737, -945],
-  "helots-west": [605, -1238], "helots-east": [774, -1203],
-  "athenians-left": [-442, -523], "athenians-right": [-323, -569], archers: [-385, -640],
-  "corinthians-left": [-1061, -1045], "corinthians-right": [-895, -1228], megarians: [-1130, -960],
+  tegeans: [[500, -1044]],
+  perioikoi: [[440, -1358]],
+  spartans: [[896, -1292]],
+  amompharetus: [[947, -1088]],
+  "helots-west": [[709, -626]],
+  "helots-east": [[496, -1250]],
+  "athenians-left": [[444, -881]],
+  "athenians-right": [[335, -1173]],
+  archers: [[373, -993]],
+  "corinthians-left": [[336, -1071], [753, -712]],
+  "corinthians-right": [[64, -1240], [411, -683]],
+  megarians: [[-424, -913], [354, -1224]],
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = march(1, {
