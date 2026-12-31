@@ -38,53 +38,59 @@ const armies: Division[] = [
 ];
 const { units, plan } = deploy(armies, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF });
 
-/** Everyone where he stands, sent along the path of his unit. */
-const march = (side: Side, ways: Record<string, Place[]>) => plan(side, (id) => ({ path: ways[id].map((p) => at(...p)) }));
+/** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
+const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}) =>
+  plan(side, (id) => ({ path: ways[id].map((p) => at(...p)), ...(id in posts && { at: at(...posts[id]) }) }));
 
 /** The Spartans stand under the arrows until the Persians are close, and the other half of the army marches to join them. */
 const pausanias = march(0, {
   tegeans: [],
   perioikoi: [],
   spartans: [],
-  amompharetus: [[837, -1138]],
+  amompharetus: [[838, -1208]],
   "helots-west": [],
   "helots-east": [],
-  "athenians-left": [[338, -1066]],
-  "athenians-right": [[418, -1066]],
-  archers: [[340, -1140]],
-  "corinthians-left": [[100, -1190], [360, -1000]],
-  "corinthians-right": [[200, -1190], [450, -1000]],
-  megarians: [[-420, -760], [-300, -500]],
+  "athenians-left": [[3, -1170]],
+  "athenians-right": [[401, -1036]],
+  archers: [[326, -1187]],
+  "corinthians-left": [[68, -1142], [407, -1041]],
+  "corinthians-right": [[187, -1179], [437, -975]],
+  megarians: [[-565, -584], [-418, -273]],
 });
 /** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
 const gathered = march(0, {
-  tegeans: [[528, -1179]],
-  perioikoi: [[631, -1179]],
-  spartans: [[773, -1179]],
-  amompharetus: [[838, -1189]],
-  "helots-west": [[621, -1229]],
-  "helots-east": [[728, -1229]],
-  "athenians-left": [[214, -1132]],
-  "athenians-right": [[294, -1132]],
-  archers: [[254, -1192]],
-  "corinthians-left": [[100, -1190], [394, -1002]],
-  "corinthians-right": [[200, -1190], [484, -1002]],
-  megarians: [[-300, -1100], [300, -1050]],
+  tegeans: [[532, -1050]],
+  perioikoi: [[471, -1382]],
+  spartans: [[899, -1317]],
+  amompharetus: [[969, -1076]],
+  "helots-west": [[681, -598]],
+  "helots-east": [[471, -1241]],
+  "athenians-left": [[460, -903]],
+  "athenians-right": [[312, -1186]],
+  archers: [[394, -988]],
+  "corinthians-left": [[313, -1063], [744, -731]],
+  "corinthians-right": [[63, -1261], [405, -705]],
+  megarians: [[-404, -931], [379, -1215]],
+}, {
+  tegeans: [487, -1186], perioikoi: [547, -1138], spartans: [721, -1061], amompharetus: [737, -945],
+  "helots-west": [605, -1238], "helots-east": [774, -1203],
+  "athenians-left": [-442, -523], "athenians-right": [-323, -569], archers: [-385, -640],
+  "corinthians-left": [-1061, -1045], "corinthians-right": [-895, -1228], megarians: [-1130, -960],
 });
 /** After the Greeks, who are running away. The Persians first, everyone else as he can, and Artabazus not at all. The Thebans push on between the Athenians and the Spartans. */
 const mardonius = march(1, {
-  "persians-west": [[487, -1010]],
-  picked: [[628, -840]],
-  "persians-east": [[769, -1010]],
-  "persian-horse": [[850, -700], [960, -1000], [860, -1180]],
-  "saka-horse": [[790, -640], [900, -940], [800, -1120]],
-  "medes-left": [[373, -920]],
-  "medes-right": [[228, -920]],
-  artabazus: [[330, 120]],
+  "persians-west": [[670, -1325]],
+  picked: [[597, -1006]],
+  "persians-east": [[728, -1136]],
+  "persian-horse": [[616, -855], [726, -1155], [626, -1335]],
+  "saka-horse": [[897, -711], [1007, -1011], [913, -1087]],
+  "medes-left": [[449, -381]],
+  "medes-right": [[-130, -715]],
+  artabazus: [[399, 116]],
   "thebans-left": [[-250, -520], [100, -800], [330, -1040]],
-  "thebans-right": [[-340, -550], [10, -830], [240, -1070]],
-  northerners: [[-360, -230]],
-  "theban-horse": [[-560, -300], [-800, -700]],
+  "thebans-right": [[-364, -543], [-14, -823], [216, -1063]],
+  northerners: [[-326, -239]],
+  "theban-horse": [[-561, -284], [-800, -700]],
 });
 
 /** The Greeks are cut in two, Spartans here and Athenians there, and each half has half of the Persian army before it. */
@@ -96,7 +102,7 @@ export const plataea: Scenario = {
   title: "Plataea",
   date: "479 BC",
   scale: SCALE,
-  other: { plan: gathered },
+  other: { goal: { holds: 0, until: 330 }, plan: gathered },
   ground: groundOf("plataea", SCALE, (SIZE.x * HALF) / SCALE, (SIZE.y * HALF) / SCALE, { x: (CORNER.x + SIZE.x / 2) * HALF, y: (CORNER.y + SIZE.y / 2) * HALF }),
   armies: [
     {

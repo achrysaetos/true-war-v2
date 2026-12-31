@@ -34,34 +34,34 @@ const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, 
 
 /** All the weight on the left, against the king himself, with the Sacred Band beside it. The horse opens the battle and comes back to the column's open flank. The right hangs back in steps, each part farther than the last. */
 const epaminondas = march(0, {
-  horse: [[250, -20], [430, 60]],
-  thebans: [[228, -190]],
-  band: [[300, -190]],
+  horse: [[315, 8], [495, 88]],
+  thebans: [[249, -191]],
+  band: [[307, -169]],
   near: [],
   far: [],
-}, { band: [338, 134], near: [188, 230], far: [18, 368] });
-/** For a player who leads Sparta: the horse first beats the king's horse, which stands in front of his line, and then waits beside the column. Left alone, that horse stood in the column's way or rode out as a metre more or less decided, and an army that only stood often won. The Sacred Band goes wide round the king's flank, and the nearer Boeotians stand forward beside the column. */
+}, { band: [339, 121], near: [188, 230], far: [18, 368] });
+/** For a player who leads Sparta: the horse first beats the king's horse, which stands in front of his line, and then waits beside the column. Left alone, that horse stood in the column's way or rode out as a metre more or less decided, and an army that only stood often won. The Sacred Band and the nearer Boeotians guard the two sides of the column. */
 const together = march(0, {
-  horse: [[264, -83], [384, 75]],
-  thebans: [[252, -65]],
-  band: [[464, -65]],
-  near: [[175, 151]],
+  horse: [[485, 248], [452, -79]],
+  thebans: [],
+  band: [],
+  near: [],
   far: [],
-}, { band: [337, 192], near: [171, 215], far: [18, 255] });
+}, { thebans: [211, 175], band: [449, 226], near: [228, 270], far: [20, 387], horse: [297, 116] });
 
 /** The three regiments close on the column, the first reaching round its flank, while the unwilling allies hang back and their horse rides at the far end of the enemy line. */
 const cleombrotus = march(1, {
   "laconian-horse": [],
-  "first-mora": [[391, -60], [397, 107], [310, 130]],
-  king: [[255, 112]],
-  morai: [[239, 78]],
-  "allies-right-1": [[-50, 70]],
-  "allies-right-2": [[75, 90]],
-  "allies-left-1": [[-302, 70]],
-  "allies-left-2": [[-176, 70]],
-  "allied-horse": [[-420, 200], [-200, 380], [30, 330]],
-  hired: [[-470, 200]],
-  phocians: [[-500, 130]],
+  "first-mora": [[300, 139], [324, 128], [311, 226]],
+  king: [[204, 163]],
+  morai: [[160, 223]],
+  "allies-right-1": [[-10, 76]],
+  "allies-right-2": [[14, 170]],
+  "allies-left-1": [[-195, 118]],
+  "allies-left-2": [[-141, 88]],
+  "allied-horse": [[-397, 165], [-200, 294], [-61, 321]],
+  hired: [[-479, 93]],
+  phocians: [[-549, 147]],
 });
 
 export const leuctra: Scenario = {
@@ -69,7 +69,7 @@ export const leuctra: Scenario = {
   title: "Leuctra",
   date: "371 BC",
   scale: SCALE,
-  other: { plan: together },
+  other: { goal: { holds: 0, until: 330 }, plan: together },
   ground: groundOf("leuctra", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
     {

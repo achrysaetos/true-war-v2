@@ -31,23 +31,26 @@ const armies: Division[] = [
 ];
 const { units, plan } = deploy(armies, SCALE, CORNER);
 
-/** Everyone where he stands, or `back` behind it, sent along the path his unit's id picks. */
-const march = (side: Side, order: (id: string, x: number) => { way: Place[]; back?: number }) =>
-  plan(side, (id, { x, y }) => {
-    const { way, back = 0 } = order(id, x * SCALE + CORNER.x);
-    return { at: { x, y: y - back / SCALE }, path: way.map((p) => at(...p)) };
-  });
+/** Everyone where he stands, or at a `post` of his own, sent along the path of his unit. */
+const march = (side: Side, ways: Record<string, Place[]>, posts: Record<string, Place> = {}) =>
+  plan(side, (id) => ({ path: (ways[id] ?? []).map((p) => at(...p)), ...(id in posts && { at: at(...posts[id]) }) }));
 
 /** Where the middle of both lines is. */
 export const MIDDLE = 163;
-/** The two thin tribes follow a little behind, and the ends of the line go a little ahead. The wings bear outward, past the best men of the King, so that both strike his weaker ones together. */
-const miltiades = march(0, (id, x) => {
-  if (id === "leontis" || id === "antiochis") return { way: [[x, -600], [x, -170]], back: 90 };
-  const aim = x + Math.sign(x - MIDDLE) * 26;
-  return { way: [[aim, -600], [aim, -120]], back: id.startsWith("inner") ? 0 : -47 };
+/** The two thin tribes follow a little behind and the ends of the line go a little ahead, so that the wings strike the King's weaker men before his best ones have broken the middle. */
+const miltiades = march(0, {
+  plataeans: [[-583, -109]],
+  "outer-left": [[-424, -15]],
+  "inner-left": [[-183, -203]],
+  leontis: [[151, -211]],
+  antiochis: [[360, -6]],
+  "inner-right": [[508, -88]],
+  "outer-right": [[730, 162]],
+}, {
+  plataeans: [-560, -1592], "outer-left": [-387, -1592], leontis: [53, -1730], antiochis: [273, -1730], "outer-right": [713, -1592],
 });
-/** The line stands in its place and shoots. */
-const datis = march(1, () => ({ way: [] }));
+/** The line stands in its place and shoots, and the best men draw the thin middle in, a few steps back once it strikes them. */
+const datis = march(1, { sacae: [[-15, -120]], persians: [[215, -120]] });
 
 export const marathon: Scenario = {
   id: "marathon",
