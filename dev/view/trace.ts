@@ -36,9 +36,9 @@ const awaited = (at: number): boolean => director.scenes.some((s) => s.news.leng
 /** What is hit and hurt in five seconds within some metres of a place. */
 const heat = (at: number, x: number, y: number, reach: number): number => told.fights.slice(Math.max(0, Math.floor(at) - 2), Math.floor(at) + 3).flatMap((s) => s ?? []).reduce((n, c) => n + (Math.min(Math.hypot(c.x - x, c.y - y), Math.hypot(c.source[0] - x, c.source[1] - y)) < reach ? c.blows + 0.25 * c.struck + 1.5 * c.hurt : 0), 0);
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
-/** What a viewer must have seen: who decides the end, a general's fall, and the first charge of an army's beasts and chariots, any of them. */
+/** What a viewer must have seen: who decides the end, or anyone of an army that lasts until evening, a general's fall, and the first charge of an army's beasts and chariots, any of them. */
 const { scale } = scenario, promised = [
-  ...news.filter((n) => n.matter === "end" || n.matter === "evening").map((n) => ({ at: n.tick / 10, units: [n.unit], what: `the end, by ${scenario.units[n.unit].id},` })),
+  ...news.filter((n) => n.matter === "end" || n.matter === "evening").map((n) => ({ at: n.tick / 10, units: n.matter === "evening" ? scenario.units.flatMap((u, i) => (u.side === scenario.units[n.unit].side ? [i] : [])) : [n.unit], what: `the end, by ${scenario.units[n.unit].id},` })),
   ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, units: [f.unit], what: `the fall of ${f.name}` })),
   ...["elephants", "chariots"].flatMap((kind) => [0, 1].flatMap((side) => {
     const first = course.happenings.find((h) => (h.kind === "contact" || h.kind === "charge") && h.foe >= 0 && scenario.units[h.unit].kind === kind && scenario.units[h.unit].side === side);
