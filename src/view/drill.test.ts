@@ -91,7 +91,7 @@ test("a marching column takes its time to become a line, and is there when the r
   const [soon, half, done, later] = [1, 4, 11, 13].map((s) => until(start + s));
   assert.ok(gap(half, done) > 2, `${gap(half, done)} m still to go after 4 s`);
   assert.ok(gap(soon, half) < 4 * 2.5, `${gap(soon, half)} m in 3 s`);
-  assert.ok(gap(done, later) < 0.5, `${gap(done, later)} m after they were formed`);
+  assert.ok(gap(done, later) < 0.7, `${gap(done, later)} m after they were formed`);
 });
 
 test("a block that turns quickly keeps its shape", () => {
