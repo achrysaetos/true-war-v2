@@ -180,11 +180,11 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
         if (once(title)) add(s, "beasts", [i, k], rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : BACK, title);
       }
     }
-    if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe)) {
+    if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe) && ![h.unit, h.foe].some((u) => units[u].kind === "engines")) {
       // foot that comes up long after the rest have met changes the battle
       const late = [me, foe].find((c) => !engaged.has(c.division));
       if (late && s > began + LATE && once("late")) {
-        // engines and men who stood where they were have reached nobody
+        // men who stood where they were have reached nobody
         const [i, k] = late === me ? [h.unit, h.foe] : [h.foe, h.unit], came = (unit: number): number => Math.hypot(...(["x", "y"] as const).map((o) => course.frames[Math.round(h.time / course.step)][unit].at[o] - course.frames[0][unit].at[o])), stood = came(i) < POSTED && came(k) > POSTED;
         const [comes, stands] = (stood ? [cards[k], late] : [late, cards[k]]).map((c) => divisions[c.division]);
         add(s, "strike", stood ? [k, i] : [i, k], SIDE, `${named(comes)} ${verb(comes.name, "reach")} ${named(stands)}`);
@@ -290,7 +290,8 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
   if (winner !== null && broke(course.outcome)) add(time * K, "end", [deciding(1 - winner)], END, `${armyOf(name)} ${/ and |s$/.test(name) && !/^The army/.test(name) ? "have" : "has"} broken`);
   else if (winner !== null) add(time * K, "evening", [holding(winner)], END, why.replace(/\.$/, ""));
   for (const n of lesser) if (n.tick < (over - LAST) * tps && found.every((o) => Math.abs(o.tick - n.tick) >= QUIET * tps)) found.push(n);
-  return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick);
+  // what is told once is not told again in the same words
+  return found.filter((n) => n.tick <= Math.round(over * tps)).sort((a, b) => a.tick - b.tick).filter((n, i, all) => all.findIndex((o) => o.title === n.title) === i);
 
   /** The unit whose end is the end of its army: its general's, if he falls as it gives up, or else the last to break before that. */
   function deciding(side: number): number {
