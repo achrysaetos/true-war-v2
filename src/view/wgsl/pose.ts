@@ -350,6 +350,15 @@ fn struck(p0: Pose, t: f32, info: u32, way: vec2f, s0: f32) -> Pose {
   return p;
 }
 
+/** A long wait: the shield set down before him with a hand on its rim, the weapon at rest, a look past the man in front now and then. */
+fn waiting(p0: Pose, w: u32, long: bool, s0: f32, s1: f32, s2: f32) -> Pose {
+  var p = p0; let clock = F.sway / (5.0 + 4.0 * s1) + s0 * 100.0; let t = fract(clock); let pick = hash1(u32(floor(clock)) * 31u + u32(s2 * 9999.0));
+  let peer = ramp(0.0, 0.15, t) * (1.0 - ramp(0.45, 0.65, t)) * select(0.0, 1.0, pick < 0.45); let side = select(-1.0, 1.0, s0 > 0.5);
+  p.shield = vec3f(-0.13 - 0.05 * s1, 0.30, select(-0.66, -0.72, long)); p.shieldTurn = 0.10 + 0.25 * s2; p.shieldTip = 0.10;
+  p.lean += 0.05 + 0.05 * s1; p.hip.x += 0.06 * side * peer; p.hip.z += 0.012 * peer; p.tilt += 0.09 * side * peer; p.look = mix(p.look, vec2f(-0.15 * side, -0.05), peer);
+  return p;
+}
+
 /** Knees bent behind the board while missiles come in. */
 fn crouched(p0: Pose, long: bool, s0: f32) -> Pose {
   var p = p0; p.hip.z -= select(0.16, 0.22, long); p.hip.y -= 0.03; p.lean = 0.34 + 0.10 * s0; p.look.y = 0.10; p.footL.y += 0.05; p.footR.y -= 0.06; p.heel.y = 0.55;
@@ -565,6 +574,7 @@ fn poseMan(i: u32, slot: u32) {
     }
   }
   let action = (P.flags >> 8u) & 255u; let held = P.mood.w;
+  if (!mounted && action == 0u && w <= DART && v < 0.1 && s1 < 0.7) { p = blendPose(p, waiting(p, w, long, s0, s1, s2), ramp(5.0 + 9.0 * s0, 7.0 + 9.0 * s0, held)); }
   if (!mounted && action == 25u) { p = blendPose(p, crouched(p, long, s0), ramp(0.0, 0.35, held)); }
   if (!mounted && P.fallen < 0.0 && action == 30u) {
     p = blendPose(p, climbing(p, F.time * 0.75 + s0, s1), ramp(0.0, 0.25, held));

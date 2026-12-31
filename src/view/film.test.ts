@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cannae } from "../battles/cannae.ts";
 import { hydaspes } from "../battles/hydaspes.ts";
+import { thermopylae } from "../battles/thermopylae.ts";
 import { simulate } from "../rules/simulate.ts";
 import type { Scenario } from "../shared/types.ts";
 import { Camera } from "./camera.ts";
@@ -24,7 +25,7 @@ const filmOf = async (battle: Scenario): Promise<readonly Scene[]> => {
   muster.dispose();
   return scenes;
 };
-const films = await Promise.all([cannae, hydaspes].map(filmOf));
+const films = await Promise.all([cannae, hydaspes, thermopylae].map(filmOf));
 
 test("the camera is among the men before a general falls or an army breaks, and rises only afterwards", () => {
   const [film] = films;
@@ -33,6 +34,11 @@ test("the camera is among the men before a general falls or an army breaks, and 
     assert.ok(film[at].spot.distance < 40, `${matter} from ${film[at].spot.distance} m`);
     assert.ok(film[at].from < tick && film[at].to > tick, `${matter} at ${tick} s, seen from ${film[at].from} to ${film[at].to} s`);
   }
+});
+
+test("the camera is there before the lines meet, and stays until they have", () => {
+  const [, , film] = films, there = film.find((s) => s.news.some((n) => n.matter === "lines"))!, tick = there.news.find((n) => n.matter === "lines")!.tick / 10;
+  assert.ok(there.spot.distance < 60 && there.from < tick - 10 && there.to > tick, `at ${tick} s, seen from ${there.from} to ${there.to} s, ${there.spot.distance} m`);
 });
 
 test("scenes follow each other and leave the camera time to fly", () => {
