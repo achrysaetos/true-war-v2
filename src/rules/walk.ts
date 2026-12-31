@@ -153,17 +153,6 @@ function lined(war: Battle, i: number, b: Body, share: number): boolean {
   });
 }
 
-/** How fast a unit goes for its enemy or along its arrow. Near the enemy foot walks, to keep its line, and runs only at the end or to help friends who fight. */
-export function stride(war: Battle, i: number, b: Body): number {
-  const { speed, mounted, shy, charge, beast } = b.kind;
-  const { walks, near, charges } = RULES.foot;
-  if (mounted || shy || beast || !charge) return speed;
-  if (gait(war, i, b) === "charge") return speed * charges;
-  if (b.because !== "path" && b.because !== "target") return speed;
-  const [foe] = war.closest(b, war.sides[1 - b.unit.side], (f) => gapTo(f, b.x, b.y), near);
-  return foe < 0 ? speed : speed * walks;
-}
-
 /** Turns a unit towards the way it wants to face, as fast as it can. */
 function turn(b: Body) {
   const across = b.fx * b.wy - b.fy * b.wx;
@@ -196,8 +185,14 @@ export function march(war: Battle) {
     shift(war, b, b.vx * TICK * pace, b.vy * TICK * pace);
     const moved = length(b.x - ox, b.y - oy);
     b.run += moved;
-    if ((b.doing === "march" || b.doing === "charge") && moved < wish * 0.05) b.stuck += TICK;
+    const goes = b.doing === "march" || b.doing === "charge";
+    if (goes && moved < wish * 0.05) b.stuck += TICK;
     else b.stuck = 0;
+    // Nor does it get anywhere if it only slides to and fro along a bank.
+    if (b.fled >= 0) continue;
+    if (goes && war.time - b.got.time < 3) continue;
+    if (goes && war.time - b.got.time < 3 + 2 * TICK && length(b.x - b.got.x, b.y - b.got.y) < 1) b.stuck = 3;
+    b.got = { x: b.x, y: b.y, time: war.time };
   }
 }
 
