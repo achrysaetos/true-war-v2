@@ -4,4 +4,4 @@ import { trebia } from "./trebia.ts";
 import { others, trials } from "./trebia.plans.ts";
 
 check(trebia, trials, { "Hannibal's plan": trebia.armies[0].plan });
-check(led(trebia, 1), others, { "the allies on both wings": others.find((t) => t.name === "The allies go out to meet his cavalry on both wings")!.plan });
+check(led(trebia, 1), others, { "the allies on both wings": others.find((t) => t.name === "The allies go out to meet his horse on both wings")!.plan });

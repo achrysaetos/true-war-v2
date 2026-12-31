@@ -132,6 +132,7 @@ export class Drill {
       b.front = [];
       b.broke = b.left = Infinity;
       b.cheers = b.drives = -1;
+      b.chased = -Infinity;
       b.slotted = t;
       b.formed = -Infinity;
       b.settled = false;
@@ -242,7 +243,9 @@ export class Drill {
         now[u] = { ...s, at: { x: s.at.x + vx * (t - b.left), y: s.at.y + vy * (t - b.left) } };
       }
       if (b.broke < Infinity) return this.run(b, s, vx, vy, t);
-      const wins = this.won?.side === b.side ? t - this.won.at - hash(b.first) * HEARS : -1;
+      // whoever goes after the beaten cheers once he has stopped
+      if (s.because === "over" && s.doing === "pursue") b.chased = t;
+      const wins = this.won?.side === b.side && b.chased !== t ? Math.min(t - this.won.at - hash(b.first) * HEARS, t - b.chased) : -1;
       const troubled = trouble(s.morale) > 0, low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
       this.ranks.dress(u, now, (b.drives > t || s.doing === "charge" ? b.manner.run : Math.max(HEAVE, b.manner.run * CLOSES)) * this.dt, b.drives > t);
       if (b.settled && same && !troubled && wins < 0 && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
@@ -265,7 +268,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. `wins` is for how many seconds they have known that the battle is won, and `beaten` where those run whom they watch leave. */
   private keep(b: Body, s: UnitState, ux: number, uy: number, t: number, out: number, wins: number, beaten: Vec | undefined): void {
-    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t, chases = s.doing === "pursue" && m.mounted && !m.drives;
+    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t, chases = s.doing === "pursue" && (m.mounted || s.because === "over") && !m.drives;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     const brisk = (company: number): number => (forming ? (t < b.formed + company * AFTER ? 0 : m.walk * BRISK) : run), there = this.ranks.march(b, s, ux, uy, brisk, t, this.dt);

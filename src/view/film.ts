@@ -33,6 +33,10 @@ const EVE = 4.5, AFTER = 2.6;
 const DEED = 6, AWAITED = 3, STRUCK = 6.5, FIGHT = 8, CLOSE = 8, WIDE = 5;
 /** Seconds of film after which the whole field is seen again, and the shortest scene. */
 const AGAIN = 45, LEAST = 4;
+/** Seconds of film that the camera stays up between two visits to the men. */
+const ALOFT = 14;
+/** How much faster than usual a scene may run that has more to show than it has time for. */
+const HASTENED = 1.7;
 /** How thick the fighting must be, now and to the end of a visit, for the camera to go down there. */
 const THICK = 45;
 /** Seconds of film for each general brought in, for men on the march and for those who stand and wait. */
@@ -41,6 +45,8 @@ const BROUGHT = 5, MARCHED = 6, WAITS = 6;
 const LATER = [0, 12, 25, 40];
 /** The weight of the two who lead: above the lesser blows, below what decides. */
 const LED = 0.91;
+/** Men who must fall near one place after the end for the chase to be worth a visit. */
+const HUNTED = 80;
 /** Battle seconds before the end that belong to those who won. */
 const TRIUMPH = 18;
 
@@ -159,7 +165,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   /** What has been filmed, for the camera to look elsewhere, and the seconds of film since the whole field was seen. */
   const seen: { x: number; y: number; at: number }[] = kept.map((s) => ({ ...s.spot, at: s.from }));
   const worn = (x: number, y: number, at: number): number => seen.reduce((least, f) => Math.min(least, lerp(0.3, 1, clamp(Math.max(Math.abs(at - f.at) / 300, (Math.hypot(f.x - x, f.y - y) - 60) / 260)))), 1);
-  let since = 0, count = 0;
+  let since = 0, count = 0, up = 0;
   /** The largest body of foot that has not been seen for a while and marches or stands. */
   const waiting = (at: number, moves: boolean, side?: number): number | undefined => {
     let best: number | undefined, most = 0;
@@ -175,10 +181,12 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const fill = (a: Scene | undefined, b: Scene | undefined): Scene[] => {
     const found: Scene[] = [], until = b?.from ?? last;
     let prev: Pick<Scene, "spot" | "pace"> = a ?? opening, t = a?.to ?? 0;
+    up = a && a.spot.distance < LOW ? 0 : up + DEED;
     const put = (s: Scene, length: number): void => {
       found.push(s);
       seen.push({ ...s.spot, at: s.from });
       since += length;
+      up = s.spot.distance < LOW ? 0 : up + length;
       (prev = s), (t = s.to);
     };
     /** Battle seconds left for a scene there after the way to it and before the way on. */
@@ -209,7 +217,8 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         const here = prev.spot;
         // down to those who fight below, if they still will when it is there
         // down to them, but not from one near scene to the next
-        if (here.distance >= LOW && here.distance < 260 && !(b && b.spot.distance < LOW && until - t < (CLOSE + 8) * AIR)) {
+        const spare = until - t - (CLOSE + HOP) * NEAR;
+        if (up >= ALOFT && here.distance >= LOW && here.distance < 260 && (spare < 4 * AIR ? !b || b.spot.distance >= LOW : spare > 9 * AIR)) {
           const hot = look.thickest(t + 3, 10, { x: here.x, y: here.y, reach: 80 }), later = hot && look.thickest(t + 3 + CLOSE * NEAR, 6, { x: hot.x, y: hot.y, reach: 40 });
           if (hot && hot.heat > THICK && later && later.heat > THICK / 2) add(CLOSE, NEAR, (from, to) => near(from, to, hot.x, hot.y, (takes) => takes.among(from + 1, hot.x, hot.y)));
         }
@@ -224,8 +233,6 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
           const { x, y, across } = aim(from + 2);
           return scene(from, to, AIR, { x, y, distance: across }, (takes) => takes.volley(from + 2, x, y) ?? takes.above("the fight", aim, () => line));
         });
-        const idle = (from: number, to: number): Scene | undefined => { const i = waiting(from, false); return i === undefined ? undefined : near(from, to, unit(from, i).x, unit(from, i).y, (takes) => takes.behind(i), [], 24); };
-        if (count % 3 === 0 && look.thickest(t + 5, 14)) add(WAITS, NEAR * 1.4, idle);
         add(MARCHED, AIR * 1.3, (from, to) => { const i = waiting(from, true); return i === undefined ? undefined : air("on their way", body(i), facing(i), from, to); });
         add(WIDE, HIGH_UP * 1.5, whole);
       }
@@ -233,11 +240,31 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
       if (!options.some((o) => o())) break;
       if (found.length > was && found.at(-1)!.pace >= HIGH_UP) since = 0;
     }
-    // whatever is left goes to the last of them
-    if (found.length && b) found.at(-1)!.to = Math.max(found.at(-1)!.to, until - passage(found.at(-1)!, b));
+    // whatever is left goes to the last of them, which runs the faster for it
+    const end = found.at(-1);
+    if (end && b && end.spot.distance >= LOW) {
+      const film = (end.to - end.from) / end.pace;
+      end.to = Math.max(end.to, until - passage(end, b));
+      end.pace = clamp((end.to - end.from) / film, end.pace, end.pace * HASTENED);
+    }
     return found;
   };
 
+  /** Where the beaten are ridden down after the end: from the air, and then beside those who do it. */
+  const hunt = (from: number, until: number): Scene[] | undefined => {
+    /** Men of a unit who fall in the seconds around one. */
+    const falls = (t: number, u: UnitMoment, span: number): number => Math.max(0, unit(t + span, u.unit).fallen - unit(t - 1, u.unit).fallen);
+    const spots = look.row(from).filter((u) => cards[u.unit].side === over!.side), toll = (u: UnitMoment): number => spots.reduce((n, o) => n + falls(from, o, until - from) * Math.max(0, 1 - Math.hypot(o.x - u.x, o.y - u.y) / 160), 0);
+    const most = spots.reduce<UnitMoment | undefined>((a, b) => (a && toll(a) >= toll(b) ? a : b), undefined);
+    if (!most || toll(most) < HUNTED || until - from < DEED * AIR) return undefined;
+    const aim = (t: number): Aim => {
+      const u = unit(t, most.unit), who = look.row(t).filter((o) => cards[o.unit].side === over!.side && Math.hypot(o.x - u.x, o.y - u.y) < 160), n = who.reduce((sum, o) => sum + falls(t, o, 4), 0);
+      return n < 1 ? { x: u.x, y: u.y, across: 110 } : { x: who.reduce((sum, o) => sum + o.x * falls(t, o, 4), 0) / n, y: who.reduce((sum, o) => sum + o.y * falls(t, o, 4), 0) / n, across: 110 };
+    };
+    const first = air("the chase", aim, facing(most.unit), from, Math.min(from + STRUCK * AIR, until)), start = first.to + 4;
+    const { x, y } = aim(start), chaser = rec.events.filter((e) => e.what === "pursuit" && e.tick / tps >= ends - 1).map((e) => unit(start, e.unit)).filter((u) => Math.hypot(u.x - x, u.y - y) < 250).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    return chaser && until - start > LEAST * NEAR ? [first, near(start, Math.min(start + CLOSE * NEAR, until), chaser.x, chaser.y, (takes) => takes.beside(chaser.unit), [], 12)] : [first];
+  };
   const after = kept.at(-1);
   const scenes: Scene[] = [];
   for (let k = 0; k <= kept.length; k++) {
@@ -245,10 +272,13 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
     if (k < kept.length) scenes.push(kept[k]);
   }
   if (over && after) {
-    // once an army is beaten the whole field is seen, and then those who beat it
-    const joy = Math.max(after.to + 4, last - TRIUMPH), here = unit(joy, over.unit);
-    if (joy - after.to > (WIDE + 6) * AIR) scenes.push(whole(after.to + 4 * AIR, joy - 5));
-    if (last - joy > 7) scenes.push(scene(joy, last, NEAR, { x: here.x, y: here.y, distance: 13 }, (takes) => takes.triumph(joy, over.side) ?? takes.wide(false)));
+    // once an army is beaten the winners go after it, and then they cheer; where nobody can, the whole field is seen
+    const joy = Math.max(after.to + 4, last - TRIUMPH);
+    const chases = hunt(after.to + 3 * AIR, joy);
+    if (chases) scenes.push(...chases);
+    else if (joy - after.to > (WIDE + 6) * AIR) scenes.push(whole(after.to + 4 * AIR, joy - 5));
+    const here = unit(joy, over.unit), left = last - Math.max(joy, (scenes.at(-1)?.to ?? 0) + 3);
+    if (left > 7) scenes.push(scene(last - left, last, NEAR, { x: here.x, y: here.y, distance: 13 }, (takes) => takes.triumph(joy, over.side) ?? takes.wide(false)));
   }
   return scenes;
 }

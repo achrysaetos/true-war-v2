@@ -25,6 +25,8 @@ export class Director {
   /** Whether a place on the ground is in the picture as it stands. The stage knows. */
   sees: (x: number, y: number) => boolean = () => true;
   readonly scenes: readonly Scene[];
+  /** The leader who goes with a unit. */
+  private readonly leaders = new Map<number, { man: number; mounted: boolean }>();
   private readonly rec: Chronicle;
   private readonly camera: Camera;
   private readonly look: Lookout;
@@ -50,9 +52,9 @@ export class Director {
     this.look = new Lookout(rec);
     this.takes = new Takes(rec, this.look, camera);
     this.news = news.filter((n) => n.weight >= SPOKEN);
-    const { men, people, units, kinds } = rec.roster, leaders = new Map<number, { man: number; mounted: boolean }>();
-    for (let man = units.reduce((n, u) => n + u.count, 0); man < people; man++) leaders.set(men[man * 4 + 1] & 65535, { man, mounted: kinds[men[man * 4 + 1] >>> 16].mounted });
-    this.scenes = film(rec, this.look, this.news, leaders);
+    const { men, people, units, kinds } = rec.roster;
+    for (let man = units.reduce((n, u) => n + u.count, 0); man < people; man++) this.leaders.set(men[man * 4 + 1] & 65535, { man, mounted: kinds[men[man * 4 + 1] >>> 16].mounted });
+    this.scenes = film(rec, this.look, this.news, this.leaders);
     this.planned = new Set(this.scenes.flatMap((s) => s.news));
     this.from = { ...camera.now };
   }
@@ -99,6 +101,12 @@ export class Director {
     this.runs = lerp(this.runs, wants, ease(dt, 4));
   }
 
+  /** The general the camera stands beside, by name and by his number among the men. */
+  get beside(): { name: string; man: number } | undefined {
+    const n = this.scenes[this.at]?.news[0], he = n?.who && this.scenes[this.at].spot.distance < 40 ? this.leaders.get(n.unit) : undefined;
+    return he && { name: n!.who!, man: he.man };
+  }
+
   /** What is to be told now, if anything: each line once, and only over its own picture. */
   says(second: number): Tiding | undefined {
     if (this.filmed < this.spoke + NEXT || this.at < 0) return undefined;
@@ -110,6 +118,10 @@ export class Director {
     this.told.add(n);
     this.spoke = this.filmed;
     return n;
+  }
+  /** Where a man stands, if his part of the record is open. */
+  man(man: number): { x: number; y: number } | undefined {
+    return this.look.sight(man, this.last);
   }
   /** Whether the men a piece of news is about, and those they fight, are in the picture. */
   shows({ unit, foe, matter }: Tiding): boolean {

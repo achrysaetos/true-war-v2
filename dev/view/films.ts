@@ -7,7 +7,7 @@ import { addressOf } from "../../src/shared/led.ts";
 
 const asked = process.argv.slice(2), named = asked.filter((a) => !a.startsWith("--")), quick = asked.filter((a) => a === "--quick"), names = named.length ? named : battles.flatMap((b) => [addressOf(b, 0), addressOf(b, 1)]);
 const trace = (name: string): Promise<void> => new Promise((done) => execFile(process.execPath, [new URL("./trace.ts", import.meta.url).pathname, name, ...quick], { maxBuffer: 1e8 }, (error, out) => {
-  const bad = out.split("\n").filter((l) => /^BARE|^STARE|^UNSEEN|^UNTOLD|ELSEWHERE$/.test(l)), length = /the film takes [\d.]+ min/.exec(out)?.[0];
+  const bad = out.split("\n").filter((l) => /^BARE|^STARE|^UNSEEN|^UNTOLD|^HIGH|^IDLE|(ELSEWHERE|FAR)$/.test(l)), length = /the film takes [\d.]+ min/.exec(out)?.[0];
   if (error || !length || bad.length) process.exitCode = 1;
   console.log(`${name}: ${length ?? `no film, ${error?.message}`}${bad.map((l) => `\n  ${l.trim()}`).join("")}`);
   done();

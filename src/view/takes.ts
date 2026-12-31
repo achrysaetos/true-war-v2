@@ -185,21 +185,6 @@ export class Takes {
     };
   }
 
-  /** Over the heads of men who stand and wait, toward the fighting they are kept from. */
-  behind(unit: number): Take {
-    const side = hash(++this.count) > 0.5 ? 1 : -1;
-    let heading: number | undefined;
-    return {
-      why: "men who wait",
-      pose: (t, held, dt) => {
-        const u = this.look.unit(t, unit)!, hot = this.look.thickest(t, 14) ?? { x: u.x + Math.sin(u.facing), y: u.y + Math.cos(u.facing) };
-        const want = Math.atan2(hot.x - u.x, hot.y - u.y) + side * 0.18;
-        heading = heading === undefined ? want : heading + turn(heading, want) * ease(dt, 4);
-        return { x: u.x, y: u.y, lift: 1.4, distance: 22 + Math.min(u.depth, 24) / 2 - 0.25 * held, heading: heading + side * 0.012 * held, pitch: 0.21 };
-      },
-    };
-  }
-
   /** Beside men who shoot, with those they shoot at beyond them, or the other way round. */
   volley(at: number, x: number, y: number): Take | undefined {
     let ends = this.look.exchange(at, x, y, 50);

@@ -28,7 +28,7 @@ fn placed(i: In) -> vec3f { let own = fract(i.b.w);
   // a trunk or a plant right before the eye melts into dots, so that it never shuts off the view
   // and so does a crown between the eye and what it looks at from a little way off
   let far = select(0.0, F.focus.x, F.focus.x > 25.0 && F.focus.x < 170.0);
-  let d = distance(o.world, F.eye); let leafy = o.stuff == 0u || o.stuff == 13u; if ((leafy || o.stuff == 1u || o.stuff == 11u) && hash2(floor(o.at.xy)) > smoothstep(2.0 + 0.12 * far, select(6.0, 8.0, leafy) + 0.4 * far, d)) { discard; }
+  let d = distance(o.world, F.eye); let leafy = o.stuff == 0u || o.stuff == 13u; if ((leafy || o.stuff == 1u || o.stuff == 11u) && hash2(floor(o.at.xy)) > smoothstep(2.0 + 0.28 * far, select(6.0, 8.0, leafy) + 0.3 * far, d)) { discard; }
   var n = normalize(o.n); let px = d * F.pixel; let fine = 1.0 - smoothstep(0.006, 0.05, px); let own = o.k.z; let q = o.local;
   let u = q.x + q.y; let g = textureSampleLevel(grainMap, tiled, vec2f(u * 0.31 + own, q.z * 0.37), 0.0).r - 0.5; let g2 = textureSampleLevel(grainMap, tiled, vec2f(u * 0.05 + own * 3.0, q.z * 0.06 + q.y * 0.03), 0.0).r - 0.5;
   var c = vec3f(0.5); var glow = 0.0; var occ = 1.0;
