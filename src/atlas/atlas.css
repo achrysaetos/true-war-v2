@@ -62,7 +62,11 @@
 .leaf nav .won::after { content: ""; flex: none; box-sizing: content-box; width: 4px; height: 9px; margin: -4px 0 0 2px; border: solid var(--madder); border-width: 0 1.8px 1.8px 0; rotate: 42deg; }
 @media (max-height: 940px) and (hover: hover) { .leaf nav button { min-height: 26px; } }
 /* The page of the plan tells the story again. */
-@media (max-height: 850px) { .leaf .story { display: none; } }
+@media (max-height: 850px) {
+  .leaf .story { display: none; }
+  /* Two ways to the other side take the line of the numbers. */
+  .leaf .ways small:has(~ .across ~ .across) { display: none; }
+}
 .falling .margin, .falling .leaf, .falling .map-credit, .falling .marks-on-map { opacity: 0; pointer-events: none; }
 .laid .leaf > nav { display: none; }
 .laid .leaf { width: min(700px, calc(100vw - 40px)); }
