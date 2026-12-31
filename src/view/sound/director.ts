@@ -1,4 +1,4 @@
-import { type Area, heads, type Recording, type Scenario, type Side, type UnitState, type Vec } from "../../shared/types.ts";
+import { type Area, heads, type Recording, type Scenario, type Side, type Unit, type UnitState, type Vec } from "../../shared/types.ts";
 import { type Body, bodyOf, hoofed, weaponOf } from "./bodies.ts";
 import { type Country, countryOf, nearestOf } from "./country.ts";
 import { type Cue, CUES, KEY, type Scene, type Voice, chasing, endCues, heardOnce, pencilTick, setDown, startCues } from "./cues.ts";
@@ -24,7 +24,7 @@ export interface Heard {
 
 export const LANES = [-0.9, -0.45, 0, 0.45, 0.9] as const;
 /** How loud each bed may grow. */
-const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.16, rout: 0.16, hoovesNear: 0.15, hoovesFar: 0.12, murmur: 0.14, arrows: 0.26, drums: 0.3, treads: 0.24, wheels: 0.12 } as const satisfies Partial<Record<LoopName, number>>;
+const BEDS = { clashNear: 0.3, clashFar: 0.22, roarMine: 0.34, roarTheirs: 0.4, alarm: 0.28, march: 0.16, closing: 0.3, rout: 0.16, hoovesNear: 0.15, hoovesFar: 0.12, murmur: 0.14, arrows: 0.26, drums: 0.3, treads: 0.24, wheels: 0.12 } as const satisfies Partial<Record<LoopName, number>>;
 export type BedName = keyof typeof BEDS;
 export const BED_NAMES = Object.keys(BEDS) as BedName[];
 /** Loops with one place. They sound on when the battle is still. */
@@ -108,11 +108,31 @@ const FEELS = 8;
 const SOFTEST = 0.22;
 /** The beds that grow with it. An army on the march is soft enough as it is, and blows near at hand are always loud. */
 const GROWS: ReadonlySet<BedName> = new Set(["clashFar", "roarMine", "roarTheirs", "alarm", "rout", "arrows"]);
-/** How far the battle is on its way to its height, for every frame, 0 to 1. Each is measured against its own fiercest moment, so that one fought from afar builds as well. */
-function heatOf({ frames, step }: Recording): number[] {
-  const share = { fight: 1, charge: 1, shoot: 0.6 } as Partial<Record<UnitState["doing"], number>>, keep = Math.exp(-step / FEELS);
+/** Metres of ground between two lines at which the one that comes on is first felt to come, and at which it can come no closer without running. */
+const COMES = 110;
+const THERE = 20;
+/** How near each unit is to an enemy before its front, 0 to 1. */
+function nearness(units: readonly Unit[], states: readonly UnitState[]): number[] {
+  return states.map((s, u) => {
+    let gap = COMES;
+    states.forEach((foe, v) => {
+      if (units[v].side === units[u].side || foe.doing === "gone" || running(foe)) return;
+      const x = foe.at.x - s.at.x, y = foe.at.y - s.at.y, d = Math.hypot(x, y);
+      if (d - (s.depth + foe.depth) / 2 >= gap || x * Math.cos(s.facing) + y * Math.sin(s.facing) < 0.5 * d) return;
+      gap = d - (s.depth + foe.depth) / 2;
+    });
+    return smooth(gap, COMES, THERE);
+  });
+}
+
+/** How far the battle is on its way to its height, for every frame, 0 to 1. Each is measured against its own fiercest moment, so that one fought from afar builds as well. Lines that near each other count before they fight, or their clash would come out of nothing. */
+function heatOf(units: readonly Unit[], { frames, step }: Recording): number[] {
+  const share = { fight: 1, charge: 1.5, shoot: 0.6 } as Partial<Record<UnitState["doing"], number>>, keep = Math.exp(-step / FEELS);
   let felt = 0;
-  const heat = frames.map((units) => (felt = felt * keep + (1 - keep) * units.reduce((n, u) => n + u.men * (share[u.doing] ?? 0), 0))), most = Math.max(...heat, 1);
+  const heat = frames.map((states) => {
+    const nears = nearness(units, states);
+    return (felt = felt * keep + (1 - keep) * states.reduce((n, s, u) => n + s.men * (s.doing === "march" ? 0.7 * nears[u] : (share[s.doing] ?? 0)), 0));
+  }), most = Math.max(...heat, 1);
   return heat.map((h, f) => clamp(0.75 * (h / most) ** 0.7 + (0.25 * f) / frames.length, 0, 1));
 }
 
@@ -217,7 +237,7 @@ export class Director {
     const fresh = this.mode !== "watch" || recording !== this.seen;
     if (fresh) {
       this.happenings = heardOnce(recording);
-      this.heat = heatOf(recording);
+      this.heat = heatOf(this.scenario.units, recording);
       this.rate = 1;
       this.still = 0;
       if (time <= LEAP) this.time = 0;
@@ -265,7 +285,7 @@ export class Director {
     const { units } = this.scenario;
     const power = {} as Record<BedName, { energy: number; metres: number }[]>;
     for (const bed of BED_NAMES) power[bed] = LANES.map(() => ({ energy: 0, metres: 0 }));
-    const roars: [number, number] = [0, 0];
+    const roars: [number, number] = [0, 0], nears = nearness(units, states);
     let fighting = 0;
 
     states.forEach((s, u) => {
@@ -293,7 +313,7 @@ export class Director {
           add("clashNear", men * close);
           add("clashFar", men * (1 - close));
           if (body !== "elephant") add(mine ? "roarMine" : "roarTheirs", men * 2.2 * well * well);
-        } else if (s.doing === "charge") add(mine ? "roarMine" : "roarTheirs", men * 0.5);
+        } else if (s.doing === "charge") add(mine ? "roarMine" : "roarTheirs", men * 1.2);
         if (fight || running(s) || trouble > 0.2) add("alarm", men * trouble * (mine ? 1.2 : 0.08));
         if (body === "elephant") add("treads", men * this.real[u] * 14 * Math.min(1.3, speed / 3) ** 2);
         else if (body === "chariot") {
@@ -306,12 +326,13 @@ export class Director {
           add("hoovesNear", e * close);
           add("hoovesFar", e * (1 - close));
         } else {
-          const pace = Math.min(1.6, speed / 4);
+          const pace = Math.min(1.6, speed / (running(s) ? 4 : 2.5));
           add(running(s) ? "rout" : "march", men * 1.5 * pace * pace);
+          if (s.doing === "march" || s.doing === "charge") add("closing", men * 3 * (nears[u] * Math.min(1, pace)) ** 2);
           if (body === "cart") add("wheels", men * pace * pace);
         }
         if (peopleOf(people).drums && !running(s)) add("drums", men * this.drumming(u) * (fight ? 0.4 : 1));
-        if (!fight && !running(s)) add("murmur", men * (0.5 + 0.5 * trouble));
+        if (!fight && !running(s)) add("murmur", men * (0.5 + 0.5 * trouble) * (1 - nears[u]) ** 2);
       }
       if (s.doing === "shoot" && s.foe >= 0 && weaponOf(units[u]) === "arrow") {
         const place = near.from(states[s.foe].at), lanes = (1 + place.pan / 0.9) * 2, lane = Math.round(clamp(lanes, 0, 4)), e = s.men * 1.4 * place.gain * place.gain;
@@ -333,7 +354,7 @@ export class Director {
     }
     const usual = 5 + 0.8 * near.reference, balance = roars[0] / (roars[0] + roars[1] || 1), hush = 1 - 0.7 * this.uproar;
     // Loudness is felt as a ratio, so the side that has the better of it is lifted and the other pressed down.
-    const lift: Partial<Record<BedName, number>> = { roarMine: 0.35 + 1.1 * balance, roarTheirs: 1.45 - 1.1 * balance, murmur: hush * hush, march: hush };
+    const lift: Partial<Record<BedName, number>> = { roarMine: 0.35 + 1.1 * balance, roarTheirs: 1.45 - 1.1 * balance, murmur: hush * hush, march: hush, closing: hush };
     for (const bed of BED_NAMES) score.beds[bed] = power[bed].map(({ energy, metres }) => {
       const x = Math.sqrt(energy / usual), gain = near.presence * (GROWS.has(bed) ? this.swell : 1) * BEDS[bed] * (lift[bed] ?? 1) * (x / (1 + 0.8 * x));
       return { gain: gain < 0.002 ? 0 : gain, cutoff: airCutoff(energy > 0 ? metres / energy : 500) };

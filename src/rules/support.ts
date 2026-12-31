@@ -66,6 +66,8 @@ export function backUp(war: Battle, i: number, b: Body, j: number): true {
   const pace = clamp((room > 0 ? room : back) / 2, -RULES.press * 2, RULES.press * 2);
   b.vx = f.fx * pace;
   b.vy = f.fy * pace;
+  // Where there is no way past him it turns with him only a little, or the whole queue would swing round with its first.
+  if (f.fx * b.fx + f.fy * b.fy < 0.97 && closed(b, f, 1, true) && closed(b, f, -1, true)) return settleBehind(war, b, j);
   b.wx = f.fx;
   b.wy = f.fy;
   return settleBehind(war, b, j);
