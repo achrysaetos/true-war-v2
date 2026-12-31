@@ -81,17 +81,20 @@ function tell() {
 tell();
 const corner = element("nav", { className: "corner", hidden: true }, element("button", { textContent: "Atlas", onclick: () => (location.hash = "") }), button);
 document.body.append(atlas.el, corner);
+find("opening").remove();
 
 let last = performance.now();
 function frame(now: number) {
+  // asked for first, so that a picture that fails is not the last one
+  requestAnimationFrame(frame);
   const seconds = Math.min(0.1, (now - last) / 1000);
+  last = now;
   open?.tick(seconds);
   atlas.frame(seconds);
-  last = now;
-  requestAnimationFrame(frame);
 }
 
 // One battle opens or closes at a time, however fast the address changes.
-let queue = show();
-addEventListener("hashchange", () => (queue = queue.then(show)));
+const failed = (why: unknown) => console.error(why);
+let queue = show().catch(failed);
+addEventListener("hashchange", () => (queue = queue.then(show).catch(failed)));
 requestAnimationFrame(frame);

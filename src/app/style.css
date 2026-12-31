@@ -64,6 +64,12 @@ button.main { background: var(--ink); color: var(--paper); padding: 0 24px; bord
 i.asked { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 i.asked::after { content: ""; position: absolute; left: -9px; bottom: 26px; border: 9px solid transparent; border-top: 12px solid var(--ink-of); border-bottom: 0; filter: drop-shadow(0 0 2px var(--paper)); }
 .corner { position: fixed; top: 12px; right: 12px; }
+.credits header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 20px; }
+.credits h3 { font: 400 17px/1.3 var(--caslon); color: var(--madder); margin: 16px 0 2px; }
+.leaf .credits p, .credits summary { font-size: 16px; }
+.credits a { color: inherit; }
+.credits summary { cursor: pointer; margin-top: 6px; }
+.credits pre { white-space: pre-wrap; font: 14px/1.45 var(--sans); }
 #page header h1 { padding-right: 160px; }
 
 /* A phone, upright and sideways: the story is short lines of small type over the map and goes at the first touch. */
