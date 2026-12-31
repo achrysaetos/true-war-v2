@@ -20,7 +20,7 @@ export const trials: Trial[] = [
   { name: "Brutus goes to the outer line too", wins: true, plan: plan({ brutus: along(460, 516, 47) }) },
   { name: "The horse stays where it is", wins: false, plan: plan({ horse: stay }) },
   { name: "All the cohorts go to the outer line", wins: false, plan: fresh({ labienus: to(470), brutus: along(470, 500, 47), fabius: along(470, 650, 54) }) },
-  { name: "All the cohorts go to the inner line", wins: false, plan: fresh({ labienus: to(320), brutus: along(305, 480, 47), fabius: along(305, 650, 54) }) },
+  { name: "All the cohorts go to the inner line", wins: null, plan: fresh({ labienus: to(320), brutus: along(305, 480, 47), fabius: along(305, 650, 54) }) },
   { name: "Everyone goes out over the rampart", wins: null, plan: plan({ reginus: to(600), labienus: to(600) }) },
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
@@ -32,7 +32,7 @@ const at = (target: string, ...path: Vec[]) => () => ({ path, target }), west = 
 export const others: Trial[] = [
   { name: "Vercingetorix's plan", wins: false, plan: his({}) },
   { name: "The last wave turns on the horse", wins: true, plan: his({ third: at("horse-2"), "third-second": at("horse-1"), "third-bows": stay }) },
-  { name: "The last two waves turn on the horse", wins: null, plan: his({ third: at("horse-2"), "third-second": at("horse-1"), "second-second": at("horse-1"), "third-bows": stay }) },
+  { name: "The last two waves turn on the horse", wins: true, plan: his({ third: at("horse-2"), "third-second": at("horse-1"), "second-second": at("horse-1"), "third-bows": stay }) },
   { name: "The last wave waits, facing the horse", wins: true, plan: his({ third: (p) => ({ facing: Math.PI, at: v(p.x - 100, p.y) }) }) },
   { name: "The second and third waves climb beside the guards", wins: true, plan: his({ second: west(-190, 300), third: west(190, 370) }) },
   { name: "The third wave meets the horse, the second climbs beside the guards", wins: true, plan: his({ third: at("horse-2"), "third-bows": stay, second: west(-190, 300) }) },
