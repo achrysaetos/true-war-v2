@@ -31,6 +31,8 @@ const NEAR = 1.1;
 const EVE = 4.5, AFTER = 2.6;
 /** Battle seconds before two lines meet from which the camera watches them come on, that it stays when they have, and how fast they pass. */
 const CLOSING = 13, CLOSED = 4, TENSE = 1.3;
+/** Metres between two units that meet beyond which their men are still too far apart for that. */
+const NEARBY = 25;
 /** Seconds of film that show what it did, that a blow is awaited and watched from the air, and for which a fight, two men in it or the whole field are looked at. */
 const DEED = 6, AWAITED = 3, STRUCK = 6.5, FIGHT = 8, CLOSE = 8, WIDE = 5;
 /** Seconds of film after which the whole field is seen again, and the shortest scene. */
@@ -81,7 +83,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const began = rec.fights.findIndex((row) => row.reduce((n, c) => n + c.blows, 0) > 5), fought = began < 0 ? last : began;
 
   /** Where two bodies are nearest to each other, and how much of both is worth holding. */
-  const between = (i: number, k: number) => (t: number): Aim => {
+  const between = (i: number, k: number) => (t: number): Aim & { gap: number } => {
     const places = (u: UnitMoment): { x: number; y: number }[] => {
       const c = Math.cos(u.facing), s = Math.sin(u.facing);
       return GRID.flatMap((a) => [-0.5, 0, 0.5].map((b) => ({ x: u.x + c * a * u.width + s * b * u.depth, y: u.y - s * a * u.width + c * b * u.depth })));
@@ -92,7 +94,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
     for (const p of pairs) gap = Math.min(gap, p.gap);
     // all places that are about as near count, or the picture would jump along the line
     for (const p of pairs) { const w = Math.exp((gap - p.gap) / 15); (sum += w), (x += p.x * w), (y += p.y * w); }
-    return { ...look.heart(t, x / sum, y / sum, 30), across: Math.max(gap * 1.2, Math.min(a.width, b.width, 100)) };
+    return { ...look.heart(t, x / sum, y / sum, 30), across: Math.max(gap * 1.2, Math.min(a.width, b.width, 100)), gap };
   };
   /** A body of men, as it goes. */
   const body = (i: number) => (t: number): Aim => {
@@ -148,7 +150,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         if (foe === undefined || foe < 0) return [[seen("the blow", body(i), facing(i))]];
         // the greatest meeting is awaited down there, unless they have been at it for a while
         const fresh = !rec.events.some((e) => e.what === "contact" && e.unit === i && e.tick / tps < at - CLOSED);
-        const awaited = n.matter === "lines" && at > CLOSING && fresh ? [rise({ ...near(at - CLOSING, at + CLOSED, meeting(at).x, meeting(at).y, (takes) => takes.clash([i, foe], place, facing(foe)), [n], 40), pace: TENSE }, "the blow", place, facing(foe), STRUCK, pair)] : [];
+        const awaited = n.matter === "lines" && at > CLOSING && fresh && between(i, foe)(at).gap < NEARBY ? [rise({ ...near(at - CLOSING, at + CLOSED, meeting(at).x, meeting(at).y, (takes) => takes.clash([i, foe], place, facing(foe)), [n], 40), pace: TENSE }, "the blow", place, facing(foe), STRUCK, pair)] : [];
         return [...awaited, [seen("the blow", meeting, facing(foe))], [seen("the blow", meeting, facing(foe), 1, 5)], [air("the blow", meeting, facing(foe), at + 5, at + 5 + 5 * AIR, [n], pair)], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", meeting, facing(foe), at + off, at + off + STRUCK * AIR, [n], pair)])];
       }
       case "general": {

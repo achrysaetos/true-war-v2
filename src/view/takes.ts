@@ -15,6 +15,9 @@ export interface Take {
 /** Something to look at from the air: a place, and how many metres it takes to hold it. */
 export interface Aim { x: number; y: number; across: number }
 
+/** Where two bodies of men are nearest to each other: the place between them, the metres that part them there, and the man of the second who stands there. */
+interface Touch { x: number; y: number; gap: number; foe: { x: number; y: number } }
+
 /** Heights from which both the men and the battle can be made out, in metres. */
 export const LOW = 60, HIGH = 150;
 /** Men on their feet in the middle of a picture below which it shows an empty place. */
@@ -107,13 +110,14 @@ export class Takes {
   /** On the ground between two lines that come together, looking down it with one on either hand, nearer and nearer as it closes. */
   clash(pair: readonly [number, number], aim: (t: number) => Aim, along: (t: number) => number): Take {
     const bodies = pair.map((unit) => this.some(unit)), now = this.camera.now.heading, face = along(this.last), side = Math.abs(turn(now, face + ABREAST)) < Math.abs(turn(now, face - ABREAST)) ? 1 : -1;
-    let touch: { x: number; y: number; gap: number } | undefined, asked = -Infinity, last: Pose | undefined;
+    let touch: Touch | undefined, asked = -Infinity, last: Pose | undefined;
     return {
       why: "the lines close",
       pose: (t, held, dt) => {
-        if (t > asked + 0.5) (asked = t), (touch = this.touch(bodies, t) ?? touch);
-        const { x, y, gap } = touch ?? { ...aim(t), gap: LOW }, k = last && this.near ? ease(dt, 0.9) : 1;
-        const distance = clamp(gap * 1.3 + 8, 24, 90);
+        if (t > asked + 0.5) (asked = t), (touch = this.touch(bodies, t, Infinity) ?? touch);
+        // two who are still far apart do not fit in one picture, so it stays with the second of them until they do
+        const { x: mx, y: my, gap, foe } = touch ?? { ...aim(t), gap: LOW, foe: aim(t) }, aside = clamp((gap - LOW) / LOW), x = lerp(mx, foe.x, aside), y = lerp(my, foe.y, aside), k = last && this.near ? ease(dt, 0.9) : 1;
+        const distance = clamp(gap * 1.7 + 8, 24, 90);
         return (last = { x: lerp(last?.x ?? x, x, k), y: lerp(last?.y ?? y, y, k), lift: 1.2, distance: lerp(last?.distance ?? distance, distance, k), heading: face + side * (ABREAST + 0.012 * held), pitch: 0.17 });
       },
     };
@@ -348,15 +352,15 @@ export class Takes {
     return found;
   }
   /** Where the men of two units stand nearest to each other, and how far apart they are there. */
-  private touch(bodies: readonly number[][], t: number): { x: number; y: number; gap: number } | undefined {
+  private touch(bodies: readonly number[][], t: number, within = CLOSED): Touch | undefined {
     const [a, b] = bodies.map((men) => men.flatMap((i) => { const s = this.look.sight(i, t); return s?.up ? [s] : []; }));
-    let best: { x: number; y: number; gap: number } | undefined, least = Infinity;
+    let best: Touch | undefined, least = Infinity;
     for (const p of a) {
       // the nearest of all counts less than where many are near, or one stray man would draw the camera
       const near = b.map((q) => ({ q, d: Math.hypot(p.x - q.x, p.y - q.y) })).sort((x, y) => x.d - y.d).slice(0, 4), far = near.reduce((sum, { d }) => sum + d, 0) / near.length;
-      if (far < least) (least = far), (best = { x: (p.x + near[0].q.x) / 2, y: (p.y + near[0].q.y) / 2, gap: far });
+      if (far < least) (least = far), (best = { x: (p.x + near[0].q.x) / 2, y: (p.y + near[0].q.y) / 2, gap: far, foe: near[0].q });
     }
-    return least < CLOSED ? best : undefined;
+    return least < within ? best : undefined;
   }
   /** Where the foremost men of a unit stand near a place, looking the way it faces. */
   private foremost(unit: number, x: number, y: number, fx: number, fy: number): { x: number; y: number } | undefined {
