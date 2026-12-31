@@ -791,7 +791,7 @@ test("whoever fights before a gate does not press his whole front through the wa
 
 test("a unit that waits says whether it had an arrow, and only the player is told of his own orders", () => {
   const { recording, scenario } = field({ id: "waits", side: 0, at: v(100, 100) }, { id: "came", side: 0, at: v(300, 100), path: [v(300, 120)] }, { id: "red", side: 1, at: v(100, 580) });
-  const says = (i: number) => why(scenario, scenario.armies[scenario.units[i].side].plan, i, recording.frames[30][i]);
+  const says = (i: number) => why(scenario, scenario.armies[scenario.units[i].side].plan, i, recording.frames[20][i]);
   assert.equal(says(0), "You drew no arrow for it, so it holds its place.");
   assert.equal(says(1), "It has come to the end of its arrow and waits there.");
   assert.equal(says(2), "Holding its place, as ordered.");
@@ -822,4 +822,25 @@ test("in no battle does a unit that has gone for the next enemy ride back to the
       assert.ok(went < 0 || frames.slice(went).every((f) => f[i].because !== "returns"), `${id} at ${battle.id}`);
     });
   }
+});
+
+test("foot marches from afar, walks near the enemy and charges the last metres", () => {
+  const { recording, track, when } = field({ id: "comes", side: 0, at: v(400, 100), path: [v(400, 420)] }, { id: "waits", side: 1, at: v(400, 400) });
+  const paces = track("comes").map((s, f, all) => ({ s, pace: f ? Math.hypot(s.at.x - all[f - 1].at.x, s.at.y - all[f - 1].at.y) / recording.step : 0 }));
+  const met = Math.round(when("comes", "contact") / recording.step);
+  const [charge, walk] = [paces.findIndex(({ s }) => s.doing === "charge"), paces.findIndex(({ pace }, f) => f > 5 && pace < 2.5)];
+  assert.ok(walk > 0 && charge > walk && met > charge, `walks at ${walk}, charges at ${charge}, strikes at ${met}`);
+  near(paces[walk - 2].pace, 3, 0.01, "march");
+  near(paces[charge - 2].pace, 3 * RULES.foot.walks, 0.01, "walk");
+  near(paces[charge + 2].pace, 3 * RULES.foot.charges, 0.01, "charge");
+  assert.ok(track("comes")[charge].foe === 1 && (met - charge) * recording.step < 6);
+});
+
+test("two lines on the same ground do no more harm than one", () => {
+  const hurt = (...more: Put[]) => {
+    const { recording, track } = field({ id: "red", side: 1, at: v(400, 322), men: 2000, width: 40 }, { id: "blue", side: 0, at: v(400, 300) }, ...more);
+    return 1 - at(recording, track("red"), 8).morale;
+  };
+  const [one, two] = [hurt(), hurt({ id: "second", side: 0, at: v(400, 299) })];
+  assert.ok(one > 0 && two < one * 1.1, `${two} against ${one}`);
 });

@@ -115,8 +115,8 @@ export const RULES = {
   letGo: 25,
   /** A friend close behind adds this share of his weight. */
   support: 0.5,
-  /** Foot walks under its orders and charges over the last metres, at so many times its pace. */
-  foot: { walks: 0.7, charges: 1.6 },
+  /** Foot under orders slows to a walk this near to an enemy, in metres, and charges over the last of them, at so many times its pace. */
+  foot: { near: 80, walks: 0.7, charges: 1.6 },
   /** Metres a unit must run for its charge to count. */
   run: 25,
   /** A break takes this share of the morale of every friend this near, in metres, when `men` men break, and more when more do. */
