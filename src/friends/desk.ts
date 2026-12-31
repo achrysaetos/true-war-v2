@@ -320,9 +320,10 @@ function dared(stage: Stage, rules: Rules, battle: Battle, { side, plan: theirs,
   const same = (now: Plan) => JSON.stringify(now) === JSON.stringify(theirs);
   const send = challenge(rules, battle, side, from ? `Send this to ${from}` : "Send this back", foe);
   const arrows = battle.recipe ? "a plain advance" : `${own.general}'s own plan`;
-  const story = `${own.story} The arrows are ${arrows}. ${them}'s battle to beat: ${mark(score)}.`;
+  const news = foe && !battle.recipe ? ` ${enemy.general} has another plan than he had in history.` : "";
+  const story = `${own.story}${news} The arrows are ${arrows}. ${them}'s battle to beat: ${mark(score)}.`;
   const match: Match = {
-    scenario: { ...scenario, armies: [{ ...own, story }, scenario.armies[1]] }, rules, keep: `dare-${battle.id}-${side}`,
+    scenario: { ...scenario, armies: [{ ...own, story }, scenario.armies[1]] }, rules, news: !!news, keep: `dare-${battle.id}-${side}`,
     note(now, recording) {
       const friend = from || "your friend";
       if (same(now)) return `This is how ${friend} did it. Can you do better?`;

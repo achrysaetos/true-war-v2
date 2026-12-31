@@ -26,7 +26,7 @@ const BUSY = 25;
 /** How many men of a unit are looked at to find where it meets another. */
 const SAMPLED = 120;
 /** Metres between two bodies from which on the place where they meet is known by their men. */
-const CLOSED = 40;
+const CLOSED = 120;
 /** Metres from the winners within which the beaten run. */
 const WATCHED = 120;
 

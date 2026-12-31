@@ -3,8 +3,9 @@
 // BARE marks three seconds or more of film with next to nobody near what the camera looks at.
 // STARE marks a near shot of twenty-five seconds or more.
 // ELSEWHERE marks news whose men are out of the picture while it is read, FAR a general's fall or an army's end told from high above, HIGH a film from too far away, IDLE one that spends its time beside men who only stand, NEVER news that is not told, UNTOLD the same of a general's fall or the meeting of the lines, and "idle" the seconds of a near shot in which nobody fights there though others fight.
+import { foesOf } from "../../src/app/returns.ts";
 import { battles } from "../../src/battles/all.ts";
-import { addressOf, led } from "../../src/shared/led.ts";
+import { addressOf } from "../../src/shared/led.ts";
 import { simulate } from "../../src/rules/simulate.ts";
 import { Camera, DOWN } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
@@ -14,7 +15,7 @@ import { Muster } from "../../src/view/muster.ts";
 import { WORDS } from "../../src/view/footage.ts";
 import { tidings, type Tiding } from "../../src/view/tidings.ts";
 
-const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "--quick"), quick = process.argv.includes("--quick"), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address === addressOf(battle, 1) ? 1 : 0, scenario = led(battle, side);
+const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "--quick"), quick = process.argv.includes("--quick"), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address.startsWith(addressOf(battle, 1)) ? 1 : 0, { scenario } = foesOf(battle, side)[(Number(address.split("/").at(-1)) || 1) - 1];
 const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
@@ -33,13 +34,13 @@ words.follow(told, news);
 /** What is hit and hurt in five seconds within some metres of a place. */
 const heat = (at: number, x: number, y: number, reach: number): number => told.fights.slice(Math.max(0, Math.floor(at) - 2), Math.floor(at) + 3).flatMap((s) => s ?? []).reduce((n, c) => n + (Math.min(Math.hypot(c.x - x, c.y - y), Math.hypot(c.source[0] - x, c.source[1] - y)) < reach ? c.blows + 0.25 * c.struck + 1.5 * c.hurt : 0), 0);
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
-/** What a viewer must have seen: who decides the end, a general's fall, and the first charge of each body of beasts and chariots. */
+/** What a viewer must have seen: who decides the end, a general's fall, and the first charge of an army's beasts and chariots, any of them. */
 const { scale } = scenario, promised = [
-  ...news.filter((n) => n.matter === "end").map((n) => ({ at: n.tick / 10, unit: n.unit, what: `the end, by ${scenario.units[n.unit].id},` })),
-  ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, unit: f.unit, what: `the fall of ${f.name}` })),
+  ...news.filter((n) => n.matter === "end").map((n) => ({ at: n.tick / 10, units: [n.unit], what: `the end, by ${scenario.units[n.unit].id},` })),
+  ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, units: [f.unit], what: `the fall of ${f.name}` })),
   ...["elephants", "chariots"].flatMap((kind) => [0, 1].flatMap((side) => {
     const first = course.happenings.find((h) => (h.kind === "contact" || h.kind === "charge") && h.foe >= 0 && scenario.units[h.unit].kind === kind && scenario.units[h.unit].side === side);
-    return first ? [{ at: first.time * scale, unit: first.unit, what: `the ${kind} of ${scenario.armies[side].name}` }] : [];
+    return first ? [{ at: first.time * scale, units: scenario.units.flatMap((u, i) => (u.kind === kind && u.side === side ? [i] : [])), what: `the ${kind} of ${scenario.armies[side].name}` }] : [];
   })),
 ], seen = promised.map(() => 0);
 /** Whether next to nobody is in the picture around what the camera looks at: men on the horizon do not count, and beside a man, a beast or an engine that one is enough. */
@@ -102,10 +103,9 @@ for (; second < end; film += 1 / FPS) {
   if (distance < 400 && heat(second, x, y, Math.max(30, distance * 0.6)) < 3 && heat(second, x, y, 1e5) > 60) (idle += 1 / FPS), (idled += 1 / FPS), distance < 40 && (beside += 1 / FPS);
   if (director.about !== last && idle > 3) console.log(`                    idle for ${idle.toFixed(0)} s`);
   if (director.about !== last) idle = 0;
-  promised.forEach(({ at, unit }, i) => {
-    const u = told.units[Math.min(end, Math.floor(second))][unit];
+  promised.forEach(({ at, units }, i) => {
     // near enough to tell that something happens to them
-    if (Math.abs(second - at) < 12 && distance < 1500 && [-0.4, -0.2, 0, 0.2, 0.4].some((k) => director.sees(u.x + Math.cos(u.facing) * u.width * k, u.y - Math.sin(u.facing) * u.width * k))) seen[i] += 1 / FPS;
+    if (Math.abs(second - at) < 12 && distance < 1500 && units.some((unit) => { const u = told.units[Math.min(end, Math.floor(second))][unit]; return [-0.4, -0.2, 0, 0.2, 0.4].some((k) => director.sees(u.x + Math.cos(u.facing) * u.width * k, u.y - Math.sin(u.facing) * u.width * k)); })) seen[i] += 1 / FPS;
   });
   // a picture that wanders off with the men it follows is said once more
   if (director.about !== last || Math.hypot(x - put.x, y - put.y) > Math.max(100, put.distance)) put = { x, y, distance }, console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  ${speed.toFixed(1)}x  ${distance.toFixed(0)} m at ${x.toFixed(0)},${y.toFixed(0)}  ${(last = director.about)}`);

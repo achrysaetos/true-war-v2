@@ -28,12 +28,16 @@ export interface Match {
   keep: string;
   /** What the plan is called that the player starts from, when it is not the commander's own. */
   opening?: string;
-  /** A way back to where the battle was put together, offered while planning. */
-  back?: Onward;
+  /** The enemy's plan is not the one the player knows, so its arrows are drawn while planning. */
+  news?: boolean;
+  /** Ways to other screens offered while planning, such as back to where the battle was put together. */
+  back?: Onward[];
+  /** The plan that lies drawn when the battle opens, in place of the one drawn last. */
+  start?: { plan: Plan; says: string };
   /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
   onward?: (plan: Plan, recording: Recording) => Onward[];
-  /** Where a win leads, however it was won. */
-  next?: () => { label: string; why?: string; address: string } | undefined;
+  /** Where a win leads, however it was won, the best way first. `turned` when new orders were given in the middle of it. */
+  next?: (plan: Plan, turned: boolean) => Onward[];
   /** Said at the ending about this plan. */
   note?: (plan: Plan, recording: Recording) => string;
   /** What an ending means beyond this battle, said after how it is measured. `turned` when new orders were given in the middle of it. */
@@ -67,7 +71,7 @@ const HURRY = 3;
 const isPhone = () => handheld({ x: innerWidth, y: innerHeight });
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario: given, keep: name, opening, back: away, onward, next, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, opening, back: away = [], start: handed, news, onward, next, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
   const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const fight = ({ plan, turns }: Orders) => rules.simulate(scenario, [plan, scenario.armies[1].plan], turns);
@@ -95,6 +99,10 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
   beside.postMessage({ scenario, file: rules.file });
   const attempts = new Attempts(scenario, name);
   if (begin) attempts.draft = scenario.armies[0].plan;
+  if (handed) {
+    attempts.draft = handed.plan;
+    attempts.keep();
+  }
   // it is fought while the field is still being made
   const first = foretell({ plan: attempts.draft, turns: [] });
   const field = await createField(find("field"), scenario);
@@ -161,7 +169,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     const planner: Planner = createPlanner(find("plan"), field, on, begin, (plan) => {
       drawn = orders(plan);
       read();
-    }, midway);
+    }, midway, undefined, news && !midway);
     // On a phone the story lies over the map, and goes as soon as a finger comes down there.
     const touched = new AbortController();
     find("plan").addEventListener("pointerdown", (e) => e.pointerType === "touch" && isPhone() && read(), { signal: touched.signal });
@@ -218,10 +226,11 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       return { plan, turns: [] };
     };
     const texts = heading(scenario.title, scenario.armies[0].story, scenario.date);
-    if ((!note || seal) && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
+    if (handed && attempts.draft === handed.plan) texts.append(element("p", { textContent: handed.says }));
+    else if ((!note || seal) && !opening && isOwn(attempts.draft)) texts.append(element("p", { textContent: `The arrows are ${general}'s own plan. ${seal ? "Seal" : "Fight"} it, or draw a better one.` }));
     const marked = generalsOf(scenario).flatMap((unit, side) => (unit ? scenario.armies[side].general : []));
     if (marked.length) texts.append(element("p", { textContent: `A star marks ${marked.length > 1 ? "each general" : marked[0]}. If his unit breaks, his army gives up at a quarter broken, not half.` }));
-    if (away) texts.append(element("button", { className: "back", textContent: away.label, onclick: away.go }));
+    texts.append(...away.map(({ label, go }) => element("button", { className: "back", textContent: label, onclick: go })));
     if (field.flat) texts.querySelector("h1")!.after(element("p", { className: "stays", textContent: BLOCKS[field.flat] }));
     drawing(scenario, attempts.draft, orders, shown, texts, [unfold(null, 0)]);
   }
@@ -334,7 +343,6 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     // The first try came from no other, so it is laid beside the newest.
     const from = attempts.all[stem(attempts.all, at)?.from ?? -1];
     const last = from?.seen ? from : attempts.all.findLast((a) => a !== attempt && a.seen);
-    const then = recording.outcome.winner === 0 ? next?.() : undefined;
     page.replaceChildren();
     const shown = createEnding(page, field, scenario, recording, {
       plan: () => back(attempt),
@@ -346,7 +354,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       ...(last && { compare: () => comparing(attempt, last) }),
       ...(!note && { lesson: lesson(attempt, recording) }),
       onward: [
-        ...(then ? [{ ...then, go: () => void (location.hash = then.address), main: true }] : []),
+        ...((recording.outcome.winner === 0 && next?.(attempt.plan, !!attempt.turns.length)) || []),
         // They speak of a plan alone, and with new orders in the middle it was another battle.
         ...(attempt.turns.length ? [] : seal ? [{ label: seal.label, go: () => seal.go(attempt.plan) }] : onward?.(attempt.plan, recording) ?? []),
       ],

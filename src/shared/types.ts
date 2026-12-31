@@ -288,4 +288,6 @@ export type CreatePlanner = (
   midway?: { time: number; states: UnitState[] },
   /** Side 0 is the army the player will fight, and he only sets it up. */
   foreign?: true,
+  /** The enemy's plan is news, so his arrows are drawn as well and not only when somebody points at him. */
+  news?: boolean,
 ) => Planner;

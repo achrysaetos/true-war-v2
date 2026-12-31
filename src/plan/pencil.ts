@@ -32,7 +32,10 @@ export class Pencil {
   /** What stands beside each army, and the units their generals ride with. */
   private readonly titles: string[];
   private readonly generals: (string | undefined)[];
-  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string], titles: string[], generals: (string | undefined)[]) {
+  /** Whether the enemy's arrows are drawn at all times. */
+  private readonly reveals: boolean;
+  constructor(on: CanvasRenderingContext2D, field: FieldView, hand: Hand, inks: [string, string], titles: string[], generals: (string | undefined)[], reveals: boolean) {
+    this.reveals = reveals;
     this.titles = titles;
     this.generals = generals;
     this.inks = inks;
@@ -61,6 +64,10 @@ export class Pencil {
     }
     const moves = everyone ? s.foresight.moves : s.foresight.moves.filter(({ id }) => seen.has(id));
     for (const move of moves) if (guides.has(move.id) || foe.includes(move.id) || (!everyone && !asked.has(move.id))) this.track(move.track, this.inks[move.side], foe.includes(move.id) ? 1 : 0.5);
+    if (this.reveals) for (const piece of hand.enemies) {
+      const { units, frame, path } = piece, aim = hand.enemy[units[0]].target, way = path.length || !aim ? path : [hand.block(orders[aim]).at];
+      if (way.length) this.arrow(leaving(frame, way), this.inks[1], 0.5, 6, hand.givesGround(piece));
+    }
     const foes = new Set<string>();
     /** Where arrows are cut short, marked at all times and not only when the preview gets there. */
     const cuts: Meeting[] = [];
