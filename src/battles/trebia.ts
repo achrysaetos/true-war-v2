@@ -103,7 +103,7 @@ const charge: Record<string, Vec[]> = {
 const sempronius = plan(1, (id) => ({ path: charge[id] }));
 
 /** Hannibal's camp side, the thorns by the stream, and the bank the Romans came over. */
-const CAMP = { min: v(10, 10), max: v(400, 750) }, THORNS = { min: v(400, 20), max: v(900, 120) }, BANK = { min: v(490, 200), max: v(1020, 750) };
+const CAMP = { min: v(10, 10), max: v(330, 750) }, THORNS = { min: v(400, 20), max: v(900, 120) }, BANK = { min: v(360, 200), max: v(1020, 750) };
 
 export const trebia: Scenario = {
   id: "trebia",
