@@ -12,10 +12,9 @@ import { brew, type Recipe, redraw, trialsOf } from "./trials.ts";
 /** For every plan of a beaten general, in its order, one of the player's that beats it. */
 const beatenBy: Record<string, Recipe[]> = {
   cannae: [{ "": "The middle gives half as much ground" }, { "": "Hasdrubal takes the legions in their right side", light: "at roman-horse" }, { "": "Hasdrubal takes the legions in their right side", "libyans-left": "Nobody moves", "libyans-right": "Horse charges the legions' front", centre: "hold" }],
-  "thermopylae/persia": [{ "": "The Persians change places with the Medes", sacae: "The Medes and the Immortals do it alone", cissians: "The Immortals stop where the path meets the road", immortals: "at thebans" }],
   carrhae: [{ "": "All archers before the front of the square" }, { "": "All archers before the front of the square" }],
   "carrhae/rome": [{ "": "Publius with all his men at the archers in the centre" }, { "": "All the horse at the three herds of camels" }],
-  pydna: [{ "": "The men at the stream stand" }, { "": "Nobody moves" }, { "": "The first line gives ground too", velites: "at gauls", "horse-left": "at white", "horse-right": "Nobody moves" }],
+  pydna: [{ "": "Only the left wing attacks" }],
   "pydna/macedon": [{ "": "The Guard meets the elephants, with the King's horse and the Cretans" }],
   marathon: [{ "": "Everybody at the inland wing", "inner-right": "at best" }, { "": "Everybody at the inland wing", "inner-right": "at best" }],
   trebia: [{ "": "Everyone straight ahead", "numidians-right": "hold", "heavy-left": "at triarii" }],

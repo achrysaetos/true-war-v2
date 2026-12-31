@@ -1,4 +1,4 @@
-import type { Plan, Scenario, Unit, Vec } from "../shared/types.ts";
+import type { Order, Plan, Scenario, Unit, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
 import { cut, deploy, type Division, type Soldier, v } from "./drawn-up.ts";
 
@@ -52,16 +52,36 @@ const outOfTheWood = (arrow: (at: Vec, to: Vec) => Vec): Plan =>
   plan(0, (id, at) => ({ path: [arrow(at, placed.find((p) => p.unit.id === prey[id])!.at)], target: prey[id] }));
 /** Straight out, a little ahead of men who are marching on. Segimer goes as far as the road. */
 export const arminius = outOfTheWood((at, to) => v(to.x - 40, at.y + (to.y - at.y) * 0.4)).map((o) => (o.unit === "cherusci-east-1" ? { ...o, path: [v(528, 266)] } : o));
-/** Against a player who leads Varus: everyone by the shortest way, which gives a line that is ready its chance. */
-const shortest = outOfTheWood((at, to) => v(at.x + (to.x - at.x) * 0.7, at.y + (to.y - at.y) * 0.7));
-
-const DEEPER: Record<string, Vec> = { "cherusci-west-1": v(357, 290), "cherusci-west-2": v(442, 276), "marsi-1": v(1010, 257), "marsi-2": v(1131, 275) };
+/** What a player who leads Varus meets: the Cherusci and Arminius fall on the middle of the column by the shortest way, and the young men and the Marsi stay near the trees, half the Chatti wait in them, and the other half go for the rear. */
+const AGAINST: Record<string, Partial<Order>> = {
+  companions: { path: [v(487, 285)], target: "seventeen-3" },
+  "cherusci-west-1": { path: [v(360, 201)] },
+  "cherusci-west-2": { path: [v(461, 297)], target: "seventeen-2" },
+  "cherusci-east-1": { path: [v(571, 287)], target: "eighteen-1" },
+  "cherusci-east-2": { path: [v(631, 287)], target: "eighteen-2" },
+  "youths-1": { path: [v(339, 248)] },
+  "youths-2": { path: [v(509, 203)] },
+  "chatti-2": { path: [v(212, 218)], target: "nineteen-3" },
+  "bructeri-1": { path: [v(729, 265)], target: "seventeen-3" },
+  "bructeri-2": { target: "eighteen-3" },
+  "marsi-1": { path: [v(1052, 102)] },
+};
 
 /** Every step along the road is a step toward the Rhine. */
 export const marchOn = plan(1, (_, at) => ({ path: [v(2, at.y)] }));
-/** Something moves among the trees. Varus halts the middle of the column and sends men of the Seventeenth to look, and everyone else marches on. */
+/** Something moves among the trees. Varus halts the baggage and the middle of the column and sends men of the Seventeenth and the Eighteenth to look. The horse turns toward the wood, the Nineteenth leaves the road to get past the baggage, and everyone else marches on. */
 const HALT: Record<string, Vec[]> = {
-  "seventeen-1": [v(363, 261)], "seventeen-3": [v(568, 279)], "eighteen-2": [], "eighteen-3": [v(624, 298)], baggage: [], servants: [],
+  horse: [v(266, 292)],
+  cohort: [],
+  "seventeen-1": [v(363, 261)],
+  "seventeen-3": [v(568, 279)],
+  "eighteen-2": [],
+  "eighteen-3": [v(624, 298)],
+  baggage: [],
+  servants: [],
+  "nineteen-1": [v(910, 429)],
+  "nineteen-2": [v(1146, 328)],
+  "nineteen-3": [v(1030, 429)],
 };
 const varus = marchOn.map((o) => (o.unit in HALT ? { ...o, path: HALT[o.unit] } : o));
 
@@ -72,14 +92,10 @@ export const teutoburg: Scenario = {
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 225 },
-  // Against a player, the Western Cherusci and the Marsi come a little deeper, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
+  // Against a player, Arminius stands farther back and has another plan.
   other: {
     goal: { holds: 1, until: 360 },
-    plan: shortest.map((o) =>
-      /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
-      : o.unit in DEEPER ? { ...o, path: [DEEPER[o.unit]] }
-      : o.unit === "companions" ? { ...o, start: { ...o.start, at: v(o.start.at.x, o.start.at.y - 30) } }
-      : o),
+    plan: plan(0, (id, at) => ({ ...(id === "companions" && { at: v(at.x, at.y - 30) }), ...AGAINST[id] })),
   },
   armies: [
     {
