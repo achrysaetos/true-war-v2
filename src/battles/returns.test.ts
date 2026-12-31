@@ -11,18 +11,18 @@ import { brew, type Recipe, redraw, trialsOf } from "./trials.ts";
 
 /** For every plan of a beaten general, in its order, one of the player's that beats it. */
 const beatenBy: Record<string, Recipe[]> = {
-  cannae: [{ "": "The middle gives half as much ground" }, { "": "Hasdrubal takes the legions in their right side", light: "at roman-horse" }, { "": "Hasdrubal takes the legions in their right side", "libyans-left": "Nobody moves", "libyans-right": "Horse charges the legions' front", centre: "hold" }],
-  carrhae: [{ "": "All archers before the front of the square" }, { "": "All archers before the front of the square" }],
+  cannae: [{ "": "The middle gives half as much ground" }, { "": "Hasdrubal takes the legions in their right side", light: "at roman-horse" }, { "": "Hasdrubal takes the legions in their right side", "libyans-left": "at allied-horse", "libyans-right": "The trap with the Libyans marching in the line" }],
+  carrhae: [{ "": "All archers before the front of the square" }],
   "carrhae/rome": [{ "": "Publius with all his men at the archers in the centre" }, { "": "All the horse at the three herds of camels" }],
   pydna: [{ "": "Only the left wing attacks" }],
   "pydna/macedon": [{ "": "The Guard meets the elephants, with the King's horse and the Cretans" }],
   marathon: [{ "": "Everybody at the inland wing", "inner-right": "at best" }, { "": "Everybody at the inland wing", "inner-right": "at best" }],
-  trebia: [{ "": "Everyone straight ahead", "numidians-right": "hold", "heavy-left": "at triarii" }],
-  "trebia/rome": [{ "": "The left allies go out to meet his horse, ours stays behind the line" }, { "": "The left allies go out to meet his horse, ours stays behind the line" }, { "": "The left allies go out to meet his horse, ours stays behind the line" }],
+  trebia: [{ "": "own" }],
+  "trebia/rome": [{ "": "The left allies go out, the triarii guard both ends, the horse stays back" }, { "": "The left allies go out to meet his horse, ours stays behind the line" }, { "": "The left allies go out to meet his horse, ours stays behind the line" }],
   zama: [{ "": "own" }, { "": "The horse rides straight for Hannibal's back" }],
   gaugamela: [{ "": "Alexander stays with the line" }, { "": "Only Alexander moves, the foot stands" }, { "": "Only half the Companions ride out" }],
   pharsalus: [{ "": "own" }, { "": "own" }, { "": "Caesar's plan", right: "hold" }],
-  trasimene: [{ "": "The Gauls lie closer to the road" }, { "": "The Numidians ride at the middle of the column" }],
+  trasimene: [{ "": "The Gauls lie closer to the road" }, { "": "The Gauls stay in the hills" }],
   "trasimene/rome": [{ "": "Everyone turns to the hills, the head draws back to the shore" }],
   plataea: [{ "": "Megara marches to the Spartans too" }, { "": "Helots round the end" }],
   issus: [{ "": "Half the Companions ride along the sea" }, { "": "Alexander stays with the line" }, { "": "Half the Companions ride along the sea" }],
