@@ -56,7 +56,7 @@ export function redraw(plan: Plan, seed: number, off: number): Plan {
 }
 
 /**
- * A plan put together from others: the name of the plan that all follow under "", and of another one under each group that follows that instead.
+ * A plan put together from others: the name of the plan that all follow under "", and of another one under each group or unit that follows that instead.
  * "hold" stands for no arrow, and "at GROUP" for the unit of that enemy group which stands nearest.
  */
 export type Recipe = Record<string, string>;
@@ -69,9 +69,9 @@ export function brew({ armies: [own, foe], units }: Scenario, trials: Trial[], r
     if (!plan) throw new Error(`No trial ${name}`);
     return plan.find((o) => o.unit === unit)!;
   };
-  for (const name of Object.keys(recipe)) if (name && !own.plan.some((o) => group(o.unit) === name)) throw new Error(`No group ${name}`);
+  for (const name of Object.keys(recipe)) if (name && !own.plan.some((o) => [o.unit, group(o.unit)].includes(name))) throw new Error(`No group or unit ${name}`);
   return own.plan.map(({ unit }) => {
-    const what = recipe[group(unit)] ?? recipe[""], still = { unit, start: orderIn(recipe[""], unit).start, path: [] };
+    const what = recipe[unit] ?? recipe[group(unit)] ?? recipe[""], still = { unit, start: orderIn(recipe[""], unit).start, path: [] };
     if (what === "hold") return still;
     if (!what.startsWith("at ")) return orderIn(what, unit);
     const { x, y } = still.start.at, off = ({ start: { at } }: Order) => Math.hypot(at.x - x, at.y - y);
