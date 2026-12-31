@@ -31,6 +31,8 @@ const line = { textContent: "", style: {}, setAttribute() {}, append() {}, repla
 Object.assign(globalThis, { document: { createElement: (tag: string) => (tag === "p" ? line : { ...line, style: {} }) } });
 const words = new Captions(line as unknown as HTMLElement, ["", ""]), spoken = new Set<string>();
 words.follow(told, news);
+/** Whether the camera stands beside men because something is about to be told of them. */
+const awaited = (at: number): boolean => director.scenes.some((s) => s.news.length && at > s.from - 3 && at < s.to);
 /** What is hit and hurt in five seconds within some metres of a place. */
 const heat = (at: number, x: number, y: number, reach: number): number => told.fights.slice(Math.max(0, Math.floor(at) - 2), Math.floor(at) + 3).flatMap((s) => s ?? []).reduce((n, c) => n + (Math.min(Math.hypot(c.x - x, c.y - y), Math.hypot(c.source[0] - x, c.source[1] - y)) < reach ? c.blows + 0.25 * c.struck + 1.5 * c.hurt : 0), 0);
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
@@ -100,7 +102,7 @@ for (; second < end; film += 1 / FPS) {
       empty = 0;
     }
   }
-  if (distance < 400 && heat(second, x, y, Math.max(30, distance * 0.6)) < 3 && heat(second, x, y, 1e5) > 60) (idle += 1 / FPS), (idled += 1 / FPS), distance < 40 && (beside += 1 / FPS);
+  if (distance < 400 && heat(second, x, y, Math.max(30, distance * 0.6)) < 3 && heat(second, x, y, 1e5) > 60) (idle += 1 / FPS), (idled += 1 / FPS), distance < 40 && !awaited(second) && (beside += 1 / FPS);
   if (director.about !== last && idle > 3) console.log(`                    idle for ${idle.toFixed(0)} s`);
   if (director.about !== last) idle = 0;
   promised.forEach(({ at, units }, i) => {

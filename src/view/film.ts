@@ -56,6 +56,8 @@ export const flight = (a: Spot, b: Spot): number => clamp(path(a as Pose, b as P
 /** Battle seconds that pass on the way from one scene to the next. */
 export const passage = (a: Pick<Scene, "spot" | "pace">, b: Pick<Scene, "spot" | "pace">, from: Spot = a.spot): number => flight(from, b.spot) * clamp((Math.min(a.pace, 4) + Math.min(b.pace, 4)) / 2, 1, 4);
 
+/** What a great blow weighs, for which lesser news makes room. */
+const GREAT = 0.93;
 /** Whether news tells of the end of the battle. */
 const closes = (n: Tiding): boolean => n.matter === "end" || n.matter === "evening";
 /** News of two bodies who meet. */
@@ -168,16 +170,22 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
     return end.to <= last && before.to + flight(before.spot, first.spot) * NEAR <= first.from && (!after || end.to + flight(end.spot, after.spot) * NEAR <= after.from);
   };
   const keep = (block: Scene[]): void => void (kept.push(...block), kept.sort((a, b) => a.from - b.from));
-  /** What a film is made around: a general's fall is a greater thing to see than the end that it brings. */
-  const rank = (n: Tiding): number => (n.matter === "general" ? LED : n.weight) + (n.matter === "fall" && over && ends - n.tick / tps < 25 ? 0.1 : 0);
-  for (const n of [...news].sort((a, b) => rank(b) - rank(a) || a.tick - b.tick)) {
-    // the same men are not filmed for two pieces of news at once: the second is told over the first one's picture
-    const same = !closes(n) && kept.some((s) => s.news.some((o) => together(o, n, 8 * tps)));
-    if (same) continue;
+  /** What a film is made around: a general's fall is a greater thing to see than the end that it brings, and beasts charge for the first time only once. */
+  const rank = (n: Tiding): number => (n.matter === "general" ? LED : n.weight) + (n.matter === "fall" && over && ends - n.tick / tps < 25 ? 0.1 : 0) + (n.matter === "beasts" ? 0.02 : 0);
+  const greatest = [...news].sort((a, b) => rank(b) - rank(a) || a.tick - b.tick);
+  // the generals' falls and the end come before everything, then the great blows, and then the rest. Within each of these every moment gets its scene before any of them gets the view from above of what it did
+  const tier = (n: Tiding): number => (n.matter === "fall" || closes(n) ? 0 : rank(n) >= GREAT ? 1 : 2);
+  for (const k of [0, 1, 2]) {
+    const rises: Scene[][] = [];
+    for (const n of greatest) {
+      // the same men are not filmed for two pieces of news at once: the second is told over the first one's picture
+      if (tier(n) !== k || (k && kept.some((s) => s.news.some((o) => together(o, n, 8 * tps))))) continue;
+      const way = ways(n).find((w) => fits(w.slice(0, 1)));
+      if (way) keep(way.slice(0, 1)), rises.push(way.slice(1));
+    }
+    for (const rise of rises) if (rise.length && fits(rise)) keep(rise);
     // a commander's fall ends his army a moment later, and both are one story
-    const block = ways(n).find(fits);
-    if (block) keep(block);
-    else if (closes(n)) (kept.find((s) => s.to >= ends) ?? kept.at(-1))?.news.push(n);
+    if (!k && over && !kept.some((s) => s.news.includes(over))) (kept.find((s) => s.to >= ends) ?? kept.at(-1))?.news.push(over);
   }
 
   /** What has been filmed, for the camera to look elsewhere, and the seconds of film since the whole field was seen. */
@@ -257,6 +265,12 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
       const was = found.length;
       if (!options.some((o) => o())) break;
       if (found.length > was && found.at(-1)!.pace >= HIGH_UP) since = 0;
+    }
+    // nobody stays among a few men for long: if nothing else is left to see the camera rises above them
+    const below = found.at(-1) ?? a;
+    if (below && b && below.spot.distance < LOW && until - t > 12 * NEAR) {
+      const { x, y } = below.spot, spot = { x, y, distance: 90 }, [from, to] = room(spot, AIR);
+      if (to - from > 2 * NEAR) put(scene(from, to, AIR, spot, (takes) => takes.above("the fight", (s) => ({ ...look.heart(s, x, y, 60), across: 85 }), (s) => look.across(s, x, y))), to - from);
     }
     // whatever is left goes to the last of them, which runs the faster for it
     const end = found.at(-1);
