@@ -7,6 +7,7 @@ import type { Ground, Scenario } from "../shared/types.ts";
 import { hannibal } from "../war/hannibal.ts";
 import { army, chapterAt, matchOf } from "../war/page.ts";
 import { openBattle, type Page } from "./battle.ts";
+import { keepOf, nextOf } from "./next.ts";
 import { chooser } from "../own/chooser.ts";
 import { battleOwn, placeEnemy } from "../own/pages.ts";
 import { kept } from "../own/kept.ts";
@@ -53,7 +54,7 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
     battle.id,
     ([name]: string[]) => {
       const side = sideAt(battle, name);
-      return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: side ? `${battle.id}-${name}` : battle.id, onward: challenge(TODAY, battle, side) }) };
+      return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: keepOf(battle, side), next: () => nextOf(battle, side), onward: challenge(TODAY, battle, side) }) };
     },
   ])),
   // #hannibal is the army now, #hannibal/2 the army before the second battle, and #hannibal/2/battle that battle.

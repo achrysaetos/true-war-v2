@@ -19,7 +19,9 @@ async function show() {
   const sheet = !wanted || "leaf" in wanted;
   let country = "";
   if (sheet) atlas.lay(wanted?.leaf((id) => atlas.turn((country = id))) ?? null);
-  if (sheet && open) {
+  // From one battlefield to another the way leads over the map.
+  const leaves = sheet || (!!open?.over && !!wanted.over && open.over !== wanted.over);
+  if (leaves && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
     if (open.over) await atlas.rise(open.over, open.part);
