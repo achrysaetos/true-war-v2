@@ -266,7 +266,8 @@ function giveGround(war: Battle, i: number, b: Body, steps: boolean, shot: numbe
 function goOn(war: Battle, i: number, b: Body, shot: number, say: Say) {
   // Horse shoots as it rides.
   if (b.kind.shy && !b.kind.mounted && shot >= 0) {
-    lookAt(b, war.bodies[shot]);
+    // Those who keep their front on the way do not swing round from one mark before it to the next.
+    if (!b.level || !inFront(b, war.bodies[shot])) lookAt(b, war.bodies[shot]);
     return say("shoot", "path", shot);
   }
   const ahead = b.kind.shy ? -1 : friendAhead(war, i, b);
