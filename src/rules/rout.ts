@@ -16,12 +16,23 @@ const WAYS_HOME = [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1, -1, 1.3, -1.3, 1.6, -1
 export function hurt(war: Battle) {
   trample(war);
   war.bodies.forEach((b, i) => {
-    if (b.fled >= 0) return;
-    b.health = Math.max(0, tidy(b.health - b.harm - war.frights[i]));
+    if (b.fled >= 0 || war.over >= 0) return;
+    // Fright makes a unit falter, but only blows make it run.
+    const bears = Math.max(0, b.health - b.owed - b.harm - b.fresh * RULES.falters.below);
+    const fright = Math.min(bears, war.frights[i]);
+    b.dread = tidy(b.dread + fright);
+    b.owed = tidy(b.owed + b.harm + fright);
+    const now = Math.min(b.owed, trim(b.fresh * RULES.tells * TICK));
+    // What it suffers is part fright and part wounds, and only wounds bring men down.
+    const fear = b.owed ? b.dread / b.owed : 0;
+    b.wounds = tidy(b.wounds + Math.min(now, b.health) * (1 - fear));
+    b.dread = tidy(b.dread * (1 - (b.owed ? now / b.owed : 0)));
+    b.owed = tidy(b.owed - now);
+    b.health = Math.max(0, tidy(b.health - now));
     war.frights[i] = 0;
     const morale = b.health / b.fresh;
-    b.men = Math.min(b.men, b.unit.men * (1 - RULES.fallen * (1 - morale)));
-    if (!b.wavered && morale > 0 && morale < 0.3) {
+    b.men = b.unit.men * (1 - (RULES.falls * b.quality * b.wounds) / b.fresh);
+    if (!b.wavered && morale > 0 && morale < RULES.falters.below) {
       b.wavered = true;
       war.tell("waver", i, worst(war, i));
     }
@@ -64,7 +75,12 @@ export function shatter(war: Battle) {
       war.frights[j] += loss;
       war.harmBy[j * war.bodies.length + j] += loss;
     }
-    for (const j of war.sides[1 - b.unit.side]) if (war.bodies[j].frontFoe === i) war.bodies[j].hunts = true;
+    for (const j of war.sides[1 - b.unit.side]) {
+      const foe = war.bodies[j];
+      if (foe.frontFoe !== i) continue;
+      foe.hunts = true;
+      if (foe.kind.mounted && !foe.kind.shy && !foe.kind.once) [foe.chased, foe.chases] = [i, war.time + RULES.rideDown];
+    }
   }
 }
 
@@ -97,12 +113,12 @@ export function flee(war: Battle, b: Body) {
     const far = length(to.x - b.x, to.y - b.y) || 1;
     [x, y] = [(to.x - b.x) / far, (to.y - b.y) / far];
   }
-  let chased = false;
+  let cut = 0;
   for (const j of war.sides[1 - b.unit.side]) {
     const foe = war.bodies[j];
     if (foe.fled >= 0) continue;
     const g = gapTo(foe, b.x, b.y);
-    if (g < RULES.cutDown.within) chased = true;
+    if (g < RULES.cutDown.within) cut = Math.max(cut, foe.kind.mounted ? RULES.cutDown.horse : RULES.cutDown.foot);
     if (g < 50) {
       const far = length(b.x - foe.x, b.y - foe.y) || 1;
       const k = (1.2 * (50 - g)) / 50 / far;
@@ -117,9 +133,9 @@ export function flee(war: Battle, b: Body) {
   b.wx = x;
   b.wy = y;
   b.rate = 3;
-  b.vx = x * b.kind.speed * 1.2;
-  b.vy = y * b.kind.speed * 1.2;
-  if (chased) b.men *= 1 - RULES.cutDown.share * TICK;
+  b.vx = x * b.kind.speed * RULES.flight;
+  b.vy = y * b.kind.speed * RULES.flight;
+  if (war.over < 0) b.men *= 1 - cut * TICK;
   b.fled += TICK;
   b.foe = -1;
   const { width, height } = war.scenario.ground;

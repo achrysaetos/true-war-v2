@@ -63,6 +63,27 @@ test("finds a unit forgotten after its fight, but not one that is still busy", (
   assert.ok(!kinds(c, until(110)).includes("waits"));
 });
 
+test("finds units that break too suddenly or all at once, and an end that nobody has earned", () => {
+  const c = battle("test", Object.fromEntries([0, 1, 2, 3, 4].flatMap((n) => [[`blue-${n}`, { side: 0 as const, at: [100 + 80 * n, 100] as [number, number] }], [`red-${n}`, { side: 1 as const, at: [100 + 80 * n, 300] as [number, number] }]])));
+  /** Every red unit loses heart from its own moment on, runs so many seconds later, and this share of blue's men still stand. */
+  const ends = (starts: number[], takes: number, left: number): FaultKind[] => {
+    const r = film(c, 75, () => ({}));
+    r.outcome.time = 60;
+    r.frames.forEach((f, n) => f.forEach((s, i) => {
+      const [t, { side, id }] = [n * STEP, c.scenario.units[i]];
+      const gone = t - starts[Number(id.at(-1))];
+      if (side === 0) f[i] = { ...s, men: s.men * left };
+      else if (gone > 0) f[i] = { ...s, morale: Math.max(0, 1 - gone / takes), men: 300, ...(gone >= takes && { doing: "rout" }) };
+    }));
+    r.happenings = c.scenario.units.flatMap((u, unit) => (u.side ? [{ kind: "break" as const, unit, foe: -1, time: starts[Number(u.id.at(-1))] + takes } as Recording["happenings"][number]] : []));
+    return kinds(c, r).filter((k) => ["sudden", "herd", "even"].includes(k)).sort();
+  };
+  assert.deepEqual(ends([0, 5, 10, 15, 20], 40, 1), []);
+  assert.deepEqual(ends([0, 10, 20, 30, 40], 15, 1), ["sudden"]);
+  assert.deepEqual(ends([20, 20, 20, 20, 20], 40, 1), ["herd"]);
+  assert.deepEqual(ends([0, 5, 10, 15, 25], 40, 0.05), ["even"]);
+});
+
 test("a rule that favours a side, or luck, or a hair's breadth is found", () => {
   const c = draw(1);
   /** Rules in which side 0 always ends with this share of its men. */

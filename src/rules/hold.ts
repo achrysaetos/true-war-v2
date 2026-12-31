@@ -11,7 +11,7 @@ import { go, lookAt } from "./walk.ts";
 /** What a unit does in the place where its order left it. */
 export function hold(war: Battle, i: number, b: Body, shot: number, say: Say) {
   // Whoever has gone for other enemies since has no place to go back to, and waits for his chance where he is.
-  if (b.hunts && b.because === "next") b.post = { x: b.x, y: b.y, fx: b.fx, fy: b.fy };
+  if (b.hunts && (b.because === "next" || b.because === "faces" || b.because === "supports" || b.because === "chases")) b.post = { x: b.x, y: b.y, fx: b.fx, fy: b.fy };
   const { post } = b;
   const away = length(post.x - b.x, post.y - b.y);
   const [close, metres] = war.closest(b, war.foes[i], (foe) => gap(b, foe, 80));

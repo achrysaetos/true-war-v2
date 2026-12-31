@@ -1,5 +1,5 @@
 import { battles } from "../battles/all.ts";
-import { MEN, type Soldier } from "../battles/drawn-up.ts";
+import { MEN, skill, type Soldier } from "../battles/drawn-up.ts";
 import type { Ground, Kind, Scenario, Vec } from "../shared/types.ts";
 import { groundOf } from "../ground/land.ts";
 import { FIELDS } from "./fields.ts";
@@ -78,7 +78,7 @@ export const TROOPS: ReadonlyMap<string, Troop> = new Map(battles.flatMap((b) =>
 }))));
 
 /** What one body of these soldiers is worth beside a body of legionaries. Better men strike harder and stand longer. */
-export const worth = (p: Soldier) => bodyFor(p).worth * (SOLDIERS[p].quality ?? 1) ** 1.7;
+export const worth = (p: Soldier) => bodyFor(p).worth * skill(MEN[p]) ** 1.7;
 
 /** The armies of history, each with its own share of every sort of soldier, and all of about the same worth. */
 export const ARMIES: ReadonlyMap<string, Levy> = new Map(battles.flatMap((b) => b.armies.map(({ name, general }, side): [string, Levy] => {
