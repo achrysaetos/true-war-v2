@@ -76,22 +76,23 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : {}));
 
-/** Each body goes at the Romans as it comes from the camp, the Guard first. The second Bronze-shields and one body of the White-shields stay behind, to catch whoever runs straight at the line, and half the King's horse rides round the Roman left. The Thracians wait for the elephants. */
+/** Each body goes at the Romans as it comes from the camp, the Guard first. The second Bronze-shields and one body of the White-shields stay behind, to catch whoever runs straight at the line, and half the King's horse rides round the Roman left. The Thracians and their horse wait for the elephants. */
 const HIS: Record<string, Partial<Order>> = {
-  guard: { path: [v(593, 200)] },
+  thracians: { path: [v(714, 457)] },
+  guard: { path: [v(588, 195)] },
   paeonians: { path: [v(685, 279)] },
-  "bronze-1": { path: [v(506, 203)] },
-  "bronze-2": { path: [v(490, 421)] },
-  "bronze-3": { path: [v(475, 328)] },
-  "bronze-4": { path: [v(415, 273)] },
+  "bronze-1": { path: [v(512, 192)] },
+  "bronze-2": { path: [v(496, 410)] },
+  "bronze-3": { path: [v(481, 317)] },
+  "bronze-4": { path: [v(387, 265)] },
   "bronze-5": { path: [v(388, 177)] },
   "white-1": { path: [v(376, 203)] },
   "white-2": { path: [v(350, 214)] },
-  "white-3": { path: [v(316, 199)] },
+  "white-3": { path: [v(334, 202)] },
   "white-5": { path: [v(271, 244)] },
-  gauls: { path: [v(192, 373)], target: "allies-right-front" },
+  gauls: { path: [v(162, 376)], target: "allies-right-front" },
   cretans: { path: [v(200, 430)], target: "allies-left-front" },
-  "thracian-horse": { path: [v(816, 407)] },
+  "thracian-horse": { path: [v(787, 554)] },
   "kings-horse-1": { path: [v(61, 303), v(263, 133)] },
   "kings-horse-2": { path: [v(58, 321)] },
 };

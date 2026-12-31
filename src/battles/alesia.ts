@@ -48,17 +48,22 @@ const HELP: Record<string, Vec> = {
   "labienus-1": v(565, 479), "labienus-2": v(558, 496), "brutus-1": v(482, 280), "brutus-2": v(605, 339), "fabius-1": v(739, 297), "fabius-2": v(539, 280),
 };
 
-/** What a player who leads the Gauls meets: some of the guards and the cohorts shift along both lines, and the horse rides round behind the last wave. */
+/** What a player who leads the Gauls meets: the guards of the outer line close up, the cohorts spread along both lines, half the horse waits far out on the left, and half rides round behind the last wave. */
 const AGAINST: Record<string, Partial<Order>> = {
-  "reginus-1": { path: [v(519, 491)] },
+  "reginus-1": { path: [v(542, 479)] },
+  "reginus-2": { path: [v(584, 448)] },
   "reginus-3": { path: [v(626, 479)] },
-  "caninius-4": { path: [v(517, 293)] },
+  "reginus-4": { path: [v(666, 513)] },
+  "caninius-2": { path: [v(595, 314)] },
+  "caninius-4": { path: [v(495, 333)] },
   "labienus-1": { path: [v(818, 441)] },
   "labienus-2": { path: [v(571, 493)] },
-  "brutus-2": { path: [v(433, 463)] },
+  "brutus-1": { path: [v(397, 417)] },
+  "brutus-2": { path: [v(404, 487)] },
   "fabius-1": { path: [v(766, 300)] },
-  "horse-1": { path: [v(190, 790), v(540, 747)], target: "second-bows-3" },
-  "horse-2": { path: [v(168, 785), v(428, 877)], target: "third-front-2" },
+  "fabius-2": { path: [v(788, 426)] },
+  "horse-1": { path: [v(68, 674)] },
+  "horse-2": { path: [v(168, 785), v(421, 863)], target: "third-front-2" },
 };
 
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
