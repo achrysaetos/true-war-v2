@@ -41,7 +41,7 @@ const trap: Record<string, Vec[]> = {
   "hasdrubal-2": [v(256, 490), v(400, 553), v(435, 502)],
   "libyans-1": [v(258, 237)],
   "libyans-2": [v(362, 198)],
-  "libyans-3": [v(768, 264)],
+  "libyans-3": [v(768, 267)],
   "libyans-4": [v(705, 265)],
   "numidians-1": [v(813, 381)],
   "numidians-2": [v(881, 336)],
@@ -71,7 +71,7 @@ const inward: Record<string, Vec[]> = {
   "libyans-2": [v(280, 270), v(340, 330)],
   "libyans-3": [v(642, 303), v(618, 319)],
   "libyans-4": [v(663, 297), v(659, 357)],
-  "numidians-1": [v(835, 356)],
+  "numidians-1": [v(832, 360)],
   "numidians-2": [v(872, 327)],
 };
 const closing = hannibal.map((o) => (inward[o.unit] ? { ...o, path: inward[o.unit] } : o));
