@@ -236,6 +236,9 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         if (to - from < LEAST * pace) return false;
         const s = make(from, to);
         if (!s) return false;
+        // by then the men may be elsewhere, with a longer way on from there
+        s.to = Math.min(s.to, room(s.spot, pace)[1]);
+        if (s.to - s.from < LEAST * pace) return false;
         put(s, length);
         return true;
       });
