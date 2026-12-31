@@ -14,7 +14,7 @@ import { Director } from "../../src/view/director.ts";
 import type { BattleStage } from "../../src/view/stage.ts";
 import { Muster } from "../../src/view/muster.ts";
 import { WORDS } from "../../src/view/footage.ts";
-import { tidings } from "../../src/view/tidings.ts";
+import { broke, tidings } from "../../src/view/tidings.ts";
 
 const [address = "cannae", number] = process.argv.slice(2).filter((a) => a !== "--quick"), quick = process.argv.includes("--quick"), [name] = address.split("/"), battle = battles.find((b) => b.id === name)!, side = address.startsWith(addressOf(battle, 1)) ? 1 : 0, { scenario } = foesOf(battle, side)[(Number(address.split("/").at(-1)) || 1) - 1];
 const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side ? "others" : "trials"][Number(number)].plan : scenario.armies[0].plan, course = simulate(scenario, [plan, scenario.armies[1].plan]);
@@ -39,7 +39,7 @@ const heat = (at: number, x: number, y: number, reach: number): number => told.f
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
 /** What a viewer must have seen: who breaks last on the beaten side while it still has most of its men, a general's fall, and the first charge of each body of beasts and chariots. */
 const { winner, time: ended } = course.outcome, { scale } = scenario, promised = [
-  ...course.happenings.filter((h) => h.kind === "break" && scenario.units[h.unit].side === 1 - (winner ?? 0) && h.time <= ended).sort((a, b) => b.time - a.time).slice(0, 1).map((h) => ({ at: h.time * scale, unit: h.unit, what: `the last break, of ${scenario.units[h.unit].id},` })),
+  ...course.happenings.filter((h) => h.kind === "break" && scenario.units[h.unit].side === 1 - (winner ?? 0) && h.time <= ended && broke(course.outcome)).sort((a, b) => b.time - a.time).slice(0, 1).map((h) => ({ at: h.time * scale, unit: h.unit, what: `the last break, of ${scenario.units[h.unit].id},` })),
   ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, unit: f.unit, what: `the fall of ${f.name}` })),
   ...["elephants", "chariots"].flatMap((kind) => [0, 1].flatMap((side) => {
     const first = course.happenings.find((h) => (h.kind === "contact" || h.kind === "charge") && h.foe >= 0 && scenario.units[h.unit].kind === kind && scenario.units[h.unit].side === side);

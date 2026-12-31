@@ -1,7 +1,7 @@
 import { called, capital } from "../shared/called.ts";
 import { wentHome } from "../shared/moment.ts";
 import { KINDS } from "../rules/kinds.ts";
-import type { Cause, Recording, Scenario } from "../shared/types.ts";
+import type { Cause, Outcome, Recording, Scenario } from "../shared/types.ts";
 import type { Chronicle, Division } from "./chronicle.ts";
 import { oneByOne, type Turning } from "./turnings.ts";
 import type { UnitMoment } from "./footage.ts";
@@ -154,7 +154,7 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     // beasts and chariots strike once, and that is what everyone waits for: not that the others run at them
     if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him, i] of h.kind === "contact" ? ([[me, foe, h.foe], [foe, me, h.unit]] as const) : ([[me, foe, h.foe]] as const)) {
       const mine = divisions[one.division];
-      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, spot(s, (u) => u.unit === i), one.side, rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
+      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`) && once(`charge ${one.side} ${mine.name} ${divisions[him.division].name}`)) add(s, spot(s, (u) => u.unit === i), one.side, rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : SIDE, `${called(mine.name)} ${verb(mine.name, "charge")} ${called(divisions[him.division].name)}`, { about: one.division, first: one.division, tale: 0.9 });
     }
     if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe)) {
       // foot that comes up long after the rest have met changes the battle
@@ -260,8 +260,8 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     const row = began > APPROACH + PRESENTED[1] ? course.frames.findIndex((f) => f.reduce((n, u, i) => n + (cards[i].side === side && foot(i) && u.doing === "march" ? 1 : 0), 0) > cards.filter((u, i) => u.side === side && foot(i)).length / 2) : -1, s = Math.max(row * course.step * K, PRESENTED[1] + QUIET);
     if (row >= 0) lesser.unshift({ tick: Math.round(s * tps), ...spot(s, (u) => cards[u.unit].side === side && foot(u.unit)), side, weight: 0.8, title: capital(`${armyOf(armies[side].name)} marches against ${armyOf(armies[1 - side].name)}`), tale: 0.4, whole: true, spare: true });
   }
-  const { winner, time } = course.outcome;
-  if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, `${armyOf(armies[1 - winner].name)} ${/ and |s$/.test(armies[1 - winner].name) && !/^The army/.test(armies[1 - winner].name) ? "have" : "has"} broken`);
+  const { winner, time, why } = course.outcome, { name } = armies[1 - (winner ?? 0)];
+  if (winner !== null) add(time * K, spot(time * K, (u) => u.contact > 0 || cards[u.unit].side !== winner), 1 - winner, END, broke(course.outcome) ? `${armyOf(name)} ${/ and |s$/.test(name) && !/^The army/.test(name) ? "have" : "has"} broken` : why.replace(/\.$/, ""));
   for (const n of lesser) if (n.tick < (over - LAST) * tps && found.every((o) => Math.abs(o.tick - n.tick) >= QUIET * tps)) found.push(n);
   return oneByOne(found.filter((n) => n.tick <= Math.round(over * tps)));
 
@@ -280,6 +280,8 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
 }
 
 /** "Rome's army". */
+/** Whether a battle ended because an army broke, and not because evening came or someone got past. */
+export const broke = ({ why }: Outcome): boolean => !/evening|got past/i.test(why);
 const armyOf = (army: string): string => (/^The /.test(army) ? army.replace(/^The /, "the ") : / and |s$/.test(army) ? `the army of ${army}` : `${army}'s army`);
 /** "strike" for the horse, and "strikes" for the left side of the square. */
 export function verb(name: string, many: "have" | "strike" | "meet" | "reach" | "ride" | "give" | "charge" | "march" | "open" | "run"): string {

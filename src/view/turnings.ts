@@ -63,6 +63,8 @@ export function oneByOne<T extends Turning>(news: readonly T[], others: readonly
     .sort((a, b) => a.tick - b.tick);
 }
 
+/** Battle seconds after a clash begins within which a blow must fall for the camera to look there. */
+const SEEN = 15;
 /** The first blows of the great clashes, found as the record grows. */
 export class Clashes {
   private readonly rec: Chronicle;
@@ -94,12 +96,12 @@ export class Clashes {
       if (men < most * 1.25 || with_.every((o) => o.side === one.side)) continue;
       most = men;
       const mean = (of: "x" | "y"): number => with_.reduce((n, o) => n + o[of] * o.men, 0) / men;
-      // the blow nearest to their middle: between several fights the middle itself may be empty ground
-      const middle = { x: mean("x"), y: mean("y") }, off = (o: { x: number; y: number }): number => Math.hypot(o.x - middle.x, o.y - middle.y), { x, y } = with_.reduce((a, b) => (off(b) < off(a) ? b : a));
-      const last = found.at(-1), same = last && one.at * tps - last.tick < 60 * tps;
+      const last = found.at(-1), same = last && one.at * tps - last.tick < 60 * tps, starts = same ? last.tick / tps : one.at;
+      // the blow nearest to their middle, since between several fights the middle itself may be empty ground, and one that has fallen when the camera comes
+      const middle = { x: mean("x"), y: mean("y") }, off = (o: { x: number; y: number }): number => Math.hypot(o.x - middle.x, o.y - middle.y), { x, y } = this.struck.filter((o) => with_.includes(o) || (same && o.at >= starts && o.at <= one.at)).filter((o, _, all) => o.at <= Math.max(starts, Math.min(...all.map((a) => a.at))) + SEEN).reduce((a, b) => (off(b) < off(a) ? b : a));
       // lines that meet company by company are one clash, which begins with the first of them
       if (same) found.pop();
-      found.push({ tick: same ? last.tick : one.at * tps, x, y, side: one.side, weight: CLASH, clash: men, untold: true });
+      found.push({ tick: starts * tps, x, y, side: one.side, weight: CLASH, clash: men, untold: true });
     }
     return found;
   }

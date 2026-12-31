@@ -37,3 +37,9 @@ test("an army with the enemy all round it is said to be surrounded, and one stru
   assert.ok((await newsOf(trebia)).includes("Rome's army is surrounded"));
   assert.ok(!(await newsOf(pharsalus)).some((words) => words.includes("surrounded")));
 });
+
+test("an army that evening found still fighting is not told to have broken", async () => {
+  const early = { ...cannae, goal: { holds: 1 as const, until: 30 } }, told = await newsOf(early);
+  assert.ok(told.some((words) => words.startsWith("Evening came")));
+  assert.ok(!told.some((words) => words.includes("army has broken")));
+});
