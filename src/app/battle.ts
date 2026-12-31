@@ -61,7 +61,7 @@ export interface Page {
 
 /** Said where the soldiers can't be seen. */
 const BLOCKS = {
-  cannot: `This browser cannot draw the soldiers, so each unit is a block. ${matchMedia("(pointer: coarse)").matches ? "Safari on iOS 26 and Chrome on newer Android phones can." : "Current versions of Chrome, Edge and Safari can."}`,
+  cannot: `This browser cannot draw the soldiers, so each unit is a block. ${matchMedia("(pointer: coarse)").matches ? "Safari on iOS 26 and Chrome on newer Android phones can." : "On most computers Chrome, Edge and Firefox can, and Safari from macOS 26 on."}`,
   stopped: "The browser stopped while it drew the soldiers, so each unit is a block for now. Open the battle again to see them.",
 };
 
