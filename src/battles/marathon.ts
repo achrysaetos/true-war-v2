@@ -52,12 +52,27 @@ const miltiades = march(0, {
 /** The line stands in its place and shoots, and the best men draw the thin middle in, a few steps back once it strikes them. */
 const datis = march(1, { sacae: [[-15, -120]], persians: [[215, -120]] });
 
+/** For a player who leads Persia: the right goes out toward the horse by the ships, or its arrows break that wing whenever the whole Persian line comes on. */
+const outward = march(0, {
+  plataeans: [[-543, 520]],
+  "outer-left": [[-424, -15]],
+  "inner-left": [[-183, -203]],
+  leontis: [[-39, -350]],
+  antiochis: [[18, 76]],
+  "inner-right": [[627, 167]],
+  "outer-right": [[977, -135]],
+}, {
+  plataeans: [-560, -1592], "outer-left": [-387, -1583], "inner-left": [-167, -1605], leontis: [53, -1736], antiochis: [273, -1697],
+  "inner-right": [493, -1585], "outer-right": [713, -1512],
+});
+
 export const marathon: Scenario = {
   id: "marathon",
   title: "Marathon",
   date: "490 BC",
   scale: SCALE,
   goal: { holds: 1, until: 360 },
+  other: { plan: outward },
   ground: groundOf("marathon", SCALE, SIZE.x / SCALE, SIZE.y / SCALE, { x: CORNER.x + SIZE.x / 2, y: CORNER.y + SIZE.y / 2 }),
   armies: [
     {
