@@ -45,36 +45,47 @@ const units = placed.map(({ unit }) => (unit.side === 1 ? (unit.group === "velit
 /** The bodies as version 1 drew them up, before anybody has an order. */
 export const drawnUp = plan(0, () => ({}));
 
-/** Hannibal's plan: the first Libyans come down from the camp and drive in the velites, so that the first blow falls early. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
+/** Hannibal's plan: the first Libyans come down from the camp and drive in the velites, so that the first blow falls early, and the rest of them follow. When they fight, everyone who is hidden comes down on the column at once, and the horse shuts the narrows behind it. */
 const paths: Record<string, Vec[]> = {
-  "africans-front-1": [at(179, -264)],
-  "africans-front-2": [at(100, -109)],
-  "iberians-1": [at(237, -59), at(359, -111)],
-  "iberians-2": [at(199, -61), at(222, -65)],
-  "heavy-front": [at(-200, -430), at(86, -226)],
-  "heavy-rear": [at(-259, -450), at(-88, -568), at(36, -394), at(151, -239)],
-  "numidians-1": [at(-388, -346), at(-126, -326)],
-  "numidians-2": [at(-204, -348), at(-195, -386)],
+  "africans-front-1": [at(151, -259)],
+  "africans-front-2": [at(-104, -375)],
+  "heavy-rear": [at(-287, -487), at(-158, -474), at(-76, -453), at(91, -157)],
+  "numidians-1": [at(-355, -331), at(-22, -380)],
+  "numidians-2": [at(-403, -213), at(-166, -478)],
 };
 const targets: Record<string, string> = {
-  "gauls-north-1": "allies-right",
-  "gauls-north-2": "first-legion",
-  "gauls-south-1": "second-legion",
+  "africans-rear-1": "second-triarii",
+  "africans-rear-2": "second-legion",
+  "iberians-1": "allies-left",
+  "iberians-2": "velites",
+  "gauls-north-1": "first-legion",
+  "gauls-north-2": "van",
+  "gauls-south-1": "allies-left",
   "gauls-south-2": "second-triarii",
   "light-1": "first-legion",
-  "light-2": "van",
+  "light-2": "allies-right",
+  "heavy-front": "roman-horse",
 };
 const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
 /** Against a player, who may turn off the road, the first Libyans go for the head of the column wherever it is, so that the hidden men are not left waiting, and the horse rides at the tail wherever that is, so that a column which only stands is shut in from both ends. */
 const chase: Record<string, Partial<Order>> = {
-  "africans-front-1": { path: [], target: "van" }, "africans-front-2": { path: [], target: "allies-right" },
-  "gauls-south-2": { target: "allies-left" }, "light-2": { target: "first-legion" },
-  "iberians-1": { path: [at(195, -15), at(200, -130)] }, "iberians-2": { path: [at(180, -100), at(230, -155)] },
-  "numidians-1": { path: [at(-305, -315), at(-90, -365)] }, "numidians-2": { path: [at(-225, -350), at(-160, -400)] },
-  "heavy-front": { path: [], target: "roman-horse" }, "heavy-rear": { path: [], target: "allied-horse" },
+  "africans-front-1": { target: "van" },
+  "africans-front-2": { target: "allies-right" },
+  "iberians-1": { path: [at(195, -15), at(200, -130)] },
+  "iberians-2": { path: [at(180, -100), at(230, -155)] },
+  "gauls-north-1": { target: "allies-right" },
+  "gauls-north-2": { target: "first-legion" },
+  "gauls-south-1": { target: "second-legion" },
+  "gauls-south-2": { target: "allies-left" },
+  "light-1": { target: "first-legion" },
+  "light-2": { target: "first-legion" },
+  "heavy-front": { target: "roman-horse" },
+  "heavy-rear": { target: "allied-horse" },
+  "numidians-1": { path: [at(-305, -315), at(-90, -365)] },
+  "numidians-2": { path: [at(-225, -350), at(-160, -400)] },
 };
-const hunt = hannibal.map((o) => ({ ...o, ...chase[o.unit] }));
+const hunt = plan(0, (id) => ({ path: [], ...chase[id] }));
 
 /** Flaminius's march: through the narrows and along the shore toward the camp on the hill, with nobody looking into the hills. */
 const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60), at(270, 250)];
@@ -89,13 +100,13 @@ export const trasimene: Scenario = {
   date: "June 217 BC",
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  goal: { holds: 1, until: 260 },
+  goal: { holds: 1, until: 225 },
   other: { goal: { holds: 1, until: 380 }, plan: hunt },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before the fog lifts, 4:20 from now, or he slips away.",
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before the fog lifts, 3:45 from now, or he slips away.",
       strength: men(0), zone: { min: at(-590, -330), max: at(590, 380) }, plan: hannibal,
     },
     {
