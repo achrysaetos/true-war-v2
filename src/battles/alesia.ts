@@ -48,17 +48,17 @@ const HELP: Record<string, Vec> = {
   "labienus-1": v(565, 479), "labienus-2": v(558, 496), "brutus-1": v(482, 280), "brutus-2": v(605, 339), "fabius-1": v(739, 297), "fabius-2": v(539, 280),
 };
 
-/** What a player who leads the Gauls meets: the guards of the outer line close up, the cohorts spread along both lines, half the horse waits far out on the left, and half rides round behind the last wave. */
+/** What a player who leads the Gauls meets: the guards of the outer line close up, those of the inner one spread out with the cohorts, half the horse waits far out on the left, and half rides round behind the last wave. */
 const AGAINST: Record<string, Partial<Order>> = {
-  "reginus-1": { path: [v(542, 479)] },
-  "reginus-2": { path: [v(584, 448)] },
-  "reginus-3": { path: [v(626, 479)] },
+  "reginus-1": { path: [v(546, 479)] },
+  "reginus-2": { path: [v(580, 448)] },
   "reginus-4": { path: [v(666, 513)] },
   "caninius-2": { path: [v(595, 314)] },
-  "caninius-4": { path: [v(495, 333)] },
-  "labienus-1": { path: [v(818, 441)] },
-  "labienus-2": { path: [v(571, 493)] },
-  "brutus-1": { path: [v(397, 417)] },
+  "caninius-3": { path: [v(550, 308)] },
+  "caninius-4": { path: [v(473, 373)] },
+  "labienus-1": { path: [v(839, 443)] },
+  "labienus-2": { path: [v(600, 411)] },
+  "brutus-1": { path: [v(396, 407)] },
   "brutus-2": { path: [v(404, 487)] },
   "fabius-1": { path: [v(766, 300)] },
   "fabius-2": { path: [v(788, 426)] },
@@ -90,7 +90,7 @@ export const alesia: Scenario = {
   ground: groundOf("alesia", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 0, until: 420 },
   // The Gauls' good plans break through early. Sending everybody at the wall does so too, but late.
-  other: { goal: { holds: 0, until: 290 }, plan: plan(0, (id) => AGAINST[id] ?? {}) },
+  other: { goal: { holds: 0, until: 280 }, plan: plan(0, (id) => AGAINST[id] ?? {}) },
   armies: [
     {
       name: "Rome", general: "Caesar",
@@ -101,7 +101,7 @@ export const alesia: Scenario = {
     {
       name: "Gaul", general: "Vercingetorix",
       story:
-        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 4:50 from now.",
+        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 4:40 from now.",
       strength: men(1), zone: { min: v(300, 560), max: v(1190, 890) }, plan: vercingetorix,
     },
   ],

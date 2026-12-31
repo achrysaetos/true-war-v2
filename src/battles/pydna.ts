@@ -79,24 +79,46 @@ export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost"
 /** Each body goes at the Romans as it comes from the camp, the Guard first. The second Bronze-shields and one body of the White-shields stay behind, to catch whoever runs straight at the line, and half the King's horse rides round the Roman left. The Thracians and their horse wait for the elephants. */
 const HIS: Record<string, Partial<Order>> = {
   thracians: { path: [v(714, 457)] },
-  guard: { path: [v(588, 195)] },
+  guard: { path: [v(609, 220)] },
   paeonians: { path: [v(685, 279)] },
   "bronze-1": { path: [v(512, 192)] },
   "bronze-2": { path: [v(496, 410)] },
   "bronze-3": { path: [v(481, 317)] },
   "bronze-4": { path: [v(387, 265)] },
   "bronze-5": { path: [v(388, 177)] },
-  "white-1": { path: [v(376, 203)] },
-  "white-2": { path: [v(350, 214)] },
-  "white-3": { path: [v(334, 202)] },
-  "white-5": { path: [v(271, 244)] },
+  "white-1": { path: [v(376, 203)], target: "first-hastati-2" },
+  "white-2": { path: [v(350, 214)], target: "first-hastati-2" },
+  "white-3": { path: [v(334, 202)], target: "first-hastati-2" },
+  "white-4": { path: [v(308, 648)], target: "first-hastati-2" },
+  "white-5": { path: [v(268, 251)], target: "first-hastati-2" },
   gauls: { path: [v(162, 376)], target: "allies-right-front" },
   cretans: { path: [v(200, 430)], target: "allies-left-front" },
-  "thracian-horse": { path: [v(787, 554)] },
+  "thracian-horse": { path: [v(787, 559)] },
   "kings-horse-1": { path: [v(61, 303), v(263, 133)] },
   "kings-horse-2": { path: [v(58, 321)] },
 };
 const perseus = plan(1, (id) => HIS[id] ?? {});
+
+/** What a player who leads Perseus meets: Paullus's plan, with these orders instead. The first line of the first legion gives ground too, so that the pikes come farther up the slope, and part of the right wing and of the second legion wait. */
+const AGAINST: Record<string, Pick<Order, "path" | "target">> = {
+  outpost: { path: [v(599, 328)] },
+  ligurians: { path: [v(668, 400)] },
+  "velites-1": { path: [v(150, 190)] },
+  "first-hastati-1": { path: [v(392, 245)] },
+  "first-hastati-2": { path: [v(431, 245)] },
+  "first-hastati-3": { path: [v(470, 245)] },
+  "first-principes-1": { path: [v(399, 152)] },
+  "first-triarii": { path: [v(466, 158)] },
+  "second-hastati-3": { path: [] },
+  "second-principes-1": { path: [v(264, 154)] },
+  "second-principes-2": { path: [v(303, 154)] },
+  "second-principes-3": { path: [v(342, 154)] },
+  "second-triarii": { path: [] },
+  "allies-right-second": { path: [] },
+  "allies-left-front": { path: [v(204, 121)] },
+  "elephants-2": { path: [] },
+  "horse-left": { path: [] },
+};
 
 export const pydna: Scenario = {
   id: "pydna",
@@ -104,21 +126,16 @@ export const pydna: Scenario = {
   date: "22 June 168 BC",
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 360 },
-  // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope, and half of the right wing and the end of the second legion wait.
+  goal: { holds: 1, until: 330 },
   other: {
     goal: { holds: 0, until: 420 },
-    plan: paullus.map((o) =>
-      o.unit.startsWith("first-hastati") ? { ...o, path: [v(o.start.at.x, o.start.at.y - 40)] }
-      : o.unit === "velites-1" ? { ...o, path: [v(150, 190)] }
-      : /elephants-2|allies-right-second|second-hastati-3|second-triarii|horse-left/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
-      : o),
+    plan: paullus.map(({ unit, start, ...order }) => ({ unit, start, ...(AGAINST[unit] ?? order) })),
   },
   armies: [
     {
       name: "Rome", general: "Paullus",
       story: 
-        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right. Beat him before evening, 6:00 from now.",
+        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right. Beat him before evening, 5:30 from now.",
       strength: men(0), zone: { min: v(20, 20), max: v(898, 400) }, plan: paullus,
     },
     {
