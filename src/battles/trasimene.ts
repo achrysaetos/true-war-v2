@@ -58,6 +58,10 @@ const targets: Record<string, string> = {
 };
 const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
+/** Against a player, who may turn off the road, the first Libyans go for the head of the column wherever it is, so that the hidden men are not left waiting. */
+const chase: Record<string, string> = { "africans-front-1": "van", "africans-front-2": "allies-right" };
+const hunt = hannibal.map((o) => (chase[o.unit] ? { ...o, path: [], target: chase[o.unit] } : o));
+
 /** Flaminius's march: through the narrows and along the shore toward the camp on the hill, with nobody looking into the hills. */
 const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60), at(270, 250)];
 const flaminius = plan(1, (_, here) => ({ path: ROAD.filter((p) => p.x > here.x + 10) }));
@@ -72,7 +76,7 @@ export const trasimene: Scenario = {
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   goal: { holds: 1, until: 250 },
-  other: { goal: { holds: 1, until: 420 } },
+  other: { goal: { holds: 1, until: 375 }, plan: hunt },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
@@ -83,7 +87,7 @@ export const trasimene: Scenario = {
     {
       name: "Rome", general: "Flaminius",
       story:
-        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until evening, 7:00 from now.",
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 5:50 from now.",
       strength: men(1), zone: { min: at(-590, -680), max: at(260, 380) }, plan: flaminius,
     },
   ],
