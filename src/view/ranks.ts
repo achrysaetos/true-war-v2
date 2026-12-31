@@ -12,7 +12,7 @@ import type { Trunks } from "./trunks.ts";
 /** Metres between two fronts that fight. */
 const MEET = 1.4;
 /** Metres that a body stands back from the friends it has come up into, the share of a company's width in which friends must stand before it does so, and the most metres it goes. */
-const SPACE = 2, SHARED = 0.25, YIELDS = 45;
+const SPACE = 2, SHARED = 0.25, YIELDS = 140;
 /** Metres that a front stands off from one of pikes. */
 export const POINTS = 4.2;
 /** Metres that elephants and chariots press on into the ranks before them, and most metres from the front of a body to the middle of its first rank. */
@@ -284,7 +284,7 @@ export class Ranks {
   private standsBack(u: number, v: number, now: UnitState[]): boolean {
     const me = this.bodies[u], you = this.bodies[v], s = now[u], o = now[v];
     // skirmishers slip through the files, and nobody makes room for them
-    if (u === v || me.side !== you.side || [me, you].some((b) => b.unit.kind === "skirmisher" || b.manner.drives)) return false;
+    if (u === v || me.side !== you.side || me.unit.kind === "skirmisher" || you.unit.kind === "skirmisher") return false;
     const key = Math.min(u, v) * this.bodies.length + Math.max(u, v), c = Math.cos(s.facing), n = Math.sin(s.facing), dx = o.at.x - s.at.x, dy = o.at.y - s.at.y, ahead = dx * c + dy * n;
     if (you.broke < Infinity || you.left < Infinity || Math.cos(o.facing - s.facing) < 0.6 || ahead - this.back(you) > (s.depth + o.depth) / 2 || ahead + this.back(me) < -(s.depth + o.depth) / 2 || Math.abs(dx * n - dy * c) > (s.width + o.width) / 2) return this.yields.delete(key), false;
     const front = ahead + (o.depth - s.depth) / 2;
