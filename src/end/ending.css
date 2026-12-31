@@ -11,6 +11,7 @@
 .ending .route, .ending .shot { fill: var(--ink-of); stroke: var(--paper); stroke-width: 1.5; paint-order: stroke; }
 .ending .shot { opacity: 0.8; }
 .ending .outline { fill: none; stroke: var(--ink-of); stroke-width: 1.5; }
+.ending .ghost { fill: var(--paper); fill-opacity: 0.55; stroke: var(--ink-of); stroke-width: 2; stroke-dasharray: 5 4; }
 .ending .ring { fill: none; stroke: var(--ink); stroke-width: 2.5; opacity: 0; }
 .ending .ring.outer { stroke-width: 1; }
 .ending .struck .ring { opacity: 1; transform-box: fill-box; transform-origin: center; animation: ending-ring 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); }
@@ -22,10 +23,11 @@
 .ending h1 { font-size: 44px; line-height: 1.1; }
 #page .ending header p { max-width: 38ch; margin-top: 8px; }
 #page .ending header .note { font: 400 20px/1.35 var(--caslon); color: var(--ink); max-width: 34ch; }
-.ending footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.ending footer { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 32px; }
 .ending ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 28px; }
 .ending li { flex: 0 1 34ch; }
 .ending li > button { display: grid; align-content: start; gap: 4px; width: 100%; padding: 10px 0 0; text-align: left; border-top: 2px solid var(--line); color: var(--ink); line-height: 1.35; }
+.ending li em { font: italic 400 16px/1.2 var(--caslon); color: var(--soft); }
 .ending li strong { font: 400 20px/1.25 var(--caslon); text-wrap: balance; }
 .ending li strong span { color: var(--ink-of); }
 .ending li > button > span { color: var(--soft); }
@@ -34,18 +36,22 @@
 .ending li > button:hover strong { opacity: 1; }
 .ending .here { display: flex; flex-wrap: wrap; gap: 0 20px; margin-bottom: -12px; }
 .ending .here button { padding: 0; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
-.ending .ways { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
+/* Beside three moments the buttons go below sooner than beside two. */
+.ending .told { flex: 1 1 430px; }
+.ending .told:has(li:nth-child(3)) { flex-basis: 680px; }
+.ending .ways { display: flex; flex: 0 1 440px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
+.ending .ways .why { flex: 1 0 100%; margin: 0 0 4px; text-align: right; text-wrap: balance; font: 400 20px/1.25 var(--caslon); color: var(--ink); }
 
 @media (max-width: 1000px) {
-  .ending footer { flex-direction: column; align-items: stretch; gap: 16px; }
-  .ending .ways { justify-content: flex-end; }
+  .ending footer { flex-flow: column; align-items: stretch; gap: 16px; }
+  .ending .told, .ending .told:has(li:nth-child(3)), .ending .ways { flex: none; margin-left: 0; }
 }
 /* A phone, upright and sideways: the moments stand under each other, and only the one on show is told in full. */
 @media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
   .ending { padding: 12px 14px; }
   .ending header, .ending footer { margin: -12px -14px; padding: 12px 14px; }
   .ending header { padding-bottom: 24px; background: linear-gradient(var(--paper) calc(100% - 30px), transparent); }
-  .ending footer { flex-direction: column; align-items: stretch; gap: 4px; padding-top: 40px; }
+  .ending footer { flex-flow: column; align-items: stretch; gap: 4px; padding-top: 40px; }
   #page .ending header h1 { font-size: 23px; padding-top: 4px; }
   #page .ending header p { max-width: none; margin-top: 4px; }
   #page .ending header .note { max-width: none; font-size: 17px; }
@@ -60,6 +66,7 @@
   .ending .ways { gap: 0; }
   .ending .ways button { padding: 0 10px; }
   .ending .ways .main { padding: 0 16px; margin-left: 6px; }
+  .ending .ways .why { font-size: 16px; }
   .ending .name { font-size: 15px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {

@@ -36,8 +36,8 @@
     performance.now = () => 1e6 + seconds * 1000;
     const show = async (draws) => {
       stage.draw = draws ? draw : () => true;
-      while (muster.watch(recording, time * K * tps), !muster.around((time * K + 5) * tps)) await later(1);
-      field.show(recording, time);
+      while (muster.watch(window.recording, time * K * tps), !muster.around((time * K + 5) * tps)) await later(1);
+      field.show(window.recording, time);
     };
     if (time < 0) {
       field.look("plan"), field.show(recording, 0), field.look("watch");
@@ -60,12 +60,12 @@
   window.shoot = async (mode, time, pose) => {
     stage.draw = draw;
     field.look(mode);
-    field.show(recording, time);
+    field.show(window.recording, time);
     while (mode === "watch" && !muster.around(time * K * tps)) await later(20);
     if (mode === "watch") wear(time);
     let url = "";
     for (let k = 0; k < 2; k++) {
-      field.show(recording, time);
+      field.show(window.recording, time);
       if (pose) camera.jump({ ...pose, x: corner.x + pose.x * K, y: corner.y + pose.y * K }), stage.draw(time * K, performance.now());
       url = await picture();
     }
