@@ -4,7 +4,7 @@ import { type Body, depthTo, type Face, normal, overlap, placeAt } from "./body.
 import { RULES } from "./kinds.ts";
 import { backUp, friendAhead, screened } from "./support.ts";
 import { length } from "./trig.ts";
-import { gait, go } from "./walk.ts";
+import { gait, go, stride } from "./walk.ts";
 import type { Ways } from "./ways.ts";
 
 /** Going for an enemy: which one, on which side, and the way round to it. */
@@ -104,9 +104,10 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   b.face = face;
   b.foe = j;
   b.because = because;
+  const speed = stride(war, i, b);
   if (!war.before[j].pinned || !b.nears) {
     // He is free to turn and meet it, or still far off, so there is no side to go round to yet.
-    go(war, b, foe.x, foe.y, b.kind.speed);
+    go(war, b, foe.x, foe.y, speed);
     b.doing = gait(war, i, b);
     return true;
   }
@@ -119,12 +120,12 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
   // Going round, it must be well past the corner before it turns in.
   b.rounds = beyond < out - (b.rounds ? 0 : 8);
   if (!b.rounds) {
-    go(war, b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), b.kind.speed);
+    go(war, b, foe.x + nx * (out + 0.5), foe.y + ny * (out + 0.5), speed);
     const place = placeAt(foe, face, b);
     const far = length(place.x - b.x, place.y - b.y) || 1;
     if (far < (b.fx * nx + b.fy * ny < -0.9 ? 25 : 12)) {
       // Close in, it faces the side it goes for and slides into place.
-      const pace = Math.min(b.kind.speed, far / TICK) * (Math.abs(aside) > beyond - out + 5 ? 0.6 : 1);
+      const pace = Math.min(speed, far / TICK) * (Math.abs(aside) > beyond - out + 5 ? 0.6 : 1);
       b.vx = ((place.x - b.x) / far) * pace;
       b.vy = ((place.y - b.y) / far) * pace;
       b.wx = -nx;
@@ -136,7 +137,7 @@ export function attack(war: Battle, i: number, b: Body, j: number, because: Caus
     const wide = Math.max(clear, Math.abs(aside));
     // The two run into each other, or an enemy who turns a little would send it back to the first.
     const along = beyond + (out + 5 - beyond) * clamp((Math.abs(aside) - clear + 16) / 12, 0, 1);
-    go(war, b, foe.x + nx * along - ny * hand * wide, foe.y + ny * along + nx * hand * wide, b.kind.speed);
+    go(war, b, foe.x + nx * along - ny * hand * wide, foe.y + ny * along + nx * hand * wide, speed);
   }
   b.doing = gait(war, i, b);
   return true;
