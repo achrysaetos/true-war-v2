@@ -295,7 +295,7 @@ export class Drill {
 
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. `wins` is for how many seconds they have known that the battle is won, and `beaten` where those run whom they watch leave. */
   private keep(b: Body, s: UnitState, ux: number, uy: number, t: number, out: number, wins: number, beaten: Vec | undefined): void {
-    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t, chases = s.doing === "pursue" && (m.mounted || s.because === "over") && !m.drives;
+    const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * 1.2), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t, chases = s.doing === "pursue" && (m.mounted || s.because === "over") && !m.drives;
     const bursts = s.doing === "charge" && !m.mounted && !m.pike ? clamp((t - b.charged) / BURSTS) : 0;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
