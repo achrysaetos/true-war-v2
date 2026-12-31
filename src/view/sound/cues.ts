@@ -151,7 +151,7 @@ export const CUES: Record<Told["kind"], (h: Told, scene: Scene) => Cue[]> = {
   },
 };
 
-export const startCues = (scene: Scene): Cue[] => [horn(scene, trumpeter(scene.units, 0), "advance", 0.9, RANK.start), horn(scene, trumpeter(scene.units, 1), "advance", 0.65, RANK.start, 1.5)];
+export const startCues = (scene: Scene): Cue[] => [horn(scene, trumpeter(scene.units, 0), "advance", 0.6, RANK.start), horn(scene, trumpeter(scene.units, 1), "advance", 0.45, RANK.start, 1.5)];
 
 export function endCues(scene: Scene, winner: Side | null): Cue[] {
   const call = (side: Side, what: Call, loud: number, delay = 0) => horn(scene, trumpeter(scene.units, side), what, loud, RANK.end, delay);
