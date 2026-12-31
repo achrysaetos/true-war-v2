@@ -714,7 +714,17 @@ export class Hand {
     const foe = drawn.length ? this.enemyAt(drawn.at(-1)!) : undefined;
     const straight = drawn.length > 0 && bent([frame.at, ...drawn]) <= BENT;
     // Nobody is pushed off the field at the side: the whole body stops where the first of them would come to its edge.
-    if (!this.leaves && !foe) for (const [i, p] of drawn.entries()) {
+    if (!this.leaves && !foe && straight) {
+      // The whole way is made shorter, for cut off at the edge it would end in a hook along it.
+      const share = (from: number, by: number, min: number, max: number) => (from < min || from > max || !by ? 1 : ((by > 0 ? max : min) - from) / by);
+      const { min, max } = this.inner;
+      const fits = Math.min(1, ...drawn.flatMap((p) => going.flatMap((id) => {
+        const { at } = orders[id].start, by = minus(p, frame.at);
+        return [share(at.x, by.x, min.x, max.x), share(at.y, by.y, min.y, max.y)];
+      })));
+      for (const [i, p] of drawn.entries()) drawn[i] = add(frame.at, minus(p, frame.at), fits);
+    }
+    if (!this.leaves && !foe && !straight) for (const [i, p] of drawn.entries()) {
       const over = places.map((from) => add(p, turn(from, turns[i]))).map((q) => minus(held(q, this.inner), q));
       const most = (all: number[]) => all.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
       drawn[i] = add(p, point(most(over.map((o) => o.x)), most(over.map((o) => o.y))));
