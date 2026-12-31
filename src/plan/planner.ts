@@ -356,6 +356,11 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.round(n * devicePixelRatio));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
     measure();
+    // Names keep clear of the advice as it is while nothing is in hand: its length changes with whatever is pointed at.
+    if (!grab && !sheet.picked.length && hover.on === "ground" && !hover.foe && starred === undefined) {
+      const { left: l, right: r, top: t, bottom: b } = hint.getBoundingClientRect();
+      pencil.advice = { l: l + 6, r: r - 6, t: t + 4, b };
+    }
     ink.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pencil.draw({
