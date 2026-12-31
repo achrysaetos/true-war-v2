@@ -51,8 +51,11 @@ const miltiades = march(0, {
   leontis: [-64, -1711], antiochis: [299, -1743],
   "inner-right": [489, -1668], "outer-right": [712, -1495],
 });
-/** The line stands in its place and shoots. */
-const datis = march(1, {});
+/** The line stands in its place and shoots, and the best men draw the thin middle in, a few steps back once it strikes them. */
+const datis = march(1, { sacae: [[-12, -213]], persians: [[196, -148]] }, {
+  "outer-inland": [-506, -212], "inner-inland": [-289, -183], sacae: [-15, -163],
+  persians: [193, -195], "inner-sea": [443, -166], "outer-sea": [694, -159], horse: [1010, 1174],
+});
 
 export const marathon: Scenario = {
   id: "marathon",
