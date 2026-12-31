@@ -1,5 +1,5 @@
 import { groundOf } from "../ground/land.ts";
-import type { Order, Scenario, Vec } from "../shared/types.ts";
+import type { Scenario, Vec } from "../shared/types.ts";
 import { byItsNumbers, cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought Lake Trasimene with a fifth of the men. Here everything is √5 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
@@ -58,14 +58,6 @@ const targets: Record<string, string> = {
 };
 const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
-/** Against a player he spreads them wider: the Gauls lie a hundred and fifty metres higher in the hills, the Numidians go for the middle of the column, and the light foot only for its head. */
-const spread = hannibal.map((o): Order => {
-  const { at: here } = o.start;
-  if (o.unit.startsWith("gauls")) return { ...o, start: { ...o.start, at: v(here.x - 119, here.y + 93) } };
-  if (o.unit.startsWith("light")) return { ...o, path: [o.unit === "light-1" ? at(320, 0) : at(290, 40)], target: undefined };
-  return o.unit.startsWith("numidians") ? { ...o, path: [], target: o.unit === "numidians-1" ? "second-legion" : "allies-left" } : o;
-});
-
 /** Flaminius's march: through the narrows and along the shore toward the camp on the hill, with nobody looking into the hills. */
 const ROAD = [at(-440, -590), at(-280, -505), at(-73, -360), at(80, -255), at(180, -130), at(225, 60), at(270, 250)];
 const flaminius = plan(1, (_, here) => ({ path: ROAD.filter((p) => p.x > here.x + 10) }));
@@ -79,19 +71,19 @@ export const trasimene: Scenario = {
   date: "June 217 BC",
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  goal: { holds: 1, until: 420 },
-  other: { goal: { holds: 0, until: 420 }, plan: spread },
+  goal: { holds: 1, until: 250 },
+  other: { goal: { holds: 1, until: 420 } },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before evening, 7:00 from now, or he slips away.",
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before the fog lifts, 4:10 from now, or he slips away.",
       strength: men(0), zone: { min: at(-590, -330), max: at(590, 380) }, plan: hannibal,
     },
     {
       name: "Rome", general: "Flaminius",
       story:
-        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him before evening, 7:00 from now.",
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until evening, 7:00 from now.",
       strength: men(1), zone: { min: at(-590, -680), max: at(260, 380) }, plan: flaminius,
     },
   ],
