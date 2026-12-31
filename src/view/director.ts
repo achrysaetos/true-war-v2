@@ -148,6 +148,8 @@ export class Director {
   private from: Pose;
   private spot: Spot;
   private flown = 0;
+  /** Real seconds until the camera has arrived. */
+  private aloft = 0;
   private held = 0;
   private queue: Spot[] = [];
   private seen = new Map<string, number>();
@@ -240,6 +242,14 @@ export class Director {
   }
   /** Battle seconds to a real one, given what suits the camera's height: slower than that for a film, unless nothing is being decided. */
   speed(natural: number): number {
+    return Math.min(this.pace(natural), this.awaited);
+  }
+  /** The fastest at which the camera is still there in time for the fall of a commander that it is on its way to. */
+  private get awaited(): number {
+    const m = this.flown < 1 ? this.turnings.find((o) => o.tick === this.spot.of && this.bereft(o)) : undefined, left = m ? m.tick / this.tps - this.last : 0;
+    return left > 0 ? Math.max(1, (left - 1) / Math.max(this.aloft, 0.1)) : Infinity;
+  }
+  private pace(natural: number): number {
     const high = smooth(3, 8, natural);
     // on a long day men at grips below are watched at a brisker pace, but never from among them
     return Math.min(natural * lerp(1, 2, smooth(2, 4, natural) * this.sated) * lerp(1, 3.2, (high * Math.max(0, this.fastest - FASTEST)) / (FLYING - FASTEST)), this.fastest, this.most);
@@ -405,6 +415,7 @@ export class Director {
     const goal = this.spot.pose(seconds, this.held, dt), way = path(this.from, goal), time = Math.max(way.length * PACE, 2.4);
     this.goal = goal;
     this.flown = Math.min(1, this.flown + dt / time);
+    this.aloft = (1 - this.flown) * time;
     const k = smooth(0, 1, this.flown), p = way.at(k * way.length), n = this.camera.now;
     if (this.flown >= 1) this.held += dt;
     if (this.flown >= 1 && this.spot.dwells) this.keptAt = this.filmed;
