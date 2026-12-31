@@ -75,15 +75,24 @@ const pompey = plan(1, (id, at) => {
   return ride[id] ?? (on ? { path: [v(at.x, at.y - on)] } : {});
 });
 
-/** What Caesar does otherwise when the player leads Pompey. */
+/** What Caesar does when the player leads Pompey: he falls back before the greater number and plays for time. Whoever is not named here waits. */
 const AGAINST: Record<string, Partial<Order>> = {
-  "centre-front-2": { path: [v(241, 131)] },
-  "centre-second-2": { path: [v(225, 174)] },
-  "right-front-2": { path: [v(266, 108)] },
-  "right-second-1": { path: [v(311, 111)] },
-  fourth: { path: [v(551, 282)] },
-  horse: { path: [v(549, 132), v(489, 352)], target: "slingers" },
-  runners: { path: [v(490, 150)] },
+  "left-front-1": { path: [v(135, 206)] },
+  "left-front-2": { path: [v(196, 206)] },
+  "left-second-1": { path: [v(135, 176)] },
+  "left-second-2": { path: [v(183, 176)] },
+  "centre-front-1": { path: [v(280, 114)] },
+  "centre-front-2": { path: [v(305, 92)], target: "pompey-left-front-2" },
+  "centre-second-1": { path: [v(258, 69)] },
+  "centre-second-2": { path: [v(306, 61)] },
+  "right-front-1": { path: [v(424, 146)] },
+  "right-front-2": { path: [v(374, 381)], target: "labienus-1" },
+  "right-second-1": { path: [v(378, 157)], target: "slingers" },
+  "right-second-2": { path: [v(424, 181)] },
+  "third-1": { path: [v(85, 173)] },
+  "third-2": { path: [v(268, 15)] },
+  "third-3": { path: [v(407, 82)] },
+  fourth: { path: [v(555, 117)] },
 };
 
 export const pharsalus: Scenario = {
@@ -93,13 +102,10 @@ export const pharsalus: Scenario = {
   scale: SCALE,
   ground: groundOf("pharsalus", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 1, until: 420 },
-  // A player who leads Pompey has twice the men, so he has to win before evening. Against him Caesar keeps his third line back.
+  // A player who leads Pompey has twice the men, so he has little time. Later than this, sending everybody straight ahead would win as well.
   other: {
-    goal: { holds: 0, until: 420 },
-    plan: caesar.map((o) =>
-      o.unit in AGAINST ? { ...o, ...AGAINST[o.unit] }
-      : /right-second-2|third/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
-      : o),
+    goal: { holds: 0, until: 200 },
+    plan: plan(0, (id) => AGAINST[id] ?? {}),
   },
   armies: [
     {
@@ -111,7 +117,7 @@ export const pharsalus: Scenario = {
     {
       name: "Pompey", general: "Pompey",
       story:
-        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them. Break him before evening, 7:00 from now.",
+        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them. It is late in the day, and he will play for time. Break him before evening, 3:20 from now.",
       strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey,
     },
   ],

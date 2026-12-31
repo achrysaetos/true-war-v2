@@ -30,9 +30,14 @@ export const trials: Trial[] = [
   { name: "Nobody moves", wins: false, plan: drawnUp },
 ];
 
-const his = redrawn(pydna);
 const stay = () => ({}), on = (by: number) => (from: Vec) => ({ path: [v(from.x, from.y - by)] }), go = (target: string, ...path: Vec[]) => () => at(target, ...path);
 const near = (x: number, y: number, target: string) => () => ({ at: v(x, y), path: [], target });
+/** Every body straight up the slope, the horse beside the camp. The other plans change this one. */
+const slope = redrawn(pydna)({
+  guard: on(280), thracians: on(240), paeonians: on(230), bronze: on(300), "bronze-1": () => ({ path: [v(506, 203)] }), white: on(400),
+  gauls: (from) => at("allies-left-front", v(from.x, from.y - 330)), cretans: (from) => at("allies-left-front", v(from.x, from.y - 330)), "thracian-horse": stay, "kings-horse": stay,
+});
+const his = redrawn({ ...pydna, armies: [pydna.armies[0], { ...pydna.armies[1], plan: slope }] });
 /** The King's horse stands on the left, behind the Thracian horse. */
 const horse = { "kings-horse-1": near(760, 640, "horse-right"), "kings-horse-2": near(760, 680, "numidians") };
 /** The Guard changes places with the Thracians, to meet the elephants with pikes. */
@@ -43,7 +48,8 @@ const wing = { ...guard, ...horse, ...cretans, gauls: () => ({ at: v(640, 560), 
 
 /** For a player who leads Perseus. */
 export const others: Trial[] = [
-  { name: "Perseus's plan", wins: false, plan: his({}) },
+  { name: "Perseus's plan", wins: false, plan: pydna.armies[1].plan },
+  { name: "Every body straight up the slope", wins: false, plan: slope },
   { name: "The Guard meets the elephants, with Gauls, Cretans and the King's horse beside it", wins: true, plan: his(wing) },
   { name: "The same, and the White-shields come up level with the Bronze-shields", wins: true, plan: his({ ...wing, white: on(265) }) },
   { name: "The same, with the Paeonians behind the Guard, and the Bronze-shields stop a little sooner", wins: true, plan: his({ ...wing, bronze: on(265), white: on(397), paeonians: () => ({ at: v(660, 520), path: [] }) }) },
@@ -54,7 +60,7 @@ export const others: Trial[] = [
   { name: "The Guard meets the elephants, the King's horse stands behind it", wins: null, plan: his({ ...guard, ...horse }) },
   { name: "The Guard meets the elephants, the Bronze-shields stay by the stream", wins: null, plan: his({ ...guard, bronze: on(60) }) },
   { name: "The Guard meets the elephants, with the King's horse and the Cretans", wins: null, plan: his({ ...guard, ...horse, ...cretans }) },
-  { name: "The Guard meets the elephants, the rest as it was", wins: null, plan: his(guard) },
+  { name: "The Guard meets the elephants, the rest go up the slope", wins: null, plan: his(guard) },
   { name: "The Guard meets the elephants, the Gauls stand beside it", wins: null, plan: his({ ...guard, gauls: near(620, 526, "greeks") }) },
   { name: "The Guard meets the elephants, the Paeonians wait", wins: null, plan: his({ ...guard, paeonians: stay }) },
   { name: "The Guard meets the elephants, the Gauls stand beside it, the Paeonians wait", wins: null, plan: his({ ...guard, gauls: near(620, 526, "greeks"), paeonians: stay }) },
