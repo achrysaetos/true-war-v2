@@ -15,6 +15,8 @@ const LEAPT = 4.5;
 const NEXT = 3.4, READ = 3.2;
 /** Battle seconds for which news without a scene of its own may still be told, if the camera sees it from no farther than that many metres. */
 const FRESH = 6, NEARBY = 420;
+/** Of 21 places in a unit how many must be in the picture for it to be there. */
+const SHARE = 4;
 /** Battle seconds within which the same men make one piece of news. */
 const SAME = 10;
 /** What news must weigh to be told, and how much of the way must be flown by then. */
@@ -131,10 +133,10 @@ export class Director {
       const u = i === undefined || i < 0 ? undefined : this.look.unit(this.last, i);
       if (!u) return true;
       const c = Math.cos(u.facing), s = Math.sin(u.facing);
-      return [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45].flatMap((k) => [-0.4, 0, 0.4].map((l) => [k * u.width, l * u.depth])).some(([k, l]) => {
+      return [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45].flatMap((k) => [-0.4, 0, 0.4].map((l) => [k * u.width, l * u.depth])).filter(([k, l]) => {
         const px = u.x + c * k + s * l, py = u.y - s * k + c * l;
         return Math.hypot(px - x, py - y) < 25 + 1.3 * distance && this.sees(px, py);
-      });
+      }).length >= SHARE;
     });
   }
 

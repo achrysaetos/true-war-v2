@@ -261,9 +261,10 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
       const u = unit(t, most.unit), who = look.row(t).filter((o) => cards[o.unit].side === over!.side && Math.hypot(o.x - u.x, o.y - u.y) < 160), n = who.reduce((sum, o) => sum + falls(t, o, 4), 0);
       return n < 1 ? { x: u.x, y: u.y, across: 110 } : { x: who.reduce((sum, o) => sum + o.x * falls(t, o, 4), 0) / n, y: who.reduce((sum, o) => sum + o.y * falls(t, o, 4), 0) / n, across: 110 };
     };
-    const first = air("the chase", aim, facing(most.unit), from, Math.min(from + STRUCK * AIR, until)), start = first.to + 4;
-    const { x, y } = aim(start), chaser = rec.events.filter((e) => e.what === "pursuit" && e.tick / tps >= ends - 1).map((e) => unit(start, e.unit)).filter((u) => Math.hypot(u.x - x, u.y - y) < 250).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-    return chaser && until - start > LEAST * NEAR ? [first, near(start, Math.min(start + CLOSE * NEAR, until), chaser.x, chaser.y, (takes) => takes.beside(chaser.unit), [], 12)] : [first];
+    const { x, y } = aim(until - CLOSE * NEAR), start = until - CLOSE * NEAR, chaser = rec.events.filter((e) => e.what === "pursuit" && e.tick / tps >= ends - 1).map((e) => unit(start, e.unit)).filter((u) => Math.hypot(u.x - x, u.y - y) < 250 && !u.broken).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    // however long it lasts, it is over in the time a viewer has for it
+    const long = (to: number): Scene => ({ ...air("the chase", aim, facing(most.unit), from, to), pace: clamp((to - from) / (STRUCK + 2), AIR * 0.8, AIR * 2.5) });
+    return chaser && start - from > (LEAST + HOP) * AIR ? [long(start - HOP * 2), near(start, until, chaser.x, chaser.y, (takes) => takes.beside(chaser.unit), [], 12)] : [long(until)];
   };
   const after = kept.at(-1);
   const scenes: Scene[] = [];

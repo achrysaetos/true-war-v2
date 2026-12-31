@@ -130,7 +130,7 @@ export class Takes {
         const x = he?.up ? he.x : u.x + (fx * u.depth) / 2, y = he?.up ? he.y : u.y + (fy * u.depth) / 2;
         const want: Pose = { x: x - fx * 1.5, y: y - fy * 1.5, lift: distance > 9 ? 1.6 : 1.25, distance: distance * (1 - 0.01 * Math.min(held, 12)), heading: u.facing + Math.PI + side * (0.8 + 0.03 * held), pitch: 0.09 };
         if (!last) return (last = want);
-        const k = ease(dt, 2.2);
+        const k = ease(dt, 5);
         return (last = { ...want, x: lerp(last.x, want.x, k), y: lerp(last.y, want.y, k), heading: last.heading + turn(last.heading, want.heading) * ease(dt, 1.2) });
       },
     };

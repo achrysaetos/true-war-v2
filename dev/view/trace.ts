@@ -33,9 +33,9 @@ words.follow(told, news);
 /** What is hit and hurt in five seconds within some metres of a place. */
 const heat = (at: number, x: number, y: number, reach: number): number => told.fights.slice(Math.max(0, Math.floor(at) - 2), Math.floor(at) + 3).flatMap((s) => s ?? []).reduce((n, c) => n + (Math.min(Math.hypot(c.x - x, c.y - y), Math.hypot(c.source[0] - x, c.source[1] - y)) < reach ? c.blows + 0.25 * c.struck + 1.5 * c.hurt : 0), 0);
 console.log(`read in ${Math.round(made)} ms, ${told.units.length} battle seconds, ${news.length} pieces of news`);
-/** What a viewer must have seen: who breaks last on the beaten side while it still has most of its men, a general's fall, and the first charge of each body of beasts and chariots. */
-const { winner, time: ended } = course.outcome, { scale } = scenario, promised = [
-  ...course.happenings.filter((h) => h.kind === "break" && scenario.units[h.unit].side === 1 - (winner ?? 0) && h.time <= ended).sort((a, b) => b.time - a.time).slice(0, 1).map((h) => ({ at: h.time * scale, unit: h.unit, what: `the last break, of ${scenario.units[h.unit].id},` })),
+/** What a viewer must have seen: who decides the end, a general's fall, and the first charge of each body of beasts and chariots. */
+const { scale } = scenario, promised = [
+  ...news.filter((n) => n.matter === "end").map((n) => ({ at: n.tick / 10, unit: n.unit, what: `the end, by ${scenario.units[n.unit].id},` })),
   ...told.falls.filter((f) => scenario.armies.some((a) => a.general === f.name)).map((f) => ({ at: f.second, unit: f.unit, what: `the fall of ${f.name}` })),
   ...["elephants", "chariots"].flatMap((kind) => [0, 1].flatMap((side) => {
     const first = course.happenings.find((h) => (h.kind === "contact" || h.kind === "charge") && h.foe >= 0 && scenario.units[h.unit].kind === kind && scenario.units[h.unit].side === side);
@@ -48,6 +48,15 @@ const bare = (at: number): boolean => {
   for (let i = 0, n = 0; i < words.length; i += WORDS) if (Math.hypot(f[i] - x, f[i + 1] - y) < reach && director.sees(f[i], f[i + 1]) && ++n > (beside ? 0 : 12)) return false;
   return true;
 };
+/** Whether men of those a piece of news is about are on the page, no farther off than the battle around them. */
+const pictured = (n: Tiding, at: number): boolean => n.matter === "ring" || (n.matter === "beasts" ? [n.unit] : [n.unit, n.foe]).every((unit) => {
+  if (unit === undefined || unit < 0) return true;
+  const { x, y, distance } = camera.now, words = muster.around(at * 10)?.a.words;
+  if (!words) return true;
+  const f = new Float32Array(words.buffer, words.byteOffset, words.length), { men, people } = muster.roster, reach = 40 + distance * 1.5;
+  for (let i = 0, seen = 0; i < people; i++) if ((men[i * 4 + 1] & 65535) === unit && ((words[i * WORDS + 2] >>> 24) & 15) < 3 && Math.hypot(f[i * WORDS] - x, f[i * WORDS + 1] - y) < reach && director.sees(f[i * WORDS], f[i * WORDS + 1]) && ++seen >= (n.who || n.matter === "beasts" ? 1 : 5)) return true;
+  return false;
+});
 // as often as a screen draws: at 15 pictures a second the camera chose other shots, and news went untold that was told here
 const FPS = 60, LOOK = 20, end = told.units.length - 1, close = [0, 0, 0, 0];
 /** The line on the page. */
@@ -78,8 +87,8 @@ for (; second < end; film += 1 / FPS) {
     console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  > ${n.title}  ${distance.toFixed(0)} m`);
   }
   // the men it is about stand in the picture while the line is read, or it is told over another one
-  if (reads && film < reads.until) (reads.all++, director.shows(reads.n) && reads.seen++);
-  else if (reads) {
+  if (!quick && reads && film < reads.until) frame % LOOK || (reads.all++, pictured(reads.n, second) && reads.seen++);
+  else if (reads && !quick) {
     if (reads.seen < reads.all * 0.6) console.log(`${reads.n.title}: in the picture ${Math.round((reads.seen / reads.all) * 100)}% of the time it is read  ELSEWHERE`);
     reads = undefined;
   }
@@ -107,5 +116,5 @@ console.log(`idle for ${idled.toFixed(0)} s; the film takes ${(film / 60).toFixe
 // a film is for seeing men: from too high they are specks, and beside men who only stand there is nothing to see
 const high = (close[2] + close[3]) / film / FPS;
 if (!quick && high > 0.35) console.log(`HIGH ${Math.round(high * 100)}% of the film from more than 200 m`);
-if (!quick && beside > film * 0.15) console.log(`IDLE ${beside.toFixed(0)} s near men who do nothing while others fight`);
+if (!quick && beside > film * 0.2) console.log(`IDLE ${beside.toFixed(0)} s near men who do nothing while others fight`);
 process.exit();

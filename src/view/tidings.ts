@@ -174,7 +174,7 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     // beasts and chariots strike once, and that is what everyone waits for: not that the others run at them
     if ((h.kind === "contact" || h.kind === "charge") && other) for (const [one, him, i, k] of h.kind === "contact" ? ([[me, foe, h.unit, h.foe], [foe, me, h.foe, h.unit]] as const) : ([[me, foe, h.unit, h.foe]] as const)) {
       const mine = divisions[one.division];
-      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, "beasts", [i, k], rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : BACK, `${named(mine)} ${verb(mine.name, "charge")} ${named(divisions[him.division])}`);
+      if (rec.roster.kinds[one.kind].drives && !rec.roster.kinds[him.kind].drives && once(`charge ${one.division}`)) add(s, "beasts", [i, k], rec.roster.kinds[one.kind].drives === "elephant" ? BEASTS : BACK, `${named({ ...mine, name: units[i].name })} ${verb(units[i].name, "charge")} ${named(divisions[him.division])}`);
     }
     if (h.kind === "contact" && other && foot(h.unit) && foot(h.foe)) {
       // foot that comes up long after the rest have met changes the battle
