@@ -67,10 +67,10 @@ const varro = plan(1, (id, at) => {
  * them, they march down beside the Gauls and turn inward.
  */
 const inward: Record<string, Vec[]> = {
-  "libyans-1": [v(295, 290), v(340, 305)],
-  "libyans-2": [v(280, 290), v(340, 330)],
-  "libyans-3": [v(670, 290), v(625, 305)],
-  "libyans-4": [v(685, 290), v(625, 330)],
+  "libyans-1": [v(295, 270), v(340, 305)],
+  "libyans-2": [v(280, 270), v(340, 330)],
+  "libyans-3": [v(670, 270), v(625, 305)],
+  "libyans-4": [v(685, 270), v(625, 330)],
 };
 const closing = hannibal.map((o) => (inward[o.unit] ? { ...o, path: inward[o.unit] } : o));
 
