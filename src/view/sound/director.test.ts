@@ -26,7 +26,7 @@ test("every happening is heard, told of either side, in sounds that the battle h
   const ready = new Set(soundsFor(field, countryOf(field.ground)).names);
   for (const kind of KINDS) for (const side of [0, 1] as const) {
     const { shots } = watch(happening(kind, side), { from: 4, to: 7 });
-    assert.ok(named(shots, "").some((s) => s.gain > 0.05), `${kind} ${side}`);
+    assert.ok(named(shots, "").some((s) => s.gain > 0.02), `${kind} ${side}`);
     for (const s of shots) assert.ok(ready.has(s.sound), s.sound);
   }
 });
@@ -53,7 +53,7 @@ test("the player tells his own loss from the enemy's", () => {
   const mine = heard("break", 0), theirs = heard("break", 1);
   assert.deepEqual(named(mine, "horn").map((s) => s.sound), ["horn.carnyx.withdraw"]);
   assert.equal(named(theirs, "horn").length, 0);
-  assert.ok(named(mine, "dismay")[0].gain > 0.5 && !named(theirs, "dismay").length);
+  assert.ok(named(mine, "dismay")[0].gain > 0.8 * named(mine, "giveWay")[0].gain && !named(theirs, "dismay").length);
   assert.equal(named(mine, "cheer")[0].sound, "cheer.roman");
   assert.equal(named(theirs, "cheer")[0].sound, "cheer.gaul");
   assert.ok(named(theirs, "cheer")[0].gain > 1.5 * named(mine, "cheer")[0].gain);
@@ -78,7 +78,7 @@ test("a charge that strikes home is one blow above everything else, from high up
   for (const height of [60, 300, 900]) for (const [unit, foe] of [[1, 2], [3, 0]]) for (const where of ["contact", "flank", "rear"] as const) {
     const { shots, scores } = watch(charge(unit, foe, where), { from: 4.5, to: 6, height }), blows = named(shots, "strike.horse");
     assert.equal(blows.length, 1);
-    assert.ok(blows[0].key && blows[0].gain > 0.6, `${blows[0].gain} from ${height} m`);
+    assert.ok(blows[0].key && shots.every((s) => s.gain <= blows[0].gain), `from ${height} m`);
     assert.equal(named(shots, "crash").length, 0);
     assert.ok(Math.min(...scores.map((s) => s.duck)) < 0.4);
   }
@@ -101,7 +101,7 @@ test("whoever breaks gives way with the same sound, far above a unit that wavers
 
 test("the last break does not cover how the battle ended", () => {
   const { shots } = watch({ ...happening("break", 1), outcome: { winner: 0, time: 5.2, why: "", lost: [0, 0] } }, { from: 4, to: 8 });
-  assert.ok(named(shots, "horn.carnyx.rally")[0].gain > 0.7 && named(shots, "giveWay").length);
+  assert.ok(named(shots, "horn.carnyx.rally")[0].gain > 0.7 * named(shots, "giveWay")[0].gain);
 });
 
 test("riders who catch the beaten make them cry out", () => {
@@ -115,6 +115,22 @@ test("nothing strikes once the battle is decided", () => {
   assert.ok(heard(11).length === 3 && heard(5).length === 0);
 });
 
+/** How loud these scores are in all. */
+const all = ({ scores, shots }: { scores: Score[]; shots: Shot[] }) => Math.hypot(...scores.flatMap((s) => Object.values(s.beds).flat().map((l) => l.gain / Math.sqrt(scores.length))), ...shots.map((s) => s.gain));
+
+test("a battle starts quiet, grows to its height and falls away", () => {
+  const grows = staged({ seconds: 90, changes: [0, 1, 2, 3].map((i) => (t: number) => ({ foe: (i + 2) % 4, morale: 0.7, hit: "front", doing: t < 60 && t > 10 + 12 * i ? "fight" : "stand" })), winner: 0 });
+  for (const height of [60, 900]) {
+    const [early, middle, late, after] = [5, 20, 55, 85].map((from) => all(watch(grows, { from, to: from + 3, height })));
+    assert.ok(early < middle && middle < 0.7 * late && after < 0.4 * late, [early, middle, late, after].join(" "));
+  }
+});
+
+test("the same fight is loudest beside it and fainter the higher the picture", () => {
+  const [beside, above, far] = [30, 250, 900].map((height) => all(watch(fight(0), { from: 8, to: 11, height })));
+  assert.ok(beside > 1.4 * above && above > 1.3 * far, [beside, above, far].join(" "));
+});
+
 test("everyday noise steps back while a unit breaks", () => {
   const at = { x: 500, y: 350 }, meets = (time: number): Happening => ({ time, kind: "contact", unit: 1, foe: 3, at }), falls: Happening = { time: 5, kind: "break", unit: 0, foe: 2, at };
   const crash = (happenings: Happening[]) => named(watch(staged({ seconds: 10, happenings }), { from: 4, to: 8 }).shots, "crash")[0].gain;
@@ -126,7 +142,7 @@ test("a pursuit is heard from its first yell until it ends, from high up too", (
   const yells = (from: number, to: number) => named(watch(hunt, { from, to }).shots, "cry.numidian");
   assert.equal(yells(2, 3.8).length, 0);
   assert.equal(yells(2, 4.5).length, 1);
-  assert.ok(yells(2, 13.9).length >= 3 && named(watch(hunt, { from: 2, to: 13.9, height: 900 }).shots, "gallop").every((s) => s.key && s.gain > 0.5));
+  assert.ok(yells(2, 13.9).length >= 3 && named(watch(hunt, { from: 2, to: 13.9, height: 900 }).shots, "gallop").every((s) => s.key && s.gain > 0.1));
   assert.equal(yells(14.5, 19).length, 0);
   assert.ok(named(watch(hunt, { from: 6, to: 8, height: 60 }).shots, "hurt").length === 0, "nobody cries out who is not caught");
   assert.ok(loud(watch(hunt, { from: 6, to: 8 }).scores.at(-1)!, "hoovesFar") > 0.05);
