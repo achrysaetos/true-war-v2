@@ -82,7 +82,7 @@ const AGAINST: Record<string, Partial<Order>> = {
   "right-front-2": { path: [v(266, 108)] },
   "right-second-1": { path: [v(311, 111)] },
   fourth: { path: [v(551, 282)] },
-  horse: { path: [v(549, 132), v(492, 354)], target: "slingers" },
+  horse: { path: [v(549, 132), v(489, 352)], target: "slingers" },
   runners: { path: [v(490, 150)] },
 };
 

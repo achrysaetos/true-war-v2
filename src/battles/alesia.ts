@@ -58,7 +58,7 @@ const ELSE: Record<string, Vec[]> = {
 export const caesar: Plan = plan(0, (id) => {
   if (id in HELP) return { path: [HELP[id]] };
   if (id === "horse-1") return { path: [v(271, 752), v(489, 663)], target: "second-bows-3" };
-  if (id === "horse-2") return { path: [v(202, 741), v(475, 891)], target: "third-front-2" };
+  if (id === "horse-2") return { path: [v(202, 741), v(475, 885)], target: "third-front-2" };
   return {};
 });
 
