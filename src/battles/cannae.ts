@@ -37,18 +37,27 @@ const { units, plan } = deploy(armies, SCALE, CORNER);
  * to meet the allied horse, throw and charge.
  */
 const trap: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(223, 467), v(285, 513), v(393, 517)],
-  "hasdrubal-2": [v(287, 484), v(352, 544), v(415, 476)],
-  "libyans-1": [v(325, 285)],
-  "libyans-2": [v(374, 255)],
-  "libyans-3": [v(670, 239)],
-  "libyans-4": [v(671, 233)],
-  "numidians-1": [v(798, 376)],
-  "numidians-2": [v(892, 389)],
+  "hasdrubal-1": [v(181, 518), v(337, 515), v(396, 505)],
+  "hasdrubal-2": [v(256, 490), v(400, 553), v(435, 502)],
+  "libyans-1": [v(258, 237)],
+  "libyans-2": [v(362, 198)],
+  "libyans-3": [v(768, 264)],
+  "libyans-4": [v(705, 265)],
+  "numidians-1": [v(813, 381)],
+  "numidians-2": [v(881, 336)],
 };
+const hannibal = plan(0, (id, at) => {
+  if (id.startsWith("centre")) {
+    const back = 80 - Math.abs(at.x - 487) * 0.53;
+    return { path: back < 5 ? [] : [v(at.x, at.y - back)] };
+  }
+  if (id.startsWith("light")) return { path: [v(at.x, 160)] };
+  return { path: trap[id] ?? [] };
+});
+
 /** Deep and straight at the enemy's centre, as Varro did. The velites draw off to both sides, the Roman horse rides at the horse before it, the allied horse waits for the Numidians a little ahead. */
 const varro = plan(1, (id, at) => {
-  if (id.startsWith("velites")) return { path: [at.x < 480 ? v(at.x + 60, at.y + 20) : v(at.x + 114, at.y + 58)] };
+  if (id.startsWith("velites")) return { path: [at.x < 480 ? v(at.x + 60, at.y + 20) : v(at.x + 102, at.y + 58)] };
   if (id.startsWith("allied-horse")) return { path: [v(at.x + (id.endsWith("1") ? -44 : 5), at.y - 74)] };
   return { path: [v(at.x, id.startsWith("roman-horse") ? 339 : at.y - (id.startsWith("triarii") ? 341 : id.startsWith("second") ? 315 : 283))] };
 });
@@ -58,22 +67,14 @@ const varro = plan(1, (id, at) => {
  * them, they march down beside the Gauls and turn inward.
  */
 const inward: Record<string, Vec[]> = {
-  "hasdrubal-1": [v(191, 500), v(316, 475), v(343, 502)],
-  "hasdrubal-2": [v(246, 428), v(309, 567), v(374, 461)],
-  "libyans-1": [v(236, 193), v(381, 265)],
-  "libyans-2": [v(387, 161), v(306, 370)],
-  "libyans-3": [v(770, 362), v(701, 259)],
-  "libyans-4": [v(709, 239), v(666, 339)],
-  "numidians-1": [v(879, 391)],
-  "numidians-2": [v(858, 380)],
+  "libyans-1": [v(295, 270), v(340, 305)],
+  "libyans-2": [v(280, 270), v(340, 330)],
+  "libyans-3": [v(642, 303), v(618, 319)],
+  "libyans-4": [v(663, 297), v(659, 357)],
+  "numidians-1": [v(835, 356)],
+  "numidians-2": [v(872, 327)],
 };
-/** The middle of the bowed centre gives this much ground, and less by `slope` for every metre to the side. */
-const bowed = (ways: Record<string, Vec[]>, middle: number, slope: number) => plan(0, (id, at) => {
-  const back = middle - Math.abs(at.x - 487) * slope;
-  if (id.startsWith("centre")) return { path: back < 5 ? [] : [v(at.x, at.y - back)] };
-  return { path: id.startsWith("light") ? [v(at.x, 160)] : ways[id] ?? [] };
-});
-const hannibal = bowed(trap, 54, 0.51), closing = bowed(inward, 66, 0.485);
+const closing = hannibal.map((o) => (inward[o.unit] ? { ...o, path: inward[o.unit] } : o));
 
 export const cannae: Scenario = {
   id: "cannae",
@@ -91,13 +92,13 @@ export const cannae: Scenario = {
     {
       name: "Rome", general: "Varro",
       story:
-        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer infantry, and his Gauls bow out towards you in the middle. Your cavalry is the weaker. Rome can't feed so many for long: break him before evening, 4:30 from now, and before his riders come round behind you.",
+        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer infantry, and his Gauls bow out towards you in the middle. Your cavalry is the weaker. Rome can't feed so many for long: break him before evening, 4:45 from now, and before his riders come round behind you.",
       strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro,
     },
   ],
   units,
   // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
-  other: { goal: { holds: 0, until: 270 }, plan: closing },
+  other: { goal: { holds: 0, until: 285 }, plan: closing },
   groups: {
     hasdrubal: { name: "Hasdrubal's cavalry", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },
