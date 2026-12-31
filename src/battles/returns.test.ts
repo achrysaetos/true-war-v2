@@ -25,7 +25,7 @@ const beatenBy: Record<string, Recipe[]> = {
   trasimene: [{ "": "The Gauls lie closer to the road" }, { "": "The Gauls stay in the hills" }],
   "trasimene/rome": [{ "": "Everyone turns to the hills, the head draws back to the shore" }],
   plataea: [{ "": "Megara marches to the Spartans too" }, { "": "Helots round the end" }],
-  issus: [{ "": "Half the Companions ride along the sea" }, { "": "Alexander stays with the line" }, { "": "Half the Companions ride along the sea" }],
+  issus: [{ "": "Half the Thessalians stay on the right" }, { "": "Alexander stays with the line" }, { "": "Half the Companions ride along the sea" }],
   leuctra: [{ "": "own" }, { "": "Everyone waits at the back", horse: "hold", band: "at laconian-horse" }, { "": "Everyone waits at the back", horse: "hold", band: "at laconian-horse" }],
   alesia: [{ "": "own" }, { "": "Caesar's plan", labienus: "All the cohorts go to the inner line" }],
   "alesia/gaul": [{ "": "The second and third waves climb beside the guards" }, { "": "The second and third waves climb beside the guards", besieged: "at labienus", third: "at scorpions" }],

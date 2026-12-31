@@ -87,7 +87,7 @@ const chosen: Record<string, [Trial[], ...Chosen[]]> = {
     ["his cavalry stays at home", "Now his cavalry stays where it is.", { "": "own", horse: "hold" }],
   ],
   issus: [issus.others,
-    ["his cavalry meets you at the river", "Now the cavalry beside him meets you at the river.", { "": "Kinsmen and left horse meet Alexander at the river" }],
+    ["his royal kinsmen at Alexander", "Now his royal kinsmen, who stand before him, ride straight at your Companions.", { "": "own", kinsmen: "at companions" }],
     ["his men come down the mountain", "Now his men on the mountain come down at your Companions.", { "": "own", mountain: "at companions" }],
     ["his Cardacians cross the river", "Now the Cardacians on his left cross the river to meet your pikes.", { "": "own", "cardaces-left": "at phalanx-right" }],
   ],
