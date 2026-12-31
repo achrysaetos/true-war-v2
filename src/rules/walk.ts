@@ -129,7 +129,8 @@ export function gait(war: Battle, i: number, b: Body): Doing {
   if (!b.kind.charge || b.run < RULES.run || (!b.kind.mounted && lined(war, i, b, runs ? 0.8 : 0.5))) return "march";
   for (const j of war.foes[i]) {
     const foe = war.bodies[j];
-    if (foe.fled >= 0) continue;
+    // Foot does not run after those who only draw back.
+    if (foe.fled >= 0 || (foe.kind.shy && !b.kind.mounted)) continue;
     for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (runs ? 30 : 15)) return "charge";
   }
   return "march";

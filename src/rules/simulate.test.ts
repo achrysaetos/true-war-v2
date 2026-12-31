@@ -791,7 +791,7 @@ test("whoever fights before a gate does not press his whole front through the wa
 
 test("a unit that waits says whether it had an arrow, and only the player is told of his own orders", () => {
   const { recording, scenario } = field({ id: "waits", side: 0, at: v(100, 100) }, { id: "came", side: 0, at: v(300, 100), path: [v(300, 120)] }, { id: "red", side: 1, at: v(100, 580) });
-  const says = (i: number) => why(scenario, scenario.armies[scenario.units[i].side].plan, i, recording.frames[20][i]);
+  const says = (i: number) => why(scenario, scenario.armies[scenario.units[i].side].plan, i, recording.frames[30][i]);
   assert.equal(says(0), "You drew no arrow for it, so it holds its place.");
   assert.equal(says(1), "It has come to the end of its arrow and waits there.");
   assert.equal(says(2), "Holding its place, as ordered.");
