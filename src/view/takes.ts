@@ -16,7 +16,7 @@ export interface Take {
 export interface Aim { x: number; y: number; across: number }
 
 /** Heights from which both the men and the battle can be made out, in metres. */
-export const LOW = 60, HIGH = 210;
+export const LOW = 60, HIGH = 150;
 /** Men on their feet in the middle of a picture below which it shows an empty place. */
 const FEW = 8;
 /** Metres to each side of the enemy's middle within which a beast in a long row is taken to strike him, and from the end of a row to the man whom the camera goes along with. */
@@ -29,7 +29,7 @@ const WATCHED = 120;
 /** The share of the way to cover this frame, whatever the frame rate. */
 export const ease = (dt: number, rate: number): number => 1 - Math.exp(-dt * rate);
 /** How steeply the camera looks down on men and battle together: far less than on a map. */
-const slant = (d: number): number => lerp(0.27, 0.56, smooth(Math.log(40), Math.log(HIGH), Math.log(d)));
+const slant = (d: number): number => lerp(0.25, 0.46, smooth(Math.log(40), Math.log(HIGH), Math.log(d)));
 
 /** Every kind of take a film is made of. They know the whole battle and where each man stands around the moment on show. */
 export class Takes {
@@ -98,7 +98,7 @@ export class Takes {
         if (heading === undefined && this.near) heading = this.open(t, s, 8 + far);
         const want: Pose = { x: s.x, y: s.y, lift: s.up ? (mounted ? 1.7 : 1.2) : 0.6, distance: ((mounted ? 9.5 : 7) + far) * (1 - 0.012 * Math.min(held, 12)), heading: (heading ?? s.facing + Math.PI - side * 0.6) + side * 0.012 * held, pitch: far ? 0.2 : 0.13 };
         if (!last) return (last = want);
-        const k = ease(dt, 2.2);
+        const k = ease(dt, 5);
         return (last = { ...want, x: lerp(last.x, want.x, k), y: lerp(last.y, want.y, k), lift: lerp(last.lift, want.lift, k), heading: last.heading + turn(last.heading, want.heading) * ease(dt, 1.4) });
       },
     };

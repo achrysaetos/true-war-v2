@@ -2,7 +2,7 @@ import type { Kind } from "./types.ts";
 
 /** What a player calls each kind. Those left out are plain from their names. */
 export const KIND: Partial<Record<Kind, string>> = {
-  heavy: "heavy foot", light: "light foot", spears: "spearmen", skirmisher: "skirmishers", cavalry: "horse", lightCavalry: "light horse",
+  heavy: "heavy infantry", light: "light infantry", spears: "spearmen", skirmisher: "skirmishers", cavalry: "cavalry", lightCavalry: "light cavalry",
   horseArcher: "horse archers", lancer: "lancers", bowmen: "archers", pikes: "pikemen",
 };
 
@@ -18,17 +18,18 @@ const PLAIN = [
   "Camels",
   "Camp",
   "Cataphracts",
+  "Cavalry",
   "Centre",
   "Chariots",
   "Citizens",
   "Cohorts",
   "Elephants",
-  "Foot",
   "Front",
   "Guards?",
   "Hired",
   "Hoplites",
-  "Horse",
+  "Horse(?= archers)",
+  "Infantry",
   "Inland(?= wing)",
   "Inner",
   "Javelin(?=[ -]men)",

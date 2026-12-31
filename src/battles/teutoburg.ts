@@ -99,7 +99,7 @@ export const teutoburg: Scenario = {
     chatti: { name: "Chatti" },
     bructeri: { name: "Bructeri" },
     marsi: { name: "Marsi" },
-    horse: { name: "Roman horse", leader: { name: "Vala", with: "horse" } },
+    horse: { name: "Roman cavalry", leader: { name: "Vala", with: "horse" } },
     cohort: { name: "Auxiliaries" },
     seventeen: { name: "Seventeenth Legion", leader: { name: "Eggius", with: "seventeen-1" } },
     eighteen: { name: "Eighteenth Legion", leader: { name: "Varus", with: "eighteen-2" } },

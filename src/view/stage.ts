@@ -15,6 +15,8 @@ import { PRINT } from "./wgsl/print.ts";
 
 const SHADOW = 2048, FRAME = 480;
 
+/** Seconds sooner that men are out of the lens's way for each metre it flies, or it leaves a trail of men half gone. */
+const HASTE = 0.18;
 /** Draws one battle on one canvas: the men a `Muster` makes, on their ground, from wherever the camera stands. */
 export class BattleStage {
   /** Null when this browser has no WebGPU, or too little memory for it. */
@@ -209,7 +211,7 @@ export class BattleStage {
 
     const W = this.color.width, H = this.color.height, aspect = W / H, e = this.camera.eye(aspect), c = this.camera.now;
     // where the view leaps instead of flying, whoever stands before the lens is out of the way at once
-    const leapt = Math.hypot(...e.eye.map((v, i) => v - this.eyeWas[i]!)) > Math.max(6, c.distance * 0.5);
+    const flown = Math.hypot(...e.eye.map((v, i) => v - this.eyeWas[i]!)), leapt = flown > Math.max(6, c.distance * 0.5);
     this.eyeWas = e.eye;
     // never so far off that it cuts away the ground at the viewer's feet
     const height = e.eye[2] - this.land.height(e.eye[0], e.eye[1]), near = clamp(Math.min(c.distance * 0.06, height * 0.5), 0.12, 12), vp = mat(perspective(e.focal, aspect, near), view(e.eye, e.right, e.up, e.forward));
@@ -240,7 +242,7 @@ export class BattleStage {
     this.shots.update(t, e.eye);
 
     const enc = this.device.createCommandEncoder();
-    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone, 1 / (c.distance * pixel), f[75]! - this.land.survey.relief, f[63]!);
+    this.crowd.prepare(enc, c.distance < 60 ? Math.min(c.distance * 0.82, 11.5) : 0, leapt ? 1 : gone + flown * HASTE, 1 / (c.distance * pixel), f[75]! - this.land.survey.relief, f[63]!);
     this.crowd.countShadows(enc);
     this.land.prepare(enc, this.frameGroup, { eye: e.eye, target: e.target, forward: e.forward, pixel, half: Math.atan(Math.hypot(W, H) / (e.focal * H)) }, tick, day.sun);
     this.shadowViews.forEach((v, k) => {

@@ -207,7 +207,8 @@ fn hidden(v: In) -> bool {
   return o;
 }
 @vertex fn vsShadow(v: In) -> @builtin(position) vec4f {
-  if (hidden(v)) { return vec4f(2.0, 2.0, 2.0, 1.0); }
+  // whoever makes way for the lens takes his shadow with him
+  if (hidden(v) || (placed[place(v.who.x)].flags >> 24u) > 127u) { return vec4f(2.0, 2.0, 2.0, 1.0); }
   let p = vec4f(skinned(v)[0], 1.0);
   if (cascade.x == 0u) { return F.shadow0 * p; }
   return F.shadow1 * p;
@@ -371,7 +372,8 @@ fn painted(o: Out) -> vec4f {
 /** For men near a camera that stands in the crowd: those in its way dissolve like a dry brush. Kept apart since discarding costs early depth tests. */
 struct Coverage { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 };
 @fragment fn fsNear(o: Out) -> Coverage {
-  let thin = f32(placed[place(o.id.x)].flags >> 24u) / 255.0; let grain = fract(52.9829189 * fract(dot(floor(o.at.xy), vec2f(0.06711056, 0.00583715))));
+  // a spear that reaches across the lens goes with them, though the man who holds it stands to the side
+  let thin = max(f32(placed[place(o.id.x)].flags >> 24u) / 255.0, 1.0 - smoothstep(2.2, 3.4, distance(o.world, F.eye))); let grain = fract(52.9829189 * fract(dot(floor(o.at.xy), vec2f(0.06711056, 0.00583715))));
   // the ink reads the first sample of every pixel, so that one goes all at once: among scattered pixels each would be ringed with ink
   let whole = thin < 0.5; let kept = (1u << min(u32(clamp(4.0 * (1.0 - thin) - f32(whole), 0.0, 3.0) + grain), 3u)) - 1u; let turn = u32(grain * 16.0) % 3u;
   return Coverage(painted(o), ((((kept << turn) | (kept >> (3u - turn))) & 7u) << 1u) | u32(whole));

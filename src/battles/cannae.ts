@@ -84,13 +84,13 @@ export const cannae: Scenario = {
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "Rome has brought the largest army it ever raised, and it will come straight at your centre. You are Hannibal. You have fewer foot, better horse, and Libyan veterans to place where they hurt most.",
+        "Rome has brought the largest army it ever raised, and it will come straight at your centre. You are Hannibal. You have fewer infantry, better cavalry, and Libyan veterans to place where they hurt most.",
       strength: 50_480, zone: { min: v(190, 40), max: v(920, 340) }, plan: hannibal,
     },
     {
       name: "Rome", general: "Varro",
       story:
-        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer foot, and his Gauls bow out towards you in the middle. Your horse is the weaker. Rome can't feed so many for long: break him before evening, 4:45 from now, and before his riders come round behind you.",
+        "You are Varro, with the largest army Rome has ever raised, eight legions drawn up deep and narrow. Hannibal has fewer infantry, and his Gauls bow out towards you in the middle. Your cavalry is the weaker. Rome can't feed so many for long: break him before evening, 4:45 from now, and before his riders come round behind you.",
       strength: 75_160, zone: { min: v(190, 385), max: v(920, 680) }, plan: varro,
     },
   ],
@@ -98,19 +98,19 @@ export const cannae: Scenario = {
   // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
   other: { goal: { holds: 0, until: 285 }, plan: closing },
   groups: {
-    hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
+    hasdrubal: { name: "Hasdrubal's cavalry", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },
     // Beside the very middle, which breaks first, or his army would lose heart too soon.
     centre: { name: "Gauls and Iberians", leader: { name: "Hannibal", with: "centre-4" } },
     "libyans-right": { name: "Right Libyans" },
     light: { name: "Slingers and spearmen" },
-    numidians: { name: "Numidian horse", leader: { name: "Hanno", with: "numidians-1" } },
-    "roman-horse": { name: "Roman horse", leader: { name: "Paullus", with: "roman-horse-1" } },
+    numidians: { name: "Numidian cavalry", leader: { name: "Hanno", with: "numidians-1" } },
+    "roman-horse": { name: "Roman cavalry", leader: { name: "Paullus", with: "roman-horse-1" } },
     "legions-right": { name: "Right legions", leader: { name: "Minucius", with: "legions-right-1" } },
     "legions-centre": { name: "Centre legions", leader: { name: "Servilius", with: "legions-centre-1" } },
     "legions-left": { name: "Left legions" },
     triarii: { name: "Triarii" },
     velites: { name: "Velites" },
-    "allied-horse": { name: "Allied horse", leader: { name: "Varro", with: "allied-horse-2" } },
+    "allied-horse": { name: "Allied cavalry", leader: { name: "Varro", with: "allied-horse-2" } },
   },
 };

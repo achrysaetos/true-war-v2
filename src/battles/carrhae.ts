@@ -28,10 +28,10 @@ const armies: Division[] = [
   side("square-left", "Left side of the square", 84, 0, 90),
   side("square-rear", "Rear of the square", 0, 76, 0),
   division(1, "reserve", 0, -26, 180, { ...COHORTS, abreast: 7, gap: 2, lines: 2, back: 20, units: cut("reserve", "Cohorts in the centre", 4, 3) }),
-  division(1, "publius", 118, -8, 180, { of: ["gallic-horse-53"], abreast: 2, files: 24, ranks: 13, gap: 3, lines: 2, back: 32, units: cut("publius-horse", "Publius's Gallic horse", 2) }),
+  division(1, "publius", 118, -8, 180, { of: ["gallic-horse-53"], abreast: 2, files: 24, ranks: 13, gap: 3, lines: 2, back: 32, units: cut("publius-horse", "Publius's Gallic cavalry", 2) }),
   division(1, "publius", 165, 20, 90, { ...COHORTS, abreast: 8, gap: 2, units: cut("publius-foot", "Publius's cohorts", 4, 4) }),
   division(1, "publius", 118, 62, 180, { of: ["foot-archer-53"], abreast: 2, files: 38, ranks: 7, gap: 3, units: cut("publius-archers", "Publius's archers", 2) }),
-  division(1, "allied-horse", 0, 16, 180, { of: ["allied-horse-53"], abreast: 4, files: 29, ranks: 11, gap: 3, lines: 2, back: 23, units: cut("allied-horse", "Allied horse", 2, 2) }),
+  division(1, "allied-horse", 0, 16, 180, { of: ["allied-horse-53"], abreast: 4, files: 29, ranks: 11, gap: 3, lines: 2, back: 23, units: cut("allied-horse", "Allied cavalry", 2, 2) }),
   division(1, "light", 0, -120, 180, { of: ["light-foot-53"], abreast: 4, files: 36, ranks: 13, gap: 3, lines: 2, back: 14, units: cut("light", "Light infantry", 2, 2) }),
 ];
 const { units, plan, men } = deploy(armies, SCALE, CORNER);
@@ -89,13 +89,13 @@ export const carrhae: Scenario = {
     {
       name: "Parthia", general: "Surena",
       story:
-        "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only horse that worries you, and no patience.",
+        "Crassus has led seven legions into the open plain and drawn them up in a hollow square. You are Surena, with ten thousand riders against forty thousand men. Your archers can shoot for as long as the camels bring them arrows. His son Publius has the only cavalry that worries you, and no patience.",
       strength: men(0), zone: { min: v(20, 30), max: v(1280, 480) }, plan: surena,
     },
     {
       name: "Rome", general: "Crassus",
       story:
-        "You are Crassus, in the open plain with seven legions in a hollow square. Surena's riders shoot from where your foot can't reach them, and camels bring them fresh arrows. Your son Publius has the only horse fast enough to go after them. Stand until evening, 3:35 from now.",
+        "You are Crassus, in the open plain with seven legions in a hollow square. Surena's riders shoot from where your infantry can't reach them, and camels bring them fresh arrows. Your son Publius has the only cavalry fast enough to go after them. Stand until evening, 3:35 from now.",
       strength: men(1), zone: { min: v(500, 640), max: v(860, 980) }, plan: crassus,
     },
   ],
@@ -112,7 +112,7 @@ export const carrhae: Scenario = {
     "square-rear": { name: "Rear of the square", leader: { name: "Vargunteius", with: "square-rear-2" } },
     reserve: { name: "Cohorts in the centre", leader: { name: "Crassus", with: "reserve-1" } },
     publius: { name: "Publius's column", leader: { name: "Publius", with: "publius-horse" } },
-    "allied-horse": { name: "Allied horse" },
+    "allied-horse": { name: "Allied cavalry" },
     light: { name: "Light infantry" },
   },
 };

@@ -21,8 +21,8 @@ export interface Scene {
 }
 type Spot = Pick<Pose, "x" | "y" | "distance">;
 
-/** Seconds of film for each unit of the way between two views, and the shortest flight. */
-const PACE = 1.4, HOP = 2.2;
+/** Seconds of film for each unit of the way between two views, and the shortest and the longest flight. */
+const PACE = 1.4, HOP = 2.2, LONG = 5.5;
 /** How long a watcher gladly sits, in seconds of film: SHORTEST for a battle that is over at once, SHOWN more for each battle second, and never above LONGEST. */
 const SHORTEST = 60, SHOWN = 0.35, LONGEST = 285;
 /** Battle seconds to one of the film beside the men. */
@@ -30,7 +30,7 @@ const NEAR = 1.1;
 /** Seconds of film before a man falls or a line gives way at which the camera is down there, and for which it stays after. */
 const EVE = 4.5, AFTER = 2.6;
 /** Seconds of film that show what it did, that a blow is awaited and watched from the air, and for which a fight, two men in it or the whole field are looked at. */
-const DEED = 7.5, AWAITED = 3, STRUCK = 6.5, FIGHT = 8, CLOSE = 8, WIDE = 5;
+const DEED = 6, AWAITED = 3, STRUCK = 6.5, FIGHT = 8, CLOSE = 8, WIDE = 5;
 /** Seconds of film after which the whole field is seen again, and the shortest scene. */
 const AGAIN = 45, LEAST = 4;
 /** How thick the fighting must be, now and to the end of a visit, for the camera to go down there. */
@@ -45,7 +45,7 @@ const LED = 0.91;
 const TRIUMPH = 18;
 
 /** Seconds of film from one view to another. */
-export const flight = (a: Spot, b: Spot): number => Math.max(path(a as Pose, b as Pose).length * PACE, HOP);
+export const flight = (a: Spot, b: Spot): number => clamp(path(a as Pose, b as Pose).length * PACE, HOP, LONG);
 
 /** Battle seconds that pass on the way from one scene to the next. */
 export const passage = (a: Pick<Scene, "spot" | "pace">, b: Pick<Scene, "spot" | "pace">, from: Spot = a.spot): number => flight(from, b.spot) * clamp((Math.min(a.pace, 4) + Math.min(b.pace, 4)) / 2, 1, 4);
@@ -69,7 +69,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
     const a = unit(t, i), b = unit(t, k), gap = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / gap, dy = (b.y - a.y) / gap;
     const reach = (u: UnitMoment): number => { const c = Math.abs(dx * Math.sin(u.facing) + dy * Math.cos(u.facing)); return Math.min(gap / 2, (c * u.depth + (1 - c) * u.width) / 2); };
     const share = (reach(a) + (gap - reach(a) - reach(b)) / 2) / gap, middle = look.heart(t, lerp(a.x, b.x, share), lerp(a.y, b.y, share), 45);
-    return { ...middle, across: Math.max(gap, Math.min(a.width, 130), Math.min(b.width, 130)) };
+    return { ...middle, across: Math.max(gap * 0.8, Math.min(a.width, b.width, 100)) };
   };
   /** A body of men, as it goes. */
   const body = (i: number) => (t: number): Aim => {
@@ -86,8 +86,8 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const near = (from: number, to: number, x: number, y: number, take: Scene["take"], told: Tiding[] = [], distance = 9): Scene => scene(from, to, NEAR, { x, y, distance }, take, told);
   /** The ground on which men break: they run, and whoever drove them stands there. */
   const wake = (i: number, at: number) => (t: number): Aim => {
-    const was = unit(at, i), u = unit(Math.min(t, at + 12), i);
-    return { x: lerp(was.x, u.x, 0.4), y: lerp(was.y, u.y, 0.4), across: clamp(was.width * 1.1, 110, 200) };
+    const was = unit(at, i), u = unit(Math.min(t, at + 10), i), front = was.depth / 2, k = rec.roster.kinds[cards[i].kind].mounted ? 0.6 : 0.25;
+    return { x: lerp(was.x + Math.sin(was.facing) * front, u.x, k), y: lerp(was.y + Math.cos(was.facing) * front, u.y, k), across: clamp(was.width, 90, 140) };
   };
 
   /** Down there until something has happened, and then up to see what it did. */
@@ -123,7 +123,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         const he = leaders.get(i), from = clamp(at, 7, Math.max(7, fought - 12));
         return [0, 4, 8, 14, 22, 32, 45].filter((off) => from + off < fought + 5).map((off) => {
           const o = unit(from + off, i);
-          return [{ ...near(from + off, from + off + BROUGHT * NEAR, o.x, o.y, he ? (takes) => takes.him(he.man, he.mounted, 9) : (takes) => takes.beside(i), [n], 17) }];
+          return [{ ...near(from + off, from + off + BROUGHT * NEAR, o.x, o.y, he ? (takes) => takes.him(he.man, he.mounted, he.mounted ? 7 : 4) : (takes) => takes.beside(i), [n], 17) }];
         });
       }
       case "act": return [0, 10].map((off) => [air("the act", body(i), facing(i), Math.max(0, at + off - 1), at + off + STRUCK * AIR, [n])]);
@@ -208,7 +208,8 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
       } else {
         const here = prev.spot;
         // down to those who fight below, if they still will when it is there
-        if (here.distance >= LOW && here.distance < 260) {
+        // down to them, but not from one near scene to the next
+        if (here.distance >= LOW && here.distance < 260 && !(b && b.spot.distance < LOW && until - t < (CLOSE + 8) * AIR)) {
           const hot = look.thickest(t + 3, 10, { x: here.x, y: here.y, reach: 80 }), later = hot && look.thickest(t + 3 + CLOSE * NEAR, 6, { x: hot.x, y: hot.y, reach: 40 });
           if (hot && hot.heat > THICK && later && later.heat > THICK / 2) add(CLOSE, NEAR, (from, to) => near(from, to, hot.x, hot.y, (takes) => takes.among(from + 1, hot.x, hot.y)));
         }
@@ -219,7 +220,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
           const hot = look.scene(from, 10, (x, y) => worn(x, y, from) * look.part(from, x, y) * (1 - 0.15 * clamp(Math.hypot(x - here.x, y - here.y) / 1500)));
           if (!hot || hot.heat < 8) return undefined;
           // whoever fights there goes on fighting, and the line they form is seen from its side
-          const aim = (s: number): Aim => ({ ...look.heart(s, hot.x, hot.y, 60), across: 75 + 40 * hash(count) }), line = look.across(from, hot.x, hot.y);
+          const aim = (s: number): Aim => ({ ...look.heart(s, hot.x, hot.y, 60), across: 62 + 45 * hash(count) }), line = look.across(from, hot.x, hot.y);
           const { x, y, across } = aim(from + 2);
           return scene(from, to, AIR, { x, y, distance: across }, (takes) => takes.volley(from + 2, x, y) ?? takes.above("the fight", aim, () => line));
         });

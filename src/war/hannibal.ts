@@ -25,8 +25,8 @@ export const hannibal: War = {
     insubres: "Insubrian Gauls",
     boii: "Boian Gauls",
     light: "Slingers and spearmen",
-    horse: "Gallic and Iberian horse",
-    numidians: "Numidian horse",
+    horse: "Gallic and Iberian cavalry",
+    numidians: "Numidian cavalry",
   },
   chapters: [
     {
@@ -39,7 +39,7 @@ export const hannibal: War = {
         insubres: "Holds the centre",
         boii: "Holds the centre",
         light: "Drives off Rome's skirmishers",
-        horse: "Beats Rome's horse, then strikes from behind",
+        horse: "Beats Rome's cavalry, then strikes from behind",
         numidians: "Rides round both of Rome's wings",
       },
       units: {
@@ -88,8 +88,8 @@ export const hannibal: War = {
         insubres: "Gives ground in the left centre",
         boii: "Gives ground in the right centre",
         light: "Opens the battle, then falls back",
-        horse: "Beats Rome's horse, then strikes from behind",
-        numidians: "Meets the allied horse",
+        horse: "Beats Rome's cavalry, then strikes from behind",
+        numidians: "Meets the allied cavalry",
       },
       units: {
         "libyans-1": ["libyans-1", "libyans-2"],
@@ -105,7 +105,7 @@ export const hannibal: War = {
     },
     {
       battle: zama,
-      story: "Rome never made peace. After fourteen more years Carthage has called you home, and those of your old foot who still live stand in one last line. The Numidians ride for Rome now. Your plan as it stands will lose. Find a better one.",
+      story: "Rome never made peace. After fourteen more years Carthage has called you home, and those of your old infantry who still live stand in one last line. The Numidians ride for Rome now. Your plan as it stands will lose. Find a better one.",
       next: {
         "libyans-1": "Goes in last, round the left",
         "libyans-2": "Goes in last, in the middle",
