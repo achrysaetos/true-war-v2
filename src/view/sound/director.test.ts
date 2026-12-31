@@ -109,6 +109,12 @@ test("riders who catch the beaten make them cry out", () => {
   assert.ok(named(shots, "hurt").length);
 });
 
+test("an army that chases a beaten one yells now and then, and not without end", () => {
+  const chase = (decided: number) => ({ ...staged({ seconds: 24, changes: [0, 1].map((i) => (t: number) => ({ doing: t < 2 ? "stand" : "pursue", foe: i + 2 }) as const) }), outcome: { winner: 0 as const, time: decided, why: "", lost: [0, 0] as [number, number] } });
+  const yells = (decided: number) => named(watch(chase(decided), { from: 1, to: 22 }).shots, "cry").length;
+  assert.ok(yells(1.5) >= 3 && yells(1.5) < 0.6 * yells(24), `${yells(1.5)} of ${yells(24)}`);
+});
+
 test("nothing strikes once the battle is decided", () => {
   const hit = (["contact", "charge", "rear"] as const).map((kind, i): Happening => ({ time: 6 + i, kind, unit: 1, foe: 3, at: { x: 640, y: 350 } }));
   const heard = (decided: number) => watch({ ...staged({ seconds: 12, happenings: hit }), outcome: { winner: 0, time: decided, why: "", lost: [0, 0] } }, { from: 3, to: 10 }).shots.filter((s) => /^(crash|strike)/.test(s.sound));
