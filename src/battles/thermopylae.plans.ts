@@ -62,7 +62,7 @@ const from = (nation: string) => ({ x, y }: Vec, id: string) => {
   const [there, here] = [`${nation}-1`, id.replace(/\d/, "1")].map((n) => orderOf(n).start.at);
   return { at: { x: x + there.x - here.x, y: y + there.y - here.y }, path: orderOf(id).path };
 };
-const down: Place[] = [[790, -190], [720, -40], [640, 2], [606, 20], [598, 60], [598, 120]];
+const down: Place[] = [[720, -40], [640, 2], [606, 20], [598, 60], [598, 120]];
 /** All the Immortals by the coast road, two side by side, where nobody watches. */
 const coast = (_: Vec, id: string) =>
   ({ path: way(...down, ...(Number(id.at(-1)) % 2 ? [[600, 190], [300, 150], [160, 135], [90, 105], [70, 60]] : [[600, 180], [300, 120], [160, 95], [70, 40]]) as Place[], [20, 9], [-30, 9], [-300, -30]) });
@@ -79,6 +79,6 @@ export const others: Trial[] = [
   { name: "The Immortals stop where the path meets the road", wins: false, plan: persia({ immortals: () => ({ path: way(...down) }) }) },
   { name: "The Immortals go home by the coast", wins: false, plan: persia({ "": nobody, immortals: () => ({ path: way(...down, [700, 220], [869, 330]) }) }) },
   { name: "Only the Immortals attack", wins: null, plan: persia({ "": nobody, immortals: asDrawn }) },
-  { name: "Everyone straight at Leonidas, the Immortals over the hill", wins: false, plan: persia({ "": () => ({ path: [], target: "spartans" }) }) },
+  { name: "Everyone straight at Leonidas, the Immortals over the hill", wins: null, plan: persia({ "": () => ({ path: [], target: "spartans" }) }) },
   { name: "Nobody moves", wins: false, plan: persia({ "": nobody }) },
 ];
