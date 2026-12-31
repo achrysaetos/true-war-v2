@@ -60,7 +60,7 @@ const orders: Record<string, Partial<Order>> = {
   "phalanx-right-1": { target: "greeks-3" },
   "phalanx-right-2": { path: [v(367, 222)], target: "greeks-2" },
   "phalanx-left-1": { path: [v(275, 148)], target: "greeks-3" },
-  "phalanx-left-2": { target: "kinsmen" },
+  "phalanx-left-2": { target: "cardaces-left-1" },
   "thessalians-1": { path: [v(352, 29), v(229, 66), v(190, 86)], target: "nabarzanes-rear-1" },
   "thessalians-2": { path: [v(384, 46), v(187, 38), v(21, 202)], target: "nabarzanes-1" },
   "allied-horse": { target: "nabarzanes-1" },
@@ -112,7 +112,7 @@ export const issus: Scenario = {
   ],
   units,
   // Whoever leads Darius has cut Alexander off, so he has to break him and not only stand.
-  other: { goal: { holds: 0, until: 260 }, plan: kept },
+  other: { goal: { holds: 0, until: 256 }, plan: kept },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists-1" } },
