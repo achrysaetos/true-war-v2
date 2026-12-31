@@ -13,7 +13,6 @@ import * as pharsalus from "./pharsalus.plans.ts";
 import * as plataea from "./plataea.plans.ts";
 import * as pydna from "./pydna.plans.ts";
 import * as teutoburg from "./teutoburg.plans.ts";
-import * as thermopylae from "./thermopylae.plans.ts";
 import * as trasimene from "./trasimene.plans.ts";
 import * as trebia from "./trebia.plans.ts";
 import { brew, type Recipe, type Trial } from "./trials.ts";
@@ -37,9 +36,6 @@ const chosen: Record<string, [Trial[], ...Chosen[]]> = {
     ["his light troops stay behind", "Now his light troops stay put, and the legions come on past them.", { "": "own", velites: "hold" }],
     ["his second lines watch your Libyans", "Now his second lines turn on your Libyans, and the triarii guard his back.", { "": "The second lines turn on the Libyans" }],
   ],
-  "thermopylae/persia": [thermopylae.trials,
-    ["his allies queue behind him", "Now all his allies stand in the pass behind the Spartans, and nobody goes home.", { "": "The Spartans in front, all the allies queued behind them" }],
-  ],
   carrhae: [carrhae.others,
     ["his cavalry rides at your archers", "Now all his cavalry rides at your archers, and the infantry stands.", { "": "The horse goes for the archers, the foot stands" }],
     ["his allied cavalry rides out", "Now the allied cavalry rides straight out before the square.", { "": "own", "allied-horse": "The whole army marches at the camels" }],
@@ -49,9 +45,7 @@ const chosen: Record<string, [Trial[], ...Chosen[]]> = {
     ["all his archers in front", "Now all his archers gather before the front of your square.", { "": "All archers before the front of the square" }],
   ],
   pydna: [pydna.others,
-    ["his Guard meets your elephants", "Now his Guard turns on your elephants, with the Gauls beside it.", { "": "The Guard meets the elephants, the Gauls stand beside it, the Paeonians wait" }],
-    ["his cavalry rides round", "Now half his cavalry rides round your left wing, while the Guard meets your elephants.", { "": "The same, but the King's horse goes round the left wing" }],
-    ["all his pikes at once", "Now his whole army comes on at once.", { "": "Everyone straight ahead" }],
+    ["his Guard meets your elephants", "Now his Guard turns on your elephants, the Gauls, the Cretans and his cavalry beside it, and the pikes come on in one line.", { "": "The same, and the White-shields come up level with the Bronze-shields" }],
   ],
   "pydna/macedon": [pydna.trials,
     ["his left wing attacks too", "Now the allies on his left attack as well.", { "": "The left wing attacks as well", greeks: "hold", first: "The men at the stream stand" }],
