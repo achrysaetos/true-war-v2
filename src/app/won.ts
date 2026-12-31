@@ -24,6 +24,28 @@ export function win(name: string, how: Win) {
   }
 }
 
+/** The plans that beaten generals have come back with, by the names their tries are kept under. */
+const RETURNED = "returned";
+const returned = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(RETURNED) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+export const hasReturned = (name: string) => returned().includes(name);
+export function comeBack(name: string) {
+  if (hasReturned(name)) return;
+  try {
+    localStorage.setItem(RETURNED, JSON.stringify([...returned(), name]));
+  } catch {
+    // A page without storage still plays.
+  }
+}
+
+/** Whether a general beaten in this battle has come back with a plan that is not beaten yet. */
+export const isBack = (battle: string) => returned().some((name) => name.replace(/-\d+$/, "") === battle && !winAt(name));
+
 /** Whether plans are kept under this name. */
 export function begun(name: string): boolean {
   try {

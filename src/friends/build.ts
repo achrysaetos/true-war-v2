@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { build, type Plugin } from "vite";
 import { DIGITS } from "./envelope.ts";
 
-const BATTLES = "/src/battles/all.ts";
+/** What is drawn up here once: the battles, and the plans with which beaten generals come back. */
+const DRAWN = { battles: "/src/battles/all.ts", returns: "/src/battles/returns.ts" };
 
 /** One module with everything it needs in it, as text. */
 async function bundled(entry: string, plugins: Plugin[] = []): Promise<string> {
@@ -19,14 +20,16 @@ async function bundled(entry: string, plugins: Plugin[] = []): Promise<string> {
  * are drawn up here once and go into the page as plain numbers, so that no browser works them out a little differently.
  */
 export async function rules(): Promise<Plugin> {
-  const { battles } = await import(`data:text/javascript;base64,${Buffer.from(await bundled("../battles/all.ts")).toString("base64")}`);
-  const drawnUp = (text: string): Plugin => ({ name: "battles", enforce: "pre", load: (id) => (id.endsWith(BATTLES) ? text : null) });
-  const lineup = `export const battles = JSON.parse(${JSON.stringify(JSON.stringify(battles))});`;
-  const code = await bundled("./rules.ts", [drawnUp(lineup)]);
+  const drawn = await Promise.all(Object.entries(DRAWN).map(async ([name, file]) => {
+    const made = await import(`data:text/javascript;base64,${Buffer.from(await bundled(`../..${file}`)).toString("base64")}`);
+    return [file, `export const ${name} = JSON.parse(${JSON.stringify(JSON.stringify(made[name]))});`];
+  }));
+  const drawnUp: Plugin = { name: "battles", enforce: "pre", load: (id) => drawn.find(([file]) => id.endsWith(file))?.[1] ?? null };
+  const code = await bundled("./rules.ts", [drawnUp]);
   const hash = createHash("sha256").update(code).digest();
   const name = Array.from({ length: 4 }, (_, i) => DIGITS[hash[i] % 62]).join("");
   return {
-    ...drawnUp(lineup),
+    ...drawnUp,
     name: "rules",
     config: () => ({ define: { __RULES__: JSON.stringify(name) } }),
     configureServer: (server) => void server.middlewares.use(`/rules/${name}.js`, (_, out) => void out.setHeader("content-type", "text/javascript").end(code)),

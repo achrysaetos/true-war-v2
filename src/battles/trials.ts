@@ -54,3 +54,27 @@ export function redraw(plan: Plan, seed: number, off: number): Plan {
   const near = (p: Vec) => v(p.x + (next() * 2 - 1) * off, p.y + (next() * 2 - 1) * off);
   return plan.map((o) => ({ ...o, start: { ...o.start, at: near(o.start.at) }, path: o.path.map(near) }));
 }
+
+/**
+ * A plan put together from others: the name of the plan that all follow under "", and of another one under each group or unit that follows that instead.
+ * "hold" stands for no arrow, and "at GROUP" for the unit of that enemy group which stands nearest.
+ */
+export type Recipe = Record<string, string>;
+
+/** Puts a plan together from the trials of the side it is for, where "own" is the plan that side starts from. */
+export function brew({ armies: [own, foe], units }: Scenario, trials: Trial[], recipe: Recipe): Plan {
+  const group = (id: string) => units.find((u) => u.id === id)!.group ?? id;
+  const orderIn = (name: string, unit: string) => {
+    const plan = name === "own" ? own.plan : trials.find((t) => t.name === name)?.plan;
+    if (!plan) throw new Error(`No trial ${name}`);
+    return plan.find((o) => o.unit === unit)!;
+  };
+  for (const name of Object.keys(recipe)) if (name && !own.plan.some((o) => [o.unit, group(o.unit)].includes(name))) throw new Error(`No group or unit ${name}`);
+  return own.plan.map(({ unit }) => {
+    const what = recipe[unit] ?? recipe[group(unit)] ?? recipe[""], still = { unit, start: orderIn(recipe[""], unit).start, path: [] };
+    if (what === "hold") return still;
+    if (!what.startsWith("at ")) return orderIn(what, unit);
+    const { x, y } = still.start.at, off = ({ start: { at } }: Order) => Math.hypot(at.x - x, at.y - y);
+    return { ...still, target: foe.plan.filter((o) => group(o.unit) === what.slice(3)).reduce((a, b) => (off(b) < off(a) ? b : a)).unit };
+  });
+}

@@ -30,7 +30,7 @@ const FOOT: ReadonlySet<Kind> = new Set(["heavy", "light", "spears", "skirmisher
 /** Some of the men, as the line at the foot of the map names them. */
 type Name = { side: Side; name: string; about?: string };
 
-export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway, foreign) => {
+export const createPlanner: CreatePlanner = (host, field, scenario, plan, change, midway, foreign, news = false) => {
   host.classList.add("planner");
   const canvas = element("canvas"), hint = element("span");
   const undo = element("button", { textContent: "Undo", onclick: () => step(past, future) });
@@ -42,7 +42,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   const hand = new Hand(scenario, 1, midway?.states);
   hand.touch = matchMedia("(pointer: coarse)").matches;
   const men = drawnUp(scenario), generals = generalsOf(scenario);
-  const pencil = new Pencil(ink, field, hand, inksOf(scenario), foreign ? ["The enemy", "Your army"] : ["Your army", "The enemy"], generals);
+  const pencil = new Pencil(ink, field, hand, inksOf(scenario), foreign ? ["The enemy", "Your army"] : ["Your army", "The enemy"], generals, news);
   const enemy = byUnit(scenario.armies[1].plan);
   const first = byUnit(scenario.armies[0].plan);
   const unitOf = (id: string) => scenario.units.find((u) => u.id === id)!;
