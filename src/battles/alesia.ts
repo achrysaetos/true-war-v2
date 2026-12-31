@@ -45,14 +45,20 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Where the cohorts go: Labienus's up to the outer line, the others to the inner one. */
 const HELP: Record<string, Vec> = {
-  "labienus-1": v(568, 478), "labienus-2": v(552, 498), "brutus-1": v(501, 312), "brutus-2": v(624, 309), "fabius-1": v(740, 301), "fabius-2": v(553, 282),
+  "labienus-1": v(565, 479), "labienus-2": v(558, 496), "brutus-1": v(482, 280), "brutus-2": v(605, 339), "fabius-1": v(739, 297), "fabius-2": v(539, 280),
+};
+
+/** What a player who leads the Gauls meets: the cohorts stand closer to the wall, and part of the horse goes farther out. */
+const ELSE: Record<string, Vec[]> = {
+  "labienus-1": [v(568, 478)], "labienus-2": [v(552, 498)], "brutus-1": [v(501, 312)], "brutus-2": [v(624, 309)], "fabius-1": [v(740, 301)], "fabius-2": [v(553, 282)],
+  "horse-1": [v(190, 790), v(540, 747)], "horse-2": [v(200, 743), v(481, 890)],
 };
 
 /** Caesar's plan: Labienus goes up to the outer line, Brutus and Fabius to the inner one, and the horse rides round outside to fall on the last Gauls from behind. */
 export const caesar: Plan = plan(0, (id) => {
   if (id in HELP) return { path: [HELP[id]] };
-  if (id === "horse-1") return { path: [v(190, 790), v(540, 747)], target: "second-bows-3" };
-  if (id === "horse-2") return { path: [v(200, 743), v(481, 890)], target: "third-front-2" };
+  if (id === "horse-1") return { path: [v(271, 752), v(489, 663)], target: "second-bows-3" };
+  if (id === "horse-2") return { path: [v(202, 741), v(475, 891)], target: "third-front-2" };
   return {};
 });
 
@@ -71,6 +77,7 @@ export const alesia: Scenario = {
   scale: SCALE,
   ground: groundOf("alesia", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 0, until: 420 },
+  other: { plan: caesar.map((o) => (ELSE[o.unit] ? { ...o, path: ELSE[o.unit] } : o)) },
   armies: [
     {
       name: "Rome", general: "Caesar",

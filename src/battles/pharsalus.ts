@@ -75,6 +75,17 @@ const pompey = plan(1, (id, at) => {
   return ride[id] ?? (on ? { path: [v(at.x, at.y - on)] } : {});
 });
 
+/** What Caesar does otherwise when the player leads Pompey. */
+const AGAINST: Record<string, Partial<Order>> = {
+  "centre-front-2": { path: [v(241, 131)] },
+  "centre-second-2": { path: [v(225, 174)] },
+  "right-front-2": { path: [v(266, 108)] },
+  "right-second-1": { path: [v(311, 111)] },
+  fourth: { path: [v(551, 282)] },
+  horse: { path: [v(549, 132), v(492, 354)], target: "slingers" },
+  runners: { path: [v(490, 150)] },
+};
+
 export const pharsalus: Scenario = {
   id: "pharsalus",
   title: "Pharsalus",
@@ -86,9 +97,7 @@ export const pharsalus: Scenario = {
   other: {
     goal: { holds: 0, until: 420 },
     plan: caesar.map((o) =>
-      o.unit === "centre-front-2" ? { ...o, path: [v(241, 131)] }
-      : o.unit === "right-second-1" ? { ...o, path: [v(311, 111)] }
-      : o.unit === "horse" ? { ...o, path: [v(549, 132), v(492, 354)], target: "slingers" }
+      o.unit in AGAINST ? { ...o, ...AGAINST[o.unit] }
       : /right-second-2|third/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
       : o),
   },
