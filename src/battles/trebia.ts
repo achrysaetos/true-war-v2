@@ -118,7 +118,7 @@ export const trebia: Scenario = {
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   goal: { holds: 1, until: 125 },
-  other: { goal: { holds: 1, until: 175 }, plan: onward },
+  other: { goal: { holds: 1, until: 180 }, plan: onward },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
@@ -129,7 +129,7 @@ export const trebia: Scenario = {
     {
       name: "Rome", general: "Sempronius",
       story:
-        "You are Sempronius, and you want your battle before the new consuls arrive. Your men have crossed an icy river without breakfast and are weaker for it. His line is thin in the middle, his cavalry is stronger, and nobody has searched the thorns by the stream on your left. Beat him, or hold out until dark, 2:55 from now.",
+        "You are Sempronius, and you want your battle before the new consuls arrive. Your men have crossed an icy river without breakfast and are weaker for it. His line is thin in the middle, his cavalry is stronger, and nobody has searched the thorns by the stream on your left. Beat him, or hold out until dark, 3:00 from now.",
       strength: men(1), zone: { min: at(-310, -430), max: at(700, 310) }, plan: sempronius,
     },
   ],
