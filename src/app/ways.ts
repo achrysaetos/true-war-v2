@@ -7,6 +7,7 @@ import { hannibal } from "../war/hannibal.ts";
 import { army, chapterAt, matchOf } from "../war/page.ts";
 import { openBattle, type Page } from "./battle.ts";
 import { battleAt } from "./match.ts";
+import { credits } from "./credits.ts";
 import { chooser } from "../own/chooser.ts";
 import { battleOwn, placeEnemy } from "../own/pages.ts";
 import { kept } from "../own/kept.ts";
@@ -43,6 +44,7 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
     if (battle) return { over: battle.id, open: () => against(battle, sideAt(battle, name)) };
     return { open: what === "own" ? againstOwn : friends };
   },
+  credits: () => ({ leaf: credits }),
   own: ([what]) => {
     const { ground: over } = kept(), part = GROUNDS.get(over)!.ground;
     if (what === "battle") return { over, part, open: battleOwn };

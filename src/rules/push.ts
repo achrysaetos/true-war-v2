@@ -40,7 +40,9 @@ export function push(war: Battle) {
       const firm = !friends && war.ways ? [war.shelters(a, b) || !war.footing(a.x + o.x, a.y + o.y, a.kind.mounted), war.shelters(b, a) || !war.footing(b.x - o.x, b.y - o.y, b.kind.mounted)] : null;
       const share = !friends ? (firm && firm[0] !== firm[1] ? (firm[0] ? 0 : 1) : b.weight / (a.weight + b.weight)) : a.metres > 0 === b.metres > 0 ? 0.5 : a.metres > 0 ? 0 : 1;
       // Half at a time, or a unit between two enemies would be thrown to and fro.
-      const most = friends ? Math.min(o.deep - brush, RULES.shuffle) * TICK : Math.min(o.deep / 2, 2);
+      // Those who only wait have time, and one between two others would tremble.
+      const haste = a.doing === "support" && b.doing === "support" ? 0.3 : 1;
+      const most = friends ? Math.min(o.deep - brush, RULES.shuffle) * haste * TICK : Math.min(o.deep / 2, 2);
       const to: [number, number][] = friends ? [mayPush(war, a, b, o.x, o.y), mayPush(war, b, a, -o.x, -o.y)] : [[o.x, o.y], [-o.x, -o.y]];
       if (friends) for (const [k, u] of [a, b].entries()) if (u.ways) to[k] = dry(u.ways, u, to[k]);
       // Rounded, so that the sum is the same in whatever order the units are listed.

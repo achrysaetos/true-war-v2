@@ -81,10 +81,10 @@ function turned(scene: Scene, h: Told, loud: number): Cue[] {
   return [crash(scene, h, loud, RANK.contact, 0.84), ...(scene.units[struck].side === 0 ? [dismay(0, scene.states[struck].at, 0.45, RANK.waver, 0.35)] : [])];
 }
 
-/** A charge strikes home. Horse, beasts and any blow from the side jolt the whole field. Foot that meets foot head on is heard as two lines that clash, and nothing steps back for it. */
+/** A charge strikes home. Horse, beasts and any blow from the side jolt the whole field. Foot that meets foot head on is no more than a harder crash. */
 function strike(scene: Scene, h: Told): Cue[] {
   const bodies = [h.unit, h.foe].map((u) => bodyOf(scene.units[u])), jolts = h.turned || bodies[0] !== "foot";
-  if (!jolts) return [{ ...crash(scene, h, 0.6, RANK.run, 0.92), sound: "strike.foot" }];
+  if (!jolts) return [crash(scene, h, 0.6, RANK.contact, 0.92)];
   const blow: Cue = { sound: bodies.some(hoofed) ? "strike.horse" : "strike.foot", voice: "blow", side: scene.units[h.unit].side, at: h.at, loud: h.turned ? 1 : 0.8, rank: RANK.turned, turns: h.turned ? 1.1 : 0.8 };
   const mine = scene.units[h.foe].side === 0;
   return [
@@ -184,52 +184,35 @@ export const pencilTick = (at: Vec): Cue => ({ sound: "pencilTick", voice: "smal
 
 /** Seconds within which the same thing told again of a unit is not news. A unit in a long fight meets one enemy after another, and a crash for each would drown the moments that matter. */
 const NEWS: Partial<Record<Happening["kind"], number>> = { contact: 20, charge: 8, flank: 10, rear: 10 };
-/** Seconds within which a unit that runs again has not stopped shouting. */
-const AGAIN = 8;
+/** A charge is told when it strikes home, but men shout as they start to run. This is the longest run they shout for. */
+const RUN = 4;
 /** Seconds within which two units that meet do so in one blow. */
 const AT_ONCE = 1;
 
 /** What still is news once the battle is decided. Nobody is struck any more, though the winners run into the beaten. */
 const AFTERWARDS: readonly Happening["kind"][] = ["break", "destroyed", "general"];
 
-/** Where units start to run at the enemy. The rules tell of a charge when it strikes home, and of one that is met or turns away not at all, but men shout as they start to run. */
-function runs({ frames, step }: Recording): Told[] {
-  return frames[0].flatMap((_, unit) => {
-    let last = -Infinity;
-    return frames.flatMap((states, f): Told[] => {
-      const { doing, foe, at } = states[unit];
-      if (doing !== "charge") return [];
-      const time = f * step, fresh = time - last > AGAIN;
-      last = time;
-      return fresh ? [{ kind: "run", time, unit, foe, at }] : [];
-    });
-  });
-}
-
 /** What there is to hear, in order. Two units that meet both tell of it, and a charge may be told again while it presses on. */
-export function heardOnce(recording: Recording): Told[] {
-  const { happenings, frames, step, outcome } = recording;
-  const news = new Map<string, number>(), since = (h: Happening, unit: number) => h.time - (news.get(`${h.kind} ${unit}`) ?? -Infinity), pair = (h: Happening) => `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`;
+export function heardOnce({ happenings, frames, step, outcome }: Recording): Told[] {
+  const told = new Map<string, number>(), since = (h: Happening, unit: number) => h.time - (told.get(`${h.kind} ${unit}`) ?? -Infinity), pair = (h: Happening) => `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`;
   const fresh = [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
     if (h.time > outcome.time && !AFTERWARDS.includes(h.kind)) return false;
     const again = NEWS[h.kind];
     if (again === undefined) return true;
-    const of = h.kind === "charge" ? [h.unit] : h.kind === "contact" ? [h.unit, h.foe] : [h.foe], heard = of.some((unit) => since(h, unit) > again);
-    for (const unit of of) news.set(`${h.kind} ${unit}`, h.time);
-    return heard;
+    const of = h.kind === "charge" ? [h.unit] : h.kind === "contact" ? [h.unit, h.foe] : [h.foe], news = of.some((unit) => since(h, unit) > again);
+    for (const unit of of) told.set(`${h.kind} ${unit}`, h.time);
+    return news;
   });
   const charges = fresh.filter((h) => h.kind === "charge");
   /** The rules tell of one blow twice: that a charge struck, and where it did. */
   const part = (h: Happening, c: Happening) => (h.kind === "contact" || h.kind === "flank" || h.kind === "rear") && Math.abs(h.time - c.time) < AT_ONCE && pair(h) === pair(c);
-  const started = runs(recording);
-  const told = fresh.filter((h) => !charges.some((c) => part(h, c))).flatMap((h): Told[] => {
+  return fresh.filter((h) => !charges.some((c) => part(h, c))).flatMap((h): Told[] => {
     if (h.kind !== "charge") return [h];
-    const blow = { ...h, turned: happenings.some((o) => part(o, h) && o.kind !== "contact" && o.unit === h.unit) };
-    // men who spring from hiding strike without a run
     const struck = Math.min(frames.length - 1, Math.round(h.time / step));
-    return frames.slice(Math.max(0, struck - 2), struck + 1).some((f) => f[h.unit].doing === "charge") ? [blow] : [{ ...h, kind: "run" }, blow];
-  });
-  return [...started.filter((r) => r.time <= outcome.time), ...told].sort((a, b) => a.time - b.time);
+    let start = struck;
+    while (start > 0 && (struck - start) * step < RUN && frames[start - 1][h.unit].doing === "charge") start--;
+    return [{ ...h, kind: "run", time: h.time - (struck - start) * step }, { ...h, turned: happenings.some((o) => part(o, h) && o.kind !== "contact" && o.unit === h.unit) }];
+  }).sort((a, b) => a.time - b.time);
 }
 
 const LOOPS: readonly LoopName[] = ["march", "roarMine", "roarTheirs", "clashFar", "clashNear", "alarm", "rout", "murmur"];
@@ -246,7 +229,7 @@ export function soundsFor({ units, ground }: Scenario, country: Country): Wanted
   const hooves = [...bodies].some(hoofed), beasts = bodies.has("elephant");
   const names: SoundName[] = [
     "openAir", "wind", ...only(country.rain > 0, "rain"), ...only(lies.has("river") || lies.has("ford"), "river"), ...only(lies.has("sea"), "waves"), ...only(lies.has("woods") && country.leaf > 0, "leaves"),
-    ...only(country.cicadas > 0.1, "cicadas"), "pencil", "pencilTick", "settle.foot", ...only(hooves, "settle.horse"), ...only(beasts, "settle.elephant"), ...only(people().some((p) => p.drums), "drums"), ...horns("advance", chiefs), "march", "closing", "tramp.tight", "tramp.loose", ...only(hooves, "hoovesFar"), ...only(beasts, "treads", "tread", "trumpeting", "rumble"), ...only(bodies.has("chariot") || bodies.has("cart"), "wheels"),
+    ...only(country.cicadas > 0.1, "cicadas"), "pencil", "pencilTick", "settle.foot", ...only(hooves, "settle.horse"), ...only(beasts, "settle.elephant"), ...only(people().some((p) => p.drums), "drums"), ...horns("advance", chiefs), "march", "tramp.tight", "tramp.loose", ...only(hooves, "hoovesFar"), ...only(beasts, "treads", "tread", "trumpeting", "rumble"), ...only(bodies.has("chariot") || bodies.has("cart"), "wheels"),
     ...horns("charge"), ...cries.map((c) => `cry.${c}` as const), "crash.foot", "strike.foot", ...only(hooves, "crash.horse", "strike.horse", "gallop"), "giveWay", ...LOOPS, ...only(hooves, "hoovesNear"), "dismay", ...cries.map((c) => `cheer.${c}` as const),
     ...horns("withdraw"), ...horns("rally", chiefs), ...horns("halt", chiefs), "shout", "grounded", ...only(weapons.has("arrow"), "arrows", "volley.arrow", "patter.arrow"), ...only(weapons.has("bolt"), "engineShot", "winding"),
     ...only(weapons.has("javelin"), "volley.javelin", "patter.javelin"), ...only(weapons.has("sling"), "volley.sling", "patter.sling"),
