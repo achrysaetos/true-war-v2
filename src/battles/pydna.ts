@@ -76,13 +76,26 @@ const orders: Record<string, Partial<Order>> = {
 };
 export const paullus: Plan = plan(0, (id, at) => orders[id] ?? (id === "outpost" ? { path: [v(at.x, at.y - 35)] } : {}));
 
-/** Each body goes at the Romans as it comes from the camp: the Guard first, the Bronze-shields next, the White-shields last. */
-const perseus = plan(1, (id, at) => {
-  // the first of the Bronze-shields slant toward the gap
-  if (id === "bronze-1") return { path: [v(506, 203)] };
-  const far = { guard: 280, bronze: 300, white: 400, thracians: 240, paeonians: 230, gauls: 330, cretans: 330 }[id.split("-")[0]];
-  return far ? { path: [v(at.x, at.y - far)], ...(/gauls|cretans/.test(id) && { target: "allies-left-front" }) } : {};
-});
+/** Each body goes at the Romans as it comes from the camp, the Guard first. The second Bronze-shields and one body of the White-shields stay behind, to catch whoever runs straight at the line, and half the King's horse rides round the Roman left. The Thracians wait for the elephants. */
+const HIS: Record<string, Partial<Order>> = {
+  guard: { path: [v(593, 200)] },
+  paeonians: { path: [v(685, 279)] },
+  "bronze-1": { path: [v(506, 203)] },
+  "bronze-2": { path: [v(490, 421)] },
+  "bronze-3": { path: [v(475, 328)] },
+  "bronze-4": { path: [v(415, 273)] },
+  "bronze-5": { path: [v(388, 177)] },
+  "white-1": { path: [v(376, 203)] },
+  "white-2": { path: [v(350, 214)] },
+  "white-3": { path: [v(316, 199)] },
+  "white-5": { path: [v(271, 244)] },
+  gauls: { path: [v(192, 373)], target: "allies-right-front" },
+  cretans: { path: [v(200, 430)], target: "allies-left-front" },
+  "thracian-horse": { path: [v(816, 407)] },
+  "kings-horse-1": { path: [v(61, 303), v(263, 133)] },
+  "kings-horse-2": { path: [v(58, 321)] },
+};
+const perseus = plan(1, (id) => HIS[id] ?? {});
 
 export const pydna: Scenario = {
   id: "pydna",
@@ -90,7 +103,7 @@ export const pydna: Scenario = {
   date: "22 June 168 BC",
   scale: SCALE,
   ground: groundOf("pydna", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 420 },
+  goal: { holds: 1, until: 360 },
   // Against a player, the first line of the first legion gives ground as well, so that his pikes come farther up the slope, and half of the right wing and the end of the second legion wait.
   other: {
     goal: { holds: 0, until: 420 },
@@ -104,7 +117,7 @@ export const pydna: Scenario = {
     {
       name: "Rome", general: "Paullus",
       story: 
-        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right. Beat him before evening, 7:00 from now.",
+        "You are Paullus, near sixty, and you have never seen anything as fearful as this phalanx. It has crossed the stream and is coming up the slope, and nobody can stop its pikes from the front. But the ground is rough, and where it is, the line opens. You have elephants on the right. Beat him before evening, 6:00 from now.",
       strength: men(0), zone: { min: v(20, 20), max: v(898, 400) }, plan: paullus,
     },
     {

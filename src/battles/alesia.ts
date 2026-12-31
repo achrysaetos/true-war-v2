@@ -77,7 +77,8 @@ export const alesia: Scenario = {
   scale: SCALE,
   ground: groundOf("alesia", SCALE, WIDTH, HEIGHT, MIDDLE),
   goal: { holds: 0, until: 420 },
-  other: { plan: caesar.map((o) => (ELSE[o.unit] ? { ...o, path: ELSE[o.unit] } : o)) },
+  // The Gauls' good plans break through early. Sending everybody at the wall does so too, but late.
+  other: { goal: { holds: 0, until: 330 }, plan: caesar.map((o) => (ELSE[o.unit] ? { ...o, path: ELSE[o.unit] } : o)) },
   armies: [
     {
       name: "Rome", general: "Caesar",
@@ -88,7 +89,7 @@ export const alesia: Scenario = {
     {
       name: "Gaul", general: "Vercingetorix",
       story:
-        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 7:00 from now.",
+        "You are Vercingetorix, shut up in Alesia with starving men. A great army has come to free you, and it stands behind the Romans, outside their outer line. Their wall is long and they are few. Break through from one side or the other before evening, 5:30 from now.",
       strength: men(1), zone: { min: v(300, 560), max: v(1190, 890) }, plan: vercingetorix,
     },
   ],

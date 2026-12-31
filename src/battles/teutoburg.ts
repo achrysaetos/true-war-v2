@@ -66,9 +66,10 @@ export const teutoburg: Scenario = {
   date: "September AD 9",
   scale: SCALE,
   ground: groundOf("teutoburg", SCALE, WIDTH, HEIGHT, MIDDLE),
-  goal: { holds: 1, until: 360 },
+  goal: { holds: 1, until: 285 },
   // Against a player, the Western Cherusci and the Marsi come a little deeper, half the Chatti and the Bructeri wait among the trees, and Arminius stands farther back.
   other: {
+    goal: { holds: 1, until: 360 },
     plan: shortest.map((o) =>
       /(chatti|bructeri)-2/.test(o.unit) ? { unit: o.unit, start: o.start, path: [] }
       : o.unit in DEEPER ? { ...o, path: [DEEPER[o.unit]] }
@@ -79,7 +80,7 @@ export const teutoburg: Scenario = {
     {
       name: "Germania", general: "Arminius",
       story:
-        "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another.",
+        "You are Arminius. You learned war in Rome's army, and Varus calls you a friend. You have led his three legions on to a narrow road between the hill and the bog, strung out over a kilometre. Your men wait among the trees. In line the legions would beat you. Strike before they can form one, and leave no part of the column free to help another. Break them before night, 4:45 from now.",
       strength: men(0), zone: { min: v(10, 10), max: v(1290, 255) }, plan: arminius,
     },
     {
