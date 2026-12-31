@@ -19,6 +19,8 @@ export interface Aim { x: number; y: number; across: number }
 export const LOW = 60, HIGH = 150;
 /** Men on their feet in the middle of a picture below which it shows an empty place. */
 const FEW = 8;
+/** How many make a body of men worth a look from the air, and metres within which one is searched for. */
+const THRONG = 20, SEARCHED = 300;
 /** Metres to each side of the enemy's middle within which a beast in a long row is taken to strike him, and from the end of a row to the man whom the camera goes along with. */
 const STRIKES = 15, INWARD = 10;
 /** Men hurt and blows struck around a place in some seconds from which it is busy there. */
@@ -59,13 +61,17 @@ export class Takes {
     let at: Aim | undefined, touch: { x: number; y: number } | undefined, asked = -Infinity;
     const bodies = pair?.map((unit) => { const all = this.men(unit), step = Math.max(1, Math.floor(all.length / SAMPLED)); return all.filter((_, n) => n % step === 0); });
     const deserted = this.deserted();
+    let aside: { x: number; y: number } | undefined, sought = -Infinity;
     return {
       why,
       spent: () => !!at && deserted(at.x, at.y, Math.max(25, at.across / 2)),
       pose: (t, held, dt) => {
         // men lag behind the place the rules give their unit, so the camera looks where they really meet
         if (bodies && t > asked + 1) (asked = t), (touch = this.touch(bodies, t) ?? touch);
-        const to = { ...aim(t), ...touch }, k = at ? ease(dt, this.near ? 0.9 : 3) : 1;
+        const place = aim(t);
+        // nor do they always stand where the rules let them fight: where next to nobody is, the camera goes to those nearest
+        if (!pair && t > sought + 1) (sought = t), (aside = this.crowd(place.x, place.y, 35));
+        const to = { ...place, ...touch, ...aside }, k = at ? ease(dt, this.near ? 0.9 : 3) : 1;
         at = { x: lerp(at?.x ?? to.x, to.x, k), y: lerp(at?.y ?? to.y, to.y, k), across: lerp(at?.across ?? to.across, to.across, k) };
         const distance = clamp(at.across * 1.05, LOW, HIGH) * (1 - 0.012 * Math.min(held, 14));
         return { x: at.x, y: at.y, lift: 0, distance, heading: heading + side * 0.016 * held, pitch: slant(distance) };
@@ -86,6 +92,8 @@ export class Takes {
       pose: (t, held, dt) => {
         // the men stand a little behind the place the rules give them, so the camera looks for them
         if (t < at && t > asked) (asked = t + 1), (to = this.foremost(unit, x0, y0, fx, fy));
+        // and once they run it goes along with the last of them
+        else if (t > Math.max(at, asked)) (asked = t + 0.5), (to = this.stragglers(unit, x, y) ?? to);
         const k = this.near ? ease(dt, 1.2) : 1;
         (x = lerp(x, to?.x ?? x0, k)), (y = lerp(y, to?.y ?? y0, k));
         return { x, y, lift: 1.2, distance: 25 - 5 * smooth(0, 6, held), heading: u.facing + side * (1.3 + 0.012 * held), pitch: 0.2 };
@@ -333,6 +341,28 @@ export class Takes {
       return s?.up && Math.abs((s.x - x) * fy - (s.y - y) * fx) < 8 ? [{ x: s.x, y: s.y, ahead: (s.x - x) * fx + (s.y - y) * fy }] : [];
     }).sort((a, b) => b.ahead - a.ahead);
     return near[Math.min(6, near.length - 1)];
+  }
+  /** The middle of those of a unit's men who are nearest to a place. */
+  private stragglers(unit: number, x: number, y: number): { x: number; y: number } | undefined {
+    const up = this.men(unit).flatMap((i) => { const s = this.look.sight(i, this.last); return s?.up ? [{ x: s.x, y: s.y, far: Math.hypot(s.x - x, s.y - y) }] : []; }).sort((a, b) => a.far - b.far).slice(0, 2 * THRONG);
+    return up.length ? { x: up.reduce((n, s) => n + s.x, 0) / up.length, y: up.reduce((n, s) => n + s.y, 0) / up.length } : undefined;
+  }
+  /** Where the nearest body of men stands, if next to nobody is around a place. */
+  private crowd(x: number, y: number, reach: number): { x: number; y: number } | undefined {
+    const w = this.rec.around(this.last * this.rec.roster.ticks_per_second)?.a.words;
+    if (!w) return undefined;
+    const f = new Float32Array(w.buffer, w.byteOffset, w.length), cells = new Map<number, { n: number; x: number; y: number }>();
+    let near = 0;
+    for (let i = 0; i < w.length; i += WORDS) {
+      if (((w[i + 2] >>> 24) & 15) !== 0) continue;
+      const dx = f[i] - x, dy = f[i + 1] - y;
+      if (Math.abs(dx) > SEARCHED || Math.abs(dy) > SEARCHED) continue;
+      if (Math.abs(dx) < reach && Math.abs(dy) < reach && ++near >= 2 * THRONG) return undefined;
+      const key = Math.round(dx / 30) * 1000 + Math.round(dy / 30), c = cells.get(key) ?? { n: 0, x: 0, y: 0 };
+      c.n++, (c.x += f[i]), (c.y += f[i + 1]);
+      cells.set(key, c);
+    }
+    return [...cells.values()].filter((c) => c.n >= THRONG).map((c) => ({ x: c.x / c.n, y: c.y / c.n })).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   }
   /** Tells when a place has had next to nobody on his feet for a while: riders may have gone through, or never come. */
   private deserted(): (x: number, y: number, reach: number) => boolean {
