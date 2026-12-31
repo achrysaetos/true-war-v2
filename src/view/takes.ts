@@ -25,6 +25,8 @@ const STRIKES = 15, INWARD = 10;
 const BUSY = 25;
 /** How many men of a unit are looked at to find where it meets another. */
 const SAMPLED = 120;
+/** Metres between two bodies from which on the place where they meet is known by their men. */
+const CLOSED = 40;
 /** Metres from the winners within which the beaten run. */
 const WATCHED = 120;
 
@@ -322,7 +324,7 @@ export class Takes {
       const near = b.map((q) => ({ q, d: Math.hypot(p.x - q.x, p.y - q.y) })).sort((x, y) => x.d - y.d).slice(0, 4), far = near.reduce((sum, { d }) => sum + d, 0) / near.length;
       if (far < least) (least = far), (best = { x: (p.x + near[0].q.x) / 2, y: (p.y + near[0].q.y) / 2 });
     }
-    return best;
+    return least < CLOSED ? best : undefined;
   }
   /** Where the foremost men of a unit stand near a place, looking the way it faces. */
   private foremost(unit: number, x: number, y: number, fx: number, fy: number): { x: number; y: number } | undefined {

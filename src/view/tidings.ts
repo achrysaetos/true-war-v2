@@ -235,7 +235,8 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     if (empty >= 0 && once(`empty ${d.side}`)) add(empty, "act", [d.first], 0.8, `${named(d)} ${verb(d.name, "ride")} back to the camels for more arrows`);
     if (bent >= 0 && once(`bent ${d.side}`)) add(bent, "act", [d.first + (d.units >> 1)], 0.8, `${named(d)} ${verb(d.name, "give")} ground, step by step`);
     const s = rec.breaks(i);
-    if (s !== undefined && s < over - LAST) add(s, "break", [rec.breaking(i, s)], !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${stands(d, s + SAID) ? "Most of " : ""}${named(d)} ${verb(d.name, "have")} broken`);
+    // the few men of an engine who run change nothing
+    if (s !== undefined && s < over - LAST && units[d.first].kind !== "engines") add(s, "break", [rec.breaking(i, s)], !loose(d.first) ? RUN : s < began ? 0.8 : 0.5, `${stands(d, s + SAID) ? "Most of " : ""}${named(d)} ${verb(d.name, "have")} broken`);
   });
   // a wing on a long march round an army, and one that is ordered off the field, are seen before they are felt
   divisions.forEach((d) => {

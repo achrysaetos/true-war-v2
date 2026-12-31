@@ -57,7 +57,7 @@ export const flight = (a: Spot, b: Spot): number => clamp(path(a as Pose, b as P
 export const passage = (a: Pick<Scene, "spot" | "pace">, b: Pick<Scene, "spot" | "pace">, from: Spot = a.spot): number => flight(from, b.spot) * clamp((Math.min(a.pace, 4) + Math.min(b.pace, 4)) / 2, 1, 4);
 
 /** News of two bodies who meet. */
-const STRUGGLES: ReadonlySet<Tiding["matter"]> = new Set(["strike", "meet", "lines"]);
+const STRUGGLES: ReadonlySet<Tiding["matter"]> = new Set(["strike", "meet", "lines", "beasts"]);
 /** Along the front of a unit, in shares of its width. */
 const GRID = [-0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
 /** Whether two pieces of news are one and the same moment: the same men, or those they fight. */
@@ -108,8 +108,8 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   };
 
   /** Down there until something has happened, and then up to see what it did. */
-  const rise = (first: Scene, why: string, aim: (t: number) => Aim, along: (t: number) => number, length = DEED): Scene[] => {
-    const after = (from: number): Scene => air(why, aim, along, from, Math.min(from + length * AIR, last)), from = first.to + passage(first, after(first.to));
+  const rise = (first: Scene, why: string, aim: (t: number) => Aim, along: (t: number) => number, length = DEED, pair?: readonly [number, number]): Scene[] => {
+    const after = (from: number): Scene => air(why, aim, along, from, Math.min(from + length * AIR, last), [], pair), from = first.to + passage(first, after(first.to));
     return last - from < 2 * AIR ? [first] : [first, after(from)];
   };
 
@@ -126,8 +126,8 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         return [rise(near(down, at + AFTER * NEAR, u.x, u.y, (takes) => takes.brink(i, at), [n], 22), "what it did", wake(i, at), facing(i)), [seen("men who run", wake(i, at), facing(i), 2, 5)], [air("men who run", wake(i, at), facing(i), at + 1, at + 5 * AIR, [n])]];
       }
       case "beasts": {
-        const there = foe === undefined ? undefined : unit(at, foe), meet = foe === undefined ? body(i) : between(i, foe);
-        return [rise(near(at - 6 * NEAR, at + 1.5 * NEAR, u.x, u.y, (takes) => takes.beside(i, there), [n], drives ? 20 : 12), "beasts", meet, facing(i), STRUCK), [seen("beasts", meet, facing(i))]];
+        const there = foe === undefined ? undefined : unit(at, foe), way = foe === undefined ? body(i) : between(i, foe), meet = (t: number): Aim => { const o = way(t); return { ...o, across: Math.max(o.across, 90) }; };
+        return [rise(near(at - 6 * NEAR, at + 1.5 * NEAR, u.x, u.y, (takes) => takes.beside(i, there), [n], drives ? 20 : 12), "beasts", meet, facing(i), STRUCK, pair), [seen("beasts", meet, facing(i))], [seen("beasts", meet, facing(i), 1, 3)]];
       }
       case "ambush": return [rise(near(at - 2 * NEAR, at + 5 * NEAR, u.x, u.y, (takes) => takes.beside(i), [n]), "the ambush", body(i), facing(i), STRUCK), [seen("the ambush", body(i), facing(i), 1)]];
       case "ring": {
@@ -135,7 +135,11 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         const across = Math.max(...mine.map((o) => 2 * Math.hypot(o.x - x, o.y - y))), ring = (from: number): Scene => scene(from, from + 8 * AIR, AIR, { x, y, distance: across * 1.2 }, (takes) => takes.ring(n.side), [n]);
         return [-2, 4, 12, 20].map((off) => [ring(at + off)]);
       }
-      case "strike": case "meet": case "lines": return foe === undefined || foe < 0 ? [[seen("the blow", body(i), facing(i))]] : [[seen("the blow", between(i, foe), facing(foe))], [seen("the blow", between(i, foe), facing(foe), 1, 5)], [air("the blow", between(i, foe), facing(foe), at + 5, at + 5 + 5 * AIR, [n], pair)], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", between(i, foe), facing(foe), at + off, at + off + STRUCK * AIR, [n], pair)])];
+      case "strike": case "meet": case "lines": {
+        // until they are there the camera waits where they will meet
+        const place = foe === undefined || foe < 0 ? body(i) : between(i, foe), meeting = (t: number): Aim => place(Math.max(t, at));
+        return foe === undefined || foe < 0 ? [[seen("the blow", body(i), facing(i))]] : [[seen("the blow", meeting, facing(foe))], [seen("the blow", meeting, facing(foe), 1, 5)], [air("the blow", meeting, facing(foe), at + 5, at + 5 + 5 * AIR, [n], pair)], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", meeting, facing(foe), at + off, at + off + STRUCK * AIR, [n], pair)])];
+      }
       case "general": {
         const he = leaders.get(i), from = clamp(at, 7, Math.max(7, fought - 12));
         return [0, 4, 8, 14, 22, 32, 45].filter((off) => from + off < fought + 5).map((off) => {
