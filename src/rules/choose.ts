@@ -295,8 +295,6 @@ function hunt(war: Battle, i: number, b: Body, shot: number, say: Say) {
     const mark = nextMark(war, i, b);
     if (mark >= 0) return stalk(war, i, b, mark, shot, say);
   }
-  // Out to strike one who came near its place, it stays with him.
-  if (b.because === "strikes" && b.prey >= 0 && !called) return false;
   const next = nextEnemy(war, i, b);
   if (next >= 0 && (called || worthLeaving(war, b, next))) return attack(war, i, b, next, called ? "horn" : "next");
   b.prey = -1;
