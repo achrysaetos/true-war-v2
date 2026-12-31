@@ -78,7 +78,7 @@ test("the crews of scorpions stay beside them while they shoot", () => {
 });
 
 test("a marching column takes its time to become a line, and is there when the rules hold it for formed", () => {
-  const course = simulate(teutoburg, [teutoburg.armies[0].plan, teutoburg.armies[1].plan]), unit = teutoburg.units.findIndex((u) => u.id === "eighteen-2"), forms = course.frames.findIndex((f, k) => k > 0 && f[unit].width > course.frames[k - 1][unit].width * 2);
+  const course = simulate(teutoburg, [teutoburg.armies[0].plan, teutoburg.armies[1].plan]), unit = teutoburg.units.findIndex((u) => u.id === "nineteen-2"), forms = course.frames.findIndex((f, k) => k > 0 && f[unit].width > course.frames[k - 1][unit].width * 2);
   const men = new Drill(teutoburg), page = new Uint32Array(men.people * WORDS), at = new Float32Array(page.buffer), { first, count } = musterRoll(teutoburg)[unit], start = forms * course.step * teutoburg.scale;
   const where = () => (men.write(page), Array.from({ length: count }, (_, k): [number, number] => [at[(first + k) * WORDS], at[(first + k) * WORDS + 1]]));
   const gap = (a: [number, number][], b: [number, number][]) => a.reduce((n, [x, y], k) => n + Math.hypot(x - b[k][0], y - b[k][1]), 0) / count;

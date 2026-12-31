@@ -36,6 +36,8 @@ const west = (metres: number) => (p: Vec) => ({ path: [v(p.x - metres, p.y)] });
 const left = { "allies-left-1": () => ({ path: [place(20, -240)] }) }, right = { "allies-right-2": () => ({ path: [place(20, 240)] }) };
 /** The triarii stand at both ends of the line. */
 const ends = { "triarii-1": () => ({ path: [place(-100, -120)] }), "triarii-3": () => ({ path: [place(-100, 120)] }) };
+/** The horse stays behind the line. */
+const back = { "horse-left": () => ({ path: [place(148, -51)] }), "horse-right": () => ({ path: [place(188, 83)] }) };
 /** The triarii turn about and watch the thorns. */
 const watch = { "triarii-1": () => ({ path: [place(60, -120)] }), "triarii-2": () => ({ path: [place(60, -60)] }) };
 
@@ -44,10 +46,13 @@ export const others: Trial[] = [
   { name: "Sempronius's plan", wins: false, plan: rome({}) },
   { name: "Nobody moves", wins: false, plan: rome({ "": stay }) },
   { name: "Everyone straight ahead", wins: false, plan: rome({ "": west(300) }) },
+  { name: "The left allies go out to meet his horse, ours stays behind the line", wins: true, plan: rome({ ...left, ...back }) },
+  { name: "The left allies go out, the triarii guard both ends, the horse stays back", wins: true, plan: rome({ ...left, ...ends, ...back }) },
+  { name: "The allies go out on both wings, the triarii guard both ends, the horse stays back", wins: true, plan: rome({ ...left, ...right, ...ends, ...back }) },
   { name: "The left allies go out to meet his horse", wins: null, plan: rome(left) },
-  { name: "The left allies go out to meet his horse, the triarii guard both ends", wins: true, plan: rome({ ...left, ...ends }) },
-  { name: "The allies go out to meet his horse on both wings", wins: true, plan: rome({ ...left, ...right }) },
-  { name: "The allies go out on both wings, the triarii guard both ends", wins: true, plan: rome({ ...left, ...right, ...ends }) },
+  { name: "The left allies go out to meet his horse, the triarii guard both ends", wins: null, plan: rome({ ...left, ...ends }) },
+  { name: "The allies go out to meet his horse on both wings", wins: null, plan: rome({ ...left, ...right }) },
+  { name: "The allies go out on both wings, the triarii guard both ends", wins: null, plan: rome({ ...left, ...right, ...ends }) },
   { name: "The allies go out on both wings, the triarii watch the thorns", wins: null, plan: rome({ ...left, ...right, ...watch }) },
   { name: "The right allies go out to meet his horse", wins: null, plan: rome(right) },
   { name: "The triarii watch the thorns", wins: null, plan: rome(watch) },

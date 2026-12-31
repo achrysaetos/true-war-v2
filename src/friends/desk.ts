@@ -102,12 +102,17 @@ export function ownBattle({ ground, hosts }: Recipe, drawn: Scenario): Pick<Matc
   return { scenario: { ...drawn, armies: [{ ...drawn.armies[0], plan: own.plan }, { ...drawn.armies[1], plan }] }, send: challenge(TODAY, battle, 0, undefined, plan) };
 }
 
+/** Seals a plan for one side of a battle. */
+export async function against(battle: Battle, side: Side): Promise<Page> {
+  const stage = new Stage();
+  await plan(stage, battle, side);
+  return stage.page;
+}
+
 /** Seals a plan for the battle this player last put together. */
 export async function againstOwn(): Promise<Page> {
-  const stage = new Stage();
   const { ground, hosts } = keptOwn();
-  plan(stage, battleOf(TODAY, { ground, hosts })!, 0);
-  return stage.page;
+  return against(battleOf(TODAY, { ground, hosts })!, 0);
 }
 
 /** The first page of playing with others: who leads whom, and a place for what a friend sent. */
@@ -171,7 +176,7 @@ function blind(rules: Rules, battle: Battle, side: Side, whose: string, label: s
 }
 
 function plan(stage: Stage, battle: Battle, side: Side) {
-  void stage.fight(blind(TODAY, battle, side, "Your friend", "Seal this plan", async (drawn) => {
+  return stage.fight(blind(TODAY, battle, side, "Your friend", "Seal this plan", async (drawn) => {
     const secret = { battle: nameOf(battle), side, plan: drawn, key: newKey() };
     const mine: Secret = { ...secret, rules: TODAY.name, seal: await TODAY.sealOf(TODAY.name, secret) };
     keepSealed(mine);

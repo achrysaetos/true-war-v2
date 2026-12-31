@@ -1,4 +1,5 @@
 import "./atlas.css";
+import { isPuzzle } from "../battles/puzzles.ts";
 import { addressOf } from "../shared/led.ts";
 import type { Ground, Scenario, Side } from "../shared/types.ts";
 import { begins, drawnUp } from "../view/closer.ts";
@@ -55,6 +56,8 @@ export interface Progress {
   winAt(address: string): "given" | "drawn" | undefined;
   /** Whether the general beaten there has come back with a plan that is not beaten yet. */
   isBack(address: string): boolean;
+  /** Has plans kept there. */
+  begun(address: string): boolean;
 }
 
 /** Something else than a battle that lies on the atlas: what is written, and the battles whose fields can be picked for it. */
@@ -247,7 +250,15 @@ export class Atlas {
     if (wins[0] && wins[1]) return "You have won this battle from both sides.";
     const side = wins.findIndex(Boolean);
     if (side < 0) return p === this.sites[0] && this.record.newcomer() ? "New here? Begin with this one." : "";
-    return wins[side] === "drawn" ? `You have won this battle for ${within(armies[side].name)}.` : `Won with ${armies[side].general}’s own plan. Can you win with yours?`;
+    return wins[side] === "drawn" || !isPuzzle(p.scenario, side as Side) ? `You have won this battle for ${within(armies[side].name)}.` : `Won with ${armies[side].general}’s own plan. Can you win with yours?`;
+  }
+
+  /** The ways to lead the other side. One that is no puzzle against the computer is for playing a friend, but what was begun there stays in reach. */
+  private across(battle: Scenario) {
+    const [, { name, general }] = battle.armies, address = addressOf(battle, 1);
+    const way = (words: string, to: string) => h("button", { class: "across", onclick: () => this.open(to) }, words);
+    if (isPuzzle(battle, 1)) return [way(name === general ? `Or lead ${name}` : `Or lead ${within(name)} as ${general}`, address)];
+    return [way(`Or lead ${within(name)} against a friend`, `friend/${address}`), ...(this.record.begun(address) ? [way(`Your battles as ${within(name)}`, address)] : [])];
   }
 
   private write(trouble?: string) {
@@ -262,7 +273,7 @@ export class Atlas {
       h("p", { class: "story" }, own.story),
       h("div", { class: "ways" }, h("button", { class: "main", onclick: () => this.open(p.id) }, `Command ${within(own.name)}`),
         h("small", {}, `${count(own.strength)} men against ${count(other.strength)}`),
-        h("button", { class: "across", onclick: () => this.open(addressOf(p.scenario, 1)) }, other.name === other.general ? `Or lead ${other.name}` : `Or lead ${within(other.name)} as ${other.general}`)),
+        ...this.across(p.scenario)),
       h("p", { class: "note" }, this.told(p)),
       ...note,
     );

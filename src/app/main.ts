@@ -5,10 +5,10 @@ import type { Ground } from "../shared/types.ts";
 import type { Page } from "./battle.ts";
 import { element, find } from "./dom.ts";
 import { doors, placeAt } from "./ways.ts";
-import { isBack, newcomer, winAt } from "./won.ts";
+import { begun, isBack, newcomer, winAt } from "./won.ts";
 
 let open: (Page & { over?: string; part?: Ground }) | null = null;
-const atlas = new Atlas(battles, doors, (address) => (location.hash = address), { newcomer, winAt: (address) => winAt(address.replace("/", "-")), isBack: (address) => isBack(address.replace("/", "-")) });
+const atlas = new Atlas(battles, doors, (address) => (location.hash = address), { newcomer, winAt: (address) => winAt(address.replace("/", "-")), isBack: (address) => isBack(address.replace("/", "-")), begun: (address) => begun(address.replace("/", "-")) });
 /** What a screen writes over the field. */
 const marks = [find("page"), find("plan")];
 

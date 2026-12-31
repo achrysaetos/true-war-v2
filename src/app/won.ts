@@ -46,6 +46,15 @@ export function comeBack(name: string) {
 /** Whether a general beaten in this battle has come back with a plan that is not beaten yet. */
 export const isBack = (battle: string) => returned().some((name) => name.replace(/-\d+$/, "") === battle && !winAt(name));
 
+/** Whether plans are kept under this name. */
+export function begun(name: string): boolean {
+  try {
+    return localStorage.getItem(`plan-${name}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Nobody has fought here yet. */
 export function newcomer(): boolean {
   try {

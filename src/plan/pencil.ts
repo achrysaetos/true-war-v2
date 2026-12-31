@@ -26,6 +26,8 @@ export class Pencil {
   private readonly inks: [string, string];
   /** Where the words that fill the upper left corner of the page end. */
   words: Vec = { x: 0, y: 0 };
+  /** Where the line of advice stands at the foot of the page. */
+  advice: Room = { l: 0, r: 0, t: 0, b: 0 };
   private lettered?: { key: string; names: Lettering[] };
   /** What stands beside each army, and the units their generals ride with. */
   private readonly titles: string[];
@@ -142,7 +144,7 @@ export class Pencil {
     // The italic joins s and p like an old long s, which reads as a misprint. Letters set apart by a hair are not joined.
     Object.assign(on, { font: `italic 400 15px ${LOOK.letters}`, letterSpacing: "0.01px", textAlign: "center", textBaseline: "middle", lineJoin: "round", globalAlpha: 0.95 });
     const { clientWidth, clientHeight } = on.canvas;
-    const key = JSON.stringify([clientWidth, clientHeight, this.words, this.field.toScreen(point(0, 0)), this.field.toScreen(point(100, 0)), on.measureText("Names").width, orders]);
+    const key = JSON.stringify([clientWidth, clientHeight, this.words, this.advice, this.field.toScreen(point(0, 0)), this.field.toScreen(point(100, 0)), on.measureText("Names").width, orders]);
     if (this.lettered?.key !== key) this.lettered = { key, names: this.places(orders, titled) };
     for (const { side, tie } of this.lettered.names) if (tie) {
       const [a, b] = tie;
@@ -175,8 +177,10 @@ export class Pencil {
     const onPage = (b: Block) => roomOf(corners(b).map((p) => this.field.toScreen(p)));
     const armies = [hand.pieces(orders), hand.enemies];
     const bodies = armies.map((pieces, side) => pieces.map(({ units }) => units.map((id) => onPage(side ? hand.foe(id) : hand.block(orders[id])))));
-    const taken = bodies.flat(2);
+    const taken = [...bodies.flat(2), this.advice];
     const story: Room = { l: 0, r: this.words.x, t: 0, b: this.words.y };
+    // The paper under the story reaches further than its letters, and what lies on it is faint.
+    const faint = (room: Room) => touches(room, { ...story, r: story.r + 28, b: story.b + 14 });
     const spotted = (p: Vec, right: number): Room => ({ l: p.x - 9, r: p.x + right, t: p.y - 9, b: p.y + 9 });
     const arrows = armies[0].flatMap(({ frame, path }) => {
       const line = (path.length ? leaving(frame, path) : []).map((p) => this.field.toScreen(p));
@@ -213,7 +217,7 @@ export class Pencil {
       const open = () => spots.filter((p) => shown(lies(p)) && !touches(lies(p), story) && taken.every((other) => !touches(lies(p), other)) && nearest(p, own) < nearest(p, others));
       const free = open().filter((p) => middling(p, own) < middling(p, others));
       const over = (p: Vec, all: Room[]) => all.filter((other) => touches(lies(p), other)).length;
-      const hidden = (p: Vec) => over(p, arrows);
+      const hidden = (p: Vec) => over(p, arrows) + (faint(lies(p)) ? 2 : 0);
       const put = (at: Vec, tie?: Vec[]) => {
         taken.push(lies(at));
         written.push(lies(at));
@@ -233,7 +237,7 @@ export class Pencil {
             return { p, tie: [start, end] };
           });
         }).filter(({ p, tie: [a, b] }) => shown(lies(p)) && clear(lies(p)) && ties.every(([c, d]) => !meets(a, b, c, d) && !cuts(c, d, lies(p))) && written.every((other) => !cuts(a, b, other)));
-        const long = ({ p, tie: [a, b] }: { p: Vec; tie: Vec[] }) => apart(a, b) + (nearest(p, others) < 12 ? 30 : 0) + 30 * over(p, arrows) + 25 * others.filter((other) => cuts(a, b, other)).length;
+        const long = ({ p, tie: [a, b] }: { p: Vec; tie: Vec[] }) => apart(a, b) + (nearest(p, others) < 12 ? 30 : 0) + 30 * over(p, arrows) + (faint(lies(p)) ? 50 : 0) + 25 * others.filter((other) => cuts(a, b, other)).length;
         const [best] = tied.sort((a, b) => long(a) - long(b));
         if (best && long(best) <= FAR) {
           ties.push(best.tie);

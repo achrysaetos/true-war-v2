@@ -33,6 +33,11 @@ battle run again at each step of a drag. So `simulate` must be pure and take a f
   `openBattle` a `Match`: the scenario as the player leads it, the name its plan is kept under, and further ways on from the ending.
 - Side 0 is always the player's. `led` in `src/shared` turns a battle round, and the recording stays the same. `Scenario.other` gives whoever
   leads that side a goal or an enemy plan of its own where the battle needs one to be a puzzle, and `others` in `NAME.plans.ts` its trials.
+- `src/battles/puzzles.ts` lists the sides that beat the computer without a thought. They are offered against a friend only, though their
+  addresses still open. After changing a battle or the rules, `npm run rush` shows which could come back and which should join them.
+- `src/battles/returns.ts` lists the plans with which a beaten general comes back, offered after a win (`src/app/returns.ts` picks which) and
+  opened by `#cannae/2` or `#cannae/rome/2`. After a change to a battle or the rules, `returns.test.ts` beside it says which of them beat nobody
+  any more or can no longer be beaten; give those another recipe there, or another answer in the test.
 - Change files in your own folder. If `src/shared` lacks something, ask its owner or send a small change with the merge.
 - Code under `src/rules`, `src/shared` and `src/battles` runs without a browser and imports with the `.ts` ending.
 - No `Math.random`, no clocks and no iteration order that depends on anything but the scenario in `src/rules`.

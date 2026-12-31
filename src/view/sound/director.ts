@@ -73,8 +73,8 @@ const LEAP = 1;
 const PAUSE = 0.15;
 /** Seconds in which one herd may call once, and in which drummers in one place beat or rest. */
 const HERD = 8;
-/** Seconds between the yells of men in pursuit. */
-const HUNT = 3;
+/** Seconds between the yells of men in pursuit: riders on the heels of one unit, and a whole army after a beaten one, which would soon tire the ear. */
+const HUNT = { unit: 3, army: 9 };
 const BOUT = 16;
 /** Seconds a drag must rest before the plan answers. */
 const REST = 0.25;
@@ -254,7 +254,7 @@ export class Director {
     this.volleys(scene(time), before, near, score);
     if (this.rate < 2.5) this.feet(scene(time), before, near, score);
     this.herds(scene(time), before, near, score);
-    this.chases(scene(time), scene(last), before, near, score);
+    this.chases(scene(time), scene(last), time > decided ? HUNT.army : HUNT.unit, before, near, score);
     if (near.near > 0.01) this.blows(scene(time), before, near, score);
   }
 
@@ -393,9 +393,9 @@ export class Director {
   }
 
   /** A pursuit is heard from its first yell for as long as it lasts. */
-  private chases(scene: Scene, was: Scene, last: number, near: Hearing, score: Score) {
+  private chases(scene: Scene, was: Scene, every: number, last: number, near: Hearing, score: Score) {
     scene.states.forEach((s, unit) => {
-      const turn = (t: number) => Math.floor(t / HUNT + chance(unit, 0, 13)), first = was.states[unit].doing !== "pursue";
+      const turn = (t: number) => Math.floor(t / every + chance(unit, 0, 13)), first = was.states[unit].doing !== "pursue";
       if (s.doing === "pursue" && (first || turn(this.heard) !== turn(last))) this.sound(chasing(scene, unit, first), near, turn(this.heard), score);
     });
   }
