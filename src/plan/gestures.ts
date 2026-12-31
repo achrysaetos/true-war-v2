@@ -35,6 +35,8 @@ const [BENT, WHEELS] = [RULES.straight, 1.2];
 const DETOUR = 2.5;
 /** Metres from the edge of the field within which an arrow leads off it. */
 const OFF = RULES.edge + 1;
+/** Metres from ground nobody can stand on within which dry ground on the field is looked for. */
+const SHORE = 200;
 
 /** Metres one line may stand before another and still be level with it. */
 const LEVEL = 3;
@@ -160,7 +162,16 @@ export class Hand {
     return givesGround(frame, path, target) && (!this.now || units.some((id) => this.isFighting(id)));
   }
 
-  private readonly land = (p: Vec) => clearOf(p, this.barred) ?? p;
+  /** The nearest place where men can stand, on the field, though the nearest edge of the water may lie beyond it. */
+  private readonly land = (p: Vec) => {
+    const dry = clearOf(p, this.barred) ?? p;
+    if (!apart(dry, held(dry, this.field))) return dry;
+    for (let far = OFF; far < SHORE; far += OFF) for (let k = 0; k < 16; k++) {
+      const by = add(p, turn(point(far, 0), (k * Math.PI) / 8));
+      if (!this.isBarred(by) && !apart(by, held(by, this.field))) return by;
+    }
+    return p;
+  };
   isBarred(p: Vec) {
     return isBarred(p, this.barred);
   }

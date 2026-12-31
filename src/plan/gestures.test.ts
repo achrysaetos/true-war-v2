@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { thermopylae } from "../battles/thermopylae.ts";
+import { led } from "../shared/led.ts";
 import type { Kind, Order, Scenario, Side, Vec } from "../shared/types.ts";
 import { parting } from "./geometry.ts";
 import { byUnit, givesGround, Hand, type Sheet } from "./gestures.ts";
@@ -462,5 +464,14 @@ test("several lines sent at an enemy line all end on it, each across from its ow
     assert.ok(orders.rider.target === "foe-0" && line.every((id) => orders[id].target));
     near(orders.rider.path.at(-1)!, v(450, 600), 8);
     assert.ok(Math.abs(orders["front-2"].path.at(-1)!.x - 550) < 60);
+  }
+});
+
+test("a march drawn past the cliffs of Thermopylae never leads through a place beyond the field", () => {
+  const persia = led(thermopylae, 1), { width, height } = persia.ground, by = new Hand(persia, 1), orders = byUnit(persia.armies[0].plan);
+  for (const { units, frame } of by.pieces(orders)) for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7]]) {
+    const way = Array.from({ length: 31 }, (_, k) => v(frame.at.x + (x * 400 * k) / 30 - y * 16 * Math.sin((k / 30) * Math.PI), frame.at.y + (y * 400 * k) / 30 + x * 16 * Math.sin((k / 30) * Math.PI)));
+    const sent = by.drag({ orders, picked: units }, { on: "body", unit: units[0] }, way).orders;
+    for (const id of units) for (const p of sent[id].path) assert.ok(p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height, `${id} by ${p.x}, ${p.y}`);
   }
 });
