@@ -1,5 +1,5 @@
 import { type Battle, clamp, type Say } from "./battle.ts";
-import { type Body, gap, seenBy } from "./body.ts";
+import { type Body, gap, overlap, seenBy } from "./body.ts";
 import { RULES } from "./kinds.ts";
 import { length } from "./trig.ts";
 import { go } from "./walk.ts";
@@ -61,8 +61,9 @@ export function backUp(war: Battle, i: number, b: Body, j: number): true {
   if (war.before[j].doing === "support") return trail(war, i, b, j);
   // It lines up behind him and keeps step.
   const room = (f.x - b.x) * f.fx + (f.y - b.y) * f.fy - b.halfDepth - f.halfDepth - 1.5;
-  // It steps back only when he is driven into it.
-  const pace = clamp((room > 0 ? room : Math.min(0, room + 1.5)) / 2, -RULES.press * 2, RULES.press * 2);
+  // It steps back only when he is driven into it, not when it stands beside his ranks.
+  const back = room < -1.5 && overlap(b, f) ? room + 1.5 : 0;
+  const pace = clamp((room > 0 ? room : back) / 2, -RULES.press * 2, RULES.press * 2);
   b.vx = f.fx * pace;
   b.vy = f.fy * pace;
   b.wx = f.fx;

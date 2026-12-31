@@ -125,22 +125,23 @@ export function lookAt(b: Body, foe: Body) {
 }
 
 export function gait(war: Battle, i: number, b: Body): Doing {
-  if (!b.kind.charge || b.run < RULES.run || (!b.kind.mounted && lined(war, i, b))) return "march";
+  const runs = b.doing === "charge";
+  if (!b.kind.charge || b.run < RULES.run || (!b.kind.mounted && lined(war, i, b, runs ? 0.8 : 0.5))) return "march";
   for (const j of war.foes[i]) {
     const foe = war.bodies[j];
     if (foe.fled >= 0) continue;
-    for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (b.doing === "charge" ? 30 : 15)) return "charge";
+    for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (runs ? 30 : 15)) return "charge";
   }
   return "march";
 }
 
-/** Whether a friend stands or walks close before a unit, so that it would only run into his back. */
-function lined(war: Battle, i: number, b: Body): boolean {
+/** Whether a friend stands or walks close before a unit, so that it would only run into his back. `share` is how much of the narrower front that takes. */
+function lined(war: Battle, i: number, b: Body, share: number): boolean {
   return war.friends[i].some((j) => {
     const f = war.bodies[j];
     if (f.fled >= 0 || f.kind.shy || f.kind.mounted || f.fx * b.fx + f.fy * b.fy < 0.6) return false;
     const [ahead, left] = seenBy(b, f);
-    return ahead > 1 && b.halfWidth + f.halfWidth - Math.abs(left) > 0.5 * Math.min(b.halfWidth, f.halfWidth);
+    return ahead > 1 && b.halfWidth + f.halfWidth - Math.abs(left) > share * Math.min(b.halfWidth, f.halfWidth);
   });
 }
 
