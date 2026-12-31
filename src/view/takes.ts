@@ -23,6 +23,8 @@ const FEW = 8;
 const STRIKES = 15, INWARD = 10;
 /** Men hurt and blows struck around a place in some seconds from which it is busy there. */
 const BUSY = 25;
+/** How many men of a unit are looked at to find where it meets another. */
+const SAMPLED = 120;
 /** Metres from the winners within which the beaten run. */
 const WATCHED = 120;
 
@@ -48,17 +50,20 @@ export class Takes {
   }
 
   /** From the air at a slant, going with whatever it is aimed at. `along` is the way a line of men faces there, which is seen from its side. */
-  above(why: string, aim: (t: number) => Aim, along?: (t: number) => number): Take {
+  above(why: string, aim: (t: number) => Aim, along?: (t: number) => number, pair?: readonly [number, number]): Take {
     const s0 = hash(++this.count), now = this.camera.now.heading, face = along?.(this.last);
     // from whichever side the camera turns least
     const ways = face === undefined ? [now] : [face + 1.05, face - 1.05], heading = ways.reduce((a, b) => (Math.abs(turn(now, b)) < Math.abs(turn(now, a)) ? b : a)), side = s0 > 0.5 ? 1 : -1;
-    let at: Aim | undefined;
+    let at: Aim | undefined, touch: { x: number; y: number } | undefined, asked = -Infinity;
+    const bodies = pair?.map((unit) => { const all = this.men(unit), step = Math.max(1, Math.floor(all.length / SAMPLED)); return all.filter((_, n) => n % step === 0); });
     const deserted = this.deserted();
     return {
       why,
       spent: () => !!at && deserted(at.x, at.y, Math.max(25, at.across / 2)),
       pose: (t, held, dt) => {
-        const to = aim(t), k = at ? ease(dt, this.near ? 0.9 : 3) : 1;
+        // men lag behind the place the rules give their unit, so the camera looks where they really meet
+        if (bodies && t > asked + 1) (asked = t), (touch = this.touch(bodies, t) ?? touch);
+        const to = { ...aim(t), ...touch }, k = at ? ease(dt, this.near ? 0.9 : 3) : 1;
         at = { x: lerp(at?.x ?? to.x, to.x, k), y: lerp(at?.y ?? to.y, to.y, k), across: lerp(at?.across ?? to.across, to.across, k) };
         const distance = clamp(at.across * 1.05, LOW, HIGH) * (1 - 0.012 * Math.min(held, 14));
         return { x: at.x, y: at.y, lift: 0, distance, heading: heading + side * 0.016 * held, pitch: slant(distance) };
@@ -115,7 +120,8 @@ export class Takes {
         const u = this.look.unit(t, unit);
         if (!u) return last ?? { ...this.camera.now };
         const fx = Math.sin(u.facing), fy = Math.cos(u.facing);
-        if (leader === undefined && this.near) {
+        // when he falls the camera goes on with another
+        if (this.near && (leader === undefined || !this.look.sight(leader, t)?.up)) {
           // one of the foremost on the camera's side, so that the rest are seen coming on behind him, but not the last of the row, or half the picture is empty
           const aim = there ? (there.x - u.x) * fy - (there.y - u.y) * fx : side * Math.max(0, u.width / 2 - INWARD), wide = there ? STRIKES : 2;
           const up = men.flatMap((i) => {
@@ -306,6 +312,17 @@ export class Takes {
     const { men, people } = this.rec.roster, found: number[] = [];
     for (let i = 0; i < people; i++) if ((men[i * 4 + 1] & 65535) === unit) found.push(i);
     return found;
+  }
+  /** Where the men of two units stand nearest to each other. */
+  private touch(bodies: readonly number[][], t: number): { x: number; y: number } | undefined {
+    const [a, b] = bodies.map((men) => men.flatMap((i) => { const s = this.look.sight(i, t); return s?.up ? [s] : []; }));
+    let best: { x: number; y: number } | undefined, least = Infinity;
+    for (const p of a) {
+      // the nearest of all counts less than where many are near, or one stray man would draw the camera
+      const near = b.map((q) => ({ q, d: Math.hypot(p.x - q.x, p.y - q.y) })).sort((x, y) => x.d - y.d).slice(0, 4), far = near.reduce((sum, { d }) => sum + d, 0) / near.length;
+      if (far < least) (least = far), (best = { x: (p.x + near[0].q.x) / 2, y: (p.y + near[0].q.y) / 2 });
+    }
+    return best;
   }
   /** Where the foremost men of a unit stand near a place, looking the way it faces. */
   private foremost(unit: number, x: number, y: number, fx: number, fy: number): { x: number; y: number } | undefined {

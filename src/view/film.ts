@@ -56,6 +56,10 @@ export const flight = (a: Spot, b: Spot): number => clamp(path(a as Pose, b as P
 /** Battle seconds that pass on the way from one scene to the next. */
 export const passage = (a: Pick<Scene, "spot" | "pace">, b: Pick<Scene, "spot" | "pace">, from: Spot = a.spot): number => flight(from, b.spot) * clamp((Math.min(a.pace, 4) + Math.min(b.pace, 4)) / 2, 1, 4);
 
+/** News of two bodies who meet. */
+const STRUGGLES: ReadonlySet<Tiding["matter"]> = new Set(["strike", "meet", "lines"]);
+/** Along the front of a unit, in shares of its width. */
+const GRID = [-0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5];
 /** Whether two pieces of news are one and the same moment: the same men, or those they fight. */
 export const together = (a: Tiding, b: Tiding, ticks: number): boolean => Math.abs(a.tick - b.tick) < ticks && [a.unit, a.foe].some((u) => u !== undefined && (u === b.unit || u === b.foe));
 
@@ -70,12 +74,19 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const cards = rec.roster.units, unit = (t: number, i: number): UnitMoment => look.unit(clamp(t, 0, last), i)!;
   const began = rec.fights.findIndex((row) => row.reduce((n, c) => n + c.blows, 0) > 5), fought = began < 0 ? last : began;
 
-  /** The way between two bodies: where the nearer edges of both face each other, and how much of both is worth holding. */
+  /** Where two bodies are nearest to each other, and how much of both is worth holding. */
   const between = (i: number, k: number) => (t: number): Aim => {
-    const a = unit(t, i), b = unit(t, k), gap = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / gap, dy = (b.y - a.y) / gap;
-    const reach = (u: UnitMoment): number => { const c = Math.abs(dx * Math.sin(u.facing) + dy * Math.cos(u.facing)); return Math.min(gap / 2, (c * u.depth + (1 - c) * u.width) / 2); };
-    const share = (reach(a) + (gap - reach(a) - reach(b)) / 2) / gap, middle = look.heart(t, lerp(a.x, b.x, share), lerp(a.y, b.y, share), 45);
-    return { ...middle, across: Math.max(gap * 0.8, Math.min(a.width, b.width, 100)) };
+    const places = (u: UnitMoment): { x: number; y: number }[] => {
+      const c = Math.cos(u.facing), s = Math.sin(u.facing);
+      return GRID.flatMap((a) => [-0.5, 0, 0.5].map((b) => ({ x: u.x + c * a * u.width + s * b * u.depth, y: u.y - s * a * u.width + c * b * u.depth })));
+    };
+    const a = unit(t, i), b = unit(t, k), theirs = places(b);
+    let gap = Infinity, sum = 0, x = 0, y = 0;
+    const pairs = places(a).flatMap((p) => theirs.map((q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, gap: Math.hypot(p.x - q.x, p.y - q.y) })));
+    for (const p of pairs) gap = Math.min(gap, p.gap);
+    // all places that are about as near count, or the picture would jump along the line
+    for (const p of pairs) { const w = Math.exp((gap - p.gap) / 15); (sum += w), (x += p.x * w), (y += p.y * w); }
+    return { ...look.heart(t, x / sum, y / sum, 30), across: Math.max(gap * 1.2, Math.min(a.width, b.width, 100)) };
   };
   /** A body of men, as it goes. */
   const body = (i: number) => (t: number): Aim => {
@@ -85,9 +96,9 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const facing = (i: number) => (t: number): number => unit(t, i).facing;
   const scene = (from: number, to: number, pace: number, spot: Spot, take: Scene["take"], told: Tiding[] = []): Scene => ({ from, to, pace, spot, take, news: told });
   /** From the air over something, from one battle second to another. */
-  const air = (why: string, aim: (t: number) => Aim, along: ((t: number) => number) | undefined, from: number, to: number, told: Tiding[] = []): Scene => {
+  const air = (why: string, aim: (t: number) => Aim, along: ((t: number) => number) | undefined, from: number, to: number, told: Tiding[] = [], pair?: readonly [number, number]): Scene => {
     const { x, y, across } = aim((from + to) / 2);
-    return scene(from, to, AIR, { x, y, distance: clamp(across, LOW, HIGH) }, (takes) => takes.above(why, aim, along), told);
+    return scene(from, to, AIR, { x, y, distance: clamp(across, LOW, HIGH) }, (takes) => takes.above(why, aim, along, pair), told);
   };
   const near = (from: number, to: number, x: number, y: number, take: Scene["take"], told: Tiding[] = [], distance = 9): Scene => scene(from, to, NEAR, { x, y, distance }, take, told);
   /** The ground on which men break: they run, and whoever drove them stands there. */
@@ -104,8 +115,8 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
 
   /** The ways to show a piece of news, the best first. */
   const ways = (n: Tiding): Scene[][] => {
-    const at = n.tick / tps, { unit: i, foe } = n, u = unit(at, i), { drives } = rec.roster.kinds[cards[i].kind], down = at - EVE * NEAR;
-    const seen = (why: string, aim: (t: number) => Aim, along?: (t: number) => number, before = AWAITED, after = STRUCK): Scene => air(why, aim, along, Math.max(0, at - before * AIR), at + after * AIR, [n]);
+    const at = n.tick / tps, { unit: i, foe } = n, pair = foe === undefined || foe < 0 || !STRUGGLES.has(n.matter) ? undefined : ([i, foe] as const), u = unit(at, i), { drives } = rec.roster.kinds[cards[i].kind], down = at - EVE * NEAR;
+    const seen = (why: string, aim: (t: number) => Aim, along?: (t: number) => number, before = AWAITED, after = STRUCK): Scene => air(why, aim, along, Math.max(0, at - before * AIR), at + after * AIR, [n], pair);
     switch (n.matter) {
       case "fall": {
         const he = leaders.get(i);
@@ -124,7 +135,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
         const across = Math.max(...mine.map((o) => 2 * Math.hypot(o.x - x, o.y - y))), ring = (from: number): Scene => scene(from, from + 8 * AIR, AIR, { x, y, distance: across * 1.2 }, (takes) => takes.ring(n.side), [n]);
         return [-2, 4, 12, 20].map((off) => [ring(at + off)]);
       }
-      case "strike": case "meet": case "lines": return foe === undefined || foe < 0 ? [[seen("the blow", body(i), facing(i))]] : [[seen("the blow", between(i, foe), facing(foe))], [seen("the blow", between(i, foe), facing(foe), 1, 5)], [air("the blow", between(i, foe), facing(foe), at + 5, at + 5 + 5 * AIR, [n])], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", between(i, foe), facing(foe), at + off, at + off + STRUCK * AIR, [n])])];
+      case "strike": case "meet": case "lines": return foe === undefined || foe < 0 ? [[seen("the blow", body(i), facing(i))]] : [[seen("the blow", between(i, foe), facing(foe))], [seen("the blow", between(i, foe), facing(foe), 1, 5)], [air("the blow", between(i, foe), facing(foe), at + 5, at + 5 + 5 * AIR, [n], pair)], ...(n.matter === "lines" ? [15, 25, 35, 45] : []).map((off) => [air("the blow", between(i, foe), facing(foe), at + off, at + off + STRUCK * AIR, [n], pair)])];
       case "general": {
         const he = leaders.get(i), from = clamp(at, 7, Math.max(7, fought - 12));
         return [0, 4, 8, 14, 22, 32, 45].filter((off) => from + off < fought + 5).map((off) => {
