@@ -1,5 +1,5 @@
 import { groundOf } from "../ground/land.ts";
-import type { Scenario, Side } from "../shared/types.ts";
+import type { Scenario, Side, Vec } from "../shared/types.ts";
 import { cut, deploy, type Division, v } from "./drawn-up.ts";
 
 /** Version 1 fought the Trebia with an eighth of the men. Here everything is √8 as long, so that all stand on the field, and a metre of the rules is a metre of version 1's map. */
@@ -46,31 +46,61 @@ const units = placed.map(({ unit }) => (unit.side === 1 ? { ...unit, fresh: 0.9 
 export const drawnUp = plan(0, () => ({}));
 
 /** Hannibal's plan: the foot holds the legions, the horse beats both wings and closes on their sides, and Mago comes out of the thorns behind them. */
-const hannibal = plan(0, (id, here) => {
-  if (id === "heavy-left") return { path: [at(80, 190), at(20, 60)] };
-  if (id === "heavy-right") return { path: [at(80, -190), at(20, -60)] };
-  if (id === "numidians-left") return { path: [at(20, 265), at(140, 200), at(170, 60)] };
-  if (id === "numidians-right") return { path: [at(20, -280), at(140, -200), at(170, -60)] };
-  if (id === "mago-foot") return { path: [at(-30, -230), at(-170, -60)] };
-  if (id === "mago-horse") return { path: [at(240, -250), at(220, -80), at(90, 0), at(-80, 0)] };
-  if (id === "light-1") return { path: [at(-20, 165)] };
-  if (id === "light-3") return { path: [at(-20, -185)] };
-  if (id === "light-2") return {};
-  if (id === "elephants-left") return { path: [at(20, 112)] };
-  if (id === "elephants-right") return { path: [at(20, -133)] };
-  if (id === "africans-1" || id === "iberians-2") return { path: [v(here.x + 100, here.y + (id === "africans-1" ? -15 : 30))] };
-  return { path: [v(here.x + 70, here.y)] };
-});
+const paths: Record<string, Vec[]> = {
+  "africans-1": [at(-17, 100)],
+  "africans-2": [at(-67, 97)],
+  "celts-1": [at(-67, 81)],
+  "celts-2": [at(-75, 45)],
+  "celts-3": [at(-71, -7)],
+  "celts-4": [at(-110, -45)],
+  "iberians-1": [at(-62, -96)],
+  "iberians-2": [at(-35, -127)],
+  "light-1": [at(-20, 165)],
+  "light-3": [at(-28, -201)],
+  "elephants-left": [at(29, 85)],
+  "elephants-right": [at(20, -133)],
+  "heavy-left": [at(75, 200), at(20, 60)],
+  "heavy-right": [at(79, -188), at(19, -58)],
+  "numidians-left": [at(20, 265), at(140, 200), at(170, 60)],
+  "numidians-right": [at(20, -280), at(140, -200), at(169, -71)],
+  "mago-foot": [at(-30, -230), at(-170, -60)],
+  "mago-horse": [at(265, -221), at(245, -51), at(117, 31), at(-55, 29)],
+};
+const hannibal = plan(0, (id) => ({ path: paths[id] ?? [] }));
 
 /** Against a player who leads the Romans, who may as well wait for him, Hannibal's foot goes on until it meets them. */
-const onward = hannibal.map((o) => (/^(africans|celts|iberians)/.test(o.unit) ? { ...o, path: [v(o.start.at.x + 190, o.start.at.y)] } : o));
+const advance: Record<string, Vec[]> = {
+  "africans-1": [at(53, 125)],
+  "africans-2": [at(54, 98)],
+  "celts-1": [at(55, 61)],
+  "celts-2": [at(87, -20)],
+  "celts-3": [at(55, -20)],
+  "celts-4": [at(55, -61)],
+  "iberians-1": [at(59, -173)],
+  "iberians-2": [at(55, -157)],
+  "elephants-left": [at(20, 112)],
+  "mago-horse": [at(240, -250), at(220, -80), at(90, 0), at(-80, 0)],
+};
+const onward = plan(0, (id) => ({ path: advance[id] ?? paths[id] ?? [] }));
 
 /** Sempronius's plan: all his foot close together through the Gauls, as ten thousand of it did that day. The weaker horse stands back behind the line. */
-const sempronius = plan(1, (id, here) => {
-  if (id.startsWith("horse")) return { path: [at(200, id === "horse-left" ? -110 : 110)] };
-  if (id.startsWith("velites")) return { path: [v(here.x - 120, here.y)] };
-  return { path: [v(at(id.startsWith("triarii") ? -90 : -160, 0).x, at(0, 0).y * 0.4 + here.y * 0.6)] };
-});
+const charge: Record<string, Vec[]> = {
+  "allies-right-1": [at(-191, 66)],
+  "allies-right-2": [at(-201, 80)],
+  "legions-1": [at(-160, -10)],
+  "legions-2": [at(-173, 21)],
+  "allies-left-1": [at(-160, -58)],
+  "allies-left-2": [at(-160, -34)],
+  "triarii-1": [at(-90, -43)],
+  "triarii-2": [at(-73, -20)],
+  "triarii-3": [at(-105, 29)],
+  "velites-1": [at(-46, -101)],
+  "velites-2": [at(-46, 3)],
+  "velites-3": [at(-50, 131)],
+  "horse-right": [at(188, 83)],
+  "horse-left": [at(148, -51)],
+};
+const sempronius = plan(1, (id) => ({ path: charge[id] }));
 
 /** Hannibal's camp side, the thorns by the stream, and the bank the Romans came over. */
 const CAMP = { min: v(10, 10), max: v(400, 750) }, THORNS = { min: v(400, 20), max: v(900, 120) }, BANK = { min: v(490, 200), max: v(1020, 750) };
@@ -81,19 +111,19 @@ export const trebia: Scenario = {
   date: "December 218 BC",
   scale: SCALE,
   ground: groundOf("trebia", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  goal: { holds: 1, until: 145 },
-  other: { goal: { holds: 1, until: 170 }, plan: onward },
+  goal: { holds: 1, until: 155 },
+  other: { goal: { holds: 1, until: 190 }, plan: onward },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. Your Numidians have drawn the consul Sempronius out before breakfast and through an icy river, and his men are cold, wet and hungry. Your brother Mago lies hidden in the thorns beside them with two thousand picked men.",
+        "You are Hannibal. Your Numidians have drawn the consul Sempronius out before breakfast and through an icy river, and his men are cold, wet and hungry. Your brother Mago lies hidden in the thorns beside them with two thousand picked men. It is the shortest day of the year: break them before dark, 2:35 from now, or they get away.",
       strength: men(0), zone: { min: at(-310, -430), max: at(420, 310) }, plan: hannibal,
     },
     {
       name: "Rome", general: "Sempronius",
       story:
-        "You are Sempronius, and you want your battle before the new consuls arrive. Your men have crossed an icy river without breakfast and will tire sooner than his. His line is thin in the middle, his horse is stronger, and nobody has searched the thorns by the stream on your left.",
+        "You are Sempronius, and you want your battle before the new consuls arrive. Your men have crossed an icy river without breakfast and are weaker for it. His line is thin in the middle, his horse is stronger, and nobody has searched the thorns by the stream on your left. Beat him, or hold out until dark, 3:10 from now.",
       strength: men(1), zone: { min: at(-310, -430), max: at(700, 310) }, plan: sempronius,
     },
   ],
