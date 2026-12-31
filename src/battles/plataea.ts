@@ -28,13 +28,13 @@ const armies: Division[] = [
   line(1, "persians", 505, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-west", name: "Persians on the right", abreast: 20 }] }),
   line(1, "persians", 628, -400, 180, { files: 12, ranks: 10, gap: 1, of: ["picked-479"], abreast: 2, units: [{ id: "picked", name: "The thousand around Mardonius", abreast: 2 }] }),
   line(1, "persians", 751, -400, 180, { ...SHIELDS, of: ["persian-479"], abreast: 20, units: [{ id: "persians-east", name: "Persians on the left", abreast: 20 }] }),
-  line(1, "horse", 650, -640, 180, { files: 10, ranks: 5, gap: 5, of: ["persian-horse-479"], abreast: 10, units: [{ id: "persian-horse", name: "Persian horse", abreast: 10 }] }),
-  line(1, "horse", 650, -606, 180, { files: 10, ranks: 5, gap: 5, of: ["saka-horse-479"], abreast: 6, units: [{ id: "saka-horse", name: "Saka horse", abreast: 6 }] }),
+  line(1, "horse", 650, -640, 180, { files: 10, ranks: 5, gap: 5, of: ["persian-horse-479"], abreast: 10, units: [{ id: "persian-horse", name: "Persian cavalry", abreast: 10 }] }),
+  line(1, "horse", 650, -606, 180, { files: 10, ranks: 5, gap: 5, of: ["saka-horse-479"], abreast: 6, units: [{ id: "saka-horse", name: "Saka cavalry", abreast: 6 }] }),
   line(1, "medes", 330, 60, 180, { files: 10, ranks: 10, gap: 2, of: ["mede-479"], abreast: 24, units: [{ id: "medes-left", name: "Medes on the left", abreast: 12 }, { id: "medes-right", name: "Medes on the right", abreast: 12 }] }),
   line(1, "artabazus", 420, 480, 180, { files: 10, ranks: 10, gap: 3, of: ["bactrian-479", "indian-479", "saka-479"], abreast: 24, units: [{ id: "artabazus", name: "Army of Artabazus", abreast: 24 }] }),
   line(1, "thebans", -240, -50, 210, { ...SPEARS, of: ["theban-479"], abreast: 15, units: [{ id: "thebans-left", name: "Boeotians", abreast: 7 }, { id: "thebans-right", name: "Thebans", abreast: 8 }] }),
   line(1, "northerners", -430, 110, 210, { ...SPEARS, of: ["thessalian-479"], abreast: 8, units: [{ id: "northerners", name: "Thessalians and Locrians", abreast: 8 }] }),
-  line(1, "theban-horse", -660, 40, 210, { files: 10, ranks: 5, gap: 5, of: ["theban-horse-479"], abreast: 7, units: [{ id: "theban-horse", name: "Horse of Thebes", abreast: 7 }] }),
+  line(1, "theban-horse", -660, 40, 210, { files: 10, ranks: 5, gap: 5, of: ["theban-horse-479"], abreast: 7, units: [{ id: "theban-horse", name: "Cavalry of Thebes", abreast: 7 }] }),
 ];
 const { units, plan } = deploy(armies, SCALE, { x: CORNER.x * HALF, y: CORNER.y * HALF });
 
@@ -130,11 +130,11 @@ export const plataea: Scenario = {
     corinthians: { name: "Men of Corinth and its neighbors", zone: TOWN },
     megarians: { name: "Men of Megara and its neighbors", zone: TOWN },
     persians: { name: "Persians", leader: { name: "Mardonius", with: "picked" }, zone: RIDGE },
-    horse: { name: "Persian and Saka horse", zone: RIDGE },
+    horse: { name: "Persian and Saka cavalry", zone: RIDGE },
     medes: { name: "Medes", zone: RIDGE },
     artabazus: { name: "Army of Artabazus", leader: { name: "Artabazus", with: "artabazus" }, zone: RIDGE },
     thebans: { name: "Thebans and Boeotians", zone: STREAM },
     northerners: { name: "Greeks of the north", zone: STREAM },
-    "theban-horse": { name: "Horse of Thebes", leader: { name: "Asopodorus", with: "theban-horse" }, zone: STREAM },
+    "theban-horse": { name: "Cavalry of Thebes", leader: { name: "Asopodorus", with: "theban-horse" }, zone: STREAM },
   },
 };

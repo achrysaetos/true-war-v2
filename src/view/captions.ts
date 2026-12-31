@@ -6,20 +6,22 @@ import type { UnitMoment } from "./footage.ts";
 import type { BattleStage } from "./stage.ts";
 import type { Tiding } from "./tidings.ts";
 
-/** Names show when at least this many metres of field are in view, and fully at the second. */
-const FROM = 120, FULL = 200;
+/** Metres of field in view from which names stand beside their men as on a map, and fully at the second. Nearer than that they stand over the men's heads. */
+const FROM = 40, FULL = 55;
 /** Pixels that half a letter and half a line take, and lines a name may stand farther from its men where others stand close behind and before them. */
 const LETTER = 4, LINE = 10, LINES = 3;
 /** The sides of its men on which a name may stand, the first that is free: behind, before, west, east, and the corners between. */
 const WAYS = [[0, 1], [0, -1], [-1, 0], [1, 0], [-0.7, 0.7], [0.7, 0.7], [-0.7, -0.7], [0.7, -0.7]].map(([x, y]) => ({ x, y }));
 /** Metres from the middle of a wing to its nearest men from which it counts as parted. */
 const GAP = 60;
-/** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
-const SPOKEN = 0.8, STANDS = 5.5, NEXT = 3.5, WAITING = 2;
+/** Seconds of film for which a line stands, and what news must weigh to be told while the viewer holds the camera. */
+const STANDS = 5.5, GREAT = 0.93;
+/** Metres over the ground at which a name stands above men on foot and riders, and pixels it keeps from the edge of the page. */
+const HEADS = 2.1, RIDERS = 2.9, EDGE = 14;
+/** How far from what the camera looks at, for each metre of field in view, men are still named in a close picture. */
+const BY = 0.9;
 /** Pixels at the bottom of the page that belong to the time line and the buttons. */
 const FOOT = 96;
-/** News of this weight does not wait until lesser words have had their time. */
-const URGENT = 0.93;
 
 const PAPER = "#f7f3ea", INK = "#2e2622";
 const SERIF = `"Libre Caslon Text", Georgia, serif`;
@@ -33,9 +35,11 @@ export class Captions {
   private readonly stands = new Map<number, number>();
   /** The unit beside which the name of a parted wing stands. */
   private readonly parted = new Map<number, number>();
+  /** Where the names over men's heads hang on the page, so that they follow them gently. */
+  private readonly hung = new Map<number, [number, number]>();
+  private readonly person = document.createElement("span");
   private rec?: Chronicle;
   private news: readonly Tiding[] = [];
-  private waiting: Tiding[] = [];
   private was = 0;
   /** Seconds of film, and when the present line came up. */
   private clock = 0;
@@ -55,14 +59,14 @@ export class Captions {
 
   follow(rec: Chronicle, news: readonly Tiding[]): void {
     this.rec = rec;
-    this.news = news.filter((n) => n.weight >= SPOKEN);
-    this.waiting = [];
+    this.news = news;
     this.was = 0;
     this.stands.clear();
     this.parted.clear();
     this.names = rec.roster.divisions.map((d) => Object.assign(document.createElement("span"), { textContent: d.name }));
     this.names.forEach((n, i) => (n.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;color:${this.inks[rec.roster.divisions[i].side]}`));
-    this.labels.replaceChildren(...this.names);
+    this.person.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity .6s;font-size:19px;color:${INK}`;
+    this.labels.replaceChildren(...this.names, this.person);
     this.quiet();
   }
   /** Takes the words away, as when the battle is over or the map lies open for planning. */
@@ -75,32 +79,62 @@ export class Captions {
     this.heard = -Infinity;
   }
 
-  /** `director` holds words back until their picture is there. Without one, everything is told when it happens. */
   draw(second: number, dt: number, stage: BattleStage, director: Director | null): void {
     const { rec } = this;
     if (!rec) return;
-    this.clock += dt;
-    const tps = rec.roster.ticks_per_second;
-    if (Math.abs(second - this.was) > 40 || second < this.was) (this.waiting = []), (this.was = second), this.quiet();
-    this.waiting.push(...this.news.filter((n) => n.tick > this.was * tps && n.tick <= second * tps));
-    this.was = second;
-    this.speak(director);
-    this.letter(rec, second, stage);
+    this.tell(second, dt, director);
+    if (stage.across() > (FROM + FULL) / 2) this.letter(rec, second, stage), (this.person.style.opacity = "0");
+    else this.over(rec, second, stage, director);
   }
 
-  private speak(director: Director | null): void {
+  /** The line of news. The director says what is told, once its picture is there. Without one only great news is, when it happens. */
+  tell(second: number, dt: number, director: Director | null): void {
+    this.clock += dt;
+    if (Math.abs(second - this.was) > 40 || second < this.was) (this.was = second), this.quiet();
+    this.speak(second, director);
+    this.was = second;
+  }
+
+  private speak(second: number, director: Director | null): void {
     if (this.clock > this.heard + STANDS) this.line.style.opacity = "0";
-    const held = (n: Tiding): boolean => !!director?.coming(n.tick), urgent = this.waiting.some((n) => n.weight >= URGENT && !held(n));
-    if (this.clock < this.heard + (urgent ? 2 : NEXT)) return;
-    this.waiting = this.waiting.filter((n, i) => !director?.stale(n.tick) && !this.waiting.some((o, k) => k > i && n.about !== undefined && o.about === n.about && n.weight <= o.weight && !n.presents));
-    while (this.waiting.length > WAITING) this.waiting.splice(this.waiting.reduce((low, n, i) => (n.weight < this.waiting[low].weight ? i : low), 0), 1);
-    const at = this.waiting.findIndex((n) => !held(n) && (!urgent || n.weight >= URGENT));
-    if (at < 0) return;
-    const [{ title, tick }] = this.waiting.splice(at, 1);
-    director?.heard(tick);
-    this.line.textContent = title;
+    const tps = this.rec!.roster.ticks_per_second, n = director ? director.says(second) : this.news.findLast((o) => o.weight >= GREAT && o.tick > this.was * tps && o.tick <= second * tps);
+    if (!n) return;
+    this.line.textContent = n.title;
     this.line.style.opacity = "1";
     this.heard = this.clock;
+  }
+
+  /** Beside the men a name hangs over the heads of the nearest of each side, and the general's own over his. */
+  private over(rec: Chronicle, second: number, stage: BattleStage, director: Director | null): void {
+    const row = rec.units[Math.floor(second)], { x, y } = stage.camera.now, { divisions, units, kinds } = rec.roster, across = stage.canvas.clientWidth, reach = stage.across() * BY, sight = stage.sight(), shown = new Set<number>();
+    this.labels.style.opacity = "1";
+    const he = director?.beside, stands = he && director.man(he.man), his = stands && sight(stands.x, stands.y, RIDERS), taken: [number, number, number][] = [];
+    // the line that brings him in names him already
+    this.person.style.opacity = his && !(this.line.style.opacity === "1" && this.line.textContent!.includes(he.name)) ? "1" : "0";
+    if (his) {
+      this.person.textContent = he.name;
+      this.person.style.transform = `translate(${his[0].toFixed(1)}px, ${his[1].toFixed(1)}px) translate(-50%, -100%)`;
+      taken.push([his[0], his[1], he.name.length * LETTER + 10]);
+    }
+    for (const side of [0, 1]) {
+      const near = (row ?? []).filter((u) => units[u.unit].side === side && u.standing + u.running > 5).map((u) => {
+        const c = Math.cos(u.facing), s = Math.sin(u.facing), dx = x - u.x, dy = y - u.y, along = clamp(dx * c - dy * s, 2 - u.width / 2, u.width / 2 - 2), deep = clamp(dx * s + dy * c, 1 - u.depth / 2, u.depth / 2 - 1), at = { x: u.x + along * c + deep * s, y: u.y - along * s + deep * c };
+        return { u, at, off: Math.hypot(at.x - x, at.y - y) };
+      }).sort((a, b) => a.off - b.off)[0];
+      if (!near || near.off > reach) continue;
+      const { u } = near, i = units[u.unit].division, half = divisions[i].name.length * LETTER + EDGE, up = kinds[units[u.unit].kind].mounted ? RIDERS : HEADS, here = sight(near.at.x, near.at.y, up);
+      if (!here || here[0] < 0 || here[0] > across) continue;
+      // over the last of the ranks behind him, where there are no faces to cover
+      const c = (Math.cos(u.facing) * u.width) / 2, s = (Math.sin(u.facing) * u.width) / 2, p = (Math.sin(u.facing) * u.depth) / 2, q = (Math.cos(u.facing) * u.depth) / 2;
+      const at: [number, number] = [here[0], [[1, 1], [1, -1], [-1, 1], [-1, -1]].reduce((top, [k, l]) => Math.min(top, sight(u.x + c * k + p * l, u.y - s * k + q * l, up)?.[1] ?? top), here[1]) - 4];
+      const was = this.hung.get(i), px = clamp(at[0], half, across - half), way = was && Math.hypot(was[0] - px, was[1] - at[1]) < across / 3 ? 0.06 : 1, spot: [number, number] = was ? [lerp(was[0], px, way), lerp(was[1], at[1], way)] : [px, at[1]];
+      this.hung.set(i, spot);
+      if (taken.some(([tx, ty, tw]) => Math.abs(tx - spot[0]) < tw + half && Math.abs(ty - spot[1]) < 26) || (this.line.style.opacity === "1" && spot[1] < this.line.offsetTop + this.line.offsetHeight + 12)) continue;
+      taken.push([...spot, half]);
+      shown.add(i);
+      this.names[i].style.transform = `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    this.names.forEach((n, i) => ((n.style.opacity = shown.has(i) ? "1" : "0"), shown.has(i) || this.hung.delete(i)));
   }
 
   private letter(rec: Chronicle, second: number, stage: BattleStage): void {

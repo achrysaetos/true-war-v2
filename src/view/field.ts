@@ -69,8 +69,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
 
   /** The camera and the words for a battle that is about to be watched. */
   const direct = (recording: Recording): Director => {
-    const told = new Chronicle(scenario, recording, muster), news = tidings(scenario, recording, told), director = new Director(told, camera);
-    director.know(news);
+    const told = new Chronicle(scenario, recording, muster), news = tidings(scenario, recording, told), director = new Director(told, camera, news);
     director.sees = (x, y) => {
       const p = stage.project(x, y);
       return !!p && p[0] >= 0 && p[1] >= 0 && p[0] <= canvas.clientWidth && p[1] <= canvas.clientHeight;
@@ -133,7 +132,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
         director ??= direct(recording);
         if (steered()) camera.update(dt), (takes = true);
         else {
-          if (takes) director.take();
+          if (takes) director.resume();
           takes = false;
           director.update(dt, time * K);
         }
@@ -148,7 +147,7 @@ export async function paint(host: HTMLElement, scenario: Scenario, lost = () => 
     },
     shown: () => stage.device.queue.onSubmittedWorkDone().then(() => (last = performance.now())),
     // the battle waits for its men, so that it never leaps ahead of the picture
-    pace: () => (mode === "plan" ? 1 : waits ? 0 : (director && !steered() ? director.speed(speedAt(camera.now.distance)) : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
+    pace: () => (mode === "plan" ? 1 : waits ? 0 : (director && !steered() ? director.speed : Math.min(FASTEST, speedAt(camera.now.distance))) / K),
     look(how) {
       if (how === "watch") began = performance.now();
       mode = how;

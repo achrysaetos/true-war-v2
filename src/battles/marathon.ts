@@ -27,7 +27,7 @@ const armies: Division[] = [
   line(1, "best", 215.5, -170, { ...PEOPLES, of: ["persian-490"], abreast: 22, units: whole("persians", "Persians", 22) }),
   line(1, "sea", 451.8, -170, { ...COAST, units: whole("inner-sea", "Inner sea wing", 23) }),
   line(1, "sea", 693.2, -170, { ...COAST, units: whole("outer-sea", "Outer sea wing", 23) }),
-  line(1, "horse", 1010, 1150, { of: ["persian-horse-490"], abreast: 8, files: 10, ranks: 5, gap: 4, lines: 2, back: 30, units: whole("horse", "Persian horse", 8) }),
+  line(1, "horse", 1010, 1150, { of: ["persian-horse-490"], abreast: 8, files: 10, ranks: 5, gap: 4, lines: 2, back: 30, units: whole("horse", "Persian cavalry", 8) }),
 ];
 const { units, plan } = deploy(armies, SCALE, CORNER);
 
@@ -83,7 +83,7 @@ export const marathon: Scenario = {
     {
       name: "Persia", general: "Datis",
       story:
-        "You are Datis, and you have burned every town on your way across the sea. Now ten thousand men without archers or horse are running at you across a mile of open plain. Their wings are deep and their middle is thin.",
+        "You are Datis, and you have burned every town on your way across the sea. Now ten thousand men without archers or cavalry are running at you across a mile of open plain. Their wings are deep and their middle is thin.",
       strength: 14400, zone: { min: at(-1200, -700), max: at(1200, 1250) }, plan: datis },
   ],
   units,
@@ -96,6 +96,6 @@ export const marathon: Scenario = {
     inland: { name: "Inland wing" },
     best: { name: "Persians and Sacae", leader: { name: "Datis", with: "persians" } },
     sea: { name: "Sea wing" },
-    horse: { name: "Persian horse", leader: { name: "Artaphernes", with: "horse" } },
+    horse: { name: "Persian cavalry", leader: { name: "Artaphernes", with: "horse" } },
   },
 };

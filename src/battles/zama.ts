@@ -24,8 +24,8 @@ const armies: Division[] = [
   division(0, "velites", 0, 112, { of: ["veles"], abreast: 6, files: 27, ranks: 13, gap: 24, units: cut("velites-rear", "Rear velites", 3, 3) }),
   ...BLOCKS.map(([x, wide], i) => division(0, "legions", x, 130, { of: ["legionary-202"], abreast: wide * 2, files: 11, ranks: 27, gap: 0.9, lines: 2, back: 33, units: cut(`legions-${i + 1}`, "Legions", wide * 2) })),
   ...([["right", -56], ["left", 56]] as const).map(([where, x]) => division(0, "triarii", x, 215, { of: ["triarius"], abreast: 6, files: 11, ranks: 13, gap: 0.9, lines: 2, back: 12, units: cut(`triarii-${where}`, `Triarii on the ${where}`, 6) })),
-  division(0, "laelius", 215, 135, { of: ["italian-horse-202"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("laelius", "Italian horse", 3) }),
-  division(0, "numidian-foot", -240, 130, { of: ["numidian-foot"], abreast: 4, files: 34, ranks: 22, gap: 4, lines: 2, back: 36, units: cut("numidian-foot", "Numidian foot", 2, 2) }),
+  division(0, "laelius", 215, 135, { of: ["italian-horse-202"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("laelius", "Italian cavalry", 3) }),
+  division(0, "numidian-foot", -240, 130, { of: ["numidian-foot"], abreast: 4, files: 34, ranks: 22, gap: 4, lines: 2, back: 36, units: cut("numidian-foot", "Numidian infantry", 2, 2) }),
   division(0, "masinissa", -406, 135, { of: ["numidian-ally"], abreast: 5, files: 22, ranks: 13, gap: 5, units: cut("masinissa-1", "Masinissa's Numidians", 5) }),
   division(0, "masinissa", -406, 180, { of: ["numidian-ally"], abreast: 4, files: 22, ranks: 13, gap: 5, lines: 2, back: 45, units: cut("masinissa-2", "Masinissa's second line", 4) }),
   ...HERDS.map((x, i) => division(1, "elephants", x, -130, { of: ["war-elephant"], abreast: 1, files: 4, ranks: 5, gap: 0, units: cut(`elephants-${i + 1}`, "Elephants", 1) })),
@@ -35,7 +35,7 @@ const armies: Division[] = [
   division(1, "veterans", 0, -430, { of: ["bruttian"], abreast: 12, files: 34, ranks: 29, gap: 1.5, units: cut("veterans", "Hannibal's veterans", 3, 3, 3, 3) }),
   division(1, "numidians", -330, -190, { of: ["numidian"], abreast: 4, files: 22, ranks: 13, gap: 5, units: cut("numidians-1", "Tychaeus's Numidians", 4) }),
   division(1, "numidians", -330, -235, { of: ["numidian"], abreast: 3, files: 22, ranks: 13, gap: 5, units: cut("numidians-2", "Tychaeus's second line", 3) }),
-  division(1, "punic-horse", 250, -190, { of: ["punic-citizen-horse"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("punic-horse", "Carthaginian horse", 3) }),
+  division(1, "punic-horse", 250, -190, { of: ["punic-citizen-horse"], abreast: 3, files: 22, ranks: 13, gap: 6, lines: 2, back: 34, units: cut("punic-horse", "Carthaginian cavalry", 3) }),
 ];
 const { units, plan, men } = deploy(armies, SCALE, CORNER);
 
@@ -104,13 +104,13 @@ export const zama: Scenario = {
     {
       name: "Rome", general: "Scipio",
       story:
-        "You are Scipio, and Hannibal has come home to stop you. Eighty elephants will run straight at your foot, so leave them open lanes. Your horse is the better on both wings, and his best men wait far behind the rest. Break him before more Numidian horse reaches him, 4:50 from now.",
+        "You are Scipio, and Hannibal has come home to stop you. Eighty elephants will run straight at your infantry, so leave them open lanes. Your cavalry is the better on both wings, and his best men wait far behind the rest. Break him before more Numidian cavalry reaches him, 4:50 from now.",
       strength: men(0), zone: { min: at(-540, 70), max: at(440, 290) }, plan: scipio,
     },
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more foot than Scipio, but only your veterans in the third line are used to winning, and his horse is the better on both wings. Drive him out of Africa before evening, 7:00 from now.",
+        "You are Hannibal, called home after sixteen years to save Carthage. You have eighty elephants and more infantry than Scipio, but only your veterans in the third line are used to winning, and his cavalry is the better on both wings. Drive him out of Africa before evening, 7:00 from now.",
       strength: men(1), zone: { min: at(-540, -490), max: at(440, -90) }, plan: hannibal,
     },
   ],
@@ -119,8 +119,8 @@ export const zama: Scenario = {
     velites: { name: "Velites" },
     legions: { name: "Legions" },
     triarii: { name: "Triarii", leader: { name: "Scipio", with: "triarii-right" } },
-    laelius: { name: "Italian horse", leader: { name: "Laelius", with: "laelius" } },
-    "numidian-foot": { name: "Numidian foot" },
+    laelius: { name: "Italian cavalry", leader: { name: "Laelius", with: "laelius" } },
+    "numidian-foot": { name: "Numidian infantry" },
     masinissa: { name: "Masinissa's Numidians", leader: { name: "Masinissa", with: "masinissa-1" } },
     elephants: { name: "Elephants" },
     light: { name: "Moors and slingers" },
@@ -128,6 +128,6 @@ export const zama: Scenario = {
     citizens: { name: "Citizens and Libyans" },
     veterans: { name: "Hannibal's veterans", leader: { name: "Hannibal", with: "veterans-2" } },
     numidians: { name: "Tychaeus's Numidians", leader: { name: "Tychaeus", with: "numidians-1" } },
-    "punic-horse": { name: "Carthaginian horse" },
+    "punic-horse": { name: "Carthaginian cavalry" },
   },
 };

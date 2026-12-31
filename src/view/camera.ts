@@ -36,8 +36,6 @@ export const speedAt = (d: number): number => Math.exp(lerp(0, Math.log(30), cla
 
 /** Battle seconds to a real one at most while the armies are at it, so that a whole battle is a film and not a glance. */
 export const FASTEST = 3;
-/** The same while the armies are still far from each other. */
-export const MARCHING = 8;
 
 export class Camera {
   now: Pose;

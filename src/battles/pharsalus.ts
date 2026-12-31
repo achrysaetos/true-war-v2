@@ -24,20 +24,20 @@ const armies: Division[] = [
   ]),
   division(0, "third", -98, -161, 0, { ...CAESAR, of: [OLD, OLD, NEW, OLD, OLD, OLD], abreast: 6, gap: 44, units: cut("third", "Third line", 2, 2, 2) }),
   division(0, "fourth", 153, -165, 25, { ...CAESAR, of: [OLD], abreast: 5, gap: 2, units: cut("fourth", "Fourth line", 5) }),
-  division(0, "horse", 179, -89, 8, { of: ["gallic-horse-48"], abreast: 3, files: 27, ranks: 12, gap: 9, units: cut("horse", "Gallic and German horse", 3) }),
-  division(0, "horse", 175, -114, 8, { of: ["runner-48"], abreast: 1, files: 54, ranks: 7, gap: 0, units: cut("runners", "Runners among the horse", 1) }),
+  division(0, "horse", 179, -89, 8, { of: ["gallic-horse-48"], abreast: 3, files: 27, ranks: 12, gap: 9, units: cut("horse", "Gallic and German cavalry", 3) }),
+  division(0, "horse", 175, -114, 8, { of: ["runner-48"], abreast: 1, files: 54, ranks: 7, gap: 0, units: cut("runners", "Runners among the cavalry", 1) }),
   ...([["pompey-right", "Right wing", -221, [HIS, TRUE]], ["scipio", "Centre", -98, [HIS, TRUE, TRUE]], ["pompey-left", "Left wing", 25, [TRUE, TRUE, HIS]]] as const).flatMap(([where, name, x, of]) => [
     division(1, where, x, 95, 180, { ...POMPEY, of: [...of], abreast: 8, units: cut(`${where}-front`, name, 4, 4) }),
     division(1, where, x, 129, 180, { ...POMPEY, of: [...of], abreast: 6, units: cut(`${where}-second`, `${name}, second line`, 3, 3) }),
     division(1, where, x, 163, 180, { ...POMPEY, of: [...of], abreast: 6, units: cut(`${where}-third`, `${name}, third line`, 3, 3) }),
   ]),
-  division(1, "labienus", 199, 95, 180, { ...HORSE, of: ["pompeian-horse-48"], abreast: 5, units: cut("labienus-1", "Horse of Labienus", 5) }),
-  division(1, "labienus", 199, 129, 180, { ...HORSE, of: ["pompeian-horse-48"], abreast: 4, units: cut("labienus-2", "Second line of horse", 4) }),
-  division(1, "labienus", 199, 163, 180, { ...HORSE, of: ["eastern-horse-48"], abreast: 5, units: cut("labienus-3", "Eastern horse", 5) }),
-  division(1, "labienus", 199, 197, 180, { ...HORSE, of: ["eastern-horse-48"], abreast: 4, units: cut("labienus-4", "Last line of horse", 4) }),
+  division(1, "labienus", 199, 95, 180, { ...HORSE, of: ["pompeian-horse-48"], abreast: 5, units: cut("labienus-1", "Cavalry of Labienus", 5) }),
+  division(1, "labienus", 199, 129, 180, { ...HORSE, of: ["pompeian-horse-48"], abreast: 4, units: cut("labienus-2", "Second line of cavalry", 4) }),
+  division(1, "labienus", 199, 163, 180, { ...HORSE, of: ["eastern-horse-48"], abreast: 5, units: cut("labienus-3", "Eastern cavalry", 5) }),
+  division(1, "labienus", 199, 197, 180, { ...HORSE, of: ["eastern-horse-48"], abreast: 4, units: cut("labienus-4", "Last line of cavalry", 4) }),
   division(1, "archers", 199, 235, 180, { of: ["archer-48"], abreast: 5, files: 42, ranks: 15, gap: 4, units: cut("archers", "Archers", 5) }),
   division(1, "archers", 199, 257, 180, { of: ["slinger-48"], abreast: 4, files: 42, ranks: 15, gap: 4, units: cut("slingers", "Slingers", 4) }),
-  division(1, "pontic-horse", -258, 220, 180, { of: ["eastern-horse-48"], abreast: 2, files: 24, ranks: 12, gap: 5, units: cut("pontic-horse", "Pontic horse", 2) }),
+  division(1, "pontic-horse", -258, 220, 180, { of: ["eastern-horse-48"], abreast: 2, files: 24, ranks: 12, gap: 5, units: cut("pontic-horse", "Pontic cavalry", 2) }),
 ];
 const { units, plan, men } = deploy(armies, SCALE, CORNER);
 
@@ -111,13 +111,13 @@ export const pharsalus: Scenario = {
     {
       name: "Caesar", general: "Caesar",
       story:
-        "Romans face Romans. You are Caesar, with half as many legionaries as Pompey and one rider to his seven. All his horse stands on one wing, and it will come for your open side. You have taken six cohorts out of your line to wait for it there.",
+        "Romans face Romans. You are Caesar, with half as many legionaries as Pompey and one rider to his seven. All his cavalry stands on one wing, and it will come for your open side. You have taken six cohorts out of your line to wait for it there.",
       strength: men(0), zone: { min: v(80, 10), max: v(840, 305) }, plan: caesar,
     },
     {
       name: "Pompey", general: "Pompey",
       story:
-        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horse, six cohorts stand where no line needs them. It is late in the day, and he will play for time. Break him before evening, 3:20 from now.",
+        "Romans face Romans. You are Pompey, with twice Caesar's legionaries, though his are the harder men, and seven riders to his one. Labienus promises to ride round the open side and end the war. Behind Caesar's few horsemen, six cohorts stand where no line needs them. It is late in the day, and he will play for time. Break him before evening, 3:20 from now.",
       strength: men(1), zone: { min: v(85, 375), max: v(840, 670) }, plan: pompey,
     },
   ],
@@ -128,12 +128,12 @@ export const pharsalus: Scenario = {
     right: { name: "Tenth legion", leader: { name: "Caesar", with: "third-3" } },
     third: { name: "Third line" },
     fourth: { name: "Fourth line" },
-    horse: { name: "Gallic and German horse" },
+    horse: { name: "Gallic and German cavalry" },
     "pompey-right": { name: "Right wing by the river", leader: { name: "Lentulus", with: "pompey-right-front-1" } },
     scipio: { name: "Centre", leader: { name: "Scipio", with: "scipio-front-1" } },
     "pompey-left": { name: "Left wing", leader: { name: "Pompey", with: "pompey-left-front-1" } },
-    labienus: { name: "Horse of Labienus", leader: { name: "Labienus", with: "labienus-1" } },
+    labienus: { name: "Cavalry of Labienus", leader: { name: "Labienus", with: "labienus-1" } },
     archers: { name: "Archers and slingers" },
-    "pontic-horse": { name: "Pontic horse" },
+    "pontic-horse": { name: "Pontic cavalry" },
   },
 };

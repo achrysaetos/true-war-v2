@@ -145,6 +145,22 @@ test("winners who have no enemy left come out of their ranks and shout", () => {
   assert.ok(at().filter(([x, y], k) => Math.hypot(x - were[k][0], y - were[k][1]) > 0.5).length > count / 2);
 });
 
+test("winners who chase the beaten run first and shout only once they have stopped", () => {
+  const until = recording.frames.length, chasing = (u: number, k: number): boolean => recording.frames[k][u].doing === "pursue" && recording.frames[k][u].because === "over";
+  const u = cannae.units.findIndex((_, i) => recording.frames.some((_, k) => chasing(i, k))), chase = recording.frames.flatMap((_, k) => (chasing(u, k) ? [k] : [])), { first, count } = roll[u];
+  assert.ok(u >= 0 && chase.at(-1)! < until);
+  const second = (k: number): number => k * recording.step * cannae.scale, doing = (action: number): number => Array.from({ length: count }, (_, k) => (words[(first + k) * WORDS + 2] >>> 8) & 255).filter((a) => a === action).length;
+  drill.raise(second(chase[0]));
+  let ran = 0;
+  while (drill.tick / RATE < second(chase.at(-1)!) - 1) {
+    drill.step(STEP);
+    drill.write(words);
+    ran = Math.max(ran, doing(Action.Run));
+    assert.equal(doing(Action.Shout), 0);
+  }
+  assert.ok(ran > count / 4, `${ran} of ${count} ran`);
+});
+
 test("a unit that falters crumbles from the back, one that is only uneasy keeps its shape, and a steady one does not stir", () => {
   const unit = cannae.units.findIndex((u) => u.id === "centre-5"), start = recording.frames[0], { first, count } = roll[unit], men = new Drill(cannae), page = new Uint32Array(men.people * WORDS), at = new Float32Array(page.buffer);
   /** Metres from the first man to the last, along the way they face. */

@@ -28,8 +28,8 @@ const armies: Division[] = [
   division(0, "labienus", 0, 10, 0, "legionary-52", COHORT, 4, "labienus", "Labienus's cohorts", 3, 3),
   division(0, "brutus", -170, -60, 90, "legionary-52", COHORT, 4, "brutus", "Brutus's cohorts", 3, 3),
   division(0, "fabius", 130, -60, 270, "legionary-52", COHORT, 4, "fabius", "Fabius's cohorts", 4, 3),
-  division(0, "horse", -545, 300, 100, "german-horse-52", HORSE, 9, "horse-1", "Caesar's horse", 4),
-  division(0, "horse", -573, 304, 100, "german-horse-52", HORSE, 9, "horse-2", "Caesar's horse, second line", 4),
+  division(0, "horse", -545, 300, 100, "german-horse-52", HORSE, 9, "horse-1", "Caesar's cavalry", 4),
+  division(0, "horse", -573, 304, 100, "german-horse-52", HORSE, 9, "horse-2", "Caesar's cavalry, second line", 4),
   ...wave("first", "Vercassivellaunus's Gauls", 230),
   ...wave("second", "Sedulius's Gauls", 300),
   ...wave("third", "Commius's Gauls", 370),
@@ -90,7 +90,7 @@ export const alesia: Scenario = {
     {
       name: "Rome", general: "Caesar",
       story:
-        "You are Caesar, between two enemies. Your lines shut Vercingetorix up in Alesia, and a second line keeps out the army that has come to save him. Now both attack at the same place. The guards are few. Send your cohorts where the line gives way, and your horse round behind. Hold until evening, 7:00 from now.",
+        "You are Caesar, between two enemies. Your lines shut Vercingetorix up in Alesia, and a second line keeps out the army that has come to save him. Now both attack at the same place. The guards are few. Send your cohorts where the line gives way, and your cavalry round behind. Hold until evening, 7:00 from now.",
       strength: men(0), zone: { min: v(10, 280), max: v(1190, 493) }, plan: caesar,
     },
     {
@@ -108,7 +108,7 @@ export const alesia: Scenario = {
     labienus: { name: "Labienus's six cohorts", leader: { name: "Labienus", with: "labienus-1" } },
     brutus: { name: "Brutus's six cohorts", leader: { name: "Brutus", with: "brutus-1" } },
     fabius: { name: "Fabius's seven cohorts", leader: { name: "Fabius", with: "fabius-1" } },
-    horse: { name: "Caesar's horse", zone: { min: v(-30, 600), max: v(230, 890) } },
+    horse: { name: "Caesar's cavalry", zone: { min: v(-30, 600), max: v(230, 890) } },
     first: { name: "Vercassivellaunus's Gauls", leader: { name: "Vercassivellaunus", with: "first-front-2" } },
     second: { name: "Sedulius's Gauls", leader: { name: "Sedulius", with: "second-front-2" } },
     third: { name: "Commius's Gauls", leader: { name: "Commius", with: "third-front-2" } },

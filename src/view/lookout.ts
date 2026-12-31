@@ -30,6 +30,18 @@ export interface Pair {
   heading?: number;
 }
 
+/** One man as he stands at a moment. */
+export interface Sight {
+  x: number;
+  y: number;
+  /** Clockwise from map up, radians. */
+  facing: number;
+  /** On his feet or in the saddle. */
+  up: boolean;
+  /** No longer on the field. */
+  gone: boolean;
+}
+
 /** Answers what goes on where in a battle, for the director to choose from. It knows nothing of the film. */
 export class Lookout {
   private readonly rec: Chronicle;
@@ -48,6 +60,18 @@ export class Lookout {
   unit(seconds: number, unit: number): UnitMoment | undefined {
     const a = this.row(seconds), b = this.row(seconds + 1), p = a[unit], q = b[unit], k = seconds - Math.floor(seconds);
     return p && q ? { ...p, x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k) } : p;
+  }
+
+  /** Where a man is, or undefined while that part of the record is not open yet. */
+  sight(man: number, seconds: number): Sight | undefined {
+    const now = this.rec.around(seconds * this.tps);
+    if (!now) return undefined;
+    const at = (words: Uint32Array): Sight => {
+      const f = new Float32Array(words.buffer, words.byteOffset, words.length), k = man * WORDS, w = words[k + 2]!, life = (w >>> 24) & 15;
+      return { x: f[k]!, y: f[k + 1]!, facing: ((w & 255) / 256) * 2 * Math.PI, up: life === 0, gone: life === 3 };
+    };
+    const a = at(now.a.words), b = at(now.b.words);
+    return { ...b, x: lerp(a.x, b.x, now.mix), y: lerp(a.y, b.y, now.mix), facing: a.facing + turn(a.facing, b.facing) * now.mix };
   }
 
   private kind(man: number): SoldierKind {
@@ -117,6 +141,25 @@ export class Lookout {
     let best = -1, top = 0;
     for (const [key, n] of cells) if (n > top) (top = n), (best = key);
     return best < 0 ? undefined : { x: (Math.floor(best / 1024) - 512) * 24, y: ((best % 1024) - 512) * 24, heat: top };
+  }
+
+  /** The place at which it is best worth looking around a second: the thicker the fighting the better, times what `worth` says of the place. */
+  scene(t: number, span: number, worth: (x: number, y: number) => number): { x: number; y: number; heat: number; score: number } | undefined {
+    const cells = new Map<number, { x: number; y: number; heat: number }>();
+    for (let s = Math.max(0, Math.floor(t)); s < t + span; s++) for (const c of this.rec.fights[s] ?? []) {
+      const gx = Math.round(c.x / 24), gy = Math.round(c.y / 24);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const key = (gx + i + 512) * 1024 + gy + j + 512, cell = cells.get(key) ?? { x: (gx + i) * 24, y: (gy + j) * 24, heat: 0 };
+        cell.heat += action(c) * (i || j ? 0.45 : 1);
+        cells.set(key, cell);
+      }
+    }
+    let best: { x: number; y: number; heat: number; score: number } | undefined;
+    for (const cell of cells.values()) {
+      const score = (cell.heat / (cell.heat + 30)) * worth(cell.x, cell.y);
+      if (score > (best?.score ?? 0)) best = { ...cell, score };
+    }
+    return best;
   }
 
   /** The two bodies of men that will meet first if they keep on as they are, for a battle still being fought no further than this. */

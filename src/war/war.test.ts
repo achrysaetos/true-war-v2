@@ -81,11 +81,11 @@ test("fighting an earlier battle again forgets what came after it", () => {
   assert.equal(rollBefore(next, 1), roll);
 });
 
-test("light horse that leads an enemy about all battle long has done its part", () => {
+test("light cavalry that leads an enemy about all battle long has done its part", () => {
   const worn = field(hannibal, chapter, muster(hannibal, chapter, { numidians: standing(0.62, 2) }, []).rows);
   const one = worn.units.findIndex((u) => u.id === "numidians-1");
   const foe = worn.units.findIndex((u) => u.id === "allied-horse-1");
   const { outcome, step, frames, ...rest } = fight(worn);
   const evading = frames.map((f) => f.map((u, i) => (i === one ? { ...u, doing: "fallBack" as const, because: "evades" as const, foe } : u)));
-  assert.deepEqual(deed(worn, { outcome, step, frames: evading, ...rest, happenings: [] }, [one]), { what: "Drew off the allied horse", earns: true });
+  assert.deepEqual(deed(worn, { outcome, step, frames: evading, ...rest, happenings: [] }, [one]), { what: "Drew off the allied cavalry", earns: true });
 });
