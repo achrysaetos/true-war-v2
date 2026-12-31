@@ -22,11 +22,11 @@ const narrows = {
   thebans: { at: at(60, 60) },
 };
 /** The Thebans watch the hill behind the wall, the short way for half the Immortals. */
-const hill: Record<string, Change> = { thebans: { at: at(165, -25), facing: -Math.PI / 4, path: way([230, -90]) } };
+const hill: Record<string, Change> = { thebans: { at: at(230, -90), facing: -Math.PI / 4, path: [] } };
 /** The allies stay where they stand, across the coast road by which the other half comes. */
 const stay = Object.fromEntries(allies.map((id) => [id, { path: [] }]));
 const home = way([620, 208], [700, 220], [869, 330]);
-const back = way([-30, 9], [20, 9], [70, 75]);
+const back = way([-30, 9], [20, 9], [60, 60]);
 
 export const groups: [string, RegExp][] = [["all", /./], ["the pass", /spartans|thespians|thebans/], ["allies", /allies/]];
 
@@ -65,7 +65,7 @@ const from = (nation: string) => ({ x, y }: Vec, id: string) => {
 const down: Place[] = [[790, -190], [720, -40], [640, 2], [606, 20], [598, 60], [598, 120]];
 /** All the Immortals by the coast road, two side by side, where nobody watches. */
 const coast = (_: Vec, id: string) =>
-  ({ path: way(...down, ...(Number(id.at(-1)) % 2 ? [[600, 190], [300, 150], [160, 135], [90, 105], [70, 60]] : [[600, 180], [300, 120], [160, 95], [70, 40]]) as Place[], [20, 9], [-30, 9], [-300, -30]) });
+  ({ path: way(...down, ...(Number(id.at(-1)) % 2 ? [[600, 190], [300, 150], [160, 135], [90, 105], [80, 55]] : [[600, 180], [300, 120], [160, 95], [70, 40]]) as Place[], [20, 9], [-30, 9], [-300, -30]) });
 
 /** For a player who leads Persia against the gate. */
 export const others: Trial[] = [
