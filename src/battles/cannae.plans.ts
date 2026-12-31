@@ -35,7 +35,7 @@ export const trials: Trial[] = [
   { name: "Numidians ride round the other side as well", wins: true, plan: draw({ "numidians-1": () => ({ path: [v(900, 420), v(880, 580), v(620, 560)] }), "numidians-2": to(867, 335) }) },
   { name: "The middle gives half as much ground", wins: true, plan: draw({ centre: (at) => ({ path: Math.abs(at.x - 487) > 137 ? [] : [v(at.x, at.y - 60 + Math.abs(at.x - 487) * 0.4)] }) }) },
   { name: "The right Libyans go out wider", wins: true, plan: draw({ "libyans-3": to(690, 300), "libyans-4": to(720, 235) }) },
-  { name: "The Libyans swing onto the flanks", wins: null, plan: draw({ "libyans-1": () => ({ path: [v(295, 290), v(340, 305)] }), "libyans-2": () => ({ path: [v(280, 290), v(340, 330)] }), "libyans-3": () => ({ path: [v(670, 290), v(625, 305)] }), "libyans-4": () => ({ path: [v(685, 290), v(625, 330)] }) }) },
+  { name: "The Libyans swing onto the flanks", wins: null, plan: cannae.other?.plan ?? [] },
   { name: "The Libyans wait in reserve behind the Gauls", wins: null, plan: draw({ "libyans-1": stand(365, 190), "libyans-2": stand(445, 190), "libyans-3": stand(525, 190), "libyans-4": stand(605, 190), centre: hold }) },
   { name: "The trap with Hasdrubal left at home", wins: false, plan: draw({ hasdrubal: hold }) },
   { name: "The trap with the Libyans marching in the line", wins: null, plan: draw({ libyans: ahead }) },

@@ -62,6 +62,18 @@ const varro = plan(1, (id, at) => {
   return { path: [v(at.x, id.startsWith("roman-horse") ? 339 : at.y - (id.startsWith("triarii") ? 341 : id.startsWith("second") ? 315 : 283))] };
 });
 
+/**
+ * What Hannibal does when the player leads Rome, who may stop anywhere: the Libyans don't wait for the legions to walk in between
+ * them, they march down beside the Gauls and turn inward.
+ */
+const inward: Record<string, Vec[]> = {
+  "libyans-1": [v(295, 290), v(340, 305)],
+  "libyans-2": [v(280, 290), v(340, 330)],
+  "libyans-3": [v(670, 290), v(625, 305)],
+  "libyans-4": [v(685, 290), v(625, 330)],
+};
+const closing = hannibal.map((o) => (inward[o.unit] ? { ...o, path: inward[o.unit] } : o));
+
 export const cannae: Scenario = {
   id: "cannae",
   title: "Cannae",
@@ -84,7 +96,7 @@ export const cannae: Scenario = {
   ],
   units,
   // Hannibal need only last the day, so whoever leads Rome has to go and beat him.
-  other: { goal: { holds: 0, until: 285 } },
+  other: { goal: { holds: 0, until: 285 }, plan: closing },
   groups: {
     hasdrubal: { name: "Hasdrubal's horse", leader: { name: "Hasdrubal", with: "hasdrubal-1" } },
     "libyans-left": { name: "Left Libyans" },
