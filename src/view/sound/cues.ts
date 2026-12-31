@@ -81,10 +81,10 @@ function turned(scene: Scene, h: Told, loud: number): Cue[] {
   return [crash(scene, h, loud, RANK.contact, 0.84), ...(scene.units[struck].side === 0 ? [dismay(0, scene.states[struck].at, 0.45, RANK.waver, 0.35)] : [])];
 }
 
-/** A charge strikes home. Horse, beasts and any blow from the side jolt the whole field. Foot that meets foot head on is no more than a harder crash. */
+/** A charge strikes home. Horse, beasts and any blow from the side jolt the whole field. Foot that meets foot head on is heard as two lines that clash, and nothing steps back for it. */
 function strike(scene: Scene, h: Told): Cue[] {
   const bodies = [h.unit, h.foe].map((u) => bodyOf(scene.units[u])), jolts = h.turned || bodies[0] !== "foot";
-  if (!jolts) return [crash(scene, h, 0.6, RANK.contact, 0.92)];
+  if (!jolts) return [{ ...crash(scene, h, 0.6, RANK.run, 0.92), sound: "strike.foot" }];
   const blow: Cue = { sound: bodies.some(hoofed) ? "strike.horse" : "strike.foot", voice: "blow", side: scene.units[h.unit].side, at: h.at, loud: h.turned ? 1 : 0.8, rank: RANK.turned, turns: h.turned ? 1.1 : 0.8 };
   const mine = scene.units[h.foe].side === 0;
   return [
@@ -229,7 +229,7 @@ export function soundsFor({ units, ground }: Scenario, country: Country): Wanted
   const hooves = [...bodies].some(hoofed), beasts = bodies.has("elephant");
   const names: SoundName[] = [
     "openAir", "wind", ...only(country.rain > 0, "rain"), ...only(lies.has("river") || lies.has("ford"), "river"), ...only(lies.has("sea"), "waves"), ...only(lies.has("woods") && country.leaf > 0, "leaves"),
-    ...only(country.cicadas > 0.1, "cicadas"), "pencil", "pencilTick", "settle.foot", ...only(hooves, "settle.horse"), ...only(beasts, "settle.elephant"), ...only(people().some((p) => p.drums), "drums"), ...horns("advance", chiefs), "march", "tramp.tight", "tramp.loose", ...only(hooves, "hoovesFar"), ...only(beasts, "treads", "tread", "trumpeting", "rumble"), ...only(bodies.has("chariot") || bodies.has("cart"), "wheels"),
+    ...only(country.cicadas > 0.1, "cicadas"), "pencil", "pencilTick", "settle.foot", ...only(hooves, "settle.horse"), ...only(beasts, "settle.elephant"), ...only(people().some((p) => p.drums), "drums"), ...horns("advance", chiefs), "march", "closing", "tramp.tight", "tramp.loose", ...only(hooves, "hoovesFar"), ...only(beasts, "treads", "tread", "trumpeting", "rumble"), ...only(bodies.has("chariot") || bodies.has("cart"), "wheels"),
     ...horns("charge"), ...cries.map((c) => `cry.${c}` as const), "crash.foot", "strike.foot", ...only(hooves, "crash.horse", "strike.horse", "gallop"), "giveWay", ...LOOPS, ...only(hooves, "hoovesNear"), "dismay", ...cries.map((c) => `cheer.${c}` as const),
     ...horns("withdraw"), ...horns("rally", chiefs), ...horns("halt", chiefs), "shout", "grounded", ...only(weapons.has("arrow"), "arrows", "volley.arrow", "patter.arrow"), ...only(weapons.has("bolt"), "engineShot", "winding"),
     ...only(weapons.has("javelin"), "volley.javelin", "patter.javelin"), ...only(weapons.has("sling"), "volley.sling", "patter.sling"),
