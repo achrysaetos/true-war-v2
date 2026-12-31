@@ -83,6 +83,12 @@ export class Hand {
     return group && !one ? this.groups?.[group]?.name ?? name : name;
   }
 
+  /** The name of the line a unit was drawn up in. */
+  named(id: string): string {
+    const { name, group } = this.units.get(id)!;
+    return (group && this.groups?.[group]?.name) || name;
+  }
+
   home(id: string): Zone {
     return this.homes.get(id)!;
   }
@@ -666,6 +672,11 @@ export class Hand {
     while (drawn.length > 1 && apart(frame.at, drawn[0]) < 2 * spread * Math.abs(Math.sin(turns[0] / 2))) (drawn.shift(), turns.shift());
     const foe = drawn.length ? this.enemyAt(drawn.at(-1)!) : undefined;
 
+    if (foe && !rest.length) {
+      const all = this.eachAt({ orders, picked: going }, frame, drawn, foe);
+      if (all) return all;
+    }
+
     const next: Record<string, Order> = { ...orders };
     for (const id of going) {
       const { unit: name, start, group, target: old, end: front } = orders[id];
@@ -683,6 +694,20 @@ export class Hand {
       next[id] = { ...order, path, ...(end && { end }), ...(target && { target }) };
     }
     return next;
+  }
+
+  /** Sends several lines at an enemy line, each at the part of it that lies across from its own place among them. One line goes where it was sent. */
+  private eachAt({ orders, picked }: Sheet, frame: Block, drawn: Vec[], foe: Order[]): Orders | undefined {
+    const pieces = this.pieces(orders).map((p) => ({ frame: p.frame, own: p.units.filter((id) => picked.includes(id)) })).filter(({ own }) => own.length);
+    if (pieces.length < 2) return undefined;
+    const middling = pieces.reduce((sum, p) => add(sum, p.frame.at, 1 / pieces.length), point(0, 0));
+    const right = rightOf(angleOf(minus(drawn.at(-1)!, middling)));
+    const along = (p: Vec) => dot(p, right);
+    const marks = foe.map((o) => o.start.at).sort((a, b) => along(a) - along(b));
+    return pieces.sort((a, b) => along(a.frame.at) - along(b.frame.at)).reduce((all, { frame: { at }, own }, i) => {
+      const way = [...drawn.slice(0, -1).map((p) => add(p, minus(at, frame.at))), marks[Math.floor(((i + 0.5) / pieces.length) * marks.length)]];
+      return this.send({ orders: all, picked: own }, own[0], [at], way);
+    }, orders);
   }
 
   /** How far the line has turned at every point of its arrow. */

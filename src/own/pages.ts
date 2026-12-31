@@ -41,7 +41,7 @@ export async function placeEnemy(): Promise<Page> {
     const enemy = plan.filter((o) => JSON.stringify(o) !== JSON.stringify(first.find((f) => f.unit === o.unit)));
     keep({ ground: own.ground, hosts: own.hosts, ...(enemy.length && { enemy }) });
     planner.preview((recording = fight(plan)));
-  });
+  }, undefined, true);
   planner.preview(recording);
   const { name, general } = scenario.armies[0];
   const head = heading(`Place ${name}`, `This is the army you will fight. Put it where you like. Whoever you draw a march for will follow it, and ${general} decides about the rest.`);
