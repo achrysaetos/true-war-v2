@@ -1,5 +1,5 @@
 import { type Battle, clamp, TICK } from "./battle.ts";
-import { type Body, type Face, lapOf, overlap, seenBy, trim } from "./body.ts";
+import { type Body, type Face, lapOf, overlap, trim } from "./body.ts";
 import { RULES } from "./kinds.ts";
 
 /** Who is near whom, who touches whom, and the harm done hand to hand. */
@@ -96,22 +96,6 @@ function covered(war: Battle, a: Body, b: Body) {
   return (b.x - f.x) * f.fx + (b.y - f.y) * f.fy > f.halfDepth && beside < f.halfWidth;
 }
 
-/** Whether a friend who stands nearer to the enemy is in the way of the men at one place along a front. */
-function stuck(war: Battle, i: number, a: Body, aside: number) {
-  const x = a.x + a.fx * a.halfDepth - a.fy * aside;
-  const y = a.y + a.fy * a.halfDepth + a.fx * aside;
-  return war.friends[i].some((k) => {
-    const f = war.bodies[k];
-    if (f.fled >= 0 || f.kind.shy) return false;
-    const ahead = Math.abs((x - f.x) * f.fx + (y - f.y) * f.fy) - f.halfDepth;
-    const beside = Math.abs((y - f.y) * f.fx - (x - f.x) * f.fy) - f.halfWidth;
-    if (ahead > -0.5 || beside > -0.5) return false;
-    // Two in one line: he who stands farther forward has the place.
-    const lead = seenBy(a, f)[0] - a.halfDepth + f.halfDepth;
-    return a.fx * f.fx + a.fy * f.fy < 0.6 || lead > 0 || (lead === 0 && f.unit.id < a.unit.id);
-  });
-}
-
 function strike(war: Battle, i: number, j: number) {
   const [a, b] = [war.bodies[i], war.bodies[j]];
   if (a.kind.shy) return;
@@ -123,14 +107,9 @@ function strike(war: Battle, i: number, j: number) {
   const turned = a.fy * b.fx - a.fx * b.fy;
   const lap = lapOf(a, b);
   const on = war.on;
-  let blocked = 0;
   on[0] = on[1] = on[2] = on[3] = 0;
   for (let k = 0; k < FILES; k++) {
     const aside = ((k + 0.5) / FILES) * 2 * a.halfWidth - a.halfWidth;
-    if (stuck(war, i, a, aside)) {
-      blocked++;
-      continue;
-    }
     const u = u0 - turned * aside;
     const v = v0 + facing * aside;
     const ahead = Math.abs(u) - b.halfDepth;
@@ -151,8 +130,8 @@ function strike(war: Battle, i: number, j: number) {
   for (const f of [1, 2, 3] as const) if (on[f] > on[face]) face = f;
   const each = (2 * a.halfWidth) / FILES;
   // On a side or a back the whole front crowds in, however narrow the place.
-  if (face !== 0) on[face] = FILES - blocked - files + on[face];
-  const metres = (face === 0 ? files : FILES - blocked) * each;
+  if (face !== 0) on[face] = FILES - files + on[face];
+  const metres = (face === 0 ? files : FILES) * each;
   // Skirmishers are hurt in passing. They cannot stop anybody.
   const wide = metres * (j !== a.lastFoe ? 1 : metres < RULES.pinned ? 2 : 100);
   if (!b.kind.shy && war.beats(a, wide, a.wide, j, a.frontFoe)) [a.frontFoe, a.frontFace, a.metres, a.wide] = [j, face, metres, wide];

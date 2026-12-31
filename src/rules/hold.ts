@@ -22,9 +22,11 @@ export function hold(war: Battle, i: number, b: Body, shot: number, say: Say) {
     lookAt(b, war.bodies[shot]);
     return say("shoot", "hold", shot);
   }
-  const inReach = (j: number) => gapTo(war.bodies[j], post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth;
-  if (strikes && inReach(b.prey)) return attack(war, i, b, b.prey, "strikes");
-  if (near && inReach(close) && worthStriking(war, i, b, close)) return attack(war, i, b, close, "strikes");
+  if (b.prey >= 0 && b.because === "strikes") {
+    const foe = war.bodies[b.prey];
+    if (foe.fled < 0 && gapTo(foe, post.x, post.y) < b.kind.ring * RULES.leash + b.halfDepth) return attack(war, i, b, b.prey, "strikes");
+  }
+  if (near && worthStriking(war, i, b, close)) return attack(war, i, b, close, "strikes");
   b.prey = -1;
   const front = b.kind.ring && !b.kind.mounted ? fightingAhead(war, i, b) : -1;
   if (front >= 0) return joinUp(war, i, b, front, say);
