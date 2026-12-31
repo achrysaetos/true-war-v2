@@ -190,7 +190,11 @@ export const RULES = {
   /** Whoever flees is this many times as fast as on the march. */
   flight: 1.6,
   /** Seconds shown after an army breaks. */
-  after: 16,
+  after: 22,
+  /** In them the winners go after those who run, at so many times their marching pace and as far as that takes them in so many seconds, so the fast reach
+   * more of them. They slow down for the last `halts` seconds. An enemy counts as `shares` metres farther off for each friend already after him.
+   * Each winner cuts down his share of the men who run beside him, up to `most` of a unit in a second, so whoever has enemies all round suffers worst. */
+  chase: { pace: 1.3, seconds: 20, halts: 2, shares: 30, most: 0.2 },
   /** The end spreads through a beaten army from those who ran first, so many metres a second, and reaches everyone within so many seconds. */
   spreads: { metres: 40, seconds: 6 },
 };

@@ -10,9 +10,12 @@ import { length } from "./trig.ts";
 export function settle(war: Battle) {
   for (const step of [giveUp, callTime, sendHelp, soundHorn]) if (war.over < 0) step(war);
   war.bodies.forEach((b, i) => {
-    if (b.fled < 0 && war.time >= b.yields && b.health < b.fresh * RULES.steady) rout(war, i, "over");
+    if (b.fled < 0 && war.time >= b.yields && (b.health < b.fresh * RULES.steady || (war.chase && hunted(war, b)))) rout(war, i, "over");
   });
 }
+
+/** Whether an enemy who still stands is near enough to cut a unit's men down as they run. */
+const hunted = (war: Battle, b: Body) => war.sides[1 - b.unit.side].some((j) => war.bodies[j].fled < 0 && gapTo(war.bodies[j], b.x, b.y) < RULES.cutDown.within);
 
 const name = (war: Battle, side: number) => war.scenario.armies[side].name;
 
@@ -49,6 +52,7 @@ function giveUp(war: Battle) {
   const loser = beaten[0] && (!beaten[1] || broken[0] > broken[1]) ? 0 : 1;
   const rest = fallen[loser] && broken[loser] < RULES.armyBreaks ? `${war.scenario.armies[loser].general} had fallen, and ${name(war, loser)}'s army lost heart.` : `Half of ${name(war, loser)}'s men had broken, and the rest gave up.`;
   finish(war, loser === 0 ? 1 : 0, rest);
+  war.chase = true;
   // Those nearest to the men who ran are the first to follow them.
   const ran = war.sides[loser].map((i) => war.bodies[i]).filter((b) => b.fled >= 0 && b.doing !== "gone");
   for (const i of war.sides[loser]) {

@@ -4,12 +4,17 @@ import { battles } from "../battles/all.ts";
 import { cannae } from "../battles/cannae.ts";
 import type { Area, Kind, Order, Plan, Recording, Scenario, Side, Unit, UnitState, Vec } from "../shared/types.ts";
 import { Battle, TICK } from "./battle.ts";
+import { decide } from "./choose.ts";
+import { measure, touch } from "./contact.ts";
 import { settle } from "./ending.ts";
 import { RULES } from "./kinds.ts";
 import { aim } from "./missiles.ts";
+import { push } from "./push.ts";
 import { hurt, shatter } from "./rout.ts";
+import { watch } from "./sight.ts";
 import { simulate } from "./simulate.ts";
 import { atan2, cos, sin } from "./trig.ts";
+import { march } from "./walk.ts";
 import { why } from "./why.ts";
 
 const UP = Math.PI / 2;
@@ -423,7 +428,7 @@ test("however hard a unit is struck, it falters for some seconds before it runs"
   assert.ok(when("bows", "break") - when("bows", "waver") > 4);
 });
 
-test("in a beaten army the steady march off in good order, and nobody falls any more", () => {
+test("in a beaten army the steady march off in good order, and nobody follows them", () => {
   const { recording, track, when } = field(
     { id: "breaks", side: 0, at: v(100, 200), men: 600 }, { id: "steady", side: 0, at: v(500, 200), men: 200 },
     { id: "foe", side: 1, at: v(100, 330), men: 1800, path: [v(100, 200)] }, { id: "behind", side: 1, at: v(100, 40), facing: UP, men: 900, path: [v(100, 40), v(100, 45), v(100, 200)] },
@@ -432,6 +437,40 @@ test("in a beaten army the steady march off in good order, and nobody falls any 
   const last = track("steady").at(-1)!;
   assert.deepEqual([last.doing, last.because, last.men], ["march", "over", 200]);
   assert.ok(last.at.y < 190);
+});
+
+/** Share of a beaten unit cut down once the battle is decided. Its enemies stand round it from the start, and it breaks at once. */
+function cutDown(...foes: Put[]) {
+  const { scenario } = field({ id: "a", side: 0, at: v(400, 300), men: 400 }, ...foes);
+  const war = new Battle(scenario, [scenario.armies[0].plan, scenario.armies[1].plan]);
+  war.bodies[0].health = 0;
+  for (let tick = 1; tick <= RULES.after / TICK; tick++) {
+    war.time = tick * TICK;
+    for (const step of [measure, touch, watch, decide, march, push, hurt, shatter, settle]) step(war);
+  }
+  assert.equal(war.winner, 1);
+  return 1 - war.bodies[0].men / 400;
+}
+
+test("once an army has broken the winners chase it: the fast catch more, and whoever is surrounded suffers most", () => {
+  const around = (kind: Kind): Put[] => [
+    { id: "n", side: 1, kind, at: v(400, 345), facing: -UP }, { id: "s", side: 1, kind, at: v(400, 255), facing: UP },
+    { id: "w", side: 1, kind, at: v(345, 300), facing: 0 }, { id: "e", side: 1, kind, at: v(455, 300), facing: Math.PI },
+  ];
+  const [north] = around("heavy");
+  const far = { ...north, at: v(400, 360) };
+  const [foot, horse, none, ring] = [cutDown(far), cutDown({ ...far, kind: "cavalry" }), cutDown({ ...far, at: v(400, 550) }), cutDown(...around("heavy"))];
+  assert.equal(none, 0);
+  assert.ok(horse > foot + 0.1 && ring > foot + 0.1, JSON.stringify({ foot, horse, ring }));
+});
+
+test("the chase never begins before the battle is decided, and costs the winners nobody", () => {
+  for (const b of battles) {
+    const { frames, step, outcome } = simulate(b, [b.armies[0].plan, b.armies[1].plan]);
+    const end = Math.ceil(outcome.time / step);
+    frames.forEach((f, k) => k < end && assert.ok(f.every((s) => s.because !== "over"), b.id));
+    b.units.forEach((u, i) => u.side === outcome.winner && assert.equal(frames.at(-1)![i].men, frames[end + 1][i].men, "the winners lose nobody more"));
+  }
 });
 
 test("fright alone makes a unit falter, but not run", () => {
