@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { battles } from "../battles/all.ts";
+import { isPuzzle } from "../battles/puzzles.ts";
+import { addressOf } from "../shared/led.ts";
 import type { Side } from "../shared/types.ts";
 import { keepOf, nextOf } from "./next.ts";
 
@@ -18,6 +20,6 @@ test("won battle by battle, an ending leads once to every battle and to each oth
     [battle, side] = [battles.find((b) => b.id === id)!, other ? 1 : 0];
   }
   assert.deepEqual(seen.filter((a) => !a.includes("/")), battles.slice(1).map((b) => b.id));
-  assert.deepEqual(seen.slice(0, 3), ["thermopylae", "carrhae", "carrhae/rome"]);
-  assert.deepEqual(seen.filter((a) => a.includes("/")).toSorted(), ["alesia/gaul", "carrhae/rome", "pydna/macedon", "teutoburg/rome", "trasimene/rome", "trebia/rome"]);
+  assert.deepEqual(seen.slice(0, 3), ["thermopylae", "thermopylae/persia", "carrhae"]);
+  assert.deepEqual(seen.filter((a) => a.includes("/")).toSorted(), battles.filter((b) => isPuzzle(b, 1)).map((b) => addressOf(b, 1)).toSorted());
 });

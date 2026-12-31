@@ -94,14 +94,16 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   if (ways.note) find("header").append(element("p", { className: "note", textContent: ways.note }));
   const plan = find<HTMLButtonElement>(".main");
   plan.onclick = ways.plan;
-  for (const { label, go, main, why } of ways.onward ?? []) {
-    const button = element("button", { textContent: label, onclick: go });
-    if (main) {
+  // Of several, the first that is meant for most players is the main one, and the only one that gives its reason.
+  const onward = ways.onward ?? [], foremost = onward.find((o) => o.main);
+  for (const way of onward) {
+    const button = element("button", { textContent: way.label, onclick: way.go });
+    if (way === foremost) {
       plan.classList.remove("main");
       button.className = "main";
       plan.after(button);
+      if (way.why) find(".ways").prepend(element("p", { className: "why", textContent: way.why }));
     } else plan.before(button);
-    if (why) find(".ways").prepend(element("p", { className: "why", textContent: why }));
   }
   find<HTMLElement>(".here").hidden = !told.length;
   find<HTMLButtonElement>(".again").onclick = () => (told[shown].whose ? lesson! : ways).watch(from(told[shown].moment));
