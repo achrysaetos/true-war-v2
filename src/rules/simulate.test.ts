@@ -106,6 +106,16 @@ test("along an arrow without a bend a unit keeps the front drawn for its end, an
   assert.ok(way({ facing: 0, end: { facing: 0, width: 60 }, path: [v(550, 100)] }, [wall(0, 88), wall(112, 200)]).turned > 1, "ground in the way");
 });
 
+test("skirmishers who are to form a front do not swing round to every enemy they shoot at", () => {
+  const { track } = field(
+    { id: "a", side: 0, at: v(400, 100), kind: "skirmisher", men: 200, path: [v(400, 300)], end: { facing: UP, width: 40 } },
+    { id: "left", side: 1, at: v(330, 160), kind: "engines" }, { id: "right", side: 1, at: v(470, 165), kind: "engines" },
+  );
+  const shoots = track("a").filter((s) => s.doing === "shoot" && s.because === "path");
+  assert.ok(shoots.length > 5, "it shoots on its way");
+  for (const s of shoots) near(s.facing, UP, 0.02, "facing");
+});
+
 test("friends whose arrows cross walk through each other without delay", () => {
   const alone = field({ id: "a", side: 0, at: v(100, 100), path: [v(300, 100)] }, { id: "far", side: 1, at: v(700, 550) });
   const crossed = field(
