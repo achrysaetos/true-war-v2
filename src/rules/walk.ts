@@ -10,6 +10,7 @@ import { REACHED, type Ways } from "./ways.ts";
 
 /** How far before its front a unit looks for an enemy to charge. */
 const AHEAD = [5, 20];
+const AHEAD_ON_FOOT = [5];
 
 /** Walks on along the drawn path. False once there is none left. */
 export function follow(war: Battle, b: Body, speed: number, turning: boolean): boolean {
@@ -124,16 +125,22 @@ export function lookAt(b: Body, foe: Body) {
   b.wy = (foe.y - b.y) / far;
 }
 
-export function gait(war: Battle, i: number, b: Body): Doing {
+/** The enemy a unit charges, or -1. */
+export function charged(war: Battle, i: number, b: Body): number {
   const runs = b.doing === "charge";
-  if (!b.kind.charge || b.run < RULES.run || (!b.kind.mounted && lined(war, i, b, runs ? 0.8 : 0.5))) return "march";
-  for (const j of war.foes[i]) {
-    const foe = war.bodies[j];
+  const { mounted } = b.kind;
+  if (!b.kind.charge || b.run < RULES.run || (!mounted && lined(war, i, b, runs ? 0.8 : 0.5))) return -1;
+  for (const on of mounted ? AHEAD : AHEAD_ON_FOOT) {
+    const [x, y] = [b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)];
     // Foot does not run after those who only draw back.
-    if (foe.fled >= 0 || (foe.kind.shy && !b.kind.mounted)) continue;
-    for (const on of AHEAD) if (gapTo(foe, b.x + b.fx * (b.halfDepth + on), b.y + b.fy * (b.halfDepth + on)) < (runs ? 30 : 15)) return "charge";
+    const [foe] = war.closest(b, war.foes[i], (f) => (f.kind.shy && !mounted ? Infinity : gapTo(f, x, y)), runs ? 30 : 15);
+    if (foe >= 0) return foe;
   }
-  return "march";
+  return -1;
+}
+
+export function gait(war: Battle, i: number, b: Body): Doing {
+  return charged(war, i, b) >= 0 ? "charge" : "march";
 }
 
 /** Whether a friend stands or walks close before a unit, so that it would only run into his back. `share` is how much of the narrower front that takes. */
@@ -146,12 +153,15 @@ function lined(war: Battle, i: number, b: Body, share: number): boolean {
   });
 }
 
-/** How fast a unit goes for its enemy or along its arrow. Foot walks, to keep its line, and runs only at the end or to help friends who fight. */
+/** How fast a unit goes for its enemy or along its arrow. Near the enemy foot walks, to keep its line, and runs only at the end or to help friends who fight. */
 export function stride(war: Battle, i: number, b: Body): number {
   const { speed, mounted, shy, charge, beast } = b.kind;
-  const { walks, charges } = RULES.foot;
+  const { walks, near, charges } = RULES.foot;
   if (mounted || shy || beast || !charge) return speed;
-  return speed * (gait(war, i, b) === "charge" ? charges : b.because === "path" || b.because === "target" ? walks : 1);
+  if (gait(war, i, b) === "charge") return speed * charges;
+  if (b.because !== "path" && b.because !== "target") return speed;
+  const [foe] = war.closest(b, war.sides[1 - b.unit.side], (f) => gapTo(f, b.x, b.y), near);
+  return foe < 0 ? speed : speed * walks;
 }
 
 /** Turns a unit towards the way it wants to face, as fast as it can. */
@@ -206,8 +216,8 @@ function fit(war: Battle, b: Body, ways: Ways) {
   const [left, right] = ways.beside(b, b.fx, b.fy, b.halfDepth + (backs ? moves : 0), b.halfDepth + (backs ? 0 : moves), b.full + 2);
   const width = Math.min(b.full, Math.max(RULES.narrow, left + right - 2));
   const now = b.halfWidth * 2;
-  // Whoever waits keeps his front, and whoever fights does not give any of it up.
-  const keeps = (b.doing === "support" || b.doing === "fight") && width < now;
+  // Whoever waits keeps the front he came with, and whoever fights does not give any of it up.
+  const keeps = b.doing === "support" || (b.doing === "fight" && width < now);
   if (!keeps && Math.abs(width - now) > 0.01) resize(b, now + clamp(width - now, -12 * TICK, 8 * TICK));
   // It keeps to the middle as far as its front needs.
   const half = (keeps ? now : width) / 2 + 1;
