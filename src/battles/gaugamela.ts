@@ -69,23 +69,23 @@ export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }))
 
 /** Against a player who leads Darius, the pikes wait by the shield-bearers and leave him an opening, while the horse of the right guard rides wide round his line. If everybody storms forward, it is behind him. */
 const waits: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(848, 3), v(969, 3), v(717, 3), v(588, 88), v(595, 190), v(569, 509)], target: "darius" },
-  hypaspists: { path: [v(737, 290)] },
-  "phalanx-right-1": { path: [v(654, 86)] },
-  "phalanx-right-2": { path: [v(619, 222)] },
-  "phalanx-left-1": { path: [v(500, 307)] },
+  "companions-1": { path: [v(859, 3), v(971, 3), v(713, 3), v(585, 88), v(597, 195), v(570, 514)], target: "darius" },
+  hypaspists: { path: [v(739, 290)] },
+  "phalanx-right-1": { path: [v(653, 81)] },
+  "phalanx-right-2": { path: [v(611, 221)] },
+  "phalanx-left-1": { path: [v(499, 308)] },
   "phalanx-left-2": {},
   "thessalians-1": {},
-  "thessalians-2": { path: [v(481, 180)], target: "chariots-right" },
+  "thessalians-2": { path: [v(482, 173)], target: "chariots-right" },
   "allied-horse": {},
-  agrianians: { path: [v(801, 176)] },
+  agrianians: { path: [v(797, 170)] },
   "javelin-men": { target: "chariots-right" },
-  "right-guard-horse": { path: [v(937, 216), v(1100, 79), v(1105, 444), v(900, 640)], target: "darius" },
-  "left-guard-foot": { path: [v(349, 122)] },
-  "second-line-1": { path: [v(480, 183)] },
+  "right-guard-horse": { path: [v(942, 215), v(1100, 74), v(1098, 441), v(899, 642)], target: "darius" },
+  "left-guard-foot": { path: [v(341, 123)] },
+  "second-line-1": { path: [v(475, 180)] },
   "second-line-2": {},
-  "second-line-3": { path: [v(828, 241)] },
-  "companions-2": { path: [v(883, 3), v(924, 40), v(790, 95), v(731, 30), v(644, 127), v(564, 335), v(660, 552), v(679, 714)], target: "darius" },
+  "second-line-3": { path: [v(826, 239)] },
+  "companions-2": { path: [v(885, 7), v(925, 37), v(792, 96), v(735, 31), v(636, 123), v(562, 339), v(659, 556), v(680, 708)], target: "darius" },
 };
 const patient: Plan = drawnUp.map((o) => ({ ...o, ...(waits[o.unit] ?? orders[o.unit]) }));
 
@@ -123,7 +123,7 @@ export const gaugamela: Scenario = {
   ],
   units,
   // Whoever leads Darius has to break Alexander, not only outlast him.
-  other: { goal: { holds: 0, until: 220 }, plan: patient },
+  other: { goal: { holds: 0, until: 203 }, plan: patient },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists" } },

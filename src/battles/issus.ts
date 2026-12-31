@@ -53,23 +53,23 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Alexander's plan: he is first over the river, on the right where the banks are low, and turns in behind the king's foot, while the pikes hold it at the bank and the Thessalians ride behind the line to the sea. */
 const orders: Record<string, Partial<Order>> = {
-  "companions-1": { path: [v(767, 258), v(571, 383), v(586, 593)], target: "darius" },
-  "companions-2": { path: [v(721, 292), v(656, 472), v(600, 430)], target: "cardaces-rear-2" },
-  "hypaspists-1": { path: [v(552, 261)], target: "cardaces-left-2" },
-  "hypaspists-2": { path: [v(606, 138)], target: "cardaces-rear-1" },
+  "companions-1": { path: [v(774, 261), v(571, 383), v(579, 588)], target: "darius" },
+  "companions-2": { path: [v(724, 295), v(660, 470), v(601, 429)], target: "cardaces-rear-2" },
+  "hypaspists-1": { path: [v(549, 262)], target: "cardaces-left-2" },
+  "hypaspists-2": { path: [v(604, 149)], target: "cardaces-rear-1" },
   "phalanx-right-1": { target: "greeks-3" },
-  "phalanx-right-2": { path: [v(362, 224)], target: "greeks-2" },
-  "phalanx-left-1": { path: [v(281, 142)], target: "greeks-3" },
-  "phalanx-left-2": { target: "greeks-3" },
-  "thessalians-1": { path: [v(354, 25), v(230, 70), v(195, 91)], target: "nabarzanes-rear-1" },
-  "thessalians-2": { path: [v(377, 49), v(187, 45), v(22, 207)], target: "nabarzanes-1" },
+  "phalanx-right-2": { path: [v(367, 222)], target: "greeks-2" },
+  "phalanx-left-1": { path: [v(275, 148)], target: "greeks-3" },
+  "phalanx-left-2": { target: "kinsmen" },
+  "thessalians-1": { path: [v(352, 29), v(229, 66), v(190, 86)], target: "nabarzanes-rear-1" },
+  "thessalians-2": { path: [v(384, 46), v(187, 38), v(21, 202)], target: "nabarzanes-1" },
   "allied-horse": { target: "nabarzanes-1" },
-  lancers: { path: [v(710, 207)], target: "left-horse" },
-  archers: { path: [v(663, 276)], target: "bowmen" },
-  "reserve-1": { path: [v(224, 177)], target: "nabarzanes-rear-1" },
-  "reserve-2": { path: [v(422, 121)], target: "greeks-1" },
-  "reserve-3": { path: [v(655, 233)], target: "cardaces-rear-1" },
-  thracians: { path: [v(182, 326)] },
+  lancers: { path: [v(707, 207)], target: "left-horse" },
+  archers: { path: [v(655, 285)], target: "bowmen" },
+  "reserve-1": { path: [v(223, 184)], target: "nabarzanes-rear-1" },
+  "reserve-2": { path: [v(416, 122)], target: "greeks-1" },
+  "reserve-3": { path: [v(654, 240)], target: "cardaces-rear-1" },
+  thracians: { path: [v(180, 326)] },
   agrianians: { target: "cardaces-left-1" },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
@@ -112,7 +112,7 @@ export const issus: Scenario = {
   ],
   units,
   // Whoever leads Darius has cut Alexander off, so he has to break him and not only stand.
-  other: { goal: { holds: 0, until: 270 }, plan: kept },
+  other: { goal: { holds: 0, until: 260 }, plan: kept },
   groups: {
     companions: { name: "Companion cavalry", leader: { name: "Alexander", with: "companions-1" } },
     hypaspists: { name: "Shield-bearers", leader: { name: "Nicanor", with: "hypaspists-1" } },

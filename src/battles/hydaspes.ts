@@ -56,7 +56,7 @@ const orders: Record<string, Partial<Order>> = {
   "craterus-2": { path: [v(1443, 1065), v(1237, 1057)], target: "archers-left-2" },
   "craterus-horse": { path: [v(1638, 988), v(1478, 838)], target: "archers-left-2" },
   "taxilans-1": { path: [v(1577, 998)], target: "camp-elephants" },
-  "taxilans-2": { path: [v(1558, 1037)] },
+  "taxilans-2": { path: [v(1590, 1010)] },
 };
 export const alexander: Plan = drawnUp.map((o) => ({ ...o, ...orders[o.unit] }));
 
