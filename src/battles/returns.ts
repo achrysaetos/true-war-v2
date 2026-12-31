@@ -38,7 +38,6 @@ const chosen: Record<string, [Trial[], ...Chosen[]]> = {
   ],
   carrhae: [carrhae.others,
     ["his cavalry rides at your archers", "Now all his cavalry rides at your archers, and the infantry stands.", { "": "The horse goes for the archers, the foot stands" }],
-    ["his allied cavalry rides out", "Now the allied cavalry rides straight out before the square.", { "": "own", "allied-horse": "The whole army marches at the camels" }],
   ],
   "carrhae/rome": [carrhae.trials,
     ["his lancers ride at Publius", "Now his lancers in mail ride at Publius at once, and the archers close the ring.", { "": "Ring, lancers go for Publius's horse at once" }],

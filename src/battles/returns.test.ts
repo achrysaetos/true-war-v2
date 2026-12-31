@@ -11,8 +11,8 @@ import { brew, type Recipe, redraw, trialsOf } from "./trials.ts";
 
 /** For every plan of a beaten general, in its order, one of the player's that beats it. */
 const beatenBy: Record<string, Recipe[]> = {
-  cannae: [{ "": "The middle gives half as much ground" }, { "": "Hasdrubal takes the legions in their right side", light: "at roman-horse" }, { "": "Hasdrubal takes the legions in their right side", "libyans-left": "Nobody moves", "libyans-right": "Horse charges the legions' front", centre: "hold" }],
-  carrhae: [{ "": "All archers before the front of the square" }, { "": "All archers before the front of the square" }],
+  cannae: [{ "": "The middle gives half as much ground" }, { "": "Hasdrubal takes the legions in their right side", light: "at roman-horse" }, { "": "Hasdrubal takes the legions in their right side", "libyans-left": "at allied-horse", "libyans-right": "The trap with the Libyans marching in the line" }],
+  carrhae: [{ "": "All archers before the front of the square" }],
   "carrhae/rome": [{ "": "Publius with all his men at the archers in the centre" }, { "": "All the horse at the three herds of camels" }],
   pydna: [{ "": "Only the left wing attacks" }],
   "pydna/macedon": [{ "": "The Guard meets the elephants, with the King's horse and the Cretans" }],
