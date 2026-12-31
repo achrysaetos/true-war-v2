@@ -56,6 +56,10 @@ export interface Body {
   cheers: number;
   /** Second until which the charge that it has driven home carries it on. */
   drives: number;
+  /** Metres to an enemy who comes at it while it stands, as many as a man would run in the time he takes. Infinity when nobody does. */
+  threat: number;
+  /** Second at which it last began to charge. */
+  charged: number;
   /** Second at which its companies last looked for nearer places. */
   slotted: number;
   /** Second at which it began to form a line out of its column. */
@@ -86,7 +90,7 @@ export function bodiesOf(scenario: Scenario): Body[] {
   return scenario.units.map((u, unit) => {
     const { first, count, each } = roll[unit], room = u.companies ? k : k / Math.sqrt(count / u.men), [file, rank] = u.companies?.spacing ?? [SPACING[u.kind].file, SPACING[u.kind].rank];
     const companies = Array.from({ length: Math.round(count / each) }, (_, c): Company => ({ first: first + c * each, manner: mannerOf(companyOf(u, c)), living: each, lost: 0, column: 0, line: 0, ahead: 0, x: 0, y: 0, way: 0, vx: 0, vy: 0, spin: 0, filled: 0 }));
-    return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, chased: -Infinity, cheers: -1, drives: -1, slotted: 0, formed: -Infinity, settled: false, low: false, beside: [-1, -1] };
+    return { side: u.side, first, count, unit: u, each, companies, file: file * room, rank: rank * room, manner: mannerOf(u), fire: -1, plan: layout(u, 1), wide: -1, living: [], front: [], broke: Infinity, left: Infinity, chased: -Infinity, cheers: -1, drives: -1, threat: Infinity, charged: -Infinity, slotted: 0, formed: -Infinity, settled: false, low: false, beside: [-1, -1] };
   });
 }
 

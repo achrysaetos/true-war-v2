@@ -44,6 +44,8 @@ const SAID = 10;
 const PART = 0.25;
 /** Seconds after the first foot have met within which the lines must follow, to be told as one meeting. */
 const TOGETHER = 45;
+/** Seconds after two units of foot have met within which the meeting of the lines is told as theirs. */
+const LATELY = 25;
 /** Seconds before the first foot meet by which arrows must fly to have opened the battle. */
 const OPENS = 60;
 /** Seconds after they have met from which foot that strikes its first blow is news of its own. */
@@ -271,7 +273,9 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     }
     if (Math.min(...fighting) > least * MET && !found.some((n) => (n.matter === "fall" || (n.weight >= SIDE && n.tick > began * tps)) && n.tick < s * tps) && once("lines")) {
       const heart = thickest(s, 0.5), off = (i: number): number => Math.hypot(rec.units[s][i].x - heart.x, rec.units[s][i].y - heart.y), one = met.reduce((a, b) => (off(b) < off(a) ? b : a));
-      add(s, "lines", [one, course.frames[Math.round(s / K / course.step)][one].foe], LINES, "The infantry of the two armies meet, and the main battle begins");
+      // told from the moment at which they met, if that was not long ago
+      const clash = course.happenings.find((h) => h.kind === "contact" && h.unit === one && h.foe >= 0 && foot(h.foe)), late = clash && clash.time * K > s - LATELY;
+      add(late ? clash.time * K : s, "lines", [one, late ? clash.foe : course.frames[Math.round(s / K / course.step)][one].foe], LINES, "The infantry of the two armies meet, and the main battle begins");
     }
   }
   // a ring that opens again at once is none
