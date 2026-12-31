@@ -185,7 +185,7 @@ export const RULES = {
   /** After this many seconds without a fight or a march, the horn sends forward everyone who has to win. */
   quiet: 5,
   /** Evening, in seconds. */
-  evening: 480,
+  evening: 420,
   /** Nor does it give up before the enemy has this much more of his army left, as a share of the whole, unless `lost` have broken. */
   ahead: 0.1,
   lost: 0.75,
