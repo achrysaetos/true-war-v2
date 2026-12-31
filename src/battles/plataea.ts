@@ -59,21 +59,21 @@ const pausanias = march(0, {
 });
 /** For a player who leads Persia: the Spartans give ground toward the others, who all come closer, so that a plain advance meets the whole army. */
 const gathered = march(0, {
-  tegeans: [[532, -1050]],
-  perioikoi: [[471, -1382]],
-  spartans: [[899, -1317]],
+  tegeans: [[295, -760]],
+  perioikoi: [[468, -1380]],
+  spartans: [[842, -1348]],
   amompharetus: [[969, -1076]],
-  "helots-west": [[681, -598]],
-  "helots-east": [[471, -1241]],
-  "athenians-left": [[460, -903]],
-  "athenians-right": [[312, -1186]],
-  archers: [[394, -988]],
-  "corinthians-left": [[313, -1063], [744, -731]],
-  "corinthians-right": [[63, -1261], [405, -705]],
+  "helots-west": [[502, -512]],
+  "helots-east": [[627, -1079]],
+  "athenians-left": [[523, -862]],
+  "athenians-right": [[357, -1212]],
+  archers: [[377, -1087]],
+  "corinthians-left": [[313, -1063], [855, -806]],
+  "corinthians-right": [[63, -1261], [422, -713]],
   megarians: [[-404, -931], [379, -1215]],
 }, {
-  tegeans: [487, -1186], perioikoi: [547, -1138], spartans: [721, -1061], amompharetus: [737, -945],
-  "helots-west": [605, -1238], "helots-east": [774, -1203],
+  tegeans: [579, -1163], perioikoi: [639, -1115], spartans: [849, -1025], amompharetus: [829, -922],
+  "helots-west": [749, -1249], "helots-east": [866, -1180],
   "athenians-left": [-442, -523], "athenians-right": [-323, -569], archers: [-385, -640],
   "corinthians-left": [-1061, -1045], "corinthians-right": [-895, -1228], megarians: [-1130, -960],
 });
@@ -115,7 +115,7 @@ export const plataea: Scenario = {
     {
       name: "Persia", general: "Mardonius",
       story:
-        "You are Mardonius, cousin of the Great King. For ten days the Greeks would not come down from the hills, and this morning they are gone. They are strung out below the mountain, the Spartans alone in front of you. Your whole army is coming, a people at a time.",
+        "You are Mardonius, cousin of the Great King. For ten days the Greeks would not come down from the hills, and this morning they are gone. They are strung out below the mountain, the Spartans alone in front of you. Your whole army is coming, a people at a time. Win before evening, or they reach the hills again.",
       strength: 55736,
       zone: { min: at(-1340, -640), max: at(1040, 590) }, plan: mardonius,
     },

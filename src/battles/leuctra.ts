@@ -81,7 +81,7 @@ export const leuctra: Scenario = {
     {
       name: "Sparta", general: "Cleombrotus",
       story:
-        "You are Cleombrotus, king of Sparta. Only Thebes still defies you, with little more than half your numbers. But their whole left wing is one block of men, fifty deep, and it stands opposite you.",
+        "You are Cleombrotus, king of Sparta. Only Thebes still defies you, with little more than half your numbers. But their whole left wing is one block of men, fifty deep, and it stands opposite you. Break them before evening.",
       strength: 10472, zone: { min: at(-750, -490), max: at(740, -40) }, plan: cleombrotus,
     },
   ],
