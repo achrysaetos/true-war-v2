@@ -66,13 +66,13 @@ const targets: Record<string, string> = {
 };
 const hannibal = plan(0, (id) => ({ path: paths[id] ?? [], ...(targets[id] && { target: targets[id] }) }));
 
-/** Against a player, who may turn off the road, the first Libyans go for the head of the column wherever it is, so that the hidden men are not left waiting, and the horse comes closer behind it. */
+/** Against a player, who may turn off the road, the first Libyans go for the head of the column wherever it is, so that the hidden men are not left waiting, and the horse rides at the tail wherever that is, so that a column which only stands is shut in from both ends. */
 const chase: Record<string, Partial<Order>> = {
   "africans-front-1": { path: [], target: "van" }, "africans-front-2": { path: [], target: "allies-right" },
   "gauls-south-2": { target: "allies-left" }, "light-2": { target: "first-legion" },
   "iberians-1": { path: [at(195, -15), at(200, -130)] }, "iberians-2": { path: [at(180, -100), at(230, -155)] },
   "numidians-1": { path: [at(-305, -315), at(-90, -365)] }, "numidians-2": { path: [at(-225, -350), at(-160, -400)] },
-  "heavy-front": { path: [at(-200, -430), at(95, -255)] }, "heavy-rear": { path: [at(-340, -475), at(-250, -560), at(-60, -420), at(55, -265)] },
+  "heavy-front": { path: [], target: "roman-horse" }, "heavy-rear": { path: [], target: "allied-horse" },
 };
 const hunt = hannibal.map((o) => ({ ...o, ...chase[o.unit] }));
 
@@ -90,7 +90,7 @@ export const trasimene: Scenario = {
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   goal: { holds: 1, until: 260 },
-  other: { goal: { holds: 1, until: 365 }, plan: hunt },
+  other: { goal: { holds: 1, until: 380 }, plan: hunt },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
@@ -101,7 +101,7 @@ export const trasimene: Scenario = {
     {
       name: "Rome", general: "Flaminius",
       story:
-        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 6:05 from now.",
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 6:20 from now.",
       strength: men(1), zone: { min: at(-590, -680), max: at(260, 380) }, plan: flaminius,
     },
   ],

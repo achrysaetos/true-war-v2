@@ -46,8 +46,10 @@ export const others: Trial[] = [
   { name: "The horse and the tail turn on the hidden horse", wins: null, plan: rome({ "roman-horse": search("heavy-front"), "allied-horse": search("heavy-front"), "allies-left": search("heavy-rear"), "second-triarii": search("heavy-rear") }) },
   { name: "The legions turn on the Gauls, the rest on the horse", wins: null, plan: rome({ "first-legion": search("gauls-north-1"), "first-triarii": search("gauls-north-2"), "second-legion": search("gauls-south-1"), "second-triarii": search("gauls-south-2"), "allies-left": search("heavy-front"), "roman-horse": search("heavy-rear"), "allied-horse": search("heavy-rear") }) },
   { name: "Everyone goes far up into the hills", wins: false, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-220, 300)]))) },
-  { name: "Everyone turns north, just off the road", wins: true, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-60, 60)]))) },
+  { name: "Everyone turns north, just off the road", wins: null, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-60, 60)]))) },
   { name: "Everyone turns back, up the hills behind the tail", wins: true, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-300, 60)]))) },
+  { name: "Everyone turns to the hills, the head draws back to the shore", wins: true, plan: rome({ ...Object.fromEntries(road.map((id) => [id, uphill(-180, 60)])), van: () => ({ path: [place(100, -430)] }), "allies-right": () => ({ path: [place(60, -450)] }) }) },
+  { name: "The foot keeps to the shore, the horse stays in the narrows", wins: true, plan: rome({ ...Object.fromEntries(road.map((id) => [id, () => ({ path: [place(100, -430), place(420, -300)] })])), "roman-horse": stay, "allied-horse": stay }) },
   { name: "Everyone turns to the hills, the triarii go for the Numidians", wins: null, plan: rome({ ...Object.fromEntries(road.map((id) => [id, uphill(-180, 60)])), "first-triarii": search("numidians-1"), "second-triarii": search("numidians-2") }) },
   { name: "The column stops short of the hill", wins: false, plan: rome(Object.fromEntries(road.map((id) => [id, (p: Vec) => ({ path: [place(80, -255), place(180, -130)].filter((q) => q.x > p.x + 10) })]))) },
 ];
