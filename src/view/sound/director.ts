@@ -102,6 +102,20 @@ function fortune(u: UnitState, foe: UnitState | undefined) {
 const turnedBy = (u: UnitState | undefined) => (u?.hit === "rear" ? 1 : u?.hit === "flank" ? 0.6 : 0);
 const running = (u: UnitState) => u.doing === "rout";
 
+/** Seconds over which the battle is felt to grow or to die down. */
+const FEELS = 8;
+/** The softest a battle is while nobody fights, against its height. */
+const SOFTEST = 0.22;
+/** The beds that grow with it. An army on the march is soft enough as it is, and blows near at hand are always loud. */
+const GROWS: ReadonlySet<BedName> = new Set(["clashFar", "roarMine", "roarTheirs", "alarm", "rout", "arrows"]);
+/** How far the battle is on its way to its height, for every frame, 0 to 1. Each is measured against its own fiercest moment, so that one fought from afar builds as well. */
+function heatOf({ frames, step }: Recording): number[] {
+  const share = { fight: 1, charge: 1, shoot: 0.6 } as Partial<Record<UnitState["doing"], number>>, keep = Math.exp(-step / FEELS);
+  let felt = 0;
+  const heat = frames.map((units) => (felt = felt * keep + (1 - keep) * units.reduce((n, u) => n + u.men * (share[u.doing] ?? 0), 0))), most = Math.max(...heat, 1);
+  return heat.map((h, f) => clamp(0.75 * (h / most) ** 0.7 + (0.25 * f) / frames.length, 0, 1));
+}
+
 /** One place on the field as heard from the picture. */
 function hearing(ear: Ear) {
   const up = Math.max(1.7, ear.height / 2), rx = Math.cos(ear.right), ry = Math.sin(ear.right);
@@ -110,6 +124,8 @@ function hearing(ear: Ear) {
   return {
     reference,
     near: 1 - smooth(ear.height, 50, 170),
+    /** Beside the fight it is loud, and from high up it is a far noise. */
+    presence: 1.5 * (1 + ear.height / 80) ** -0.5,
     from(p: Vec) {
       const x = p.x - ear.x, y = p.y - ear.y, d = Math.hypot(x, y, up);
       return { d, gain: reference / (reference + d), pan: clamp((x * rx + y * ry) / (d + reference * 0.25), -0.9, 0.9) };
@@ -131,6 +147,9 @@ export class Director {
   private mode: Heard["mode"] | null = null;
   private seen: Recording | null = null;
   private happenings: ReturnType<typeof heardOnce> | null = null;
+  private heat: readonly number[] = [];
+  /** How loud the battle is now against its height. */
+  private swell = 1;
   /** The plan as it was before the drag that is still going on. */
   private before: Recording | null = null;
   private time = 0;
@@ -177,6 +196,7 @@ export class Director {
 
   private plan(recording: Recording, elapsed: number, near: Hearing, score: Score) {
     this.uproar = 0;
+    this.swell = 1;
     if (this.seen && recording !== this.seen) {
       this.before ??= this.seen;
       this.still = 0;
@@ -197,6 +217,7 @@ export class Director {
     const fresh = this.mode !== "watch" || recording !== this.seen;
     if (fresh) {
       this.happenings = heardOnce(recording);
+      this.heat = heatOf(recording);
       this.rate = 1;
       this.still = 0;
       if (time <= LEAP) this.time = 0;
@@ -205,6 +226,7 @@ export class Director {
     const jumped = step < 0 || step > LEAP + this.rate * elapsed;
     const last = this.time;
     this.time = time;
+    this.swell = SOFTEST ** (1 - this.heat[clamp(Math.round(time / recording.step), 0, this.heat.length - 1)]);
     this.still = step === 0 ? this.still + elapsed : 0;
     if (jumped) {
       score.cut = true;
@@ -313,7 +335,7 @@ export class Director {
     // Loudness is felt as a ratio, so the side that has the better of it is lifted and the other pressed down.
     const lift: Partial<Record<BedName, number>> = { roarMine: 0.35 + 1.1 * balance, roarTheirs: 1.45 - 1.1 * balance, murmur: hush * hush, march: hush };
     for (const bed of BED_NAMES) score.beds[bed] = power[bed].map(({ energy, metres }) => {
-      const x = Math.sqrt(energy / usual), gain = BEDS[bed] * (lift[bed] ?? 1) * (x / (1 + 0.8 * x));
+      const x = Math.sqrt(energy / usual), gain = near.presence * (GROWS.has(bed) ? this.swell : 1) * BEDS[bed] * (lift[bed] ?? 1) * (x / (1 + 0.8 * x));
       return { gain: gain < 0.002 ? 0 : gain, cutoff: airCutoff(energy > 0 ? metres / energy : 500) };
     });
   }
@@ -342,7 +364,7 @@ export class Director {
     scene.states.forEach((s, unit) => {
       const turn = (t: number) => Math.floor(t / 2.4 + chance(unit, 0, 1));
       if (s.doing !== "shoot" || turn(this.heard) === turn(last)) return;
-      this.sound(CUES.volley({ kind: "volley", time: this.time, unit, foe: s.foe, at: s.at }, scene).map((c) => ({ ...c, loud: c.loud * 0.7 })), near, this.time, score);
+      this.sound(CUES.volley({ kind: "volley", time: this.time, unit, foe: s.foe, at: s.at }, scene).map((c) => ({ ...c, loud: c.loud * 0.45 })), near, this.time, score);
     });
   }
 
@@ -406,7 +428,9 @@ export class Director {
   private sound(cues: Cue[], near: Hearing, moment: number, score: Score) {
     cues.sort((a, b) => b.rank - a.rank || b.loud - a.loud).forEach((c, n) => {
       const place = near.from(c.at), carries = c.voice !== "small", delay = c.delay ?? 0, turns = c.turns !== undefined, key = c.rank >= KEY;
-      const gain = c.loud * place.gain ** (carries ? 0.25 : 0.5) * (!key && this.clock + delay < this.back.turn ? DUCK.turn : 1);
+      // What is near at hand is as loud as ever, and the moments a battle turns on are held back less.
+      const swell = !carries ? this.swell ** smooth(place.d, 40, 200) : key ? this.swell ** 0.65 : this.swell;
+      const gain = near.presence * swell * c.loud * place.gain ** (carries ? 0.25 : 0.5) * (!key && this.clock + delay < this.back.turn ? DUCK.turn : 1);
       if (gain < 0.01 || score.shots.length >= MOST_SHOTS) return;
       const slot = c.voice === "small" ? undefined : this.claim(c.voice, c.side, c.rank, delay);
       if (slot === null) return;
