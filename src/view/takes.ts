@@ -374,7 +374,9 @@ export class Takes {
   }
   /** The middle of those of a unit's men who are nearest to a place. */
   private stragglers(unit: number, x: number, y: number): { x: number; y: number } | undefined {
-    const up = this.men(unit).flatMap((i) => { const s = this.look.sight(i, this.last); return s?.up ? [{ x: s.x, y: s.y, far: Math.hypot(s.x - x, s.y - y) }] : []; }).sort((a, b) => a.far - b.far).slice(0, 2 * THRONG);
+    const all = this.men(unit).flatMap((i) => { const s = this.look.sight(i, this.last); return s?.up ? [{ x: s.x, y: s.y, far: Math.hypot(s.x - x, s.y - y) }] : []; }).sort((a, b) => a.far - b.far);
+    // beasts are few and run far apart, and in the middle of them all there is nobody
+    const up = all.slice(0, Math.min(2 * THRONG, Math.ceil(all.length / 4)));
     return up.length ? { x: up.reduce((n, s) => n + s.x, 0) / up.length, y: up.reduce((n, s) => n + s.y, 0) / up.length } : undefined;
   }
   /** Where the nearest body of men stands, if next to nobody is around a place. */
