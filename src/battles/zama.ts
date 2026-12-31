@@ -63,19 +63,20 @@ const scipio = plan(0, (id, here) => {
 /** Against a player who leads Hannibal he keeps his foot together: the legions go forward only a little, the triarii stand behind their ends instead of swinging round them, and Masinissa's men go no farther than the horse before them. */
 const together = scipio.map((o): Order => {
   const { unit, start: { at: here } } = o;
+  if (unit === "velites-1") return { ...o, path: [at(77, -119)] };
   if (/^velites-\d/.test(unit)) return { ...o, path: [v(here.x, at(0, -140).y)] };
-  if (unit === "legions-1") return { ...o, path: [at(-165, 85)] };
-  if (unit === "legions-5") return { ...o, path: [at(172, 85)] };
-  if (unit.startsWith("legions")) return { ...o, path: [v(here.x, at(0, 105).y)] };
+  if (unit === "legions-1") return { ...o, path: [at(-168, 80)] };
+  if (unit === "legions-5") return { ...o, path: [at(169, 80)] };
+  if (unit.startsWith("legions")) return { ...o, path: [v(here.x - 3, at(0, 101).y)] };
   if (unit === "triarii-right") return { ...o, path: [at(-150, 200), at(-150, 118)] };
   if (unit === "triarii-left") return { ...o, path: [at(150, 200), at(150, 118)] };
   if (unit === "laelius") return { ...o, path: [at(250, -190), at(250, -330), at(160, -330), at(85, 70)] };
   if (unit === "numidian-foot-1") return { ...o, path: [v(here.x, at(0, 90).y), at(-225, 40)] };
   if (unit === "numidian-foot-2") return { ...o, path: [v(here.x, at(0, 0).y), at(-205, -75)] };
-  if (unit === "velites-rear-1") return { ...o, path: [at(200, 60), at(200, -60)] };
+  if (unit === "velites-rear-1") return { ...o, path: [at(203, 82), at(203, -38)] };
   if (unit === "velites-rear-2") return { ...o, path: [at(-60, -160)] };
   if (unit === "masinissa-1") return { ...o, path: [at(-340, -200)] };
-  if (unit === "masinissa-2") return { ...o, path: [at(-295, -200)] };
+  if (unit === "masinissa-2") return { ...o, path: [at(-286, -196)] };
   return o;
 });
 
