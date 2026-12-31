@@ -635,13 +635,12 @@ test("engines never leave their place", () => {
   assert.ok(track("foe").some((s) => s.men < 400));
 });
 
-test("an army gives up sooner once its general has fallen, unless it fights to the last", () => {
+test("an army gives up sooner once its general has fallen", () => {
   const { scenario } = field({ id: "guard", side: 1, at: v(200, 300), men: 200 }, { id: "rest", side: 1, at: v(500, 550), men: 330 }, { id: "a", side: 0, at: v(200, 200), men: 900, path: [v(200, 330)] });
   const fight = (extra: Partial<Scenario>) => simulate({ ...scenario, ...extra, armies: [scenario.armies[0], { ...scenario.armies[1], general: "Darius" }], groups: { g: { name: "Guard", leader: { name: "Darius", with: "guard" } } } }, scenario.armies.map((a) => a.plan) as [Plan, Plan]);
   const fell = fight({});
   assert.match(fell.outcome.why, /Darius had fallen/);
   assert.ok(fell.happenings.some((h) => h.kind === "general"));
-  assert.doesNotMatch(fight({ goal: { holds: 1, until: 300, last: true } }).outcome.why, /Darius/);
 });
 
 test("a fresh wing that never fought does not win for an army that has broken", () => {

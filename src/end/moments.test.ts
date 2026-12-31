@@ -138,12 +138,11 @@ test("those who marched off as ordered are not counted among the men who broke o
 /** The same battle with something changed in its frames, which stand a second apart. */
 const altered = (r: Recording, change: (frame: UnitState[], time: number) => void) => (r.frames.forEach(change), r);
 
-test("a general who fell is told of although his side had only to hold out, unless it fights to the last", () => {
+test("a general who fell is told of although his side had only to hold out", () => {
   const groups = { gone: { name: "Legion 3", leader: { name: "Varro", with: "Legion 3" } } };
-  const guarded = (last?: true) => ({ ...scenario, groups, goal: { holds: 1, until: 300, ...(last && { last }) }, armies: [scenario.armies[0], { ...scenario.armies[1], general: "Varro" }], units: units.map((u) => (u.name === "Legion 3" ? { ...u, men: 60, group: "gone" } : u)) }) as unknown as Scenario;
+  const guarded = { ...scenario, groups, goal: { holds: 1, until: 300 }, armies: [scenario.armies[0], { ...scenario.armies[1], general: "Varro" }], units: units.map((u) => (u.name === "Legion 3" ? { ...u, men: 60, group: "gone" } : u)) } as unknown as Scenario;
   const r = battle(0, [[0, 2, "rear", 60, 70], [1, 4, "front", 100, 130]], [happen(70, "break", 2), happen(130, "break", 4)]);
-  const fell = (s: Scenario) => moments(s, r).some((m) => /Varro fell/.test(String(tell(s, m).then)));
-  assert.deepEqual([fell(guarded()), fell(guarded(true))], [true, false]);
+  assert.ok(moments(guarded, r).some((m) => /Varro fell/.test(String(tell(guarded, m).then))));
 });
 
 test("whoever a unit fought is named although he looked to another enemy as it broke", () => {

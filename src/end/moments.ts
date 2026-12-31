@@ -69,8 +69,8 @@ export function moments(scenario: Scenario, recording: Recording): Moment[] {
   const beaten = (side: Side) => outcome.winner === null || side !== outcome.winner;
   const men = (list: Unit[]) => list.reduce((n, u) => n + (KINDS[u.kind].counts ? u.men : 0), 0);
   const army = (side: Side) => men(units.filter((u) => u.side === side));
-  /** Without its general an army gives up sooner, unless it has sworn to fight to the last. The unit he rode with counts for the men who then need not be broken. */
-  const led = (u: number) => leads(scenario, u) && !(scenario.goal?.last && units[u].side === scenario.goal.holds);
+  /** Without its general an army gives up sooner. The unit he rode with counts for the men who then need not be broken. */
+  const led = (u: number) => leads(scenario, u);
   const weight = (list: number[]) => list.reduce((n, u) => n + units[u].men * share(units[u]) + (led(u) ? (RULES.armyBreaks - RULES.leaderless) * army(units[u].side) : 0), 0);
 
   const end = recording.frames[Math.round(outcome.time / recording.step)] ?? recording.frames.at(-1)!;

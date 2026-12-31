@@ -41,8 +41,8 @@ function giveUp(war: Battle) {
     }
     return all ? gone / all : 1;
   });
-  // An army whose general's own unit has broken gives up sooner, unless it has sworn to fight to the last.
-  const fallen = war.sides.map((side, of) => !(war.scenario.goal?.last && of === war.scenario.goal.holds) && side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
+  // An army whose general's own unit has broken gives up sooner.
+  const fallen = war.sides.map((side) => side.some((i) => war.bodies[i].because === "broken" && war.generals.has(war.bodies[i].unit.id)));
   const bears = fallen.map((gone) => (gone ? RULES.leaderless : RULES.armyBreaks));
   // While about as many of its men still stand as of the enemy's it does not give up.
   const left = standing(war);
