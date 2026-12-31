@@ -103,7 +103,7 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
   const near = (from: number, to: number, x: number, y: number, take: Scene["take"], told: Tiding[] = [], distance = 9): Scene => scene(from, to, NEAR, { x, y, distance }, take, told);
   /** The ground on which men break: they run, and whoever drove them stands there. */
   const wake = (i: number, at: number) => (t: number): Aim => {
-    const was = unit(at, i), u = unit(Math.min(t, at + 10), i), front = was.depth / 2, k = rec.roster.kinds[cards[i].kind].mounted ? 0.6 : 0.25;
+    const { mounted } = rec.roster.kinds[cards[i].kind], was = unit(at, i), u = unit(Math.min(t, at + (mounted ? 25 : 10)), i), front = was.depth / 2, k = mounted ? 0.8 : 0.25;
     return { x: lerp(was.x + Math.sin(was.facing) * front, u.x, k), y: lerp(was.y + Math.cos(was.facing) * front, u.y, k), across: clamp(was.width, 90, 140) };
   };
 

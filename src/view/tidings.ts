@@ -205,16 +205,17 @@ export function tidings({ armies, units, groups = {}, scale }: Scenario, course:
     if (!rec.roster.kinds[cards[d.first].kind].drives || divisions.some((o, k) => o.side === d.side && o.name === d.name && told.has(`charge ${k}`))) return;
     /** How far a unit has come towards where the other army drew up. */
     const along = ({ x, y }: { x: number; y: number }): number => ((x * (theirs.x - mine.x) + y * (theirs.y - mine.y)) / apart) * (d.side === 0 ? 1 : -1);
+    // told when they are closest between two bodies of foot
+    let best: { s: number; unit: number; by: number } | undefined, least = Infinity;
     for (let s = 0; s < rec.units.length; s++) {
       const row = rec.units[s], lines = row.filter((u) => cards[u.unit].side !== d.side && foot(u.unit) && u.standing && !u.broken);
-      const through = row.slice(d.first, d.first + d.units).filter((u) => u.standing && !u.broken).flatMap((u) => {
-        const [one, other] = lines.toSorted((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y));
-        return other && along(u) > along(one) && along(u) > along(other) ? [{ u, by: divisions[cards[one.unit].division] }] : [];
-      })[0];
-      if (!through) continue;
-      add(s, "beasts", [through.u.unit], BEASTS, `${named(d)} ${verb(d.name, "run")} through the lanes between ${named(through.by)}`);
-      return;
+      for (const u of row.slice(d.first, d.first + d.units)) {
+        const [one, other] = lines.map((o) => ({ o, far: Math.hypot(o.x - u.x, o.y - u.y) })).sort((a, b) => a.far - b.far);
+        if (!other || !u.standing || u.broken || along(u) < along(one.o) || along(u) < along(other.o) || one.far + other.far >= least) continue;
+        (least = one.far + other.far), (best = { s, unit: u.unit, by: one.o.unit });
+      }
     }
+    if (best) add(best.s, "beasts", [best.unit, best.by], BEASTS, `${named(d)} ${verb(d.name, "run")} through the lanes between ${named(divisions[cards[best.by].division])}`);
   });
   // the greatest blow of all: men who went round an army and fall on its foot from behind
   for (const side of [0, 1]) for (let k = Math.ceil(began / K / course.step); k < course.frames.length; k++) {

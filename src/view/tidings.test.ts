@@ -25,12 +25,12 @@ const newsOf = async (battle: Scenario): Promise<string[]> => {
 };
 
 test("beasts that strike nobody are told of as they run through the lanes left for them", async () => {
-  assert.ok((await newsOf(zama)).includes("The elephants run through the lanes between the legions"));
+  assert.ok((await newsOf(zama)).includes("Carthage's elephants run through the lanes between Rome's legions"));
   assert.ok(!(await newsOf(hydaspes)).some((words) => words.includes("lanes")));
 });
 
 test("a body of which some still stand is not said to have broken", async () => {
-  assert.ok((await newsOf(cannae)).includes("Most of the right legions have broken"));
+  assert.ok((await newsOf(cannae)).includes("Most of Rome's right legions have broken"));
 });
 
 test("an army with the enemy all round it is said to be surrounded, and one struck only in the flank is not", async () => {

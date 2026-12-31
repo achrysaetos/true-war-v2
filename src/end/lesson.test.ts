@@ -9,6 +9,6 @@ test("a defeat is shown what the commander's own plan did with men who were else
   const { scenario, trials } = await trialsOf("alesia");
   const [his, mine] = [scenario.armies[0].plan, trials.find((t) => t.name === "The horse stays where it is")!.plan].map((plan) => simulate(scenario, [plan, scenario.armies[1].plan]));
   const moment = lessonOf(scenario, his, mine)!;
-  assert.deepEqual([...new Set(astray(moment, his, mine).map((u) => nameOf(scenario, u)))], ["Caesar's horse"]);
+  assert.deepEqual([...new Set(astray(moment, his, mine).map((u) => nameOf(scenario, u)))], ["Caesar's cavalry"]);
   assert.equal(lessonOf(scenario, his, his), undefined);
 });
