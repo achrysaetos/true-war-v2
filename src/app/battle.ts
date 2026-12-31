@@ -31,6 +31,8 @@ export interface Match {
   back?: Onward;
   /** Further ways on from the ending of a plan fought without new orders, each a button beside "Change the plan". */
   onward?: (plan: Plan, recording: Recording) => Onward[];
+  /** Where a win leads, however it was won. */
+  next?: () => { label: string; why?: string; address: string } | undefined;
   /** Said at the ending about this plan. */
   note?: (plan: Plan, recording: Recording) => string;
   /** What an ending means beyond this battle, said after how it is measured. `turned` when new orders were given in the middle of it. */
@@ -64,7 +66,7 @@ const HURRY = 3;
 const isPhone = () => handheld({ x: innerWidth, y: innerHeight });
 
 /** One battle from its plan to its ending and back, until it is disposed of. */
-export async function openBattle({ scenario: given, keep: name, opening, back: away, onward, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
+export async function openBattle({ scenario: given, keep: name, opening, back: away, onward, next, note, stake, rules = { simulate, plain }, begin, seal }: Match): Promise<Page> {
   const [ours, theirs] = given.armies;
   const scenario: Scenario = { ...given, armies: [{ ...ours, plan: rules.plain(ours.plan, given) }, theirs] };
   const fight = ({ plan, turns }: Orders) => rules.simulate(scenario, [plan, scenario.armies[1].plan], turns);
@@ -111,6 +113,21 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
   let own: Recording | undefined;
   const isOwn = (plan: Plan) => JSON.stringify(plan) === JSON.stringify(owned);
   const measured = ({ plan, turns }: Attempt, recording: Recording) => measure(scenario, recording, (own ??= !turns.length && isOwn(plan) ? recording : fight({ plan: owned, turns: [] })), !turns.length && isOwn(plan), opening ?? `${general}'s own plan`);
+  /** How the plan the player started from won, for whoever lost with another. */
+  const lesson = ({ plan, turns }: Attempt, recording: Recording) => {
+    if (recording.outcome.winner === 0 || (!turns.length && isOwn(plan))) return undefined;
+    const won = (own ??= fight({ plan: owned, turns: [] }));
+    if (won.outcome.winner !== 0) return undefined;
+    return {
+      recording: won,
+      whose: opening ?? `${general}'s own plan`,
+      watch: (time: number) => {
+        const attempt = attempts.fight(owned, []);
+        known.set(attempt, won);
+        watching(attempt, time, false, false);
+      },
+    };
+  };
   /** Takes the present screen's own marks away. */
   let clear: () => void = () => {};
   /** What runs on every picture until the next screen takes over. */
@@ -314,6 +331,7 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
     // The first try came from no other, so it is laid beside the newest.
     const from = attempts.all[stem(attempts.all, at)?.from ?? -1];
     const last = from?.seen ? from : attempts.all.findLast((a) => a !== attempt && a.seen);
+    const then = recording.outcome.winner === 0 ? next?.() : undefined;
     page.replaceChildren();
     const shown = createEnding(page, field, scenario, recording, {
       plan: () => back(attempt),
@@ -323,8 +341,12 @@ export async function openBattle({ scenario: given, keep: name, opening, back: a
       // Rules of an older day may know nothing of new orders.
       ...(!rules.file && { branch: (time: number) => branching(attempt, time) }),
       ...(last && { compare: () => comparing(attempt, last) }),
-      // They speak of a plan alone, and with new orders in the middle it was another battle.
-      ...(!attempt.turns.length && { onward: seal ? [{ label: seal.label, go: () => seal.go(attempt.plan) }] : onward?.(attempt.plan, recording) }),
+      ...(!note && { lesson: lesson(attempt, recording) }),
+      onward: [
+        ...(then ? [{ ...then, go: () => void (location.hash = then.address), main: true }] : []),
+        // They speak of a plan alone, and with new orders in the middle it was another battle.
+        ...(attempt.turns.length ? [] : seal ? [{ label: seal.label, go: () => seal.go(attempt.plan) }] : onward?.(attempt.plan, recording) ?? []),
+      ],
       note: note ? (attempt.turns.length ? undefined : note(attempt.plan, recording)) : [measured(attempt, recording), stake?.(recording, !!attempt.turns.length)].filter(Boolean).join(" "),
     });
     clear = () => shown.dispose();
