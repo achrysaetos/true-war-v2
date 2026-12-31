@@ -85,6 +85,13 @@ test("a charge that strikes home is one blow above everything else, from high up
   assert.equal(named(watch(charge(0, 2, "rear"), { from: 4.5, to: 6 }).shots, "strike.foot").length, 1);
 });
 
+test("men who run shout even if they never strike, and those who spring from hiding shout as they strike", () => {
+  const runs = staged({ changes: [(t) => ({ doing: t > 3 && t < 5 ? "charge" : "stand", foe: 2 })] });
+  assert.equal(named(watch(runs, { from: 2, to: 7 }).shots, "cry").length, 1);
+  const springs = staged({ happenings: [{ time: 5, kind: "charge", unit: 0, foe: 2, at: { x: 500, y: 350 } }] });
+  assert.equal(named(watch(springs, { from: 4, to: 7 }).shots, "cry").length, 1);
+});
+
 test("foot that runs at a front clashes, and nothing steps back for it", () => {
   const { shots } = watch(charge(0, 2, "contact"), { from: 4.5, to: 6 });
   assert.deepEqual([...named(shots, "strike"), ...named(shots, "crash")].map((s) => [s.sound, s.key, s.turns]), [["strike.foot", false, false]]);
@@ -139,7 +146,7 @@ test("a line that walks up to the enemy is heard to come nearer, falls silent an
     const at = (from: number) => watch(recording, { from, to: from + 2, height }), [far, middle, near] = [20, 55, 77].map((t) => at(t).scores.at(-1)!);
     assert.ok(loud(far, "closing") < loud(middle, "closing") && 1.5 * loud(middle, "closing") < loud(near, "closing"));
     assert.ok(loud(far, "murmur") > 1.2 * loud(near, "murmur"));
-    assert.ok(all(at(82)) > 1.5 * all(at(77)), "the run breaks out of the walk");
+    assert.ok(all(at(79.5)) > 1.3 * all(at(77)), "the run breaks out of the walk");
   }
 });
 

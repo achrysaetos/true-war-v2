@@ -184,35 +184,52 @@ export const pencilTick = (at: Vec): Cue => ({ sound: "pencilTick", voice: "smal
 
 /** Seconds within which the same thing told again of a unit is not news. A unit in a long fight meets one enemy after another, and a crash for each would drown the moments that matter. */
 const NEWS: Partial<Record<Happening["kind"], number>> = { contact: 20, charge: 8, flank: 10, rear: 10 };
-/** A charge is told when it strikes home, but men shout as they start to run. This is the longest run they shout for. */
-const RUN = 4;
+/** Seconds within which a unit that runs again has not stopped shouting. */
+const AGAIN = 8;
 /** Seconds within which two units that meet do so in one blow. */
 const AT_ONCE = 1;
 
 /** What still is news once the battle is decided. Nobody is struck any more, though the winners run into the beaten. */
 const AFTERWARDS: readonly Happening["kind"][] = ["break", "destroyed", "general"];
 
+/** Where units start to run at the enemy. The rules tell of a charge when it strikes home, and of one that is met or turns away not at all, but men shout as they start to run. */
+function runs({ frames, step }: Recording): Told[] {
+  return frames[0].flatMap((_, unit) => {
+    let last = -Infinity;
+    return frames.flatMap((states, f): Told[] => {
+      const { doing, foe, at } = states[unit];
+      if (doing !== "charge") return [];
+      const time = f * step, fresh = time - last > AGAIN;
+      last = time;
+      return fresh ? [{ kind: "run", time, unit, foe, at }] : [];
+    });
+  });
+}
+
 /** What there is to hear, in order. Two units that meet both tell of it, and a charge may be told again while it presses on. */
-export function heardOnce({ happenings, frames, step, outcome }: Recording): Told[] {
-  const told = new Map<string, number>(), since = (h: Happening, unit: number) => h.time - (told.get(`${h.kind} ${unit}`) ?? -Infinity), pair = (h: Happening) => `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`;
+export function heardOnce(recording: Recording): Told[] {
+  const { happenings, frames, step, outcome } = recording;
+  const news = new Map<string, number>(), since = (h: Happening, unit: number) => h.time - (news.get(`${h.kind} ${unit}`) ?? -Infinity), pair = (h: Happening) => `${Math.min(h.unit, h.foe)} ${Math.max(h.unit, h.foe)}`;
   const fresh = [...happenings].sort((a, b) => a.time - b.time).filter((h) => {
     if (h.time > outcome.time && !AFTERWARDS.includes(h.kind)) return false;
     const again = NEWS[h.kind];
     if (again === undefined) return true;
-    const of = h.kind === "charge" ? [h.unit] : h.kind === "contact" ? [h.unit, h.foe] : [h.foe], news = of.some((unit) => since(h, unit) > again);
-    for (const unit of of) told.set(`${h.kind} ${unit}`, h.time);
-    return news;
+    const of = h.kind === "charge" ? [h.unit] : h.kind === "contact" ? [h.unit, h.foe] : [h.foe], heard = of.some((unit) => since(h, unit) > again);
+    for (const unit of of) news.set(`${h.kind} ${unit}`, h.time);
+    return heard;
   });
   const charges = fresh.filter((h) => h.kind === "charge");
   /** The rules tell of one blow twice: that a charge struck, and where it did. */
   const part = (h: Happening, c: Happening) => (h.kind === "contact" || h.kind === "flank" || h.kind === "rear") && Math.abs(h.time - c.time) < AT_ONCE && pair(h) === pair(c);
-  return fresh.filter((h) => !charges.some((c) => part(h, c))).flatMap((h): Told[] => {
+  const started = runs(recording);
+  const told = fresh.filter((h) => !charges.some((c) => part(h, c))).flatMap((h): Told[] => {
     if (h.kind !== "charge") return [h];
+    const blow = { ...h, turned: happenings.some((o) => part(o, h) && o.kind !== "contact" && o.unit === h.unit) };
+    // men who spring from hiding strike without a run
     const struck = Math.min(frames.length - 1, Math.round(h.time / step));
-    let start = struck;
-    while (start > 0 && (struck - start) * step < RUN && frames[start - 1][h.unit].doing === "charge") start--;
-    return [{ ...h, kind: "run", time: h.time - (struck - start) * step }, { ...h, turned: happenings.some((o) => part(o, h) && o.kind !== "contact" && o.unit === h.unit) }];
-  }).sort((a, b) => a.time - b.time);
+    return frames.slice(Math.max(0, struck - 2), struck + 1).some((f) => f[h.unit].doing === "charge") ? [blow] : [{ ...h, kind: "run" }, blow];
+  });
+  return [...started.filter((r) => r.time <= outcome.time), ...told].sort((a, b) => a.time - b.time);
 }
 
 const LOOPS: readonly LoopName[] = ["march", "roarMine", "roarTheirs", "clashFar", "clashNear", "alarm", "rout", "murmur"];
