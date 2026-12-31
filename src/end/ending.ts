@@ -5,7 +5,7 @@ import { corners } from "../shared/formation.ts";
 import { handheld } from "../shared/handheld.ts";
 import type { FieldView, Part, Recording, Scenario, Side, Vec } from "../shared/types.ts";
 import { astray, lessonOf, standing } from "./lesson.ts";
-import { lostBy } from "./measure.ts";
+import { chased, lostBy } from "./measure.ts";
 import { type Moment, moments, nameOf, tell } from "./moments.ts";
 import { spoken } from "./spoken.ts";
 
@@ -90,7 +90,8 @@ export function createEnding(host: HTMLElement, field: FieldView, scenario: Scen
   box.innerHTML = `<svg class="marks" aria-hidden="true"></svg><div class="words"><header><h1></h1><p></p></header><footer><div class="told"><ol></ol><div class="here"><button class="again">Watch this moment</button><button class="branch">New orders from here</button></div></div><div class="ways"><button class="beside">Compare with the last try</button><button class="main">Change the plan</button></div></footer></div>`;
   const find = <E extends Element>(what: string) => box.querySelector<E>(what)!;
   find("h1").textContent = `${winner === null ? "No victor" : winner === 0 ? "Victory" : "Defeat"} at ${scenario.title.replace(/^The /, "the ")}`;
-  find("p").textContent = `${fellFirst(why)} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.`;
+  const fled = chased(scenario, recording);
+  find("p").textContent = `${fellFirst(why)} ${armies[0].name} lost about ${count(0)} men, ${armies[1].name} ${count(1)}.${fled ? ` ${armies[1 - winner!].name} lost ${fled.toLocaleString("en")} of these in flight.` : ""}`;
   if (ways.note) find("header").append(element("p", { className: "note", textContent: ways.note }));
   const plan = find<HTMLButtonElement>(".main");
   plan.onclick = ways.plan;
