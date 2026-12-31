@@ -5,10 +5,10 @@ import type { Ground } from "../shared/types.ts";
 import type { Page } from "./battle.ts";
 import { element, find } from "./dom.ts";
 import { doors, placeAt } from "./ways.ts";
-import { newcomer, winAt } from "./won.ts";
+import { begun, newcomer, winAt } from "./won.ts";
 
 let open: (Page & { over?: string; part?: Ground }) | null = null;
-const atlas = new Atlas(battles, doors, (address) => (location.hash = address), { newcomer, winAt: (address) => winAt(address.replace("/", "-")) });
+const atlas = new Atlas(battles, doors, (address) => (location.hash = address), { newcomer, winAt: (address) => winAt(address.replace("/", "-")), begun: (address) => begun(address.replace("/", "-")) });
 /** What a screen writes over the field. */
 const marks = [find("page"), find("plan")];
 
@@ -19,7 +19,9 @@ async function show() {
   const sheet = !wanted || "leaf" in wanted;
   let country = "";
   if (sheet) atlas.lay(wanted?.leaf((id) => atlas.turn((country = id))) ?? null);
-  if (sheet && open) {
+  // From one battlefield to another the way leads over the map.
+  const leaves = sheet || (!!open?.over && !!wanted.over && open.over !== wanted.over);
+  if (leaves && open) {
     open.sound(false);
     for (const m of marks) m.hidden = true;
     if (open.over) await atlas.rise(open.over, open.part);

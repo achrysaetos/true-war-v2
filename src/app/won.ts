@@ -24,6 +24,15 @@ export function win(name: string, how: Win) {
   }
 }
 
+/** Whether plans are kept under this name. */
+export function begun(name: string): boolean {
+  try {
+    return localStorage.getItem(`plan-${name}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Nobody has fought here yet. */
 export function newcomer(): boolean {
   try {
