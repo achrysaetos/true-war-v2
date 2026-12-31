@@ -1,6 +1,6 @@
 import "./atlas.css";
 import { addressOf } from "../shared/led.ts";
-import type { Ground, Scenario } from "../shared/types.ts";
+import type { Ground, Scenario, Side } from "../shared/types.ts";
 import { begins, drawnUp } from "../view/closer.ts";
 import { h } from "./dom.ts";
 import { between, lens, metres, project, smooth, type Lens, type View } from "./globe.ts";
@@ -53,6 +53,8 @@ export interface Progress {
   newcomer(): boolean;
   /** Won with the plan the commander left, or with one of the player's own. */
   winAt(address: string): "given" | "drawn" | undefined;
+  /** Whether the general beaten there has come back with a plan that is not beaten yet. */
+  isBack(address: string): boolean;
 }
 
 /** Something else than a battle that lies on the atlas: what is written, and the battles whose fields can be picked for it. */
@@ -240,6 +242,8 @@ export class Atlas {
   /** What there is to say of the player at a battle: where to begin, or what he has won. */
   private told(p: Site): string {
     const { armies } = p.scenario, wins = this.wins(p);
+    const back = armies.findIndex((_, enemy) => wins[1 - enemy] && this.record.isBack(addressOf(p.scenario, (1 - enemy) as Side)));
+    if (back >= 0) return `You have beaten ${armies[back].general}, and he is back with another plan.`;
     if (wins[0] && wins[1]) return "You have won this battle from both sides.";
     const side = wins.findIndex(Boolean);
     if (side < 0) return p === this.sites[0] && this.record.newcomer() ? "New here? Begin with this one." : "";
