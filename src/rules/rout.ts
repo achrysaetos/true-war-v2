@@ -118,7 +118,10 @@ export function flee(war: Battle, b: Body) {
     const foe = war.bodies[j];
     if (foe.fled >= 0) continue;
     const g = gapTo(foe, b.x, b.y);
-    if (g < RULES.cutDown.within) cut = Math.max(cut, foe.kind.mounted ? RULES.cutDown.horse : RULES.cutDown.foot);
+    if (g < RULES.cutDown.within) {
+      const each = foe.kind.mounted ? RULES.cutDown.horse : RULES.cutDown.foot;
+      cut = war.chase ? Math.min(RULES.chase.most, cut + (each * foe.men) / b.unit.men) : Math.max(cut, each);
+    }
     if (g < 50) {
       const far = length(b.x - foe.x, b.y - foe.y) || 1;
       const k = (1.2 * (50 - g)) / 50 / far;
@@ -135,12 +138,12 @@ export function flee(war: Battle, b: Body) {
   b.rate = 3;
   b.vx = x * b.kind.speed * RULES.flight;
   b.vy = y * b.kind.speed * RULES.flight;
-  if (war.over < 0) b.men *= 1 - cut * TICK;
+  if (war.over < 0 || (war.chase && b.unit.side !== war.winner)) b.men *= 1 - cut * TICK;
   b.fled += TICK;
   b.foe = -1;
   const { width, height } = war.scenario.ground;
   if (length(b.x - b.got.x, b.y - b.got.y) > RULES.caught.metres) b.got = { x: b.x, y: b.y, time: b.fled };
-  if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20 || b.fled - b.got.time > RULES.caught.seconds) b.doing = "gone";
+  if (b.x < -20 || b.y < -20 || b.x > width + 20 || b.y > height + 20 || (!war.chase && b.fled - b.got.time > RULES.caught.seconds)) b.doing = "gone";
 }
 
 /** How many enemies stand on the straight way from a unit to a place. */

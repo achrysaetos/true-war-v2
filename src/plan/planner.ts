@@ -18,6 +18,8 @@ const REST = 1.6;
 
 /** Milliseconds a finger rests before it does what the right button does. */
 const REST_FINGER = 420;
+/** Milliseconds after which a hand that draws has come to rest. */
+const RESTS = 180;
 /** A Mac makes a click with Control held a right click, but tells the page of the left button. */
 const MAC = /Mac/.test(navigator.platform);
 const BACKWARDS = "They hold until struck, then give ground to here.";
@@ -56,6 +58,9 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   let resting: ReturnType<typeof setTimeout> | undefined;
   let since = performance.now();
   let told = sheet.orders;
+  /** When the hand last moved while it drew, and whether it still counts as moving. */
+  let moved = 0;
+  let moving = false;
 
   /** Who acts together with this unit: name, number, kind and leader. */
   const who = (id: string): Name => {
@@ -78,6 +83,7 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
   };
   /** Who ends their way before they get where their arrow leads. */
   const met = (id: string, after = ""): (string | Name)[] | undefined => {
+    if (moving) return undefined;
     const piece = hand.pieces(sheet.orders).find((p) => p.units.includes(id))!;
     const guide = hand.guide(piece);
     const move = foresight?.moves.find((m) => m.id === guide);
@@ -152,13 +158,12 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const grip = grab!.grip;
     return (grip.on === "arrow" || grip.on === "body" && hand.moves(grip.unit)) && grab!.way.length > 1;
   };
-  /** While an arrow is drawn, the map shows where everyone will be by the time that line gets there. */
+  /** While an arrow is drawn, the map shows where everyone else will be when those men could get to its end. */
   const arrival = () => {
     const { grip } = grab!;
     const unit = grip.on === "front" ? sheet.picked.find((id) => sheet.orders[id].end) : marching() && "unit" in grip ? grip.unit : undefined;
     if (!unit || !sheet.orders[unit].path.length) return foresight!.from;
-    const guide = hand.guide(hand.pieces(sheet.orders).find((p) => p.units.includes(unit))!);
-    return foresight!.moves.find((m) => m.id === guide)!.arrives;
+    return foresight!.from + hand.marches(sheet.orders[hand.guide(hand.pieces(sheet.orders).find((p) => p.units.includes(unit))!)]);
   };
   const tell = () => {
     hint.replaceChildren(...words().flatMap((word) => {
@@ -266,6 +271,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     const start = grab.way[0];
     if (grab.way.length === 1 && Math.hypot(p.x - start.x, p.y - start.y) < 4 * hand.metres) return;
     grab.way.push(p);
+    moved = performance.now();
+    moving = true;
     sheet = hand.drag(grab.from, grab.grip, grab.way);
     tell();
   };
@@ -353,6 +360,10 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
       change(Object.values(told));
     }
     if (!recording || !foresight) return;
+    if (moving && (!grab || now - moved > RESTS)) {
+      moving = false;
+      tell();
+    }
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.round(n * devicePixelRatio));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
     measure();
@@ -364,7 +375,8 @@ export const createPlanner: CreatePlanner = (host, field, scenario, plan, change
     ink.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     pencil.draw({
-      sheet, hover, held: grab?.grip, recording, foresight, first: midway && first,
+      sheet, hover, held: grab?.grip, recording, foresight,
+      shown: grab ? Math.min(1, Math.max(0, now - moved - RESTS) / 250) : 1, first: midway && first,
       front: grab?.grip.on === "front" && sheet.picked.length ? [grab.way[0], grab.way.at(-1)!] : undefined,
       box: grab?.grip.on === "ground" && grab.way.length > 1 ? [grab.way[0], grab.way.at(-1)!] : undefined,
       seconds: grab ? arrival() : Math.min(1, (((now - since) / 1000) % (LOOP + REST)) / LOOP) * (foresight.until - foresight.from) + foresight.from,

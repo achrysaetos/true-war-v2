@@ -51,6 +51,7 @@ export function why(scenario: Scenario, plan: Plan, i: number, state: UnitState)
       : side === 0 ? "You drew no arrow for it, so it holds its place" : "Holding its place, as ordered";
     return `${waits}${state.foe >= 0 ? `, ready for ${foe}` : ""}.`;
   }
+  if (state.because === "over" && state.doing === "pursue") return `The battle is won, and it goes after ${foe}.`;
   if (state.because === "gives" && state.doing === "stand") return `Waiting for the enemy. Then it gives ground slowly, ${ordered}.`;
   if (state.because === "faces" && state.doing === "march") return `Turning to meet ${foe}, who is coming at it.`;
   if (state.because === "path" && state.doing === "shoot") return `Stopped on its way to shoot at ${foe}.`;

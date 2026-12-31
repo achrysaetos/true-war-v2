@@ -35,6 +35,8 @@ export class Battle {
   fixed = [0, 0];
   over = -1;
   winner: Side | null = null;
+  /** Whether the beaten army ran, so that the winners go after it. */
+  chase = false;
   ending = "";
   happenings: Happening[] = [];
   /** When unit a last struck unit b on each side, at a * n + b. */

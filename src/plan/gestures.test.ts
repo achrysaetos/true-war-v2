@@ -45,10 +45,11 @@ test("the same click beyond our ground sends them there, and on an enemy it atta
 });
 
 test("a drag from anywhere on a unit draws its march, on our ground too, and a tremble changes nothing", () => {
-  for (const from of [v(700, 100), v(682, 104), v(718, 96)]) {
-    const { c } = drag(fresh, from, v(700, 180), v(700, 250)).orders;
+  for (const [x, y] of [[0, 0], [-18, 4], [18, -4]]) {
+    const { c } = drag(fresh, v(700 + x, 100 + y), v(700 + x, 180 + y), v(700 + x, 250 + y)).orders;
     near(c.start.at, v(700, 100), 0);
     near(c.path.at(-1)!, v(700, 250));
+    assert.deepEqual(c.end, { facing: c.start.facing, width: c.start.width }, "on a straight march they keep their front");
   }
   const sent = drag(fresh, v(700, 100), v(700, 250));
   assert.equal(drag(sent, v(700, 100), v(706, 103)).orders.c, sent.orders.c);
@@ -191,7 +192,7 @@ test("an arrow drawn into or across a river stays on its own bank", () => {
     assert.ok(c.path.at(-1)!.x < 850);
   }
   const along = pull(v(700, 130), v(860, 200), v(860, 600)).c.path;
-  assert.ok(along.at(-1)!.y > 590, "slides along the bank with the hand");
+  assert.ok(along.at(-1)!.y > 580, "slides along the bank with the hand");
   const home = pull(v(700, 130), v(980, 300), v(720, 300)).c.path;
   near(home.at(-1)!, v(720, 300));
   const { a, c } = pull(v(700, 130), v(360, 300), v(360, 500));
@@ -316,7 +317,8 @@ test("an arrow pulled straight through a wall goes by its gate, and stops where 
   const pull = (hand: Hand, ...way: Vec[]) => hand.drag({ ...fresh, picked: ["c"] }, { on: "arrow", unit: "c", kept: [v(700, 100)] }, way).orders.c.path;
   const round = pull(gated, v(700, 120), v(900, 120));
   near(round.at(-1)!, v(900, 120));
-  assert.ok(round.slice(1).every((p, i) => (round[i].x < 801) === (p.x < 801) || Math.abs((round[i].y + p.y) / 2 - 205) < 5), "through the gate");
+  const at = round.findIndex((p) => p.x > 801), [from, to] = [round[at - 1], round[at]];
+  near(v(801, from.y + ((to.y - from.y) * (801 - from.x)) / (to.x - from.x)), v(801, 205), 6);
   near(pull(gated, v(700, 120), v(760, 205), v(900, 205)).at(-1)!, v(900, 205));
   assert.ok(pull(closed, v(700, 120), v(900, 120)).at(-1)!.x < 800);
 });

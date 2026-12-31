@@ -64,6 +64,8 @@ export interface Body {
   hunts: boolean;
   /** Seconds it has stood at the end of its arrow with nothing to do but watch a friend fight. */
   watches: number;
+  /** It walks along its arrow with the front drawn for the end of it. Null until it sets out. */
+  level: boolean | null;
   /** Metres run since it last fought or stood. */
   run: number;
   /** Its charge landed at this tick. */
@@ -187,7 +189,7 @@ export function muster(unit: Unit, order: Order): Body {
     unit, kind, quality, armour, shield, screen, x: at.x, y: at.y, fx, fy, halfWidth: 0, full: width, halfDepth: 0, round: 0,
     men: unit.men, health: tidy(fresh * (unit.fresh ?? 1)), fresh,
     order, came: at, route: order.path, next: 0,
-    gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false,
+    gives: givesWay(order, { x: at.x, y: at.y, fx, fy }), struck: false, forms: false, level: null,
     post: { x: at.x, y: at.y, fx, fy },
     missiles: kind.missile?.lasts ?? 0, filled: 0, mate: -1, recast: null, stays: 0, alone: 0, chose: -Infinity, thinks: 0, nears: false, rounds: false, hunts: false, watches: 0, run: 0, landed: false, stuck: 0, via: null, looks: 0, exit: null, got: { x: 0, y: 0, time: 0 },
     doing: "stand", because: "hold", foe: -1, prey: -1, quarry: -1, face: 0, since: 0, behind: -1, fled: -1, yields: Infinity, wavered: false, ragged: 0, hidden: false, ways: null, formed: false, surprise: 0, done: false, cornered: false, left: false,

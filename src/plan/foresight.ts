@@ -1,6 +1,9 @@
-import type { Cause, Recording, Scenario, Side, Vec } from "../shared/types.ts";
+import type { Cause, Recording, Scenario, Side, UnitState, Vec } from "../shared/types.ts";
 
-/** What a unit does by its order, or because the enemy comes to it. Whatever else it does belongs to the battle, not to its opening. */
+/**
+ * What a unit does by its order, or because the enemy comes to it. Whatever else it does, and
+ * whatever it does once it has got where its arrow leads, belongs to the battle, not to its opening.
+ */
 const OPENING: ReadonlySet<Cause> = new Set(["hold", "path", "target", "meets", "faces", "strikes", "supports"]);
 
 /** One unit's way until it first meets an enemy or acts for itself. `unit` is its index in the scenario, `arrives` when it stops, `foe` the enemy who ends its way. */
@@ -10,13 +13,24 @@ export type Meeting = { at: Vec; seconds: number; units: string[]; shunned?: boo
 /** What the player is shown before the battle: every opening move, but not how the fights end. */
 export type Foresight = { moves: Move[]; meetings: Meeting[]; from: number; until: number };
 
+/** When a unit no longer does what it was told, nor goes for an enemy on its way there, and what it does then. */
+const leaving = ({ frames, step, happenings }: Recording, unit: number, from: number): { seconds: number; state?: UnitState } => {
+  const arrives = happenings.find((h) => h.kind === "arrive" && h.unit === unit && h.time > from)?.time ?? Infinity;
+  const at = frames.findIndex((frame, i) => {
+    const { because } = frame[unit];
+    return i * step > from && !(i * step > arrives ? because === "hold" || because === "path" : OPENING.has(because));
+  });
+  return at < 0 ? { seconds: Infinity } : { seconds: at * step, state: frames[at][unit] };
+};
+
 export const foresee = (recording: Recording, scenario: Scenario, from = 0): Foresight => {
+  const left = scenario.units.map((_, unit) => leaving(recording, unit, from));
   const met = new Map<number, number>();
   const foes = new Map<number, Move["foe"]>();
   const meetings: Meeting[] = [];
   for (const h of recording.happenings) {
     if (h.time <= from || (h.kind !== "contact" && h.kind !== "flank" && h.kind !== "rear")) continue;
-    const fresh = [h.unit, h.foe].filter((u) => u >= 0 && !met.has(u));
+    const fresh = [h.unit, h.foe].filter((u) => u >= 0 && !met.has(u) && h.time <= left[u].seconds);
     for (const unit of fresh) {
       met.set(unit, h.time);
       const foe = scenario.units[unit === h.unit ? h.foe : h.unit];
@@ -24,14 +38,11 @@ export const foresee = (recording: Recording, scenario: Scenario, from = 0): For
     }
     if (fresh.length) meetings.push({ at: h.at, seconds: h.time, units: [h.unit, h.foe].flatMap((u) => scenario.units[u]?.id ?? []) });
   }
-  scenario.units.forEach((_, unit) => {
-    const leaves = recording.frames.findIndex((frame, i) => i * recording.step > from && !OPENING.has(frame[unit].because)) * recording.step;
-    if (leaves < 0 || leaves >= (met.get(unit) ?? Infinity)) return;
-    const { because, foe } = recording.frames[Math.round(leaves / recording.step)][unit];
-    if (because === "over") return;
-    met.set(unit, leaves);
-    foes.set(unit, because === "evades" && foe >= 0 ? { id: scenario.units[foe].id, shunned: true } : undefined);
-  });
+  for (const [unit, { seconds, state }] of left.entries()) {
+    if (!state || met.has(unit) || state.because === "over") continue;
+    met.set(unit, seconds);
+    foes.set(unit, state.because === "evades" && state.foe >= 0 ? { id: scenario.units[state.foe].id, shunned: true } : undefined);
+  }
   const end = (recording.frames.length - 1) * recording.step;
   const start = Math.round(from / recording.step);
   const beaten = recording.frames[start].map(({ doing }) => doing === "rout" || doing === "gone");

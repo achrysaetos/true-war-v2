@@ -45,6 +45,8 @@ const LEVEL = 5, PICK = 13;
 const HEARS = 5, EXULTS = 10;
 /** Metres that they come out of their places, to each side and, if they stand in front, ahead; and seconds they take for it. */
 const LOOSENS = 1.6, STEPS_OUT = 7, SLACKENS = 12;
+/** The cosine of the angle between a body's front and its way from which its men look along the way. */
+const ALONG = 0.7;
 /** Seconds for which a frightened man looks behind him, the share of such men who do when their unit is about to run, and metres a second above which they look where they go. */
 const GLANCE = 2.2, GLANCES = 0.5, WALKING = 1.2;
 /** Metres that riders who ride down a broken enemy leave their ranks, ahead and to each side. */
@@ -269,8 +271,10 @@ export class Drill {
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     const brisk = (company: number): number => (forming ? (t < b.formed + company * AFTER ? 0 : m.walk * BRISK) : run), there = this.ranks.march(b, s, ux, uy, brisk, t, this.dt);
+    // a line that walks to its side or back turns man by man and marches off, and fronts again where it halts
+    const files = s.doing === "march" && pace > 0.5 && Math.cos(s.facing) * ux + Math.sin(s.facing) * uy < ALONG * pace;
     // men whose company makes for another place in the unit look where they go
-    const looks = b.companies.map((c) => (Math.hypot(c.vx - ux, c.vy - uy) > 1 ? null : Math.PI / 2 - c.way)), astray = b.companies.map(() => 0);
+    const looks = b.companies.map((c) => (files || Math.hypot(c.vx - ux, c.vy - uy) > 1 ? null : Math.PI / 2 - c.way)), astray = b.companies.map(() => 0);
     let worst = 0;
     for (const i of b.living) {
       const company = this.men.in[i], { x: mx, y: my, vx, vy, spin } = b.companies[company];

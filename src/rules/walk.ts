@@ -18,7 +18,10 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
     const last = b.next === b.route.length - 1;
     const near = length(to.x - b.x, to.y - b.y);
     if (near > (last ? 1 : 4) && b.stuck < 3 && !(!last && beyond(b, to))) {
-      go(war, b, to.x, to.y, speed, turning);
+      b.level ??= isLevel(b);
+      const level = turning && !!b.level;
+      go(war, b, to.x, to.y, speed, turning && !level);
+      if (level) [b.wx, b.wy] = [cos(b.order.end!.facing), sin(b.order.end!.facing)];
       if (turning) fallIn(war, b);
       if (last) b.post = { x: to.x, y: to.y, fx: b.wx, fy: b.wy };
       return true;
@@ -38,6 +41,24 @@ export function follow(war: Battle, b: Body, speed: number, turning: boolean): b
     war.tell("arrive", war.bodies.indexOf(b), -1);
   }
   return false;
+}
+
+/** Whether a unit walks to its place with the front drawn for it, because its arrow has no bend and nothing stands in the way of the whole line. Otherwise it looks where it goes. */
+function isLevel(b: Body) {
+  const { end, start } = b.order;
+  if (!end) return false;
+  let walk = 0;
+  let to = start.at;
+  for (const p of b.route) [walk, to] = [walk + length(p.x - to.x, p.y - to.y), p];
+  const [dx, dy] = [to.x - start.at.x, to.y - start.at.y];
+  const far = length(dx, dy);
+  if (!far || walk >= RULES.straight * far) return false;
+  if (!b.ways) return true;
+  const [nx, ny] = [dx / far, dy / far];
+  const along = Math.abs(nx * cos(end.facing) + ny * sin(end.facing));
+  const half = Math.max(b.halfWidth, end.width / 2) * along + b.halfDepth * Math.sqrt(Math.max(0, 1 - along * along));
+  const side = (p: Vec, hand: number) => ({ x: p.x - ny * half * hand, y: p.y + nx * half * hand });
+  return [-1, 1].every((hand) => b.ways!.open(side(start.at, hand), side(to, hand))) && b.ways.open(side(to, -1), side(to, 1));
 }
 
 /** Behind a friend who walks the same way no slower it lets him go on ahead, or they would march in each other. */

@@ -91,7 +91,7 @@ function choose(war: Battle, i: number, b: Body) {
     return true;
   };
   if (b.fled >= 0) return flee(war, b);
-  if (war.over >= 0) return end(war, b, say);
+  if (war.over >= 0) return end(war, i, b, say);
   if (b.kind.refill && b.missiles <= 0 && refill(war, i, b, say)) return;
   if (goHome(war, b, say)) return;
   if (b.hidden && b.unit.ambush && !war.loose[b.unit.side]) return say("stand", "lurks");
@@ -121,10 +121,34 @@ function choose(war: Battle, i: number, b: Body) {
   hold(war, i, b, shot, say);
 }
 
-/** The battle is decided. Whoever is steady in the beaten army marches off in good order. The winners stay, and the picture lets their men cheer. */
-function end(war: Battle, b: Body, say: Say) {
+/** The battle is decided. Whoever is steady in the beaten army marches off in good order. The winners go after those who run, and
+ * whoever finds nobody in reach stays, while the picture lets his men cheer. */
+function end(war: Battle, i: number, b: Body, say: Say) {
+  if (war.chase && b.unit.side === war.winner) return giveChase(war, i, b, say);
   if (war.time < b.yields || b.kind.speed === 0) return say("stand", "over");
   return walkOff(war, b, say, "march", "over");
+}
+
+/** Keeps after one running enemy until he is out of reach or off the field, and leaves those whom others are after to them. */
+function giveChase(war: Battle, i: number, b: Body, say: Say) {
+  const { pace, seconds, halts } = RULES.chase;
+  if (!b.kind.attack || b.kind.once || (b.because === "over" && b.chased >= 0 && war.time >= b.chases)) return say("stand", "over");
+  const end = war.over + seconds;
+  const runs = (j: number) => war.bodies[j].doing === "rout" && gapTo(war.bodies[j], b.x, b.y) < b.kind.speed * pace * (end - war.time);
+  if (b.because !== "over" || b.chased < 0 || war.bodies[b.chased].doing !== "rout") {
+    [b.chased, b.chases] = [-1, end];
+    let least = Infinity;
+    for (const j of war.sides[1 - b.unit.side]) {
+      if (!runs(j)) continue;
+      const after = war.sides[b.unit.side].filter((k) => k !== i && war.before[k].doing === "pursue" && war.before[k].foe === j).length;
+      const cost = gapTo(war.bodies[j], b.x, b.y) + RULES.chase.shares * after;
+      if (cost < least - 1e-6 || (b.chased >= 0 && cost <= least + 1e-6 && war.nearer(b, j, b.chased))) [b.chased, least] = [j, cost];
+    }
+  } else if (!runs(b.chased)) b.chases = Math.min(b.chases, war.time + halts);
+  if (b.chased < 0) return say("stand", "over");
+  const foe = war.bodies[b.chased];
+  go(war, b, foe.x, foe.y, b.kind.speed * pace * Math.min(1, (b.chases - war.time) / halts));
+  return say("pursue", "over", b.chased);
 }
 
 /** Horse rides after the enemy it has broken for a few seconds, unless another strikes it. */
@@ -242,7 +266,8 @@ function giveGround(war: Battle, i: number, b: Body, steps: boolean, shot: numbe
 function goOn(war: Battle, i: number, b: Body, shot: number, say: Say) {
   // Horse shoots as it rides.
   if (b.kind.shy && !b.kind.mounted && shot >= 0) {
-    lookAt(b, war.bodies[shot]);
+    // Those who keep their front on the way do not swing round from one mark before it to the next.
+    if (!b.level || !inFront(b, war.bodies[shot])) lookAt(b, war.bodies[shot]);
     return say("shoot", "path", shot);
   }
   const ahead = b.kind.shy ? -1 : friendAhead(war, i, b);
