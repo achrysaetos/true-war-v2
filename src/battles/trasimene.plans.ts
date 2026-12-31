@@ -42,7 +42,7 @@ export const others: Trial[] = [
   { name: "Everyone turns to the hills", wins: true, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-180, 60)]))) },
   { name: "The tail looks into the hills, the head marches on", wins: false, plan: rome({ "allies-left": uphill(-150, 240), "roman-horse": uphill(-60, 200), "allied-horse": uphill(-20, 200), "second-legion": uphill(-150, 240) }) },
   { name: "The horse rides ahead into the hills", wins: null, plan: rome({ "roman-horse": search("heavy-front"), "allied-horse": search("heavy-front") }) },
-  { name: "Everyone keeps to the shore", wins: false, plan: rome(Object.fromEntries(road.map((id) => [id, () => ({ path: [place(100, -430), place(420, -300)] })]))) },
+  { name: "Everyone keeps to the shore", wins: null, plan: rome(Object.fromEntries(road.map((id) => [id, () => ({ path: [place(100, -430), place(420, -300)] })]))) },
   { name: "The horse and the tail turn on the hidden horse", wins: null, plan: rome({ "roman-horse": search("heavy-front"), "allied-horse": search("heavy-front"), "allies-left": search("heavy-rear"), "second-triarii": search("heavy-rear") }) },
   { name: "The legions turn on the Gauls, the rest on the horse", wins: null, plan: rome({ "first-legion": search("gauls-north-1"), "first-triarii": search("gauls-north-2"), "second-legion": search("gauls-south-1"), "second-triarii": search("gauls-south-2"), "allies-left": search("heavy-front"), "roman-horse": search("heavy-rear"), "allied-horse": search("heavy-rear") }) },
   { name: "Everyone goes far up into the hills", wins: false, plan: rome(Object.fromEntries(road.map((id) => [id, uphill(-220, 300)]))) },

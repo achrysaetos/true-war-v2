@@ -75,19 +75,19 @@ export const trasimene: Scenario = {
   date: "June 217 BC",
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
-  goal: { holds: 1, until: 250 },
+  goal: { holds: 1, until: 245 },
   other: { goal: { holds: 1, until: 375 }, plan: hunt },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
       story:
-        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before the fog lifts, 4:10 from now, or he slips away.",
+        "You are Hannibal. The consul Flaminius is marching after you along the lake at first light, and fog lies on the shore. Only your Libyans show themselves, on the hill ahead of him. Everyone else is hidden above the road, and comes down when the first of you begins to fight. Break him before the fog lifts, 4:05 from now, or he slips away.",
       strength: men(0), zone: { min: at(-590, -330), max: at(590, 380) }, plan: hannibal,
     },
     {
       name: "Rome", general: "Flaminius",
       story:
-        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 5:50 from now.",
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 6:15 from now.",
       strength: men(1), zone: { min: at(-590, -680), max: at(260, 380) }, plan: flaminius,
     },
   ],
