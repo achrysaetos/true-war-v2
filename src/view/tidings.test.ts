@@ -28,5 +28,5 @@ test("beasts that strike nobody are told of as they run through the lanes left f
 });
 
 test("a body of which some still stand is not said to have broken", async () => {
-  assert.ok((await newsOf(cannae)).includes("Most of the triarii have broken"));
+  assert.ok((await newsOf(cannae)).includes("Most of the right legions have broken"));
 });
