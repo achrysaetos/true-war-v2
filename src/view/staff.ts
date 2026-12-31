@@ -13,7 +13,7 @@ const BEHIND = 4, EASE = 2, ROUND = 4;
 const BESIDE = 15;
 /** Metres a second at which he follows them when they shift or thin. */
 const FOLLOWS = 2;
-/** A leader falls with his men when they are driven from the field with less than this share of them left, unless he commands the army on foot: then he does not outlive their line. */
+/** An army's general falls the moment his own unit breaks, since the rules know no other end of him. Other leaders fall with their men when they are driven from the field with less than this share of them left. */
 const CUT_DOWN = 0.4;
 const ABLE = 0, DEAD = 2, AWAY = 3, WITH_SHIELD = 3 << 30;
 
@@ -48,8 +48,8 @@ export class Staff {
 
   /** The real second at which each leader falls, or Infinity. */
   fates({ frames, step }: Recording, { scale, units, armies }: Scenario): number[] {
-    return this.leaders.map(({ name, side, unit, mounted }) => {
-      const broke = mounted || armies[side].general !== name ? -1 : frames.findIndex((f) => f[unit].doing === "rout" && f[unit].because === "broken");
+    return this.leaders.map(({ name, side, unit }) => {
+      const broke = armies[side].general !== name ? -1 : frames.findIndex((f) => f[unit].doing === "rout" && f[unit].because === "broken");
       if (broke >= 0) return broke * step * scale;
       const gone = frames.findIndex((f) => f[unit].doing === "gone"), last = frames[gone];
       return last && !wentHome(last[unit]) && last[unit].men < CUT_DOWN * units[unit].men ? Math.max(0, gone - 1) * step * scale : Infinity;

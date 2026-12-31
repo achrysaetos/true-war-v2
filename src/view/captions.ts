@@ -14,12 +14,10 @@ const LETTER = 4, LINE = 10, LINES = 3;
 const WAYS = [[0, 1], [0, -1], [-1, 0], [1, 0], [-0.7, 0.7], [0.7, 0.7], [-0.7, -0.7], [0.7, -0.7]].map(([x, y]) => ({ x, y }));
 /** Metres from the middle of a wing to its nearest men from which it counts as parted. */
 const GAP = 60;
-/** What news must weigh to be told, seconds of film for which a line stands and before the next may come, and how much news may wait. */
-const SPOKEN = 0.8, STANDS = 5.5, NEXT = 3.5, WAITING = 2;
+/** Seconds of film for which a line stands, and what news must weigh to be told while the viewer holds the camera. */
+const STANDS = 5.5, GREAT = 0.93;
 /** Pixels at the bottom of the page that belong to the time line and the buttons. */
 const FOOT = 96;
-/** News of this weight does not wait until lesser words have had their time. */
-const URGENT = 0.93;
 
 const PAPER = "#f7f3ea", INK = "#2e2622";
 const SERIF = `"Libre Caslon Text", Georgia, serif`;
@@ -35,7 +33,6 @@ export class Captions {
   private readonly parted = new Map<number, number>();
   private rec?: Chronicle;
   private news: readonly Tiding[] = [];
-  private waiting: Tiding[] = [];
   private was = 0;
   /** Seconds of film, and when the present line came up. */
   private clock = 0;
@@ -55,8 +52,7 @@ export class Captions {
 
   follow(rec: Chronicle, news: readonly Tiding[]): void {
     this.rec = rec;
-    this.news = news.filter((n) => n.weight >= SPOKEN);
-    this.waiting = [];
+    this.news = news;
     this.was = 0;
     this.stands.clear();
     this.parted.clear();
@@ -75,30 +71,22 @@ export class Captions {
     this.heard = -Infinity;
   }
 
-  /** `director` holds words back until their picture is there. Without one, everything is told when it happens. */
+  /** The director says what is told, once its picture is there. Without one only great news is, when it happens. */
   draw(second: number, dt: number, stage: BattleStage, director: Director | null): void {
     const { rec } = this;
     if (!rec) return;
     this.clock += dt;
-    const tps = rec.roster.ticks_per_second;
-    if (Math.abs(second - this.was) > 40 || second < this.was) (this.waiting = []), (this.was = second), this.quiet();
-    this.waiting.push(...this.news.filter((n) => n.tick > this.was * tps && n.tick <= second * tps));
+    if (Math.abs(second - this.was) > 40 || second < this.was) (this.was = second), this.quiet();
+    this.speak(second, director);
     this.was = second;
-    this.speak(director);
     this.letter(rec, second, stage);
   }
 
-  private speak(director: Director | null): void {
+  private speak(second: number, director: Director | null): void {
     if (this.clock > this.heard + STANDS) this.line.style.opacity = "0";
-    const held = (n: Tiding): boolean => !!director?.coming(n.tick), urgent = this.waiting.some((n) => n.weight >= URGENT && !held(n));
-    if (this.clock < this.heard + (urgent ? 2 : NEXT)) return;
-    this.waiting = this.waiting.filter((n, i) => !director?.stale(n.tick) && !this.waiting.some((o, k) => k > i && n.about !== undefined && o.about === n.about && n.weight <= o.weight && !n.presents));
-    while (this.waiting.length > WAITING) this.waiting.splice(this.waiting.reduce((low, n, i) => (n.weight < this.waiting[low].weight ? i : low), 0), 1);
-    const at = this.waiting.findIndex((n) => !held(n) && (!urgent || n.weight >= URGENT));
-    if (at < 0) return;
-    const [{ title, tick }] = this.waiting.splice(at, 1);
-    director?.heard(tick);
-    this.line.textContent = title;
+    const tps = this.rec!.roster.ticks_per_second, n = director ? director.says(second) : this.news.findLast((o) => o.weight >= GREAT && o.tick > this.was * tps && o.tick <= second * tps);
+    if (!n) return;
+    this.line.textContent = n.title;
     this.line.style.opacity = "1";
     this.heard = this.clock;
   }

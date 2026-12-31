@@ -6,7 +6,7 @@
 import { battles } from "../../src/battles/all.ts";
 import { addressOf, led } from "../../src/shared/led.ts";
 import { simulate } from "../../src/rules/simulate.ts";
-import { Camera, DOWN, speedAt } from "../../src/view/camera.ts";
+import { Camera, DOWN } from "../../src/view/camera.ts";
 import { Captions } from "../../src/view/captions.ts";
 import { Chronicle } from "../../src/view/chronicle.ts";
 import { Director } from "../../src/view/director.ts";
@@ -20,15 +20,13 @@ const plan = number ? (await import(`../../src/battles/${name}.plans.ts`))[side 
 const muster = new Muster(scenario, { id: scenario.id, starts: 0, longest: 60, ground: { size: [0, 0] } }, { cell: 1, cols: 1, rows: 1, height: [0] }), w = scenario.ground.width * scenario.scale, h = scenario.ground.height * scenario.scale;
 const camera = new Camera({ x: 0, y: 0, lift: 0, distance: 1500, heading: 0, pitch: DOWN }, () => 0, { x: w * 0.5, y: h * 0.5, far: Math.max(w, h) * 2.2 });
 muster.watch(course, 0);
-const started = performance.now(), told = new Chronicle(scenario, course, muster), news = tidings(scenario, course, told), director = new Director(told, camera), made = performance.now() - started;
-director.know(news);
+const started = performance.now(), told = new Chronicle(scenario, course, muster), news = tidings(scenario, course, told), director = new Director(told, camera, news), made = performance.now() - started;
 // the page of a laptop, over flat ground
 const PAGE = [1280, 800] as const;
 director.sees = (x, y) => {
   const p = camera.sight(...PAGE)(x, y);
   return !!p && p[0] >= 0 && p[1] >= 0 && p[0] <= PAGE[0] && p[1] <= PAGE[1];
 };
-director.take();
 const line = { textContent: "", style: {}, setAttribute() {}, append() {}, replaceChildren() {} };
 Object.assign(globalThis, { document: { createElement: (tag: string) => (tag === "p" ? line : { ...line, style: {} }) } });
 const words = new Captions(line as unknown as HTMLElement, ["", ""]), blind = { across: () => 0 } as BattleStage, spoken = new Set<string>();
@@ -60,7 +58,7 @@ for (; second < end; film += 1 / FPS) {
   const began = performance.now();
   director.update(1 / FPS, second);
   most = Math.max(most, performance.now() - began);
-  const speed = director.speed(speedAt(camera.now.distance)), then = second, { distance, x, y } = camera.now;
+  const speed = director.speed, then = second, { distance, x, y } = camera.now;
   close[distance < 40 ? 0 : distance < 200 ? 1 : distance < 900 ? 2 : 3]++;
   second = Math.min(end, second + speed / FPS);
   if (distance < 40) stare += 1 / FPS;
@@ -74,7 +72,7 @@ for (; second < end; film += 1 / FPS) {
   if (line.textContent !== said) {
     const n = news.find((o) => o.title === line.textContent)!;
     spoken.add(n.title);
-    console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  > ${n.title}${n.spare || director.holds(n) || n.weight >= 1 ? "" : "  ELSEWHERE"}`);
+    console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  > ${n.title}  ${distance.toFixed(0)} m`);
   }
   if (!quick && frame++ % LOOK === 0) {
     if (bare(then)) empty += LOOK / FPS;
@@ -94,7 +92,7 @@ for (; second < end; film += 1 / FPS) {
   // a picture that wanders off with the men it follows is said once more
   if (director.about !== last || Math.hypot(x - put.x, y - put.y) > Math.max(100, put.distance)) put = { x, y, distance }, console.log(`${film.toFixed(0).padStart(4)} s  ${then.toFixed(0).padStart(5)}  ${speed.toFixed(1)}x  ${distance.toFixed(0)} m at ${x.toFixed(0)},${y.toFixed(0)}  ${(last = director.about)}`);
 }
-for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${(n.fell && n.weight >= 0.93) || (n.whole && n.weight > 0.9) ? "UNTOLD" : "NEVER"} ${n.title}`);
+for (const n of news) if (n.weight >= 0.8 && !spoken.has(n.title)) console.log(`${(n.matter === "fall" || n.matter === "end") ? "UNTOLD" : "NEVER"} ${n.title}`);
 promised.forEach(({ at, what }, i) => console.log(`${seen[i] < 2 ? "UNSEEN" : "seen"} ${what} at ${at.toFixed(0)} s, ${seen[i].toFixed(0)} s in the picture`));
 console.log(`idle for ${idled.toFixed(0)} s; the film takes ${(film / 60).toFixed(1)} min; under 40 m, 200 m, 900 m and above: ${close.map((n) => `${Math.round((n / film / FPS) * 100)}%`).join(", ")}; slowest look ${most.toFixed(0)} ms`);
 process.exit();
