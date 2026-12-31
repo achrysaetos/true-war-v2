@@ -76,7 +76,7 @@ export const trasimene: Scenario = {
   scale: SCALE,
   ground: groundOf("trasimene", SCALE, WIDTH, HEIGHT, v(MIDDLE.x * SCALE, MIDDLE.y * SCALE)),
   goal: { holds: 1, until: 245 },
-  other: { goal: { holds: 1, until: 375 }, plan: hunt },
+  other: { goal: { holds: 1, until: 365 }, plan: hunt },
   armies: [
     {
       name: "Carthage", general: "Hannibal",
@@ -87,7 +87,7 @@ export const trasimene: Scenario = {
     {
       name: "Rome", general: "Flaminius",
       story:
-        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 6:15 from now.",
+        "You are Flaminius, marching along the lake at first light in fog, one body behind the other. Hannibal's camp is on the hill ahead. Nobody has looked into the hills on your left. Beat him, or hold out until the fog lifts, 6:05 from now.",
       strength: men(1), zone: { min: at(-590, -680), max: at(260, 380) }, plan: flaminius,
     },
   ],
