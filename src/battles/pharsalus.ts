@@ -46,20 +46,20 @@ export const drawnUp = plan(0, () => ({}));
 
 /** Caesar's plan: the few riders draw the great mass of horse on to six cohorts who wait beside the wing. The line gives ground where Pompey's left comes on, and the third line closes round him. */
 const orders: Record<string, Partial<Order>> = {
-  "centre-front-2": { path: [v(311, 94)] },
-  "centre-second-2": { path: [v(225, 174)] },
-  "right-front-1": { path: [v(528, 195)] },
-  "right-front-2": { path: [v(266, 108)] },
-  "right-second-1": { path: [v(344, 131)] },
-  "right-second-2": { path: [v(429, 230)] },
-  "third-1": { path: [v(503, 285)] },
-  "third-2": { path: [v(472, 90)] },
-  "third-3": { path: [v(270, 245)], target: "pompey-left-second-1" },
-  fourth: { path: [v(551, 282)] },
-  horse: { path: [v(549, 132), v(528, 359)] },
-  runners: { path: [v(490, 150)], target: "labienus-2" },
+  "centre-front-2": { path: [v(308, 95)] },
+  "centre-second-2": { path: [v(227, 156)] },
+  "right-front-1": { path: [v(532, 191)] },
+  "right-front-2": { path: [v(267, 107)] },
+  "right-second-1": { path: [v(303, 87)] },
+  "right-second-2": { path: [v(426, 235)] },
+  "third-1": { path: [v(520, 303)] },
+  "third-2": { path: [v(469, 87)], target: "pompey-left-front-1" },
+  "third-3": { path: [v(271, 247)], target: "pompey-left-second-1" },
+  fourth: { path: [v(548, 278)], target: "pompey-left-front-1" },
+  horse: { path: [v(549, 130), v(534, 371)] },
+  runners: { path: [v(494, 151)], target: "labienus-2" },
 };
-export const caesar: Plan = plan(0, (id, at) => orders[id] ?? (id.startsWith("left") ? { path: [v(at.x, at.y + 22)] } : {}));
+export const caesar: Plan = plan(0, (id, at) => orders[id] ?? (id.startsWith("left") ? { path: [v(at.x, at.y + 30)] } : {}));
 
 /** The legions stand, to let Caesar's men run themselves out of breath, and all the horse rides round their open side. Only the left wing, where Pompey is, goes on a little behind the horse. */
 const ride: Record<string, Partial<Order>> = {
@@ -67,11 +67,11 @@ const ride: Record<string, Partial<Order>> = {
   "labienus-2": { path: [v(714, 340)], target: "right-second-2" },
   "labienus-3": { path: [v(585, 312)], target: "right-second-2" },
   "labienus-4": { path: [v(646, 340)], target: "right-front-2" },
-  archers: { path: [v(672, 217)] },
-  slingers: { path: [v(675, 258)] },
+  archers: { path: [v(645, 245)] },
+  slingers: { path: [v(665, 248)] },
 };
 const pompey = plan(1, (id, at) => {
-  const on = (id.startsWith("pompey-left") ? 47 : 0) + (id.includes("second") ? 21 : id.includes("third") ? 57 : 0);
+  const on = (id.startsWith("pompey-left") ? 45 : 0) + (id.includes("third") ? 60 : 0);
   return ride[id] ?? (on ? { path: [v(at.x, at.y - on)] } : {});
 });
 
