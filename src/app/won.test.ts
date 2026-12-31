@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { newcomer, win, winAt } from "./won.ts";
+import { comeBack, isBack, newcomer, win, winAt } from "./won.ts";
 
 test("a win with one's own plan is not lost to a later one with the general's", () => {
   // Like the browser's, it lists what it holds and hides its methods.
@@ -19,4 +19,13 @@ test("a win with one's own plan is not lost to a later one with the general's", 
   assert.equal(winAt("cannae-rome"), undefined);
   localStorage["plan-cannae"] = "{}";
   assert.equal(newcomer(), false);
+});
+
+test("a general is back until the plan he came back with is beaten", () => {
+  comeBack("zama-2");
+  comeBack("zama-2");
+  assert.equal(isBack("zama"), true);
+  assert.equal(isBack("zama-carthage"), false);
+  win("zama-2", "drawn");
+  assert.equal(isBack("zama"), false);
 });
