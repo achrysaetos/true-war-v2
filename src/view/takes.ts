@@ -15,6 +15,9 @@ export interface Take {
 /** Something to look at from the air: a place, and how many metres it takes to hold it. */
 export interface Aim { x: number; y: number; across: number }
 
+/** Where two bodies of men are nearest to each other: the place between them, the metres that part them there, and the man of the second who stands there. */
+interface Touch { x: number; y: number; gap: number; foe: { x: number; y: number } }
+
 /** Heights from which both the men and the battle can be made out, in metres. */
 export const LOW = 60, HIGH = 150;
 /** Men on their feet in the middle of a picture below which it shows an empty place. */
@@ -31,6 +34,9 @@ const SAMPLED = 120;
 const CLOSED = 120;
 /** Metres from the winners within which the beaten run. */
 const WATCHED = 120;
+
+/** The angle between the way a line faces and the way the camera looks along it. */
+const ABREAST = 1.3;
 
 /** The share of the way to cover this frame, whatever the frame rate. */
 export const ease = (dt: number, rate: number): number => 1 - Math.exp(-dt * rate);
@@ -59,7 +65,7 @@ export class Takes {
     // from whichever side the camera turns least
     const ways = face === undefined ? [now] : [face + 1.05, face - 1.05], heading = ways.reduce((a, b) => (Math.abs(turn(now, b)) < Math.abs(turn(now, a)) ? b : a)), side = s0 > 0.5 ? 1 : -1;
     let at: Aim | undefined, touch: { x: number; y: number } | undefined, asked = -Infinity;
-    const bodies = pair?.map((unit) => { const all = this.men(unit), step = Math.max(1, Math.floor(all.length / SAMPLED)); return all.filter((_, n) => n % step === 0); });
+    const bodies = pair?.map((unit) => this.some(unit));
     const deserted = this.deserted();
     let aside: { x: number; y: number } | undefined, sought = -Infinity;
     return {
@@ -97,6 +103,22 @@ export class Takes {
         const k = this.near ? ease(dt, 1.2) : 1;
         (x = lerp(x, to?.x ?? x0, k)), (y = lerp(y, to?.y ?? y0, k));
         return { x, y, lift: 1.2, distance: 25 - 5 * smooth(0, 6, held), heading: u.facing + side * (1.3 + 0.012 * held), pitch: 0.2 };
+      },
+    };
+  }
+
+  /** On the ground between two lines that come together, looking down it with one on either hand, nearer and nearer as it closes. */
+  clash(pair: readonly [number, number], aim: (t: number) => Aim, along: (t: number) => number): Take {
+    const bodies = pair.map((unit) => this.some(unit)), now = this.camera.now.heading, face = along(this.last), side = Math.abs(turn(now, face + ABREAST)) < Math.abs(turn(now, face - ABREAST)) ? 1 : -1;
+    let touch: Touch | undefined, asked = -Infinity, last: Pose | undefined;
+    return {
+      why: "the lines close",
+      pose: (t, held, dt) => {
+        if (t > asked + 0.5) (asked = t), (touch = this.touch(bodies, t, Infinity) ?? touch);
+        // two who are still far apart do not fit in one picture, so it stays with the second of them until they do
+        const { x: mx, y: my, gap, foe } = touch ?? { ...aim(t), gap: LOW, foe: aim(t) }, aside = clamp((gap - LOW) / LOW), x = lerp(mx, foe.x, aside), y = lerp(my, foe.y, aside), k = last && this.near ? ease(dt, 0.9) : 1;
+        const distance = clamp(gap * 1.7 + 8, 24, 90);
+        return (last = { x: lerp(last?.x ?? x, x, k), y: lerp(last?.y ?? y, y, k), lift: 1.2, distance: lerp(last?.distance ?? distance, distance, k), heading: face + side * (ABREAST + 0.012 * held), pitch: 0.17 });
       },
     };
   }
@@ -319,21 +341,26 @@ export class Takes {
     };
   }
 
+  /** A few of a unit's men, from all over it. */
+  private some(unit: number): number[] {
+    const all = this.men(unit), step = Math.max(1, Math.floor(all.length / SAMPLED));
+    return all.filter((_, n) => n % step === 0);
+  }
   private men(unit: number): number[] {
     const { men, people } = this.rec.roster, found: number[] = [];
     for (let i = 0; i < people; i++) if ((men[i * 4 + 1] & 65535) === unit) found.push(i);
     return found;
   }
-  /** Where the men of two units stand nearest to each other. */
-  private touch(bodies: readonly number[][], t: number): { x: number; y: number } | undefined {
+  /** Where the men of two units stand nearest to each other, and how far apart they are there. */
+  private touch(bodies: readonly number[][], t: number, within = CLOSED): Touch | undefined {
     const [a, b] = bodies.map((men) => men.flatMap((i) => { const s = this.look.sight(i, t); return s?.up ? [s] : []; }));
-    let best: { x: number; y: number } | undefined, least = Infinity;
+    let best: Touch | undefined, least = Infinity;
     for (const p of a) {
       // the nearest of all counts less than where many are near, or one stray man would draw the camera
       const near = b.map((q) => ({ q, d: Math.hypot(p.x - q.x, p.y - q.y) })).sort((x, y) => x.d - y.d).slice(0, 4), far = near.reduce((sum, { d }) => sum + d, 0) / near.length;
-      if (far < least) (least = far), (best = { x: (p.x + near[0].q.x) / 2, y: (p.y + near[0].q.y) / 2 });
+      if (far < least) (least = far), (best = { x: (p.x + near[0].q.x) / 2, y: (p.y + near[0].q.y) / 2, gap: far, foe: near[0].q });
     }
-    return least < CLOSED ? best : undefined;
+    return least < within ? best : undefined;
   }
   /** Where the foremost men of a unit stand near a place, looking the way it faces. */
   private foremost(unit: number, x: number, y: number, fx: number, fy: number): { x: number; y: number } | undefined {

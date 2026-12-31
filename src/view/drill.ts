@@ -51,6 +51,14 @@ const ALONG = 0.7;
 const GLANCE = 2.2, GLANCES = 0.5, WALKING = 1.2;
 /** Metres that riders who ride down a broken enemy leave their ranks, ahead and to each side. */
 const CHASES = [16, 7];
+/** Metres off, as in `threat`, at which the first and the last man of a front that waits raise their shields, and within which such men shout at whoever comes. */
+const BRACES = [45, 15], DEFIES = 110;
+/** The cosine of the angle between the way an enemy faces and the way to a unit, from which he comes at it. */
+const TOWARD = 0.7;
+/** Ranks that stand ready to meet a charge, or run in with weapons lowered. */
+const READY = 3;
+/** Seconds in which the ranks of infantry that charges come apart; metres that each rank then falls behind the one before it, that the boldest get ahead, and that they stray to each side; and seconds for which nearly everybody shouts first. */
+const BURSTS = 2.5, TRAILS = 0.35, BOLD = 1.6, SWERVES = 0.3, ROARS = 2;
 const LIFE = { Able: 0, Dead: 2, Gone: 3 };
 
 /**
@@ -134,6 +142,8 @@ export class Drill {
       b.front = [];
       b.broke = b.left = Infinity;
       b.cheers = b.drives = -1;
+      b.threat = Infinity;
+      b.charged = -Infinity;
       b.chased = -Infinity;
       b.slotted = t;
       b.formed = -Infinity;
@@ -232,6 +242,8 @@ export class Drill {
     now.forEach((s, u) => s.doing === "shoot" && s.foe >= 0 && (this.bodies[s.foe].fire = u));
     this.bodies.forEach((b, u) => {
       const s = now[u];
+      b.threat = this.threat(u, now, before);
+      if (s.doing === "charge" && before[u].doing !== "charge") b.charged = t;
       if (s.doing === "rout" && b.broke === Infinity) b.broke = t;
       if (s.doing === "gone" && b.left === Infinity) b.left = t;
       const home = wentHome(s);
@@ -250,7 +262,7 @@ export class Drill {
       const wins = this.won?.side === b.side && b.chased !== t ? Math.min(t - this.won.at - hash(b.first) * HEARS, t - b.chased) : -1;
       const troubled = trouble(s.morale) > 0, low = !!s.hidden && !b.manner.mounted, same = b.low === low && before[u].doing === s.doing && vx === 0 && vy === 0 && before[u].facing === s.facing && before[u].width === s.width;
       this.ranks.dress(u, now, (b.drives > t || s.doing === "charge" ? b.manner.run : Math.max(HEAVE, b.manner.run * CLOSES)) * this.dt, b.drives > t);
-      if (b.settled && same && !troubled && wins < 0 && !b.front.length && b.cheers < t && b.fire < 0 && s.doing !== "shoot") return;
+      if (b.settled && same && !troubled && wins < 0 && !b.front.length && b.cheers < t && b.fire < 0 && b.threat > DEFIES && s.doing !== "shoot") return;
       b.low = low;
       // the rules have the whole column in line at once, and the men need time to get there
       if (b.unit.column && s.width > before[u].width * 1.2 && t > b.formed + FORMING * this.scenario.scale) b.formed = t;
@@ -258,6 +270,19 @@ export class Drill {
       this.keep(b, now[u], vx, vy, t, this.out(u, now), wins, wins > 0 ? nearest(s.at, beaten) : undefined);
       if (!same) b.settled = false;
     });
+  }
+
+  /** How far off an enemy is who comes at a unit that stands and waits, as `Body.threat` counts it. */
+  private threat(u: number, now: UnitState[], before: UnitState[]): number {
+    const s = now[u], { side, manner } = this.bodies[u];
+    if (s.doing !== "stand" || s.hidden || manner.mounted) return Infinity;
+    return now.reduce((least, o, v) => {
+      if (this.bodies[v].side === side || (o.doing !== "march" && o.doing !== "charge")) return least;
+      const dx = s.at.x - o.at.x, dy = s.at.y - o.at.y, far = Math.hypot(dx, dy);
+      if (far > (DEFIES * HORSE.run) / FOOT.run + s.width + o.width || dx * Math.cos(o.facing) + dy * Math.sin(o.facing) < TOWARD * far) return least;
+      const [p, q] = meeting(s, o), speed = Math.hypot(o.at.x - before[v].at.x, o.at.y - before[v].at.y) / this.dt;
+      return speed < 0.5 ? least : Math.min(least, Math.hypot(q.x - p.x, q.y - p.y) * Math.min(1, FOOT.run / speed));
+    }, Infinity);
   }
 
   /** Metres the front ranks of a unit that throws go out to reach the enemy. */
@@ -271,6 +296,7 @@ export class Drill {
   /** Men in their ranks: each goes to his place, and those who can reach an enemy fight him. `wins` is for how many seconds they have known that the battle is won, and `beaten` where those run whom they watch leave. */
   private keep(b: Body, s: UnitState, ux: number, uy: number, t: number, out: number, wins: number, beaten: Vec | undefined): void {
     const { manner: m } = b, won = wins > 0, fears = won || m.drives ? 0 : trouble(s.morale), slack = clamp(wins / SLACKENS), fighting = !won && fights(s.doing), pace = Math.hypot(ux, uy), run = Math.max(m.run, pace * (m.mounted ? 1.2 : 1.5)), forming = !fighting && t < b.formed + FORMING * this.scenario.scale, cheers = b.cheers > t, chases = s.doing === "pursue" && (m.mounted || s.because === "over") && !m.drives;
+    const bursts = s.doing === "charge" && !m.mounted && !m.pike ? clamp((t - b.charged) / BURSTS) : 0;
     // a man taking long paces must not run past his place
     const pull = Math.min(1.7, 1 / this.dt);
     const brisk = (company: number): number => (forming ? (t < b.formed + company * AFTER ? 0 : m.walk * BRISK) : run), there = this.ranks.march(b, s, ux, uy, brisk, t, this.dt);
@@ -289,6 +315,10 @@ export class Drill {
       if (chases) {
         // each after a man of his own, the boldest far out in front
         const wide = (hash(i * 37) * 2 - 1) * CHASES[1], ahead = (hash(i * 37 + 1) * 1.5 - 0.5) * CHASES[0], c = Math.cos(b.companies[company].way), n = Math.sin(b.companies[company].way);
+        [tx, ty] = [tx + c * ahead + n * wide, ty + n * ahead - c * wide];
+      }
+      if (bursts) {
+        const wide = (hash(i * 41) * 2 - 1) * SWERVES * bursts, ahead = (hash(i * 41 + 1) * BOLD - this.men.deep[i] * TRAILS) * bursts, c = Math.cos(b.companies[company].way), n = Math.sin(b.companies[company].way);
         [tx, ty] = [tx + c * ahead + n * wide, ty + n * ahead - c * wide];
       }
       const dx = tx - this.men.x[i], dy = ty - this.men.y[i], off = Math.sqrt(dx * dx + dy * dy);
@@ -316,7 +346,7 @@ export class Drill {
         act = Action.Guard;
         if (this.men.deep[i] < LEVEL && foe === NOBODY) this.men.foe[i] = watched !== NOBODY && this.men.alive[watched] && Math.hypot(this.men.x[watched] - this.men.x[i], this.men.y[watched] - this.men.y[i]) < PICK ? watched : this.arms.target(i, s.foe, PICK);
       }
-      if (act === Action.Stand && fighting && this.men.deep[i] < 3) act = Action.Guard;
+      if (act === Action.Stand && this.men.deep[i] < READY && (fighting || b.threat < BRACES[1] + (BRACES[0] - BRACES[1]) * hash(i * 43))) act = Action.Guard;
       if (s.doing === "shoot" && s.foe >= 0 && m.throws === Means.Bolt) this.arms.release(b, i, s, t);
       else if (s.doing === "shoot" && s.foe >= 0 && m.throws === Means.Arrow) {
         this.arms.loose(i, s.foe, t);
@@ -327,7 +357,9 @@ export class Drill {
       if (b.fire >= 0 && foe === NOBODY && act !== Action.Guard && this.men.deep[i] < 4 && !m.mounted && hash(i * 5 + Math.floor(t / 4)) < 0.6) act = Action.Pinned;
       // foot that lies in wait keeps low until it moves; a rider stays in the saddle
       if (b.low && act === Action.Stand && pace < 0.3 && off < 1) act = Action.Crouch;
-      if (s.doing === "charge" && foe === NOBODY && hash(i * 3 + Math.floor(t / 2)) < 0.3) act = Action.Shout;
+      if (s.doing === "charge" && foe === NOBODY && hash(i * 3 + Math.floor(t / 2)) < (t - b.charged < ROARS ? 0.7 : 0.3)) act = Action.Shout;
+      // they shout at whoever comes, more of them the nearer he is
+      else if (act === Action.Stand && b.threat < DEFIES && hash(i * 3 + Math.floor(t / 2 + hash(i))) < 0.4 * (1 - b.threat / DEFIES)) act = Action.Shout;
       if (won && foe === NOBODY) {
         if (hash(i * 3 + Math.floor(t / 1.5 + hash(i))) < (wins < EXULTS ? 0.75 : 0.35)) act = Action.Shout;
         // most watch those who run, and the others turn to their friends
