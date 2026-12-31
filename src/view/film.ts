@@ -132,7 +132,9 @@ export function film(rec: Chronicle, look: Lookout, news: readonly Tiding[], lea
       }
       case "evening": return [[seen("the last fight", body(i), facing(i))], [seen("the last fight", body(i), facing(i), 1, 4)]];
       case "break": case "end": {
-        return [rise(near(down, at + AFTER * NEAR, u.x, u.y, (takes) => takes.brink(i, at), [n], 22), "what it did", wake(i, at), facing(i)), [seen("men who run", wake(i, at), facing(i), 2, 5)], [air("men who run", wake(i, at), facing(i), at + 1, at + 5 * AIR, [n])]];
+        // right after another great moment it comes down only as they run
+        const [brink, late] = [down, at - NEAR].map((from) => rise(near(from, from + (EVE + AFTER) * NEAR, u.x, u.y, (takes) => takes.brink(i, at), [n], 22), "what it did", wake(i, at), facing(i)));
+        return [brink, late, [seen("men who run", wake(i, at), facing(i), 2, 5)], [air("men who run", wake(i, at), facing(i), at + 1, at + 5 * AIR, [n])]];
       }
       case "beasts": {
         const there = foe === undefined ? undefined : unit(at, foe), way = foe === undefined ? body(i) : between(i, foe), meet = (t: number): Aim => { const o = way(t); return { ...o, across: Math.max(o.across, 90) }; };
