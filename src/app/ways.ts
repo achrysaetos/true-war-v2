@@ -1,12 +1,13 @@
 import type { Door, Leaf } from "../atlas/atlas.ts";
 import { battles } from "../battles/all.ts";
-import { againstOwn, came, challenge, friends } from "../friends/desk.ts";
+import { against, againstOwn, came, challenge, friends } from "../friends/desk.ts";
 import { TODAY } from "../friends/post.ts";
 import { addressOf, led } from "../shared/led.ts";
-import type { Ground } from "../shared/types.ts";
+import type { Ground, Scenario } from "../shared/types.ts";
 import { hannibal } from "../war/hannibal.ts";
 import { army, chapterAt, matchOf } from "../war/page.ts";
 import { openBattle, type Page } from "./battle.ts";
+import { keepOf, nextOf } from "./next.ts";
 import { chooser } from "../own/chooser.ts";
 import { battleOwn, placeEnemy } from "../own/pages.ts";
 import { kept } from "../own/kept.ts";
@@ -14,6 +15,9 @@ import { GROUNDS } from "../own/stock.ts";
 
 /** Ways into the game that are no battle on the map. The atlas writes them below the battles. */
 export const doors: Door[] = [{ label: hannibal.title, address: hannibal.id }, { label: "Your own battle", address: "own" }, { label: "Play a friend", address: "friend" }];
+
+/** The side that an address names after the battle. */
+const sideAt = (battle: Scenario, name: string) => (`${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0);
 
 /** Where an address leads: to something that lies on the atlas, or to a page of its own. */
 type Place = Sheet | Field;
@@ -34,7 +38,12 @@ interface Field {
  * from the other side. A part of the game with an address of its own gets a line here. Null means there is no such place.
  */
 const ways: Record<string, (rest: string[]) => Place | null> = {
-  friend: ([what]) => ({ open: what === "own" ? againstOwn : friends }),
+  // #friend/cannae/rome seals a plan for that side at once.
+  friend: ([what, name]) => {
+    const battle = battles.find(({ id }) => id === what);
+    if (battle) return { over: battle.id, open: () => against(battle, sideAt(battle, name)) };
+    return { open: what === "own" ? againstOwn : friends };
+  },
   own: ([what]) => {
     const { ground: over } = kept(), part = GROUNDS.get(over)!.ground;
     if (what === "battle") return { over, part, open: battleOwn };
@@ -44,8 +53,8 @@ const ways: Record<string, (rest: string[]) => Place | null> = {
   ...Object.fromEntries(battles.map((battle) => [
     battle.id,
     ([name]: string[]) => {
-      const side = `${battle.id}/${name}` === addressOf(battle, 1) ? 1 : 0;
-      return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: side ? `${battle.id}-${name}` : battle.id, onward: challenge(TODAY, battle, side) }) };
+      const side = sideAt(battle, name);
+      return { over: battle.id, open: () => openBattle({ scenario: led(battle, side), keep: keepOf(battle, side), next: () => nextOf(battle, side), onward: challenge(TODAY, battle, side) }) };
     },
   ])),
   // #hannibal is the army now, #hannibal/2 the army before the second battle, and #hannibal/2/battle that battle.
