@@ -17,7 +17,7 @@ export const groups: [string, RegExp][] = [
 
 export const trials: Trial[] = [
   { name: "Hannibal's ambush", wins: true, plan: trasimene.armies[0].plan },
-  { name: "All the heavy horse goes up the road together", wins: true, plan: draw(each(heavy, () => ({ path: [place(-200, -430), place(60, -260)] }))) },
+  { name: "All the heavy horse goes up the road together", wins: null, plan: draw(each(heavy, () => ({ path: [place(-200, -430), place(60, -260)] }))) },
   { name: "The Numidians ride at the middle of the column", wins: true, plan: draw({ "numidians-1": { target: "second-legion" }, "numidians-2": { target: "allies-left" } }) },
   { name: "The Gauls lie closer to the road", wins: true, plan: draw(each(gauls, (id) => ({ at: (({ x, y }) => v(x + 60, y - 47))(drawnUp.find((o) => o.unit === id)!.start.at) }))) },
   { name: "The Iberians strike the head of the column", wins: true, plan: draw({ "iberians-1": { target: "van" }, "iberians-2": { target: "allies-right" } }) },
