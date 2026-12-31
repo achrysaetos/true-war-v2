@@ -100,6 +100,8 @@ const GRIP = 100, CLIMAX = 480, ASIDE = 130;
 const BREATH = 28;
 /** Words about men further than this from a low shot, in metres, would be taken for the men in it. The camera goes to them, unless that many battle seconds have passed. */
 const LOW = 60, ASTRAY = 90, STALE = 75;
+/** How many metres from what the camera looks at news is still in its picture, and how many more for each metre of its distance. */
+const NEAR = 20, WITHIN = 2.5;
 /** Battle seconds to be there before it is told and to stay on after, and how fast the battle runs meanwhile. */
 const BEFORE = 16, AFTER = 20, SOLEMN = 4;
 /** Battle seconds for which men who were kept back are seen at work once they have struck. */
@@ -340,7 +342,7 @@ export class Director {
     return this.shows(m, this.camera.now);
   }
   private shows(m: Turning, { x, y, distance }: Pose): boolean {
-    const body = m.about ?? m.fresh ?? m.behind, near = 20 + 2.5 * distance;
+    const body = m.about ?? m.fresh ?? m.behind, near = NEAR + WITHIN * distance;
     if (m.whole && distance > 300) return this.sees(m.x, m.y);
     // the foot of two armies meet all along their lines, so any of them at blows will do
     if (m.whole && this.lookout.foot(this.last).some((u) => u.contact > 0 && Math.hypot(u.x - x, u.y - y) - u.width / 2 < distance / 2)) return true;
@@ -504,7 +506,7 @@ export class Director {
     const goal = spot.pose(now, 0, 0);
     if (goal.distance >= LOW) return undefined;
     const soon = now + this.cost(this.camera.now, goal) + 6;
-    return this.turnings.find((m) => m.weight >= this.least(now) && m.tick > this.kept && m.tick / this.tps > now && m.tick / this.tps < soon && Math.hypot(m.x - goal.x, m.y - goal.y) > ASTRAY);
+    return this.turnings.find((m) => m.weight >= (m.breaks ? this.told : this.least(now)) && m.tick > this.kept && m.tick / this.tps > now && m.tick / this.tps < soon && Math.hypot(m.x - goal.x, m.y - goal.y) > (m.breaks ? NEAR + WITHIN * goal.distance : ASTRAY));
   }
   /** The same, once it is time to set out for it. */
   private due(now: number): Turning | undefined {
