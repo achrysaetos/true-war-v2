@@ -29,7 +29,7 @@ const CLOSE = 45;
 const STRAIGHT = Math.PI / 45;
 
 /** How much longer than the straight way an arrow has to be to count as bent, which the rules read the same way, and to wheel a line all the way. */
-const [BENT, WHEELS] = [1.08, 1.2];
+const [BENT, WHEELS] = [RULES.straight, 1.2];
 
 /** How many times longer than the straight way they go to get round something. Further off, they stop before it. */
 const DETOUR = 2.5;
