@@ -108,8 +108,9 @@ export class Takes {
     return {
       why: "one man",
       pose: (t, held, dt) => {
-        const s = this.look.sight(man, t);
-        if (!s || s.gone) return last ?? { ...this.camera.now };
+        // before his part of the record is open the camera goes to where his unit stands
+        const u = this.look.unit(t, this.rec.roster.men[man * 4 + 1] & 65535)!, s = this.look.sight(man, t) ?? { x: u.x, y: u.y, facing: u.facing, up: true, gone: false };
+        if (s.gone) return last ?? { ...this.camera.now };
         if (heading === undefined && this.near) heading = this.open(t, s, 8 + far);
         const want: Pose = { x: s.x, y: s.y, lift: s.up ? (mounted ? 1.7 : 1.2) : 0.6, distance: ((mounted ? 9.5 : 7) + far) * (1 - 0.012 * Math.min(held, 12)), heading: (heading ?? s.facing + Math.PI - side * 0.6) + side * 0.012 * held, pitch: far ? 0.2 : 0.13 };
         if (!last) return (last = want);
