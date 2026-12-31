@@ -2,7 +2,7 @@ import { addressOf } from "../shared/led.ts";
 import type { Scenario, Side } from "../shared/types.ts";
 
 /**
- * Sides that beat the computer without a thought, by sending everyone at the enemy general. They are offered against a friend only.
+ * Sides that beat the computer without a thought, by a careless attack. They are offered against a friend only.
  * An address that leads to one still opens. `npm run rush` shows which could come back and which should join them.
  */
 export const EASY = new Set([
