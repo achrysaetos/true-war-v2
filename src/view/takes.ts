@@ -178,18 +178,20 @@ export class Takes {
   /** Down among the men where blows fall, with two who fight each other in the middle. */
   among(at: number, x: number, y: number): Take {
     const place = this.look.thickest(at, 14, { x, y, reach: 90 }) ?? { x, y }, line = this.look.across(at, place.x, place.y);
-    let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0;
+    let pair: Pair | null | undefined, last: Pose | undefined, next = -1, misses = 0, aside: { x: number; y: number } | undefined;
     const deserted = this.deserted(), far = hash(++this.count), side = far > 0.5 ? 1 : -1, near = 6 + 3 * hash(this.count + 5);
     return {
       why: "the men",
       spent: () => misses > 2 || (last !== undefined && deserted(last.x, last.y, 15)),
       pose: (t, held, dt) => {
         const hot = this.look.thickest(t, 6, { x: place.x, y: place.y, reach: 60 }) ?? place, c = this.look.heart(t, hot.x, hot.y, 24);
-        const meeting: Pose = { x: c.x, y: c.y, lift: 1, distance: 24, heading: line + side * 1.3, pitch: 0.2 };
+        const meeting: Pose = { x: aside?.x ?? c.x, y: aside?.y ?? c.y, lift: 1, distance: 24, heading: line + side * 1.3, pitch: 0.2 };
         if (!pair && t > next) {
           next = t + 1;
           pair = this.look.fighters(t + 1, { ...(this.look.thickest(t + 1, 14, { ...c, reach: 90 }) ?? c), reach: 40 }, true);
           if (pair === null) misses++;
+          // until two are found it looks at the nearest men, never at an empty place
+          if (!pair) aside = this.crowd(c.x, c.y, 15);
         } else if (pair && t > pair.over + 3.5 && t > next) {
           // their quarrel is settled: drift to the nearest one still going on
           next = t + 2;
@@ -372,7 +374,9 @@ export class Takes {
   }
   /** The middle of those of a unit's men who are nearest to a place. */
   private stragglers(unit: number, x: number, y: number): { x: number; y: number } | undefined {
-    const up = this.men(unit).flatMap((i) => { const s = this.look.sight(i, this.last); return s?.up ? [{ x: s.x, y: s.y, far: Math.hypot(s.x - x, s.y - y) }] : []; }).sort((a, b) => a.far - b.far).slice(0, 2 * THRONG);
+    const all = this.men(unit).flatMap((i) => { const s = this.look.sight(i, this.last); return s?.up ? [{ x: s.x, y: s.y, far: Math.hypot(s.x - x, s.y - y) }] : []; }).sort((a, b) => a.far - b.far);
+    // beasts are few and run far apart, and in the middle of them all there is nobody
+    const up = all.slice(0, Math.min(2 * THRONG, Math.ceil(all.length / 4)));
     return up.length ? { x: up.reduce((n, s) => n + s.x, 0) / up.length, y: up.reduce((n, s) => n + s.y, 0) / up.length } : undefined;
   }
   /** Where the nearest body of men stands, if next to nobody is around a place. */
