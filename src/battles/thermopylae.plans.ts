@@ -71,5 +71,6 @@ export const others: Trial[] = [
   { name: "The Immortals stop where the path meets the road", wins: false, plan: persia({ immortals: () => ({ path: over }) }) },
   { name: "The Immortals go home by the coast", wins: false, plan: persia({ "": nobody, immortals: () => ({ path: way([790, -190], [720, -40], [640, 2], [606, 20], [598, 60], [598, 120], [700, 220], [869, 330]) }) }) },
   { name: "Only the Immortals attack", wins: true, plan: persia({ "": nobody, immortals: asDrawn }) },
+  { name: "Everyone straight at Leonidas, the Immortals over the hill", wins: false, plan: persia({ "": () => ({ path: [], target: "spartans" }) }) },
   { name: "Nobody moves", wins: false, plan: persia({ "": nobody }) },
 ];
