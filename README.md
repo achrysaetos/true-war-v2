@@ -39,8 +39,10 @@ After a battle the game shows the moments that decided it. You can watch any of 
 
 | | |
 |---|---|
-| ![Greeks and Persians meet in the pass of Thermopylae](docs/media/thermopylae.webp) | ![Elephants run into Macedonian infantry at the Hydaspes](docs/media/hydaspes.webp) |
-| Thermopylae, 480 BC | The Hydaspes, 326 BC |
+| ![Persian Medes in blue run into Spartans in red on the grass beside the sea](docs/media/thermopylae.webp) | ![Carthaginian elephants push through Roman skirmishers while the legions wait behind](docs/media/zama.webp) |
+| Thermopylae, 480 BC | Zama, 202 BC |
+| ![Gauls with blue shields crowd against Caesar's palisade and towers](docs/media/alesia.webp) | ![Germans come out of the trees and meet the Roman column](docs/media/teutoburg.webp) |
+| Alesia, 52 BC | The Teutoburg Forest, AD 9 |
 
 Each battle is fought on a map made from the real heights of its country.
 
