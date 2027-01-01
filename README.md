@@ -2,7 +2,7 @@
 
 Sixteen ancient battles, from Marathon to the Teutoburg Forest, on a paper map. You draw a plan by clicking and dragging, press Fight, and watch it happen. Once the battle has begun, you give no more orders.
 
-![The camera comes down from high above Cannae to the line where Romans fight Gauls and Iberians](docs/media/cannae.webp)
+![Javelins fly at Cannae, the Romans charge into the Gauls and Iberians, and the camera rises until both armies fill the plain](docs/media/cannae.webp)
 
 This is Cannae with more than 125,000 men on the field, every one of them drawn.
 
@@ -29,9 +29,9 @@ Your men do what you drew. Beyond that they follow a few fixed habits, the same 
 
 ![The end of a battle at Cannae, with the moments that decided it marked on the map](docs/media/ending.webp)
 
-After a battle the game shows the moments that decided it. You can watch any of them again, or go back to one, give new orders from there, and lay the two tries over each other. Here a lost Cannae is taken back to 1:12, Hasdrubal's cavalry is sent round behind the legions, and Hannibal wins.
+After a battle the game shows the moments that decided it. You can watch any of them again, or go back to one, give new orders from there, and lay the two tries over each other. Here a lost Cannae is taken back to 1:06, Hasdrubal's cavalry is sent round behind the legions, and Hannibal wins.
 
-![A lost battle is wound back, the cavalry gets new orders, and the two tries are compared](docs/media/replay.webp)
+![A defeat at Cannae is wound back, the cavalry gets a new order and charges the Romans from behind, and the battle is won](docs/media/replay.webp)
 
 ## The battles
 
