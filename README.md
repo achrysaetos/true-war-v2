@@ -2,11 +2,13 @@
 
 Sixteen ancient battles, from Marathon to the Teutoburg Forest, on a paper map. You draw a plan by clicking and dragging, press Fight, and watch it happen. Once the battle has begun, you give no more orders.
 
-![Carthaginian and Roman soldiers meet at Cannae](docs/media/cannae.webp)
+![The camera comes down from high above Cannae to the line where Romans fight Gauls and Iberians](docs/media/cannae.webp)
+
+This is Cannae with more than 125,000 men on the field, every one of them drawn.
 
 ## Draw a plan
 
-![A march is drawn with one drag, and a front is laid out with another](docs/media/plan.webp)
+![One drag sends the Numidian cavalry round the Roman army, and another lays out the Gauls and Iberians in a wider front](docs/media/plan.webp)
 
 Every battle opens with the plan its commander used. Fight it as it is, or change it:
 
@@ -40,9 +42,7 @@ After a battle the game shows the moments that decided it. You can watch any of 
 | ![Greeks and Persians meet in the pass of Thermopylae](docs/media/thermopylae.webp) | ![Elephants run into Macedonian infantry at the Hydaspes](docs/media/hydaspes.webp) |
 | Thermopylae, 480 BC | The Hydaspes, 326 BC |
 
-Each battle is fought on a map made from the real heights of its country. Cannae is drawn at full size, with more than 125,000 men on the field.
-
-![Both armies at Cannae at the start of the battle, seen from above](docs/media/full-scale.webp)
+Each battle is fought on a map made from the real heights of its country.
 
 There is more than one way to play:
 
