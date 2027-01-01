@@ -88,3 +88,7 @@ The game is written in TypeScript and has no runtime libraries apart from two fo
 ## Credits
 
 The terrain heights come from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) and the rivers from [Natural Earth](https://www.naturalearthdata.com/). The rivers around Pharsalus and the Asopus at Plataea are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License. The typefaces are Libre Caslon Text and Alegreya Sans. The full list, with licences, is on the Credits page in the game.
+
+## License
+
+Copyright © 2026–2027 achrysaetos. True War is free software under the [GNU General Public License, version 3](LICENSE), and comes without any warranty. The terrain heights, rivers and typefaces named under Credits came from others and keep their own licenses.
