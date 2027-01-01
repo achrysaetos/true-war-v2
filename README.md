@@ -29,9 +29,9 @@ Your men do what you drew. Beyond that they follow a few fixed habits, the same 
 
 ![The end of a battle at Cannae, with the moments that decided it marked on the map](docs/media/ending.webp)
 
-After a battle the game shows the moments that decided it. You can watch any of them again, or go back to one, give new orders from there, and lay the two tries over each other.
+After a battle the game shows the moments that decided it. You can watch any of them again, or go back to one, give new orders from there, and lay the two tries over each other. Here a lost Cannae is taken back to 1:12, Hasdrubal's cavalry is sent round behind the legions, and Hannibal wins.
 
-![Going back to a moment, giving new orders, and comparing the two tries](docs/media/replay.webp)
+![A lost battle is wound back, the cavalry gets new orders, and the two tries are compared](docs/media/replay.webp)
 
 ## The battles
 
